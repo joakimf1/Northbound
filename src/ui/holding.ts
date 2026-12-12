@@ -1,3 +1,4 @@
+import { barleyHint, barleyStage, tendBarley } from '../world/barley-state.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingTargets } from '../world/homestead-layout.ts'
 import {
@@ -120,6 +121,7 @@ export function holdingPanel(
     if (!hasHolding(game)) note = 'Ask Hallvard about this smallholding first.'
     else if (near.id === 'wood') note = collectWood(game)
     else if (near.id === 'roof') note = fixRoof(game)
+    else if (near.id === 'barley') note = tendBarley(game)
     else {
       mode = near.id
       panel.hidden = false
@@ -172,11 +174,13 @@ export function holdingPanel(
       hint.hidden = !near
       if (near) {
         const label =
-          near.id === 'roof' && roofFixed(game)
-            ? 'Inspect repaired roof'
-            : near.id === 'wood' && timberLeft(game) < 1
-              ? 'Inspect empty timber rack'
-              : near.label
+          near.id === 'barley'
+            ? barleyHint(barleyStage(game))
+            : near.id === 'roof' && roofFixed(game)
+              ? 'Inspect repaired roof'
+              : near.id === 'wood' && timberLeft(game) < 1
+                ? 'Inspect empty timber rack'
+                : near.label
         const message = performance.now() < until ? note : 'F · ' + label
         if (hint.textContent !== message) hint.textContent = message
       }

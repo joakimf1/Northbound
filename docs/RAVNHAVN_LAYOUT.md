@@ -39,3 +39,9 @@ Terrain-fitted stones and a shaded plinth join the cabin to the yard. Carved lin
 The camera eases to a shorter boom near the house and keeps the existing collider sweeps. Meadow patches fade over the last seven metres of their range before culling. Trees retain their previous detail across a three-metre band to reduce repeated changes around a threshold.
 
 Compared fixed trail, yard and interior views in clear daylight, rain and dusk at High and Medium (1000 × 630). Walked through the doorway and back on each profile. The scripted doorway samples gained a mean 3.6 draws and 0.52% triangles on High, and 2.8 draws and 0.35% triangles on Medium. These are Chromium renderer counters on software WebGL. Physical GPU frame times remain unmeasured.
+
+## The barley plot
+
+After claiming the holding, ask Sigrid once for seed barley. Press F at the tilled strip southwest of the player's house to sow. The saved WorldClock determines the stage. Green shoots appear after two game hours and gold heads after six. The normal calendar rate makes six game hours twelve real minutes. The View clock is a preview control and can seek the crop forward or backward before harvest.
+
+A harvest moves three measures of barley and one seed into the bag, then replaces the plants with stubble. If both items cannot fit, the crop remains ripe. The retained seed can sow the next crop. Barley can be stored in the existing chest or sold by F dialogue with Asmund for two silver pennies per measure. Payment and inventory are exchanged together. Growth, the gift and the harvested state use existing version 2 save data. The time, yield and price are proposals for playtesting.

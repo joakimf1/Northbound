@@ -1,4 +1,10 @@
-import { house, shed, timberPile, bench } from './homestead-layout.ts'
+import {
+  house,
+  shed,
+  timberPile,
+  bench,
+  barleyPlot,
+} from './homestead-layout.ts'
 import { dwellings, fields, forge } from './ravnhavn-layout.ts'
 // Static footprints shared by vegetation and Rapier. Positions are in metres.
 export const sites = [
@@ -14,6 +20,7 @@ const parcels = [
   shed,
   timberPile,
   bench,
+  barleyPlot,
 ]
 export function cleared(x: number, z: number, pad = 0.35) {
   return parcels.some(
