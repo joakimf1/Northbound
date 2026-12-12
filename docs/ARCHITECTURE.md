@@ -34,3 +34,31 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - Character speed blends use smoothstep at gait boundaries. Gait phase crossings and grounded landings trigger generated Web Audio impacts after user input. The bank holds at most four variants per surface. Surface selection approximates wood, soil and stone using the pier footprint, shore and creek zones.
 - The cove group owns layered chimney smoke, instanced gulls, flame and ember batches and a waterline grid trimmed by seabed height. Smoke and embers share a wind signal. All pause on the separate course.
 - northbound.view.v1 in localStorage holds framing, FOV, camera motion, post-processing and footstep preferences when storage is permitted. Fullscreen and UI visibility are session-only. U restores the UI. Escape also restores it when the browser forwards the key.
+
+## M2.1 and M2.2 regional prototype
+- The original 300 m square remains resident. region.ts extends the one-metre grid to ±1000 m on X and Z, including the fjord. Region keys name 50 m squares using floor division. Height, diagonal, tree and rock placement are deterministic across physics and visual loads.
+- Motor preloads a 3 by 3 neighbourhood for movement and camera sweeps. region-view.ts builds nearby patches immediately and one queued outer patch per frame, removes remote groups and disposes their instance buffers and terrain geometry. The maximum visual load radius is 165 m. The sea is hidden beyond Z 230. The decorative mountain backdrop follows the player horizontally.
+- Outer terrain has a trail, trees and rocks. Rich ground cover, a continuous upstream channel and settlements outside the cove are future work. Tile generation is synchronous. Profile hitches before increasing density.
+
+## Daylight and atmosphere
+
+- dayControls owns the session WorldClock. Advance it on the fixed simulation tick only. The View panel seeks by game minute and preserves the day within a season. Pausing the calendar leaves weather, audio and character motion running.
+- daylight.ts rotates the simulation sun toward the opening view. weather.ts derives the directional key, shadow direction, lamps, water and fog from this clock. night.ts approximates a 29.53-day lunar cycle. The sky shader draws stars, the Milky Way and aurora in both the main and reflected view.
+- mist.ts uses one instanced draw for 49 low banks. The grid recycles outside its visible radius and samples regional heights when crossing cells. Layer 1 excludes the banks from planar reflections. The banks are translucent planes, so they cannot model fully volumetric fog. Screen-space shafts sample clear depth and change colour with solar elevation. Cloud shadows are a moving approximation on exposed surfaces.
+
+## Nature, weather and the waterfront
+- ecology.ts shapes the shared height samples. river(z) extends the creek to z=354 with a steep cascade around z=225. wilds.ts batches decorative vegetation per tile, reuses geometry and releases instance buffers on eviction. Existing tree positions drive both canopy types and collision.
+- climate.ts blends seven presets. Auto advances every 85 seconds and uses the local WorldClock season and player elevation. weather.ts controls sky, mist, cloud shade, wet surfaces and nearby precipitation. Wind, rain and delayed thunder start on input. Integrate the clock with a future shared simulation before persisting weather.
+- sites.ts owns waterfront footprints and stable IDs. cove.ts removes intersecting vegetation. motor.ts adds solid boxes only outside the training course. waterfront.ts generates exterior props. No trading or crafting logic yet.
+
+## M2.6 to M2.8 living landscape
+
+- waves.ts shares wind-driven displacement between the near-water mesh and the cove foam. The reflection camera remains planar and the wave normal controls its distortion and viewing-angle response.
+- vegetation-wind.ts applies the weather gust field to foliage and tree shadow materials. Grass is weighted from root to tip. Tree placement and physical collision use the static roots.
+- forest-floor.ts seeds small moss-covered stones, stumps and fallen trunks around trees. The placement checks samples at both ends of a trunk against trail, creek, building and slope constraints. Regional batches follow the existing near-detail streaming distance. These are decorative props.
+
+## M2.9 wildlife
+
+- wildlife.ts renders a near-player insect batch in seeded 9 m cells, plus a recurring fish rise and surface ripple in the cove. Whole cells are recycled beyond the fade radius. All three effects skip the planar reflection pass.
+- The existing instanced gull flock moves farther into the fjord at night and in rough weather. Insects respond to daylight, season, rain and cloud cover.
+- storm-sound.ts uses a single user-activated AudioContext for weather, shore and stream loops and synthesized bird calls. Shore and creek gain follow listener position. Calls become quieter as visibility falls and change with day and night. The View toggle controls the full ambient mix. These effects are scenery. Fishing and wildlife simulation remain separate milestones.

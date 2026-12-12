@@ -53,7 +53,7 @@ export interface Resident {
 /** Temporary furniture and work props (labelled as such where drawn). */
 export interface Furniture {
   id: string
-  kind: 'bench' | 'anvil' | 'trestle' | 'bucket'
+  kind: 'bench' | 'bucket'
   x: number
   z: number
   /** Overrides the terrain height, e.g. on the pier deck. */
@@ -143,7 +143,8 @@ export const residents: readonly Resident[] = [
     walkCycle: 1.25,
     stops: [
       {
-        x: -11,
+        // At the anvil in front of the forge (waterfront.ts, x -12.28).
+        x: -11.45,
         z: 19.5,
         facing: toward(-14, 19.5),
         routine: [
@@ -164,7 +165,8 @@ export const residents: readonly Resident[] = [
     walkCycle: 1.16,
     stops: [
       {
-        x: 3.2,
+        // Beside the keel on its trestles in the boatyard (sites.ts).
+        x: 3.45,
         z: 5.5,
         facing: toward(6, 5.5),
         routine: [
@@ -309,8 +311,6 @@ export const furniture: readonly Furniture[] = [
     z: 19.22,
     yaw: -1.98,
   },
-  { id: 'ravnhavn:prop/anvil', kind: 'anvil', x: -11.62, z: 19.5, yaw: Math.PI / 2 },
-  { id: 'ravnhavn:prop/trestle', kind: 'trestle', x: 3.88, z: 5.5, yaw: -Math.PI / 2 },
   { id: 'ravnhavn:prop/bucket', kind: 'bucket', x: 0.72, z: -4.35, y: 0.9, yaw: 0.4 },
 ]
 
@@ -323,8 +323,6 @@ export const furnitureSize: Record<
   { w: number; h: number; d: number }
 > = {
   bench: { w: 1.8, h: 0.42, d: 0.36 },
-  anvil: { w: 0.7, h: 0.78, d: 0.36 },
-  trestle: { w: 1.9, h: 0.8, d: 0.55 },
   bucket: { w: 0.34, h: 0.36, d: 0.34 },
 }
 

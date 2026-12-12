@@ -1,0 +1,161 @@
+import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
+import { exposed } from './weather.ts'
+import { wilds } from './wilds.ts'
+import { habitat } from './ecology.ts'
+import * as T from 'three'
+import { keysAt, regionTile, span } from './region.ts'
+import { canopy, shoots } from './boughs.ts'
+import { project, surface } from './grain.ts'
+import { smooth, trail } from './cove.ts'
+
+export function regionView() {
+  const populate = wilds()
+  const root = new T.Group()
+  const soil = new T.MeshStandardMaterial({
+    ...surface('earth'),
+    vertexColors: true,
+    flatShading: true,
+  })
+  const stone = new T.MeshStandardMaterial({
+    ...surface('rock'),
+    color: 0x756f63,
+  })
+  exposed(soil)
+  exposed(stone)
+  const needles = new T.MeshLambertMaterial({
+    map: shoots(),
+    alphaTest: 0.34,
+    side: T.DoubleSide,
+    vertexColors: true,
+  })
+  const wood = new T.MeshLambertMaterial({ color: 0x493327 })
+  vegetationWind(needles, 0.034)
+  vegetationWind(wood, 0.034)
+  const needleDepth = vegetationDepth(0.034, needles.map!)
+  const woodDepth = vegetationDepth(0.034)
+  const bark = new T.CylinderGeometry(0.003, 0.021, 1, 8, 2).translate(
+    0,
+    0.48,
+    0,
+  )
+  const branches = canopy(9, 6),
+    distant = canopy(5, 4),
+    rock = new T.IcosahedronGeometry(1, 1)
+  const dummy = new T.Object3D()
+  function load(key: string) {
+    const tile = regionTile(key)
+    const group = new T.Group(),
+      geo = new T.BufferGeometry()
+    const pos = new T.BufferAttribute(tile.positions, 3)
+    geo.setAttribute('position', pos)
+    geo.setIndex(new T.BufferAttribute(tile.indices, 1))
+    geo.computeVertexNormals()
+    const tint = new T.Color(),
+      earth = new T.Color(0x825838),
+      granite = new T.Color(0x665755)
+    const colors = new Float32Array(pos.count * 3)
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i)
+      tint
+        .set(
+          {
+            shore: 0x958456,
+            alpine: 0x838589,
+            marsh: 0x465832,
+            grove: 0x667731,
+            pine: 0x52633b,
+          }[habitat(x, z, pos.getY(i))],
+        )
+        .lerp(granite, smooth((0.96 - geo.attributes.normal!.getY(i)) / 0.4))
+      if (z > 0)
+        tint.lerp(earth, 1 - smooth((Math.abs(x - trail(z)) - 0.72) / 0.9))
+      tint
+        .multiplyScalar(0.85 + 0.1 * Math.sin(x * 0.36 + z * 0.22))
+        .toArray(colors, i * 3)
+    }
+    geo.setAttribute('color', new T.BufferAttribute(colors, 3))
+    const ground = new T.Mesh(project(geo), soil)
+    ground.receiveShadow = true
+    group.add(ground)
+    const plantsInTile = populate(tile, group)
+    function objects(g: T.BufferGeometry, m: T.Material, plants: boolean) {
+      const points = plants ? plantsInTile.conifers : tile.rocks
+      const mesh = new T.InstancedMesh(g, m, points.length)
+      points.forEach(({ x, y, z, size }, i) => {
+        dummy.position.set(x, y - (plants ? 0.22 : 0), z)
+        dummy.rotation.y = x * 27 + z
+        dummy.scale.set(size, plants ? size : size * 0.79, size)
+        dummy.updateMatrix()
+        mesh.setMatrixAt(i, dummy.matrix)
+      })
+      group.add(mesh)
+      return mesh
+    }
+    const trunks = objects(bark, wood, true),
+      crowns = objects(branches, needles, true),
+      stones = objects(rock, stone, false)
+    trunks.customDepthMaterial = woodDepth
+    crowns.customDepthMaterial = needleDepth
+    root.add(group)
+    return {
+      update(distance: number) {
+        plantsInTile.update(distance)
+        for (const mesh of [trunks, crowns, stones])
+          mesh.visible = distance < 115
+        const lod = distance < 48 ? branches : distant
+        if (crowns.geometry !== lod) {
+          crowns.geometry = lod
+          crowns.boundingSphere = null
+        }
+        for (const mesh of [trunks, crowns, stones])
+          mesh.castShadow = mesh.receiveShadow = distance < 45
+      },
+      dispose() {
+        root.remove(group)
+        plantsInTile.dispose()
+        geo.dispose()
+        for (const mesh of [trunks, crowns, stones]) mesh.dispose()
+      },
+    }
+  }
+  const live = new Map<string, ReturnType<typeof load>>()
+  let lastX = Infinity,
+    lastZ = Infinity
+  let pending: string[] = []
+  function update(x: number, z: number) {
+    if (Math.hypot(x - lastX, z - lastZ) > 8) {
+      lastX = x
+      lastZ = z
+      const wanted = new Set<string>()
+      pending = []
+      for (const key of keysAt(x, z, 4)) {
+        const [i, j] = key.split(',').map(Number) as [number, number]
+        const d = Math.hypot(
+          Math.max(0, Math.abs(x - (i + 0.5) * span) - span / 2),
+          Math.max(0, Math.abs(z - (j + 0.5) * span) - span / 2),
+        )
+        if (d > 165) continue
+        wanted.add(key)
+        if (!live.has(key)) {
+          if (d < 65) live.set(key, load(key))
+          else pending.push(key)
+        }
+        live.get(key)?.update(d)
+      }
+      for (const [key, tile] of live)
+        if (!wanted.has(key)) {
+          tile.dispose()
+          live.delete(key)
+        }
+    }
+    // Construct at most one noncritical patch per frame.
+    const key = pending.shift()
+    if (key) {
+      const tile = load(key)
+      tile.update(100)
+      live.set(key, tile)
+    }
+  }
+  return { root, update }
+}

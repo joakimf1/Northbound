@@ -1,5 +1,9 @@
+import { moon, rotation, aurora, nightShader } from './night.ts'
+import { day } from './daylight.ts'
+import { skyCover, windTime, windStrength } from './weather.ts'
 import * as T from 'three'
 import { Water } from 'three/addons/objects/Water.js'
+import { swellShader } from './waves.ts'
 import { mountains } from './mountains.ts'
 
 const sun = new T.Vector3(0.13, 0.254, -1).normalize()
@@ -10,7 +14,15 @@ function atmosphere(time: T.IUniform<number>) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { time, sun: { value: sun } },
+      uniforms: {
+        moon,
+        rotation,
+        aurora,
+        day,
+        time: windTime,
+        cover: skyCover,
+        sun: { value: sun },
+      },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -19,7 +31,7 @@ function atmosphere(time: T.IUniform<number>) {
       }`,
       fragmentShader: `
       varying vec3 ray;
-      uniform float time;
+      uniform float time, cover,day;
       uniform vec3 sun;
       float hash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
       float noise2(vec2 p){
@@ -27,6 +39,7 @@ function atmosphere(time: T.IUniform<number>) {
         f=f*f*(3.-2.*f);
         return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
       }
+      ${nightShader}
       void main(){
         vec3 v = normalize(ray);
         float d = max(0., dot(v,sun));
@@ -34,8 +47,14 @@ function atmosphere(time: T.IUniform<number>) {
         vec2 p=v.xz*2./max(.04,v.y+.07)+vec2(time*.014,0.);
         float clouds=noise2(p)*.5+noise2(2.7*p)*.28+noise2(p*6.)*.15+noise2(p*15.)*.07;
         sky=mix(sky,vec3(.099,.142,.22),smoothstep(.41,.73,clouds)*smoothstep(.02,.15,v.y));
-        sky += vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
-        sky += vec3(2.) * smoothstep(.99979,.99982,d);
+        float warm=(1.-smoothstep(.01,.38,abs(sun.y)))*exp(-abs(v.y)*4.);
+        vec3 horizon=mix(vec3(.87,.22,.11),vec3(.92,.45,.25),.5+.5*sin(rotation));
+        sky=mix(sky,horizon,warm*(.15+.66*d));
+        sky=mix(vec3(.008,.019,.047)*(1.-.8*smoothstep(.0,.5,v.y)),sky,day);
+        sky += smoothstep(-.15,.03,sun.y)*vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
+        sky += smoothstep(-.01,.01,sun.y)*vec3(2.) * smoothstep(.99979,.99982,d);
+        sky+=nightSky(v,clouds);
+        sky=mix(sky,vec3(.17,.21,.26)*(.58+clouds)*(.045+.955*day),cover);
         gl_FragColor = vec4(sky,1.);
         #include <colorspace_fragment>
       }`,
@@ -72,17 +91,113 @@ function sea() {
     textureWidth: 512,
     textureHeight: 384,
     waterNormals: texture,
-    sunDirection: sun,
+    sunDirection: sun.clone(),
     sunColor: 0xffdcaa,
     waterColor: 0x0e3846,
     distortionScale: 0.66,
   })
-  water.material.fragmentShader = water.material.fragmentShader.replace(
-    'vec3( 0.1 ) + reflectionSample * 0.9',
-    'vec3(0.003,0.016,0.023) + reflectionSample * 0.89',
+  // Subdivide the playable shore only. The reflection camera stays planar.
+  const near = new T.PlaneGeometry(216, 256, 144, 176).translate(0, 71, 0)
+  const far = water.geometry
+  water.geometry = new T.BufferGeometry()
+  const a = near.attributes.position!,
+    positions = Array.from(a.array)
+  const indices = Array.from(near.index!.array)
+  // Join the edge of the detailed surface to a distant, flat perimeter.
+  const perimeter = [
+    Array.from({ length: 145 }, (_, i) => i),
+    Array.from({ length: 177 }, (_, i) => i * 145 + 144),
+    Array.from({ length: 145 }, (_, i) => 176 * 145 + 144 - i),
+    Array.from({ length: 177 }, (_, i) => (176 - i) * 145),
+  ]
+  for (const edge of perimeter) {
+    const first = positions.length / 3
+    for (const index of edge)
+      positions.push(a.getX(index) * 15, 71 + (a.getY(index) - 71) * 15, 0)
+    for (let i = 0; i < edge.length - 1; i++)
+      indices.push(
+        edge[i]!,
+        edge[i + 1]!,
+        first + i,
+        edge[i + 1]!,
+        first + i + 1,
+        first + i,
+      )
+  }
+  water.geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(positions, 3),
   )
+  water.geometry.setAttribute(
+    'normal',
+    new T.Float32BufferAttribute(
+      Array.from({ length: positions.length }, (_, i) => (i % 3 === 2 ? 1 : 0)),
+      3,
+    ),
+  )
+  water.geometry.setIndex(indices)
+  near.dispose()
+  far.dispose()
+  const { material } = water
+  material.uniforms.swellTime = material.uniforms.time!
+  material.uniforms.windStrength = windStrength
+  material.vertexShader =
+    swellShader +
+    material.vertexShader.replace(
+      'vec4 mvPosition =  modelViewMatrix * vec4( position, 1.0 );',
+      `
+      vec3 displaced = position;
+      vec2 edge = abs(position.xy - vec2(0.,71.));
+      float mask = (1.-smoothstep(80.,107.,edge.x))*(1.-smoothstep(99.,127.,edge.y));
+      displaced.z += swell(worldPosition.xz) * mask;
+      vec4 mvPosition = modelViewMatrix * vec4(displaced,1.);
+    `,
+    )
+  material.fragmentShader =
+    swellShader +
+    material.fragmentShader
+      .replace(
+        'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
+        `
+      vec2 p = worldPosition.xz;
+      float wave = swell(p);
+      vec2 slope = vec2(swell(p+vec2(.08,0.)),swell(p+vec2(0.,.08))) - wave;
+      vec3 surfaceNormal = normalize(vec3(noise.x*.72-slope.x*12.5,1.,noise.y*.72-slope.y*12.5));
+    `,
+      )
+      .replace('float rf0 = 0.3;', 'float rf0 = 0.065;')
+      .replace(
+        'vec3( 0.1 ) + reflectionSample * 0.9 + reflectionSample * specularLight',
+        'reflectionSample * 0.92',
+      )
+      .replace(
+        'vec3 outgoingLight = albedo;',
+        'vec3 outgoingLight = albedo + specularLight*.3*getShadowMask();',
+      )
   water.rotation.x = -Math.PI / 2
-  water.material.uniforms.size!.value = 4
+  material.uniforms.size!.value = 4
+  material.uniforms.distortionScale!.value = 0.47
+  // Reuse the mirror between refreshes only while its projection is fixed.
+  // Animated water normals still advance every frame.
+  const reflect = water.onBeforeRender
+  const view = new T.Matrix4(),
+    projection = new T.Matrix4()
+  let previous = -Infinity
+  water.userData.hz = 30
+  water.onBeforeRender = function (...args) {
+    const camera = args[2],
+      now = performance.now()
+    if (
+      view.equals(camera.matrixWorld) &&
+      projection.equals(camera.projectionMatrix) &&
+      now - previous < 1000 / water.userData.hz
+    )
+      return
+    view.copy(camera.matrixWorld)
+    projection.copy(camera.projectionMatrix)
+    previous = now
+    reflect.apply(this, args)
+  }
   return water
 }
 
@@ -107,14 +222,17 @@ export function createFjord() {
   // Cool reflected light on the camera-facing side of the traveller.
   const fill = new T.DirectionalLight(0x94bdff, 0.64)
   fill.position.set(-2, 1, 3)
+  // Keep the decorative mountain skyline beyond the walkable terrain.
+  const backdrop = mountains()
+  backdrop.scale.setScalar(3)
   scene.add(fill)
   scene.add(
     atmosphere(time),
     light,
     light.target,
     new T.HemisphereLight(0xb2d3ff, 0x917978, 1.12),
-    mountains(),
+    backdrop,
     water,
   )
-  return { scene, water, time, light, sun }
+  return { scene, water, time, light, sun, backdrop }
 }
