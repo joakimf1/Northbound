@@ -18,6 +18,7 @@ import {
 import type { Equipment } from '../items/equipment.ts'
 import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
 import { findBone, sockets } from './sockets.ts'
+import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
 // Matt, light metal: with no environment map a shiny one only reflects the sky.
@@ -108,8 +109,8 @@ function helmet() {
     const y = at.getY(i)
     const z = at.getZ(i)
     const back = z < 0 ? Math.min(1, -z / 0.1) : 0
-    at.setZ(i, z < 0 ? z * 1.85 : z * 0.82)
-    at.setY(i, y * 1.2 - 0.04 * back * Math.max(0, 1 - y / 0.06))
+    at.setZ(i, z < 0 ? z * 1.22 : z * 0.82)
+    at.setY(i, y * 1.2 - 0.025 * back * Math.max(0, 1 - y / 0.06))
   }
   shell.computeVertexNormals()
   const dome = new Mesh(shell, iron)
@@ -123,6 +124,16 @@ function helmet() {
   g.add(band)
   // Nose guard from the band down to the bridge of the nose.
   g.add(part(box(0.014, 0.06, 0.01, brass), 0, brim - 0.026, 0.081))
+  // Hair above the band is tucked into this shell, a little inside the dome.
+  const hair: HairShell = {
+    centre: [0, brim, centre],
+    radii: { x: 0.088, up: 0.108, front: 0.068, back: 0.108 },
+    above: brim + 0.004,
+    // The dome's back edge is 2.5 cm lower; tuck down to just above it.
+    drop: 0.024,
+    dropAt: 0.122,
+  }
+  g.userData.hairShell = hair
   return g
 }
 
@@ -166,11 +177,16 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
     if ((node as { isBone?: boolean }).isBone) bones.set(node.name, node)
   })
   const names = [...bones.keys()]
-  const shown = new Map<SlotKind, { id: string; node: Object3D }>()
+  const shown = new Map<
+    SlotKind,
+    { id: string; node: Object3D; untuck?: () => void }
+  >()
   const scale = new Vector3()
 
   function clear(slot: SlotKind) {
-    shown.get(slot)?.node.removeFromParent()
+    const entry = shown.get(slot)
+    entry?.node.removeFromParent()
+    entry?.untuck?.()
     shown.delete(slot)
   }
 
@@ -202,7 +218,11 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
           n.castShadow = true
         })
         bone.add(node)
-        shown.set(slot, { id: item.id, node })
+        const shell = node.userData.hairShell as HairShell | undefined
+        const untuck = shell
+          ? tuckHair(model, bone.name, shell, scale.x || 1)
+          : undefined
+        shown.set(slot, { id: item.id, node, untuck })
       }
     },
     /** Slots currently showing something (for tests and tooling). */
