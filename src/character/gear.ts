@@ -22,7 +22,7 @@ import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
 // Matt, light metal: with no environment map a shiny one only reflects the sky.
-const iron = new MeshStandardMaterial({ color: 0x8f959b, metalness: 0.25, roughness: 0.55 })
+const iron = new MeshStandardMaterial({ color: 0x6f6b66, metalness: 0.35, roughness: 0.62 })
 const brass = new MeshStandardMaterial({ color: 0x9a7b3c, metalness: 0.3, roughness: 0.55, side: DoubleSide })
 const wood = new MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.9 })
 const leather = new MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 })
@@ -101,26 +101,29 @@ function helmet() {
     [0.018, 0.099],
     [0, 0.102],
   ].map(([r, y]) => new Vector2(r!, y!))
-  const shell = new LatheGeometry(profile, 24)
   // Shorter over the brow, long over the back of the skull and the knot of
   // hair, where it also reaches down toward the nape.
-  const at = shell.attributes.position!
-  for (let i = 0; i < at.count; i++) {
-    const y = at.getY(i)
-    const z = at.getZ(i)
-    const back = z < 0 ? Math.min(1, -z / 0.1) : 0
-    at.setZ(i, z < 0 ? z * 1.22 : z * 0.82)
-    at.setY(i, y * 1.2 - 0.025 * back * Math.max(0, 1 - y / 0.06))
+  const shape = (geometry: LatheGeometry) => {
+    const at = geometry.attributes.position!
+    for (let i = 0; i < at.count; i++) {
+      const y = at.getY(i)
+      const z = at.getZ(i)
+      const back = z < 0 ? Math.min(1, -z / 0.1) : 0
+      at.setZ(i, z < 0 ? z * 1.22 : z * 0.82)
+      at.setY(i, y * 1.2 - 0.025 * back * Math.max(0, 1 - y / 0.06))
+    }
+    geometry.computeVertexNormals()
+    return geometry
   }
-  shell.computeVertexNormals()
-  const dome = new Mesh(shell, iron)
+  const dome = new Mesh(shape(new LatheGeometry(profile, 24)), iron)
   dome.position.set(0, brim, centre)
   dome.castShadow = true
   g.add(dome)
-  // Brass brow band around the rim.
-  const band = new Mesh(new CylinderGeometry(1, 1, 0.022, 24, 1, true), brass)
-  band.scale.set(0.102, 1, 0.093)
-  band.position.set(0, brim + 0.006, centre)
+  // Brass brow band around the rim, shaped like the dome so it follows the
+  // lowered back edge instead of disappearing inside it.
+  const rim = [new Vector2(0.104, -0.003), new Vector2(0.104, 0.017)]
+  const band = new Mesh(shape(new LatheGeometry(rim, 24)), brass)
+  band.position.set(0, brim, centre)
   g.add(band)
   // Nose guard from the band down to the bridge of the nose.
   g.add(part(box(0.014, 0.06, 0.01, brass), 0, brim - 0.026, 0.081))
