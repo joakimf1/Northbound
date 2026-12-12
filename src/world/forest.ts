@@ -1,3 +1,4 @@
+import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import { exposed } from './weather.ts'
 import { canopy, shoots } from './boughs.ts'
 import { surface } from './grain.ts'
@@ -17,34 +18,25 @@ function trunk() {
   g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   return g
 }
-export function forest(land: Land, time: T.IUniform<number>) {
+export function forest(land: Land) {
   const root = new T.Group()
   const material = new T.MeshLambertMaterial({
     vertexColors: true,
     side: T.DoubleSide,
   })
-  material.onBeforeCompile = (s) => {
-    s.uniforms.wind = time
-    s.vertexShader =
-      'uniform float wind;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-   vec3 transformed=position;
-   transformed.x+=position.y*position.y*.012*sin(wind*1.75+instanceMatrix[3].x*.33+instanceMatrix[3].z*.18);
-  `,
-      )
-  }
   const foliage = material.clone()
   foliage.map = shoots()
   foliage.alphaTest = 0.34
-  foliage.onBeforeCompile = (s, r) => {
-    material.onBeforeCompile(s, r)
+  foliage.onBeforeCompile = (s) => {
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal*=faceDirection;',
     )
   }
+  vegetationWind(material, 0.034)
+  vegetationWind(foliage, 0.034)
+  const barkDepth = vegetationDepth(0.034)
+  const leafDepth = vegetationDepth(0.034, foliage.map)
   const bark = trunk(),
     fine = canopy(),
     coarse = canopy(8, 5),
@@ -104,6 +96,7 @@ export function forest(land: Land, time: T.IUniform<number>) {
     function batch(geo: T.BufferGeometry, mat: T.Material, shadow: boolean) {
       const mesh = new T.InstancedMesh(geo, mat, ids.length)
       mesh.castShadow = mesh.receiveShadow = shadow
+      mesh.customDepthMaterial = mat === material ? barkDepth : leafDepth
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
       root.add(mesh)
       return mesh
@@ -139,8 +132,8 @@ export function forest(land: Land, time: T.IUniform<number>) {
         if (!mesh.visible) continue
         mesh.instanceMatrix.needsUpdate = true
         mesh.computeBoundingSphere()
-        // Wind displaces the tallest crowns by up to 0.22 m.
-        mesh.boundingSphere!.radius += 0.3
+        // Wind displaces the tallest crowns beyond their static bounds.
+        mesh.boundingSphere!.radius += 1.3
       }
     }
   }

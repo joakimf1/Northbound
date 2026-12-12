@@ -1,3 +1,4 @@
+import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, creek, trail } from './cove.ts'
@@ -85,6 +86,12 @@ export function wilds() {
   const leafy = deciduous(),
     grass = tuft(),
     frond = fern()
+  const canopy = foliage.clone(),
+    floorPlants = foliage.clone()
+  vegetationWind(bark, 0.044)
+  vegetationWind(canopy, 0.044)
+  vegetationWind(floorPlants, 0.25)
+  const treeDepth = vegetationDepth(0.044)
   const stem = new T.CylinderGeometry(0.003, 0.02, 1, 8).translate(0, 0.48, 0)
   const fungus = mergeGeometries([
     paint(
@@ -186,10 +193,17 @@ export function wilds() {
       for (const [geo, list] of matrices) {
         const mesh = new T.InstancedMesh(
           geo,
-          geo === stem ? bark : foliage,
+          geo === stem
+            ? bark
+            : geo === leafy
+              ? canopy
+              : geo === log || geo === fungus
+                ? foliage
+                : floorPlants,
           list.length,
         )
         list.forEach((m, i) => mesh.setMatrixAt(i, m))
+        if (geo === stem || geo === leafy) mesh.customDepthMaterial = treeDepth
         mesh.receiveShadow = true
         if (geo !== leafy && geo !== stem) mesh.layers.set(1)
         group.add(mesh)

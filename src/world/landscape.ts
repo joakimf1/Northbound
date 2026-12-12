@@ -1,3 +1,4 @@
+import { vegetationWind } from './vegetation-wind.ts'
 import { day } from './daylight.ts'
 import { exposed } from './weather.ts'
 import { river, spring } from './ecology.ts'
@@ -118,7 +119,7 @@ export function stream(time: T.IUniform<number>) {
 }
 
 // Blades are batched by patch and culled outside the near field.
-export function meadow(land: Land, time: T.IUniform<number>) {
+export function meadow(land: Land) {
   const patch = new T.Group(),
     rng = random(381)
   const mat = new T.MeshLambertMaterial({
@@ -126,21 +127,12 @@ export function meadow(land: Land, time: T.IUniform<number>) {
     vertexColors: true,
   })
   mat.onBeforeCompile = (s) => {
-    s.uniforms.breeze = time
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal *= faceDirection;',
     )
-    s.vertexShader =
-      'uniform float breeze;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-   vec3 transformed=position;
-   transformed.x+=uv.y*(.038*sin(position.z*1.4+breeze*2.5+position.x*.65)+.026);
-  `,
-      )
   }
+  vegetationWind(mat, 0.056, 'uv.y')
   for (let pz = -6; pz < 120; pz += 14)
     for (let px = -105; px < 105; px += 14) {
       const points = [],

@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.7 codex/m27-wind on M2.6. Cove and streamed trees share a world-space gust field with grass and ferns. Tree shadow passes use the same deformation. This is a visual wind field. Typecheck and portable build passed, and the cove rendered in Chromium without shader errors. Next M2.8 forest floor.
+
 M2.6 codex/m26-water on #31 adds a wind-driven swell shared by the fjord and shoreline foam. The near mesh is subdivided and joins a flat perimeter. The reflection is planar with angle-dependent strength. Typecheck, portable build and Chromium day/night inspection completed. Foam remains limited to the cove. Next M2.7 vegetation wind.
 
 M2.5.2 codex/m252-atmosphere on #30 → #28 → #27. Round 1 adds drifting ground mist, cloud shade, depth-masked shafts and dawn/dusk colours. Typecheck, 51 tests, production and portable builds and both Chromium tests passed locally. Reviewed the offline nine-resident export at 00:00, 07:45, 12:00, 18:00 and 23:00. Check Safari, GPU performance and audio on hardware. Preserve Claude’s #29 fixed-tick village during future integration. No merge or deployment.

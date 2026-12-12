@@ -1,5 +1,5 @@
 import { waterfront } from './waterfront.ts'
-import { windTime, windStrength } from './weather.ts'
+import { windStrength } from './weather.ts'
 import { markers } from './wilds.ts'
 import { regionView } from './region-view.ts'
 import { ambience } from './ambience.ts'
@@ -14,8 +14,8 @@ import { addCourse } from './training.ts'
 export function addVale(scene: Scene, time: { value: number }) {
   const region = regionView()
   const land = createLand()
-  const field = meadow(land, windTime),
-    trees = forest(land, windTime),
+  const field = meadow(land),
+    trees = forest(land),
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
   const vale = new Group(),
