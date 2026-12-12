@@ -246,9 +246,9 @@ async function start() {
       motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
     if (location.hash === '#yard')
       motor.reset(
-        { x: yard.x + 3, z: yard.z },
-        vale.land.height(yard.x + 3, yard.z),
-        Math.PI / 2,
+        { x: yard.x, z: yard.z - 3.2 },
+        vale.land.height(yard.x, yard.z - 3.2),
+        Math.PI,
       )
     if (location.hash === '#forge')
       motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
