@@ -1,0 +1,69 @@
+const key = 'northbound.view.v1'
+
+export function preferences() {
+  const framing = document.querySelector<HTMLSelectElement>('#framing')!
+  const fov = document.querySelector<HTMLInputElement>('#fov')!
+  const flags = ['effects', 'sway', 'sound'].map((id) =>
+    document.querySelector<HTMLInputElement>('#' + id)!,
+  )
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? '{}')
+    if (['0', '1', '-1'].includes(saved?.framing)) framing.value = saved.framing
+    if (Number.isFinite(saved?.fov)) fov.valueAsNumber = saved.fov
+    for (const flag of flags)
+      if (typeof saved?.[flag.id] === 'boolean') flag.checked = saved[flag.id]
+  } catch {
+    /* Storage may be unavailable on file URLs. */
+  }
+  function save() {
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          framing: framing.value,
+          fov: fov.valueAsNumber,
+          ...Object.fromEntries(flags.map((f) => [f.id, f.checked])),
+        }),
+      )
+    } catch {
+      /* Keep the current session usable in private browsing. */
+    }
+  }
+  for (const input of [framing, fov, ...flags])
+    input.addEventListener('change', save)
+  const full = document.querySelector<HTMLButtonElement>('#fullscreen')!
+  full.hidden = !document.fullscreenEnabled
+  full.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    } catch {
+      full.textContent = 'Fullscreen unavailable'
+    }
+  }
+  document.addEventListener('fullscreenchange', () => {
+    full.textContent = document.fullscreenElement
+      ? 'Exit fullscreen'
+      : 'Fullscreen'
+  })
+  const hide = document.querySelector<HTMLButtonElement>('#hide')!
+  function toggle() {
+    if (!document.body.classList.contains('clean')) {
+      if (!document.querySelector<HTMLElement>('#help')!.hidden)
+        document.querySelector<HTMLButtonElement>('#guide')!.click()
+      if (!document.querySelector<HTMLElement>('#settings')!.hidden)
+        document.querySelector<HTMLButtonElement>('#view')!.click()
+    }
+    document.body.classList.toggle('clean')
+  }
+  hide.onclick = toggle
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return
+    if (
+      e.code === 'KeyU' ||
+      (e.code === 'Escape' && document.body.classList.contains('clean'))
+    )
+      toggle()
+  })
+  return save
+}

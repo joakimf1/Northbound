@@ -70,6 +70,22 @@ test('renders the fjord and handles desktop controls', async ({
   await page.locator('#effects').uncheck()
   await frames()
   await page.locator('#effects').check()
+  await page.locator('#sound').uncheck()
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('northbound.view.v1')!),
+  )
+  expect(saved).toMatchObject({
+    fov: 78,
+    framing: '0',
+    sound: false,
+    effects: true,
+  })
+  await page.locator('#sound').check()
+  await page.locator('#hide').click()
+  await expect(page.locator('header')).toBeHidden()
+  await page.keyboard.press('u')
+  await expect(page.locator('header')).toBeVisible()
+  await page.locator('#view').click()
   await page.locator('#view').click()
   await page.mouse.wheel(0, -150)
   await page.getByRole('button', { name: 'Reset view' }).click()
