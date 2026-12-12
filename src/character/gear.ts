@@ -9,7 +9,10 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
+  Vector2,
   Vector3,
+  LatheGeometry,
+  DoubleSide,
   type Object3D,
 } from 'three'
 import type { Equipment } from '../items/equipment.ts'
@@ -17,6 +20,9 @@ import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
 import { findBone, sockets } from './sockets.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
+// Matt, light metal: with no environment map a shiny one only reflects the sky.
+const iron = new MeshStandardMaterial({ color: 0x8f959b, metalness: 0.25, roughness: 0.55 })
+const brass = new MeshStandardMaterial({ color: 0x9a7b3c, metalness: 0.3, roughness: 0.55, side: DoubleSide })
 const wood = new MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.9 })
 const leather = new MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 })
 const paint = new MeshStandardMaterial({ color: 0x8c2f2a, roughness: 0.8 })
@@ -75,22 +81,48 @@ function shield() {
   return g
 }
 
+/**
+ * Sized to the Meshy traveller's head, measured in the head bone's frame
+ * (tools: weights > 0.8 on the Head joint): half-width 9.3 cm, nose tip 6.7 cm
+ * in front, skull about 9 cm behind, brow near 15 cm and crown at 22.8 cm.
+ * Origin at the head bone; +Y up, +Z forward.
+ */
 function helmet() {
   const g = new Group()
-  // Covers the crown, the sides and the back of the head (hair and braid).
-  const cap = new Mesh(
-    new SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.66),
-    steel,
-  )
-  cap.scale.set(1, 1.05, 1.1)
-  cap.position.set(0, 0.035, -0.01)
-  cap.castShadow = true
-  g.add(cap)
-  // A brow band and a nose guard.
-  const band = new Mesh(new CylinderGeometry(0.172, 0.172, 0.03, 16, 1, true), steel)
-  band.position.set(0, 0.0, -0.005)
+  const brim = 0.148
+  const centre = -0.012
+  const profile = [
+    [0.1, 0],
+    [0.099, 0.02],
+    [0.091, 0.05],
+    [0.074, 0.075],
+    [0.046, 0.092],
+    [0.018, 0.099],
+    [0, 0.102],
+  ].map(([r, y]) => new Vector2(r!, y!))
+  const shell = new LatheGeometry(profile, 24)
+  // Shorter over the brow, long over the back of the skull and the knot of
+  // hair, where it also reaches down toward the nape.
+  const at = shell.attributes.position!
+  for (let i = 0; i < at.count; i++) {
+    const y = at.getY(i)
+    const z = at.getZ(i)
+    const back = z < 0 ? Math.min(1, -z / 0.1) : 0
+    at.setZ(i, z < 0 ? z * 1.85 : z * 0.82)
+    at.setY(i, y * 1.2 - 0.04 * back * Math.max(0, 1 - y / 0.06))
+  }
+  shell.computeVertexNormals()
+  const dome = new Mesh(shell, iron)
+  dome.position.set(0, brim, centre)
+  dome.castShadow = true
+  g.add(dome)
+  // Brass brow band around the rim.
+  const band = new Mesh(new CylinderGeometry(1, 1, 0.022, 24, 1, true), brass)
+  band.scale.set(0.102, 1, 0.093)
+  band.position.set(0, brim + 0.006, centre)
   g.add(band)
-  g.add(part(box(0.02, 0.1, 0.02), 0, -0.03, 0.17))
+  // Nose guard from the band down to the bridge of the nose.
+  g.add(part(box(0.014, 0.06, 0.01, brass), 0, brim - 0.026, 0.081))
   return g
 }
 
