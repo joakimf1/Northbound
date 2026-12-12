@@ -142,6 +142,7 @@ The owner generated these on the 24-joint traveller and the 106-joint NPC rig. A
 ## Seax stab and flinch (Meshy text-to-motion) — 2026-12-12
 
 Added to `meshy-traveller-male.glb` with `tools/retarget-clips.mjs` from the 106-joint upload (3.78 → 3.84 MB): `Seax_Stab` (from `stab3`) and `Hit_React` (from `Hit_Reaction`, used when the player is struck).
+Later added the same way (3.84 → 3.88 MB): `Block` (retargeted from the owner's combat-clip upload): the left forearm rises across the head between about 0.2 and 0.75 s, stays up until about 1.5 s and comes down. The game plays it on the upper body except the weapon arm, rises from 0.2 s at 1.6× and holds at 1.1 s while the guard is held (src/character/guard.ts `blockClip`).
 - `Seax_Stab` is a lunge with a strong body twist: the point travels about a metre between 0.55 and 0.9 s, 47° left of the starting facing, and the hips step 0.6 m forward and come back. The game plays 0.15–2.45 s at 1.7× (about 1.35 s), counts hits from 0.56 to 1.2 s, locks movement until 1.7 s and turns the body 0.82 rad right during the lunge (eased in over 0.3–0.62 s and out over 1.5–2.3 s while the feet move), so the lunge goes where the player aims (src/character/strike.ts `seaxStab`).
 
 ## Training dummy (Blender, made from code) — 2026-12-12

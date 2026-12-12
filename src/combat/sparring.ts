@@ -3,7 +3,9 @@
 // comes close with a drawn blade, then keeps a guard facing them, closes the
 // distance, attacks after shorter or longer pauses and sometimes raises the
 // shield as the player strikes. A touch makes him flinch; three and he
-// yields. Three touches on the player and he wins the bout. Nobody dies:
+// yields. Three touches on the player and he wins the bout. The player can
+// guard against his swing when facing him, and a guard raised just in time
+// is a parry that staggers him and leaves him open. Nobody dies:
 // defeat in Northbound is never death (docs/GAME_DESIGN.md).
 
 export type SparState =
@@ -12,6 +14,7 @@ export type SparState =
   | 'attack' // swinging
   | 'block' // shield up against the player's stroke
   | 'flinch' // struck
+  | 'stagger' // his swing was parried; open to a stroke
   | 'yielded' // the player won the bout
   | 'won' // the partner won the bout
 
@@ -19,6 +22,8 @@ export interface SparTiming {
   /** The attack clip: seconds played, and when it can touch the player. */
   attack: { length: number; hit: readonly [number, number] }
   flinch: number
+  /** Seconds off balance after a parried swing. */
+  stagger: number
   /** Seconds after a bout ends before another can start. */
   rest: number
 }
@@ -27,6 +32,7 @@ export interface SparTiming {
 export const raiderTiming: SparTiming = {
   attack: { length: 2.1, hit: [0.66, 0.9] },
   flinch: 0.95,
+  stagger: 1.5,
   rest: 6,
 }
 
@@ -43,12 +49,18 @@ export interface Opponent extends Spot {
   strikes: boolean
   /** True while the player's stroke can still land. */
   striking: boolean
+  /** Facing as a yaw (forward is (-sin, -cos)); needed for guarding. */
+  yaw?: number
+  /** The player's guard: up, or up and just raised (a parry). */
+  guard?: 'none' | 'up' | 'parry'
 }
 
 export type SparEvent =
   | { kind: 'challenge' }
   | { kind: 'swing' }
   | { kind: 'touch-player' }
+  | { kind: 'guarded' }
+  | { kind: 'parried' }
   | { kind: 'won' }
   | { kind: 'reset' }
 
@@ -57,6 +69,7 @@ const leave = 12 // walking this far away ends it
 const close = 1.55 // he keeps about this distance
 const reach = 2.05 // his attack touches within this distance …
 const cone = 1.15 // … and this angle off his facing (radians)
+const guardCone = 1.2 // the player's guard covers blows this far off their facing
 const walkSpeed = 1.3
 const turnRate = 6
 
@@ -192,6 +205,19 @@ export class Sparring {
           const off = Math.abs(wrap(toward - this.yaw))
           if (distance < reach && off < cone) {
             this.touchedThisSwing = true
+            // Facing him with the guard up, the player takes it on the arm.
+            const guard = player.guard ?? 'none'
+            const facing =
+              player.yaw !== undefined &&
+              Math.abs(wrap(Math.atan2(dx, dz) - player.yaw)) < guardCone
+            if (guard !== 'none' && facing) {
+              if (guard === 'parry') {
+                this.enter('stagger')
+                this.nextPause()
+                events.push({ kind: 'parried' })
+              } else events.push({ kind: 'guarded' })
+              break
+            }
             this.score.partner++
             events.push({ kind: 'touch-player' })
             if (this.score.partner >= Sparring.touches) {
@@ -210,6 +236,10 @@ export class Sparring {
       case 'flinch':
         wantYaw = this.yaw
         if (this.time >= this.timing.flinch) this.enter('guard')
+        break
+      case 'stagger':
+        wantYaw = this.yaw
+        if (this.time >= this.timing.stagger) this.enter('guard')
         break
       case 'yielded':
       case 'won':

@@ -40,10 +40,12 @@ const clipFor: Record<SparState | 'walk' | 'flinch2', string> = {
   block: 'Block',
   flinch: 'Hit_React',
   flinch2: 'Hit_React_2',
+  // Thrown off balance by a parry: the longer reaction, its own action.
+  stagger: 'Hit_React',
   yielded: 'Surrender',
   won: 'Shrug',
 }
-const once = new Set(['attack', 'flinch', 'flinch2', 'yielded', 'won'])
+const once = new Set(['attack', 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
 const fade = 0.2
 
 export async function loadSparringPartner(
@@ -68,7 +70,7 @@ export async function loadSparringPartner(
     const clip = clips.find((c) => c.name === name)
     if (!clip) throw new Error('Sparring partner lacks clip ' + name)
     // Attacks and reactions must not carry him off his spot.
-    const action = mixer.clipAction(clip)
+    const action = mixer.clipAction(key === 'stagger' ? clip.clone() : clip)
     if (once.has(key)) {
       action.setLoop(LoopOnce, 1)
       action.clampWhenFinished = true

@@ -45,6 +45,7 @@ import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
 import { Sheath } from './character/draw.ts'
 import { Strike } from './character/strike.ts'
+import { Guard } from './character/guard.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
@@ -121,6 +122,7 @@ async function start() {
   const grip = { position: new Vector3(), rotation: new Quaternion() }
   // Left click stabs with the drawn seax (drawing it first if sheathed).
   const strike = new Strike()
+  const guard = new Guard()
   const hitLog = new HitLog()
   const playCombat = combatSounds()
   const edge = {
@@ -138,7 +140,8 @@ async function start() {
   }[] = []
   let strikeFacing = 0
   let strikeCount = 0
-  function aimAt(at: { x: number; z: number }, yaw: number) {
+  /** Faces a target close by within `cone` of `yaw`, or `yaw` itself. */
+  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6) {
     let best = yaw,
       closest = 2.6
     for (const target of targets) {
@@ -148,7 +151,7 @@ async function start() {
       const distance = Math.hypot(dx, dz)
       const toward = Math.atan2(-dx, -dz)
       const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
-      if (distance < closest && Math.abs(off) < 1.6) {
+      if (distance < closest && Math.abs(off) < cone) {
         closest = distance
         best = toward
       }
@@ -269,6 +272,7 @@ async function start() {
     if (dummy) dummy.root.visible = course
     if (partner) partner.root.visible = !course
     strike.reset()
+    guard.reset()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
@@ -304,6 +308,7 @@ async function start() {
   function refreshBelongings() {
     blade.reset()
     strike.reset()
+    guard.reset()
     worn?.sync(bag.equipment)
     belongings.refresh()
   }
@@ -399,6 +404,13 @@ async function start() {
         command.face = strikeFacing
         // Not the careful-walk strafe, which only turns past a threshold.
         command.pace = 'jog'
+      } else if (guard.held) {
+        // Guarding: face the opponent (or the view) and step carefully.
+        command.jump = false
+        // Any opponent close by, even behind the view.
+        command.face = aimAt(motor.current, view.yaw, Math.PI + 0.1)
+        // Standing, turn at once; moving, strafe at a walk.
+        command.pace = command.x || command.z ? 'walk' : 'jog'
       }
       if (preview !== 'Live') input.clear()
       else if (
@@ -474,6 +486,7 @@ async function start() {
       blade.update(frame)
       const swingBefore = strike.time
       strike.update(frame, blade)
+      guard.update(frame, live && !!meshy?.canGuard && input.guarding, blade, strike)
       if (strike.count !== strikeCount) {
         // A new stroke aims where the camera looks, or at a target close
         // by and roughly ahead.
@@ -494,6 +507,8 @@ async function start() {
           armed: blade.state === 'drawn' || blade.state === 'drawing',
           strikes: strike.count !== partnerSaw && strike.playing,
           striking: strike.playing && strike.time <= strike.stroke.hit[1],
+          yaw: pose.yaw,
+          guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
         })
         partnerSaw = strike.count
         for (const event of events) {
@@ -505,6 +520,11 @@ async function start() {
             meshy?.flinch()
             playCombat('hit')
             menu.say(`Brand touches you, ${player}–${his}.`)
+          }
+          if (event.kind === 'guarded') playCombat('block')
+          if (event.kind === 'parried') {
+            playCombat('block', 1.25)
+            menu.say('Parried! Brand is off balance.')
           }
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
@@ -518,6 +538,7 @@ async function start() {
           (x, y, z) => motor.floor(x, y, z),
           blade,
           strike,
+          guard,
         )
         worn?.stow('mainHand', !blade.inHand)
         // Close the hand on the sheathed grip as it draws or lets go.
