@@ -46,6 +46,9 @@ import { gear } from './character/gear.ts'
 import { Sheath } from './character/draw.ts'
 import { Strike } from './character/strike.ts'
 import { Guard } from './character/guard.ts'
+import { Impact } from './combat/impact.ts'
+import { strawPuff } from './world/straw-puff.ts'
+import { boutScore } from './ui/bout-score.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
@@ -123,6 +126,10 @@ async function start() {
   // Left click stabs with the drawn seax (drawing it first if sheathed).
   const strike = new Strike()
   const guard = new Guard()
+  // Hits stop the fighters for a moment and shake the view.
+  const impact = new Impact()
+  const straw = strawPuff(scene)
+  const score = boutScore('Brand', 3)
   const hitLog = new HitLog()
   const playCombat = combatSounds()
   const edge = {
@@ -184,8 +191,12 @@ async function start() {
         capsule: dummyTarget,
         active: () => motor === training,
         struck(contact, dx, dz) {
-          loaded.sway.push(dx, dz, Math.min(1, contact.travel / 0.12))
+          const force = Math.min(1, contact.travel / 0.12)
+          loaded.sway.push(dx, dz, force)
           playCombat('straw', Math.min(1, contact.travel / 0.1))
+          impact.hit(0.5 * force)
+          const [x, y, z] = contact.point
+          straw.burst(x, y, z, dx, dz, force)
         },
       })
     })
@@ -229,6 +240,7 @@ async function start() {
             const { player, partner: his } = loaded.bout.score
             if (result === 'blocked') playCombat('block')
             else if (result) playCombat('hit')
+            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
             if (result === 'touched') menu.say(`Touch! ${player}–${his}`)
             if (result === 'yielded')
               menu.say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
@@ -458,6 +470,7 @@ async function start() {
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
     dummy?.update(frame)
+    straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)
       talking?.update(
@@ -483,10 +496,13 @@ async function start() {
       if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
       if (input.takeDraw() && live && !strike.playing && !strike.queued)
         blade.toggle()
-      blade.update(frame)
+      // Hit-stop: the fighters' clocks slow for a moment after a blow.
+      const fight = frame * impact.update(frame)
+      view.shake(impact.shake)
+      blade.update(fight)
       const swingBefore = strike.time
-      strike.update(frame, blade)
-      guard.update(frame, live && !!meshy?.canGuard && input.guarding, blade, strike)
+      strike.update(fight, blade)
+      guard.update(fight, live && !!meshy?.canGuard && input.guarding, blade, strike)
       if (strike.count !== strikeCount) {
         // A new stroke aims where the camera looks, or at a target close
         // by and roughly ahead.
@@ -501,7 +517,7 @@ async function start() {
         playCombat('swing')
       // Brand watches the player's blade and fights back.
       if (partner && motor === outside) {
-        const events = partner.bout.update(frame, {
+        const events = partner.bout.update(fight, {
           x: pose.x,
           z: pose.z,
           armed: blade.state === 'drawn' || blade.state === 'drawing',
@@ -519,22 +535,36 @@ async function start() {
           if (event.kind === 'touch-player') {
             meshy?.flinch()
             playCombat('hit')
+            impact.hit(0.9)
             menu.say(`Brand touches you, ${player}–${his}.`)
           }
-          if (event.kind === 'guarded') playCombat('block')
+          if (event.kind === 'guarded') {
+            playCombat('block')
+            impact.hit(0.35)
+          }
           if (event.kind === 'parried') {
             playCombat('block', 1.25)
+            impact.hit(0.6)
             menu.say('Parried! Brand is off balance.')
           }
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
         }
-        partner.update(frame)
+        partner.update(fight)
+        const bout = partner.bout
+        score.show(bout.state === 'waiting' ? undefined : bout.score)
+        // In a bout the view eases round to keep Brand in sight.
+        view.lock(
+          bout.fighting ? Math.atan2(pose.x - bout.x, pose.z - bout.z) : undefined,
+        )
+      } else {
+        score.show(undefined)
+        view.lock(undefined)
       }
       if (meshy) {
         meshy.update(
           pose,
-          frame,
+          fight,
           (x, y, z) => motor.floor(x, y, z),
           blade,
           strike,

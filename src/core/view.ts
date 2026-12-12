@@ -25,6 +25,12 @@ export function createView(canvas: HTMLCanvasElement) {
     actual = distance,
     boom = distance,
     offset = 0
+  // Combat: a shake that fades, and an optional yaw the view eases toward
+  // (an opponent) unless the player has turned the camera just now.
+  let shake = 0,
+    shakeTime = 0,
+    lockYaw: number | undefined,
+    sinceDrag = Infinity
   let lastY = NaN,
     phase = 0,
     landing = 0,
@@ -62,6 +68,7 @@ export function createView(canvas: HTMLCanvasElement) {
   canvas.addEventListener('pointermove', (e) => {
     if (!canvas.hasPointerCapture(e.pointerId) || !e.buttons) return
     yaw -= e.movementX * 0.006
+    if (e.movementX) sinceDrag = 0
     pitch = MathUtils.clamp(pitch + e.movementY * 0.005, -0.22, 1.24)
   })
   canvas.addEventListener(
@@ -93,6 +100,14 @@ export function createView(canvas: HTMLCanvasElement) {
     get yaw() {
       return yaw
     },
+    /** Shakes the view; 0–1, set each frame (Impact.shake). */
+    shake(amount: number) {
+      shake = amount
+    },
+    /** Eases the view toward this yaw (an opponent), or stops with undefined. */
+    lock(target: number | undefined) {
+      lockYaw = target
+    },
     get enhanced() {
       return effects.checked
     },
@@ -102,6 +117,11 @@ export function createView(canvas: HTMLCanvasElement) {
       spin += (wanted - spin) * followWeight(dt, 14)
       if (Math.abs(spin) < 0.001 && !wanted) spin = 0
       yaw += spin * 2 * dt
+      sinceDrag += dt
+      if (lockYaw !== undefined && !wanted && sinceDrag > 1.2) {
+        const off = Math.atan2(Math.sin(lockYaw - yaw), Math.cos(lockYaw - yaw))
+        yaw += off * followWeight(dt, 3)
+      }
       const first =
         Number.isNaN(lastY) || Math.hypot(p.x - pivot.x, p.z - pivot.z) > 2
       if (air && p.grounded) landing = 0.065
@@ -161,6 +181,15 @@ export function createView(canvas: HTMLCanvasElement) {
       actual = Math.min(limit, actual + (limit - actual) * followWeight(dt, 12))
       camera.position.copy(target).addScaledVector(direction, actual)
       camera.lookAt(target)
+      if (shake > 0 && motion.checked) {
+        // Smooth noise from a few sines, strongest for fresh hits.
+        shakeTime += dt
+        const n = (a: number, b: number) =>
+          Math.sin(shakeTime * a) * 0.6 + Math.sin(shakeTime * b + 1.3) * 0.4
+        camera.rotateX(n(47, 71) * 0.018 * shake)
+        camera.rotateY(n(53, 37) * 0.018 * shake)
+        camera.rotateZ(n(31, 59) * 0.012 * shake)
+      }
       return actual
     },
   }
