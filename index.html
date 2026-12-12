@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northbound · Hrafnfjord</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <canvas aria-label="Hrafnfjord at sunrise"></canvas>
+    <header>
+      <small>NORTHBOUND</small>
+      <h1>Hrafnfjord</h1>
+    </header>
+    <footer>
+      <span>M0 · Temporary scenery</span>
+      <nav aria-label="View controls">
+        <span>Drag to look · Scroll to zoom</span>
+        <button id="reset">Reset view</button>
+        <button id="stats" aria-pressed="false">Stats (F3)</button>
+      </nav>
+    </footer>
+    <output hidden></output>
+    <p role="alert" hidden></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
