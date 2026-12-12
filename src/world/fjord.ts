@@ -83,6 +83,27 @@ function sea() {
   )
   water.rotation.x = -Math.PI / 2
   water.material.uniforms.size!.value = 4
+  // Reuse the mirror between refreshes only while its projection is fixed.
+  // Animated water normals still advance every frame.
+  const reflect = water.onBeforeRender
+  const view = new T.Matrix4(),
+    projection = new T.Matrix4()
+  let previous = -Infinity
+  water.userData.hz = 30
+  water.onBeforeRender = function (...args) {
+    const camera = args[2],
+      now = performance.now()
+    if (
+      view.equals(camera.matrixWorld) &&
+      projection.equals(camera.projectionMatrix) &&
+      now - previous < 1000 / water.userData.hz
+    )
+      return
+    view.copy(camera.matrixWorld)
+    projection.copy(camera.projectionMatrix)
+    previous = now
+    reflect.apply(this, args)
+  }
   return water
 }
 

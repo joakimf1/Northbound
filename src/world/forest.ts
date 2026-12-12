@@ -4,7 +4,7 @@ import * as T from 'three'
 import { random, type Land } from './cove.ts'
 
 function trunk() {
-  const g = new T.CylinderGeometry(0.003, 0.021, 1, 9, 5).translate(0, 0.48, 0)
+  const g = new T.CylinderGeometry(0.003, 0.021, 1, 9, 2).translate(0, 0.48, 0)
   const p = g.attributes.position!,
     colors = []
   for (let i = 0; i < p.count; i++) {
@@ -34,7 +34,6 @@ export function forest(land: Land, time: T.IUniform<number>) {
   `,
       )
   }
-  const trunks = new T.InstancedMesh(trunk(), material, land.trees.length)
   const foliage = material.clone()
   foliage.map = shoots()
   foliage.alphaTest = 0.34
@@ -45,15 +44,10 @@ export function forest(land: Land, time: T.IUniform<number>) {
       '#include <normal_fragment_begin>\n normal*=faceDirection;',
     )
   }
-  const near = new T.InstancedMesh(canopy(), foliage, land.trees.length)
-  const far = new T.InstancedMesh(canopy(8, 5), foliage, land.trees.length)
-  trunks.frustumCulled = false
-  trunks.castShadow = trunks.receiveShadow = true
-  root.add(trunks)
-  near.castShadow = true
-  near.receiveShadow = true
-  near.frustumCulled = far.frustumCulled = false
-  root.add(near, far)
+  const bark = trunk(),
+    fine = canopy(),
+    coarse = canopy(8, 5),
+    distant = canopy(5, 4)
   const rng = random(1234)
   const dummy = new T.Object3D()
   const placements = land.trees.map((t) => {
@@ -98,24 +92,53 @@ export function forest(land: Land, time: T.IUniform<number>) {
   })
   rocks.castShadow = rocks.receiveShadow = true
   root.add(rocks)
+  const cells = new Map<string, number[]>()
+  land.trees.forEach(({ x, z }, i) => {
+    const key = Math.floor(x / 75) + ',' + Math.floor(z / 75)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key)!.push(i)
+  })
+  const patches = Array.from(cells.values(), (ids) => {
+    function batch(geo: T.BufferGeometry, mat: T.Material, shadow: boolean) {
+      const mesh = new T.InstancedMesh(geo, mat, ids.length)
+      mesh.castShadow = mesh.receiveShadow = shadow
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      root.add(mesh)
+      return mesh
+    }
+    return {
+      ids,
+      trunks: batch(bark, material, true),
+      near: batch(fine, foliage, true),
+      far: batch(coarse, foliage, false),
+      horizon: batch(distant, foliage, false),
+    }
+  })
   let lastX = Infinity,
     lastZ = Infinity
   function update(x: number, z: number) {
     if (Math.hypot(x - lastX, z - lastZ) < 3) return
     lastX = x
     lastZ = z
-    trunks.count = near.count = far.count = 0
-    land.trees.forEach((t, i) => {
-      const d = Math.hypot(t.x - x, t.z - z)
-      if (d > 114) return
-      trunks.setMatrixAt(trunks.count++, placements[i]!)
-      const mesh = d < 42 ? near : far
-      mesh.setMatrixAt(mesh.count++, placements[i]!)
-    })
-    trunks.instanceMatrix.needsUpdate =
-      near.instanceMatrix.needsUpdate =
-      far.instanceMatrix.needsUpdate =
-        true
+    for (const { ids, trunks, near, far, horizon } of patches) {
+      trunks.count = near.count = far.count = horizon.count = 0
+      for (const i of ids) {
+        const t = land.trees[i]!,
+          d = Math.hypot(t.x - x, t.z - z)
+        if (d > 114) continue
+        trunks.setMatrixAt(trunks.count++, placements[i]!)
+        const mesh = d < 42 ? near : d < 76 ? far : horizon
+        mesh.setMatrixAt(mesh.count++, placements[i]!)
+      }
+      for (const mesh of [trunks, near, far, horizon]) {
+        mesh.visible = mesh.count > 0
+        if (!mesh.visible) continue
+        mesh.instanceMatrix.needsUpdate = true
+        mesh.computeBoundingSphere()
+        // Wind displaces the tallest crowns by up to 0.22 m.
+        mesh.boundingSphere!.radius += 0.3
+      }
+    }
   }
   return { root, update }
 }

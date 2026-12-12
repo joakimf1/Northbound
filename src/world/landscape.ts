@@ -37,16 +37,47 @@ export function ground(land: Land) {
     colors.push(...c.toArray())
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const mesh = new T.Mesh(
-    project(geometry, false),
-    new T.MeshStandardMaterial({
-      ...surface('earth'),
-      vertexColors: true,
-      flatShading: true,
-    }),
-  )
-  mesh.receiveShadow = true
-  return mesh
+  project(geometry, false)
+  const material = new T.MeshStandardMaterial({
+    ...surface('earth'),
+    vertexColors: true,
+    flatShading: true,
+  })
+  const group = new T.Group()
+  const side = Math.sqrt(p.count) - 1
+  const span = 75
+  // Share all vertex attributes. Only the index buffer and the culling
+  // bounds vary between patches, preserving the original terrain seams.
+  const point = new T.Vector3()
+  for (let z = 0; z < side; z += span)
+    for (let x = 0; x < side; x += span) {
+      const tile = new T.BufferGeometry()
+      for (const [name, attr] of Object.entries(geometry.attributes))
+        tile.setAttribute(name, attr)
+      const indices: number[] = [],
+        box = new T.Box3()
+      const end = Math.min(side, x + span)
+      for (let row = z; row <= Math.min(side, z + span); row++) {
+        for (let column = x; column <= end; column++)
+          box.expandByPoint(
+            point.fromBufferAttribute(p, row * (side + 1) + column),
+          )
+        if (row < Math.min(side, z + span))
+          indices.push(
+            ...land.indices.subarray(
+              6 * (row * side + x),
+              6 * (row * side + end),
+            ),
+          )
+      }
+      tile.setIndex(indices)
+      tile.boundingBox = box
+      tile.boundingSphere = box.getBoundingSphere(new T.Sphere())
+      const mesh = new T.Mesh(tile, material)
+      mesh.receiveShadow = true
+      group.add(mesh)
+    }
+  return group
 }
 
 export function stream(time: T.IUniform<number>) {
