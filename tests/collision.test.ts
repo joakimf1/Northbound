@@ -86,18 +86,20 @@ test('residents can move and be removed; camera and feet ignore them', () => {
   m.dispose()
 })
 
-test('the fisherman leaves the pier walkway open', () => {
+test('residents at their posts leave the pier walkway open', () => {
   const land = createLand()
   const m = new Motor(land)
   m.reset(spawn, deck)
   m.setResidents(
-    residents.map((r) => ({
-      id: r.id,
-      x: r.x,
-      y: r.y ?? land.height(r.x, r.z),
-      z: r.z,
-      stature: r.stature,
-    })),
+    residents.flatMap((r) =>
+      r.stops.map((stop, i) => ({
+        id: r.id + '#' + i,
+        x: stop.x,
+        y: stop.y ?? land.height(stop.x, stop.z),
+        z: stop.z,
+        stature: r.stature,
+      })),
+    ),
   )
   // Straight down the middle of the pier to its end.
   let lowest = Infinity

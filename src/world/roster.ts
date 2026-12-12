@@ -1,153 +1,332 @@
-// Who lives in Ravnhavn and where they stand. Pure data: no rendering, so the
-// layout can be tested against the terrain. Positions are metres in world
-// space; heights come from the land unless `y` is given (the pier deck).
-// Stable ids follow the entity convention in AGENTS.md.
+// Who lives in Ravnhavn, where they go and what stands at their posts. Pure
+// data: no rendering, so the layout can be tested against the terrain.
+// Positions are metres in world space; heights come from the land unless `y`
+// is given (the pier deck). Stable ids follow the entity convention in
+// AGENTS.md. Personal names are proposals, not approved lore.
 
 export interface RoutineStep {
   /** Clip name inside the NPC's GLB (see docs/ASSET_INTAKE.md). */
   clip: string
-  /** How long the step plays, looping the clip, before the next one starts. */
+  /**
+   * Roughly how long the step plays. The game varies it a little on each
+   * pass and rounds it to whole loops of the clip, so a step never cuts its
+   * clip halfway.
+   */
   seconds: number
+}
+
+/** A place a resident stands or sits, what they face and what they do. */
+export interface Stop {
+  x: number
+  z: number
+  /** Overrides the terrain height, e.g. for the pier deck. Posts only. */
+  y?: number
+  facing: { x: number; z: number }
+  routine: readonly RoutineStep[]
+  /** Seated on this furniture id; the routine must use sitting clips. */
+  seat?: string
 }
 
 export interface Resident {
   id: string
+  /** Proposed personal name and role, shown when talking. */
   name: string
+  role: string
   /** File name under public/assets/characters/. */
   file: string
-  /** Standing height in metres (docs/ASSET_INTAKE.md); sizes the collider. */
+  /** Rig id the file must declare (docs/ASSET_INTAKE.md). */
+  rig: 'meshy-humanoid-v1' | 'meshy-humanoid-hands-v1'
+  /** Standing height in metres; sizes the collider. */
   stature: number
+  /**
+   * Metres covered by one loop of this resident's Walking clip at its natural
+   * pace (tools/analyze-gait.mjs). Residents stroll at that pace.
+   */
+  walkCycle: number
+  /**
+   * One stop is a post the resident never leaves. With more, they play the
+   * routine once at each stop and then walk straight to the next, looping.
+   */
+  stops: readonly Stop[]
+}
+
+/** Temporary furniture and work props (labelled as such where drawn). */
+export interface Furniture {
+  id: string
+  kind: 'bench' | 'anvil' | 'trestle' | 'bucket'
   x: number
   z: number
-  /** Overrides the terrain height, e.g. for the pier deck. */
+  /** Overrides the terrain height, e.g. on the pier deck. */
   y?: number
-  /** The point this resident looks at. */
-  facing: { x: number; z: number }
-  routine: readonly RoutineStep[]
+  /** Yaw of the prop; a bench's sitters face along its -Z side. */
+  yaw: number
 }
 
 const toward = (x: number, z: number) => ({ x, z })
+const meshy = 'meshy-humanoid-v1' as const
 
 export const residents: readonly Resident[] = [
   {
     id: 'ravnhavn:npc/chieftain',
-    name: 'Chieftain',
+    name: 'Hallvard',
+    role: 'Chieftain',
     file: 'npc-chieftain.glb',
+    rig: meshy,
     stature: 1.9,
-    x: -1.6,
-    z: 20.2,
-    facing: toward(-4.6, 17.4),
-    routine: [
-      { clip: 'Talk', seconds: 9 },
-      { clip: 'Idle', seconds: 5 },
+    walkCycle: 1.18,
+    stops: [
+      {
+        x: -1.6,
+        z: 20.2,
+        facing: toward(-4.2, 19),
+        routine: [
+          { clip: 'Talk', seconds: 9 },
+          { clip: 'Idle', seconds: 5 },
+        ],
+      },
     ],
   },
   {
+    // Sits on the bench by the gathering place, talking with the chieftain.
     id: 'ravnhavn:npc/wise-woman',
-    name: 'Wise woman',
+    name: 'Ragnhild',
+    role: 'Wise woman',
     file: 'npc-wise-woman.glb',
+    rig: meshy,
     stature: 1.6,
-    x: -4.6,
-    z: 17.4,
-    facing: toward(-1.6, 20.2),
-    routine: [
-      { clip: 'Idle', seconds: 6 },
-      { clip: 'Talk', seconds: 8 },
+    walkCycle: 0.96,
+    stops: [
+      {
+        x: -4.2,
+        z: 19,
+        facing: toward(-1.6, 20.2),
+        seat: 'ravnhavn:prop/bench-gathering',
+        routine: [{ clip: 'Sitting_Talk', seconds: 20 }],
+      },
     ],
   },
   {
+    // Walks the path between the shore and the meadow above the village.
     id: 'ravnhavn:npc/guard',
-    name: 'Guard',
+    name: 'Ulf',
+    role: 'Guard',
     file: 'npc-guard.glb',
+    rig: meshy,
     stature: 1.83,
-    x: 0.9,
-    z: 9.5,
-    facing: toward(0, 26),
-    routine: [
-      { clip: 'Idle', seconds: 14 },
-      { clip: 'Shield_Push', seconds: 2 },
+    walkCycle: 1.17,
+    stops: [
+      {
+        x: 0.9,
+        z: 9.5,
+        facing: toward(0.9, 0),
+        routine: [
+          { clip: 'Idle', seconds: 9 },
+          { clip: 'Shield_Push', seconds: 2 },
+          { clip: 'Idle', seconds: 4 },
+        ],
+      },
+      {
+        x: 1.6,
+        z: 23.5,
+        facing: toward(0.3, 40),
+        routine: [{ clip: 'Idle', seconds: 12 }],
+      },
     ],
   },
   {
     id: 'ravnhavn:npc/smith',
-    name: 'Smith',
+    name: 'Torstein',
+    role: 'Smith',
     file: 'npc-smith.glb',
+    rig: meshy,
     stature: 1.8,
-    x: -11,
-    z: 19.5,
-    facing: toward(-14, 19.5),
-    routine: [
-      { clip: 'Hammer', seconds: 10 },
-      { clip: 'Wipe_Brow', seconds: 4 },
-      { clip: 'Idle_Alt', seconds: 5 },
+    walkCycle: 1.25,
+    stops: [
+      {
+        x: -11,
+        z: 19.5,
+        facing: toward(-14, 19.5),
+        routine: [
+          { clip: 'Hammer', seconds: 10 },
+          { clip: 'Wipe_Brow', seconds: 4 },
+          { clip: 'Idle_Alt', seconds: 5 },
+        ],
+      },
     ],
   },
   {
     id: 'ravnhavn:npc/shipwright',
-    name: 'Shipwright',
+    name: 'Eirik',
+    role: 'Shipwright',
     file: 'npc-shipwright.glb',
+    rig: meshy,
     stature: 1.75,
-    x: 3.2,
-    z: 5.5,
-    facing: toward(6, 5.5),
-    routine: [
-      { clip: 'Hammer', seconds: 12 },
-      { clip: 'Wipe_Brow', seconds: 4 },
+    walkCycle: 1.16,
+    stops: [
+      {
+        x: 3.2,
+        z: 5.5,
+        facing: toward(6, 5.5),
+        routine: [
+          { clip: 'Hammer', seconds: 12 },
+          { clip: 'Wipe_Brow', seconds: 4 },
+        ],
+      },
     ],
   },
   {
     id: 'ravnhavn:npc/fisherman',
-    name: 'Fisherman',
+    name: 'Ottar',
+    role: 'Fisherman',
     file: 'npc-fisherman.glb',
+    rig: meshy,
     stature: 1.75,
-    // At the east edge between two bollards, fishing over the side, so the
-    // walkway past him stays two metres wide.
-    x: 0.95,
-    z: -3.7,
-    y: 0.9,
-    facing: toward(8, -3.7),
-    routine: [
-      { clip: 'Idle', seconds: 12 },
-      { clip: 'Wipe_Brow', seconds: 4 },
+    walkCycle: 1.17,
+    stops: [
+      {
+        // At the east edge between two bollards, looking over the side, so
+        // the walkway past him stays two metres wide.
+        x: 0.95,
+        z: -3.7,
+        y: 0.9,
+        facing: toward(8, -3.7),
+        routine: [
+          { clip: 'Idle', seconds: 12 },
+          { clip: 'Wipe_Brow', seconds: 4 },
+        ],
+      },
     ],
   },
   {
     id: 'ravnhavn:npc/merchant',
-    name: 'Merchant',
+    name: 'Asmund',
+    role: 'Merchant',
     file: 'npc-merchant.glb',
+    rig: meshy,
     stature: 1.83,
-    x: 3.6,
-    z: 14,
-    facing: toward(2.4, 16.4),
-    routine: [
-      { clip: 'Talk', seconds: 8 },
-      { clip: 'Idle', seconds: 5 },
+    walkCycle: 1.16,
+    stops: [
+      {
+        x: 3.6,
+        z: 14,
+        facing: toward(2.4, 16.4),
+        routine: [
+          { clip: 'Talk', seconds: 8 },
+          { clip: 'Idle', seconds: 5 },
+        ],
+      },
     ],
   },
   {
     id: 'ravnhavn:npc/farmer-woman',
-    name: 'Farmer',
+    name: 'Sigrid',
+    role: 'Farmer',
     file: 'npc-farmer-woman.glb',
+    rig: meshy,
     stature: 1.63,
-    x: 2.4,
-    z: 16.4,
-    facing: toward(3.6, 14),
-    routine: [
-      { clip: 'Idle', seconds: 5 },
-      { clip: 'Talk', seconds: 8 },
+    walkCycle: 0.99,
+    stops: [
+      {
+        x: 2.4,
+        z: 16.4,
+        facing: toward(3.6, 14),
+        routine: [
+          { clip: 'Idle', seconds: 5 },
+          { clip: 'Talk', seconds: 8 },
+        ],
+      },
     ],
   },
   {
+    // Goes to the edge of the western wood to look for tracks, then back.
     id: 'ravnhavn:npc/hunter',
-    name: 'Hunter',
+    name: 'Ketil',
+    role: 'Hunter',
     file: 'npc-hunter.glb',
+    rig: meshy,
     stature: 1.87,
-    x: -9,
-    z: 22,
-    facing: toward(0, 26),
-    routine: [{ clip: 'Idle', seconds: 10 }],
+    walkCycle: 1.17,
+    stops: [
+      {
+        x: -9,
+        z: 22,
+        facing: toward(0, 26),
+        routine: [{ clip: 'Idle', seconds: 10 }],
+      },
+      {
+        x: -15.5,
+        z: 25,
+        facing: toward(-22, 26),
+        routine: [
+          { clip: 'Idle', seconds: 3 },
+          { clip: 'Kneel', seconds: 5 },
+          { clip: 'Idle', seconds: 3 },
+        ],
+      },
+    ],
+  },
+  {
+    // Does the rounds: the pier head, a word with the guard by the cabin,
+    // then the gathering place to listen in.
+    id: 'ravnhavn:npc/labourer',
+    name: 'Gunnar',
+    role: 'Labourer',
+    file: 'npc-peasant.glb',
+    rig: 'meshy-humanoid-hands-v1',
+    stature: 1.73,
+    walkCycle: 1.44,
+    stops: [
+      {
+        x: -0.5,
+        z: 4.4,
+        facing: toward(-0.5, -10),
+        routine: [{ clip: 'Idle_02', seconds: 8 }],
+      },
+      {
+        x: -2,
+        z: 11.2,
+        facing: toward(0.9, 9.5),
+        routine: [{ clip: 'Idle_02', seconds: 6 }],
+      },
+      {
+        x: -3,
+        z: 21.6,
+        facing: toward(-1.6, 20.2),
+        routine: [{ clip: 'Idle_02', seconds: 12 }],
+      },
+    ],
   },
 ]
+
+export const furniture: readonly Furniture[] = [
+  // Behind the wise woman: her sitting clip holds the hips 0.23 m behind her
+  // root at 0.49 m, so the seat (0.42 m) sits under them; she takes the
+  // southern half.
+  {
+    id: 'ravnhavn:prop/bench-gathering',
+    kind: 'bench',
+    x: -4.57,
+    z: 19.22,
+    yaw: -1.98,
+  },
+  { id: 'ravnhavn:prop/anvil', kind: 'anvil', x: -11.62, z: 19.5, yaw: Math.PI / 2 },
+  { id: 'ravnhavn:prop/trestle', kind: 'trestle', x: 3.88, z: 5.5, yaw: -Math.PI / 2 },
+  { id: 'ravnhavn:prop/bucket', kind: 'bucket', x: 0.72, z: -4.35, y: 0.9, yaw: 0.4 },
+]
+
+/**
+ * Footprint of each furniture kind in metres: width along the prop's local X,
+ * height, depth along its local Z. Temporary blockouts until Meshy props exist.
+ */
+export const furnitureSize: Record<
+  Furniture['kind'],
+  { w: number; h: number; d: number }
+> = {
+  bench: { w: 1.8, h: 0.42, d: 0.36 },
+  anvil: { w: 0.7, h: 0.78, d: 0.36 },
+  trestle: { w: 1.9, h: 0.8, d: 0.55 },
+  bucket: { w: 0.34, h: 0.36, d: 0.34 },
+}
 
 /** Yaw (about Y) that makes a body whose forward is -Z look at a point. */
 export function yawToward(
@@ -157,15 +336,47 @@ export function yawToward(
   return Math.atan2(from.x - to.x, from.z - to.z)
 }
 
-/** The routine step playing `time` seconds in, wrapping around the loop. */
+/** Total length of a routine in seconds. */
+export const routineLength = (routine: readonly RoutineStep[]) =>
+  routine.reduce((sum, step) => sum + step.seconds, 0)
+
+/**
+ * The routine step playing `time` seconds in, wrapping around the loop, with
+ * the routine time at which that step began (in the same wrapped loop).
+ */
 export function stepAt(routine: readonly RoutineStep[], time: number) {
-  const total = routine.reduce((sum, step) => sum + step.seconds, 0)
-  let t = ((time % total) + total) % total
-  for (const step of routine) {
-    if (t < step.seconds) return step
+  const total = routineLength(routine)
+  const t0 = ((time % total) + total) % total
+  let t = t0
+  let start = time - t0
+  for (let index = 0; index < routine.length; index++) {
+    const step = routine[index]!
+    if (t < step.seconds) return { ...step, index, start }
     t -= step.seconds
+    start += step.seconds
   }
-  return routine[routine.length - 1]!
+  const index = routine.length - 1
+  const last = routine[index]!
+  return { ...last, index, start: start - last.seconds }
+}
+
+/**
+ * Rounds each step to a whole number of loops of its clip (at least one), so
+ * a step ends exactly where its clip does. Clips without a known length keep
+ * their seconds. `scale` stretches the wanted seconds first (variation).
+ */
+export function fitRoutine(
+  routine: readonly RoutineStep[],
+  durations: ReadonlyMap<string, number>,
+  scale: (index: number) => number = () => 1,
+): RoutineStep[] {
+  return routine.map((step, i) => {
+    const seconds = step.seconds * scale(i)
+    const length = durations.get(step.clip)
+    if (!length || length <= 0) return { clip: step.clip, seconds }
+    const loops = Math.max(1, Math.round(seconds / length))
+    return { clip: step.clip, seconds: loops * length }
+  })
 }
 
 /** A stable 0–1 value from an id, so residents do not move in lockstep. */
