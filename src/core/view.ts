@@ -4,8 +4,8 @@ import type { Motor, Pose } from '../character/motor.ts'
 export function createView(canvas: HTMLCanvasElement) {
   const camera = new PerspectiveCamera(54, 1, 0.05, 3200)
   let yaw = 0,
-    pitch = 0.16,
-    distance = 3.65,
+    pitch = 0.127,
+    distance = 4.65,
     actual = distance
   let lastY = NaN
   const target = new Vector3(),
@@ -31,8 +31,8 @@ export function createView(canvas: HTMLCanvasElement) {
   )
   function reset() {
     yaw = 0
-    pitch = 0.16
-    actual = distance = 3.65
+    pitch = 0.127
+    actual = distance = 4.65
     lastY = NaN
   }
   document.querySelector('#reset')!.addEventListener('click', reset)

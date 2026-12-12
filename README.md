@@ -5,14 +5,14 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
-M1 adds a controllable temporary traveller to the WebGL 2 test scene. The character and course are development fixtures. The playable world is still ahead.
+M1.5 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller, exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
 | --- | --- |
 | WASD / C / Shift | Move relative to camera / toggle walking / hold to sprint |
 | Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
-| T / R | Training course / reset to pier |
+| T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |
 
@@ -20,6 +20,8 @@ From T, the left lane is a 22° incline, the center lane has eight steps, and th
 
 ## Run locally
 Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open the printed local URL.
+
+For a portable desktop demo, run `npm run portable` and open `dist/Northbound.html` directly in a WebGL 2 browser. This extra build inlines the model and bundled code only in the disposable export. Use the regular build for hosting.
 
 ## Verify
 ```sh

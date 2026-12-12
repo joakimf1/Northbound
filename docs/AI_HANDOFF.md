@@ -1,7 +1,7 @@
 # AI handoff — 2026-12-12
 
-M0 merged in #1. M1 on codex/m1-character-lab adds a temporary rig, third-person camera, movement and lab. See README for controls, checks and optional Cloudflare setup. Read AGENTS.md, ARCHITECTURE.md and ROADMAP.md before editing. No Meshy dependency.
+M1.5 on codex/m15-ravnhavn-cove builds on M1 PR #2. Read AGENTS.md and ROADMAP.md first. README has controls and portable build instructions. See ARCHITECTURE.md for the cove, collision, gait and mantle. No external art or Cloudflare deployment.
 
-Source: tools/traveller.mjs generates the GLB, src/character owns input, motor, rig and animation, core/view.ts handles camera collision, world/course.ts and training.ts define fixtures. Tests cover GLB binding, traversal, gait math and keyboard interaction. Local Node 24 typecheck, nine unit tests, production build and Chromium software WebGL smoke passed. Reviewed pier, course and pose screenshots. Rapier compat increases the JS bundle to about 990 kB gzip. No hardware FPS validation or Cloudflare deployment.
+Changed src/world, character, view, UI, tools/traveller.mjs and tools/portable.mjs. Local typecheck, 12 unit checks, production build and Chromium smoke passed. Reviewed pier and cabin views and rendered a separate rig sequence for walk, jog, sprint, jump and turns. No desktop GPU or Safari measurements. The cabin is exterior-only. The cloth can intersect limbs under abrupt motion. Foot placement is approximate and far scenery is decorative.
 
-Next: review movement feel on desktop before M2. Check sharp turns, foot slip and stair contact. No per-foot terrain IK yet. Use a shared height source for M2 terrain and collision, keep the course accessible for regression checks. Defer custom character creation.
+Next: review desktop pacing, slope contact and the camera around trunks. Profile shadows and reflections on target hardware before expanding into M2. Keep the cabin trail (H), pier (R) and isolated course (T) available during terrain work.

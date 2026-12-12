@@ -1,6 +1,6 @@
 import type { Command } from './motor.ts'
 
-export function keyboard(reset: (course: boolean) => void) {
+export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   const keys = new Set<string>()
   let auto = false,
     jump = false,
@@ -19,9 +19,9 @@ export function keyboard(reset: (course: boolean) => void) {
       e.preventDefault()
     }
     if (e.repeat) return
-    if (e.code === 'KeyT' || e.code === 'KeyR') {
+    if (e.code === 'KeyT' || e.code === 'KeyR' || e.code === 'KeyH') {
       clear()
-      reset(e.code === 'KeyT')
+      reset(e.code === 'KeyT' ? 'course' : e.code === 'KeyR' ? 'pier' : 'trail')
       return
     }
     if (e.code === 'KeyS' || e.code === 'KeyW' || e.code === 'Escape')

@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "predev": "node tools/traveller.mjs",
     "prebuild": "node tools/traveller.mjs",
-    "pretest": "node tools/traveller.mjs"
+    "pretest": "node tools/traveller.mjs",
+    "portable": "npm run build && node tools/portable.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.19.3",

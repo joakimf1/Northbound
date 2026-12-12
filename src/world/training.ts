@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { course } from './course.ts'
 
-export function addCourse(scene: T.Scene) {
+export function addCourse(scene: T.Group) {
   for (const b of course) {
     const mesh = new T.Mesh(
       new T.BoxGeometry(b.w, b.h, b.d),

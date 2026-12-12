@@ -124,3 +124,63 @@ select {
     line-height: 1.35;
   }
 }
+header {
+  padding: 24px 3vw;
+  background: linear-gradient(#08142259, transparent);
+}
+h1 {
+  font-size: clamp(24px, 2.6vw, 42px);
+  letter-spacing: 0.035em;
+}
+small {
+  color: #e5c58f;
+  font-size: 10px;
+}
+footer {
+  font-size: 13px;
+  bottom: 0;
+  padding: 60px 3vw 18px;
+}
+aside {
+  bottom: 18px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#motion {
+  margin: 0;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+}
+#help {
+  position: absolute;
+  bottom: 40px;
+  left: 0;
+  min-width: 180px;
+}
+button {
+  font-size: 13px;
+  background: #0b141baa;
+  padding: 7px 12px;
+  border-color: #cab18885;
+}
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 12vw #02091266;
+  z-index: -1;
+}
+canvas {
+  position: relative;
+  z-index: -2;
+}
+body {
+  isolation: isolate;
+}
+footer > span {
+  visibility: hidden;
+}

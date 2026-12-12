@@ -1,0 +1,193 @@
+import { patina } from './grain.ts'
+import * as T from 'three'
+import {
+  creek,
+  creekLevel,
+  hutDistance,
+  n,
+  pathDistance,
+  random,
+  smooth,
+  type Land,
+} from './cove.ts'
+
+export function ground(land: Land) {
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.BufferAttribute(land.positions, 3))
+  geometry.setIndex(new T.BufferAttribute(land.indices, 1))
+  geometry.computeVertexNormals()
+  const colors = [],
+    rng = random(713)
+  const p = geometry.attributes.position!,
+    normal = geometry.attributes.normal!
+  const grass = new T.Color(0x435e41),
+    straw = new T.Color(0x99a154),
+    soil = new T.Color(0x825838),
+    stone = new T.Color(0x665755)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      y = p.getY(i)
+    const c = grass.clone().lerp(straw, smooth(0.36 + n(x * 0.12, z * 0.14)))
+    c.lerp(stone, smooth((0.95 - normal.getY(i)) * 4))
+    c.lerp(soil, 1 - smooth((pathDistance(x, z) - 0.76 + rng() * 0.43) / 0.88))
+    c.lerp(stone, 1 - smooth((Math.abs(x - creek(z)) - 1.1) / 1.14))
+    c.lerp(new T.Color(0xa0916e), 1 - smooth((y - 0.16) / 0.62))
+    c.multiplyScalar(0.7 + 0.24 * rng() + 0.4 * n(x * 0.4, z * 0.4))
+    colors.push(...c.toArray())
+  }
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  const mesh = new T.Mesh(
+    geometry,
+    new T.MeshStandardMaterial({
+      map: patina(geometry),
+      vertexColors: true,
+      flatShading: true,
+    }),
+  )
+  mesh.receiveShadow = true
+  return mesh
+}
+
+export function stream(time: T.IUniform<number>) {
+  const geometry = new T.BufferGeometry(),
+    points = [],
+    indices = []
+  for (let i = 0; i <= 300; i++) {
+    const z = i * 0.5
+    for (const side of [-1, 1])
+      points.push(creek(z) + side * 1.72, creekLevel(z), z)
+    const a = i * 2
+    if (i) indices.push(a - 2, a, a - 1, a - 1, a, a + 1)
+  }
+  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geometry.setIndex(indices)
+  return new T.Mesh(
+    geometry,
+    new T.ShaderMaterial({
+      uniforms: { time },
+      side: T.DoubleSide,
+      vertexShader: `varying vec3 p;
+ void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
+      fragmentShader: `varying vec3 p;uniform float time;
+ void main(){
+ float z=p.z+time*1.6;
+ float w=sin(z*11.+sin(9.*p.x+z*2.))+sin(5.*p.x-z*4.)+sin(18.*p.x+z*6.);
+ vec3 c=mix(vec3(.015,.052,.068),vec3(.1,.21,.256),smoothstep(-1.,1.,w));
+ c+=smoothstep(2.36,3.,w)*vec3(.46,.52,.56);
+ gl_FragColor=vec4(c,1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
+  )
+}
+
+// Blades are batched by patch and culled outside the near field.
+export function meadow(land: Land, time: T.IUniform<number>) {
+  const patch = new T.Group(),
+    rng = random(381)
+  const mat = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+  })
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.breeze = time
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal *= faceDirection;',
+    )
+    s.vertexShader =
+      'uniform float breeze;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+   vec3 transformed=position;
+   transformed.x+=uv.y*(.038*sin(position.z*1.4+breeze*2.5+position.x*.65)+.026);
+  `,
+      )
+  }
+  for (let pz = -6; pz < 120; pz += 14)
+    for (let px = -105; px < 105; px += 14) {
+      const points = [],
+        colors = [],
+        uv = []
+      for (let i = 0; i < 930; i++) {
+        const x = px + rng() * 14,
+          z = pz + rng() * 14,
+          h = land.height(x, z)
+        if (
+          h < 0.46 ||
+          pathDistance(x, z) < 0.75 + rng() * 0.75 ||
+          hutDistance(x, z) < 0.08 ||
+          Math.abs(x - creek(z)) < 1.45
+        )
+          continue
+        const mix = smooth(0.4 + n(x * 0.22, z * 0.22) + rng() * 0.4)
+        const c = new T.Color(0x64812f).lerp(new T.Color(0xcaaa54), mix)
+        const flower = rng() < 0.038
+        for (let j = 0; j < 4; j++) {
+          const angle = rng() * 6.28,
+            dx = Math.cos(angle),
+            dz = Math.sin(angle)
+          const X = x + 0.085 * dx,
+            Z = z + 0.085 * dz,
+            H = h + 0.09 + rng() * 0.15
+          points.push(
+            X - 0.026 * dz,
+            h - 0.07,
+            Z + 0.038 * dx,
+            X + 0.026 * dz,
+            h - 0.07,
+            Z - 0.038 * dx,
+            X + dx * 0.14,
+            H,
+            Z + dz * 0.14,
+          )
+          colors.push(
+            c.r * 0.46,
+            c.g * 0.48,
+            c.b * 0.47,
+            c.r * 0.49,
+            c.g * 0.48,
+            c.b * 0.48,
+            c.r,
+            c.g,
+            c.b,
+          )
+          uv.push(0, 0, 0, 0, 0, 1)
+          if (flower) {
+            const tint = z % 7 > 3 ? 0xffd466 : 0xb994ff
+            const fl = new T.Color(tint)
+            points.push(
+              X - 0.04,
+              H - 0.04,
+              Z,
+              X + 0.04,
+              H - 0.04,
+              Z + 0.015,
+              X,
+              H + 0.065,
+              Z - 0.045,
+            )
+            for (let k = 0; k < 3; k++) {
+              colors.push(...fl.toArray())
+              uv.push(0, 1)
+            }
+          }
+        }
+      }
+      if (!points.length) continue
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+      g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      const normals = new Float32Array(points.length)
+      for (let i = 1; i < normals.length; i += 3) normals[i] = 1
+      g.setAttribute('normal', new T.BufferAttribute(normals, 3))
+      const mesh = new T.Mesh(g, mat)
+      mesh.receiveShadow = true
+      mesh.userData.center = new T.Vector2(px + 7, pz + 7)
+      patch.add(mesh)
+    }
+  return patch
+}
