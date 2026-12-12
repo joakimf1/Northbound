@@ -3,6 +3,7 @@
 // yet (trade, jobs, boats). Choices nudge friendship a little; rudeness
 // costs more than kindness earns. Names and places are working names from
 // docs/WORLD_LORE.md and the roster; none of it is approved lore.
+import { deliveryId } from './market-job.ts'
 import type { Conversation } from './dialogue.ts'
 
 /** Proposed quest id: the hunter's elk, for when hunting exists. */
@@ -65,7 +66,7 @@ export const conversations: readonly Conversation[] = [
         effects: [{ kind: 'friendship', delta: 10 }],
         once: true,
         lines: [
-          'You listened. Few do. The ravens are Odin\'s eyes, the old songs say, and they never forget a face.',
+          "You listened. Few do. The ravens are Odin's eyes, the old songs say, and they never forget a face.",
           'Treat them kindly and you will find that the fjord treats you kindly too. Mostly.',
         ],
       },
@@ -137,7 +138,9 @@ export const conversations: readonly Conversation[] = [
   },
   {
     speaker: 'ravnhavn:npc/shipwright',
-    greeting: ['Hello there. Do not lean on that strake, it is not pegged yet.'],
+    greeting: [
+      'Hello there. Do not lean on that strake, it is not pegged yet.',
+    ],
     topics: [
       {
         id: 'boat',
@@ -183,7 +186,7 @@ export const conversations: readonly Conversation[] = [
   {
     speaker: 'ravnhavn:npc/merchant',
     greeting: [
-      'Ah, a traveller! Asmund, at your service, or I would be, if my goods were here.',
+      'Asmund, at your service. There’s hot barley stew if you’re hungry.',
     ],
     topics: [
       {
@@ -195,12 +198,16 @@ export const conversations: readonly Conversation[] = [
         ],
       },
       {
+        id: 'deliver-barley',
+        prompt: 'Here is Sigrid’s barley.',
+        when: { quest: { id: deliveryId, state: 'active' } },
+        lines: ['Let’s see the basket.'],
+      },
+      {
         id: 'trade',
-        prompt: 'Show me what you have.',
+        prompt: 'Buy barley stew (2 silver).',
         effects: [{ kind: 'trade' }],
-        lines: [
-          'A few knives and a bolt of wool I would rather not part with. The real goods come with the knarr.',
-        ],
+        lines: ['Two silver for a bowl.'],
       },
       {
         id: 'news',
@@ -214,8 +221,16 @@ export const conversations: readonly Conversation[] = [
   },
   {
     speaker: 'ravnhavn:npc/farmer-woman',
-    greeting: ['Good day. You will be wanting the hall, I suppose? Everyone does.'],
+    greeting: [
+      'Good day. You will be wanting the hall, I suppose? Everyone does.',
+    ],
     topics: [
+      {
+        id: 'barley-job',
+        prompt: 'Can I carry anything to the market?',
+        when: { quest: { id: deliveryId, state: 'none' } },
+        lines: ['I have barley for Asmund at the market.'],
+      },
       {
         id: 'farm',
         prompt: 'Do you farm nearby?',
@@ -236,7 +251,9 @@ export const conversations: readonly Conversation[] = [
   },
   {
     speaker: 'ravnhavn:npc/hunter',
-    greeting: ['Quiet steps, friend. Something came down to the meadow last night.'],
+    greeting: [
+      'Quiet steps, friend. Something came down to the meadow last night.',
+    ],
     topics: [
       {
         id: 'tracks',
@@ -292,7 +309,7 @@ export const conversations: readonly Conversation[] = [
         prompt: 'Anything worth seeing?',
         lines: [
           'The pier at dusk, when the water goes still and the mountains stand in it upside down.',
-          'And Torstein\'s face when Eirik asks for more nails.',
+          "And Torstein's face when Eirik asks for more nails.",
         ],
       },
       {

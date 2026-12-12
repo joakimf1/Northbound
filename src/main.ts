@@ -1,3 +1,5 @@
+import { localMap } from './ui/local-map.ts'
+import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
 import { weather } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
@@ -29,13 +31,7 @@ import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
-import {
-  Saver,
-  load,
-  newGame,
-  resetGame,
-  snapshot,
-} from './save/session.ts'
+import { Saver, load, newGame, resetGame, snapshot } from './save/session.ts'
 import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
@@ -99,7 +95,8 @@ async function start() {
   const worn = meshy ? gear(meshy.model, meshy.rigId) : undefined
   const belongings = inventoryPanel(bag, {
     changed: () => worn?.sync(bag.equipment),
-    canOpen: () => !talking?.active && !menu.active,
+    canOpen: () => !talking?.active && !menu.active && !map.active,
+    use: (slot) => eatStew(game, slot),
   })
   scene.add(body)
   const shadow = contactShadow(scene)
@@ -118,7 +115,10 @@ async function start() {
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
         residents = loaded
-        talking = talk(loaded.village, standing)
+        loaded.village.syncSchedule(cycle.clock.state.seconds, true)
+        talking = talk(loaded.village, standing, (speaker, topic) =>
+          marketReply(game, speaker, topic),
+        )
         loaded.setVisible(motor === outside)
         // Residents are solid; the fixed tick moves their colliders.
         outside.setResidents(loaded.bodies())
@@ -182,6 +182,7 @@ async function start() {
         resetGame(game)
         refreshBelongings()
         reset('trail')
+        residents?.village.syncSchedule(cycle.clock.state.seconds, true)
       },
       async continueGame(file) {
         try {
@@ -192,6 +193,7 @@ async function start() {
             const [x, y, z] = at.position
             outside.reset({ x, z }, y - 0.015, at.facing)
           }
+          residents?.village.syncSchedule(cycle.clock.state.seconds, true)
           return true
         } catch (error) {
           console.warn('Cannot load save', error)
@@ -204,7 +206,17 @@ async function start() {
       },
       latest: () => saver.latest(),
     },
-    { canPause: () => !talking?.active && !belongings.active },
+    { canPause: () => !talking?.active && !belongings.active && !map.active },
+  )
+  const map = localMap(
+    vale.land,
+    standing,
+    () =>
+      !menu.active &&
+      !talking?.active &&
+      !belongings.active &&
+      motor === outside,
+    input.clear,
   )
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
@@ -226,26 +238,33 @@ async function start() {
       cycle.clock.step(step)
       physics.step(step)
       // In a conversation the player stands still.
-      const held = talking?.active || belongings.active || menu.active
+      const held =
+        talking?.active || belongings.active || menu.active || map.active
       if (held) input.clear()
       else {
         game.playSeconds += step
         saver.tick(step)
       }
       if (preview !== 'Live') input.clear()
-      else if (motor.step(step, input.read(view.yaw))) {
+      else if (
+        motor.step(step, {
+          ...input.read(view.yaw),
+          speedScale: motor === outside && wellFed(game) ? 1.08 : 1,
+        })
+      ) {
         input.clear()
         airborne = false
         view.reset()
       }
       if (residents && motor === outside) {
-        residents.step(step, motor.current)
+        residents.step(step, motor.current, cycle.clock.state.seconds)
         outside.setResidents(residents.bodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
     water.material.uniforms.time!.value += Math.min(dt, 0.1)
     const pose = motor.sample(preview === 'Live' ? alpha : 1)
+    map.update(pose)
     const frame = Math.min(dt, 0.1)
     time.value += frame
     cycle.sync()
@@ -262,10 +281,17 @@ async function start() {
     body.visible = view.follow(pose, motor, frame) > 0.48
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)
-      talking?.update(pose, view.yaw, motor === outside && preview === 'Live')
+      talking?.update(
+        pose,
+        view.yaw,
+        motor === outside &&
+          preview === 'Live' &&
+          !map.active &&
+          !menu.active &&
+          !belongings.active,
+      )
       const phase = meshy ? meshy.phase : animation.phase
-      if (meshy)
-        meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))
+      if (meshy) meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))
       else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),

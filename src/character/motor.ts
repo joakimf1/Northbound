@@ -11,6 +11,7 @@ export interface Command {
   z: number
   pace: 'walk' | 'jog' | 'sprint'
   jump: boolean
+  speedScale?: number
   /**
    * Strafe: keep facing this yaw while moving (walk pace only), so sideways
    * and backward input sidesteps and backs up instead of turning around.
@@ -244,6 +245,7 @@ export class Motor {
     // From a standstill, turn toward the new direction before pushing off.
     const facing = strafing ? 1 : Math.max(0, Math.cos(wrap(wanted - p.yaw)))
     const pivot = norm && p.speed < 1 ? 0.3 + 0.7 * facing : 1
+    scale *= input.speedScale ?? 1
     const dx = input.x * scale - this.vx,
       dz = input.z * scale - this.vz
     const acceleration = p.grounded ? (norm ? 16 * pivot : brake) : 4

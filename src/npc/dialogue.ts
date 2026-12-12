@@ -54,10 +54,17 @@ export class Dialogue {
   private open = true
   readonly asked = new Set<string>()
   readonly conversation: Conversation
+  private readonly respond:
+    ((speaker: string, topic: string) => string | undefined) | undefined
   readonly standing: Standing
 
-  constructor(conversation: Conversation, standing = new Standing()) {
+  constructor(
+    conversation: Conversation,
+    standing = new Standing(),
+    respond?: (speaker: string, topic: string) => string | undefined,
+  ) {
     this.conversation = conversation
+    this.respond = respond
     this.standing = standing
     const { speaker } = conversation
     const attitude = standing.attitude(speaker)
@@ -130,8 +137,10 @@ export class Dialogue {
     const { speaker } = this.conversation
     this.asked.add(id)
     this.standing.apply(speaker, { kind: 'flag', id: askedFlag(speaker, id) })
-    for (const effect of topic.effects ?? []) this.standing.apply(speaker, effect)
-    this.queue = [...topic.lines]
+    for (const effect of topic.effects ?? [])
+      this.standing.apply(speaker, effect)
+    const reply = this.respond?.(speaker, topic.id)
+    this.queue = reply === undefined ? [...topic.lines] : [reply]
     this.index = 0
   }
 

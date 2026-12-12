@@ -185,6 +185,27 @@ export const starterItems: ItemDefinition[] = [
   },
   // Goods
   {
+    id: 'northbound:barley-basket',
+    name: 'Sigrid’s barley basket',
+    category: 'trade',
+    weight: 2.4,
+    stack: 1,
+  },
+  {
+    id: 'northbound:silver-penny',
+    name: 'Silver penny',
+    category: 'trade',
+    weight: 0.004,
+    stack: 100,
+  },
+  {
+    id: 'northbound:barley-stew',
+    name: 'Barley stew',
+    category: 'food',
+    weight: 0.4,
+    stack: 5,
+  },
+  {
     id: 'northbound:dried-fish',
     name: 'Dried fish',
     category: 'food',

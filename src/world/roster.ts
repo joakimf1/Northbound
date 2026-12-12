@@ -1,3 +1,4 @@
+import { farmRoute, marketStop } from './market-day.ts'
 // Who lives in Ravnhavn, where they go and what stands at their posts. Pure
 // data: no rendering, so the layout can be tested against the terrain.
 // Positions are metres in world space; heights come from the land unless `y`
@@ -227,17 +228,22 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.63,
     walkCycle: 0.99,
-    stops: [
-      {
-        x: 2.4,
-        z: 16.4,
-        facing: toward(3.6, 14),
-        routine: [
-          { clip: 'Idle', seconds: 5 },
-          { clip: 'Talk', seconds: 8 },
-        ],
-      },
-    ],
+    stops: farmRoute.map((at, i) => ({
+      ...at,
+      facing:
+        i === 1
+          ? toward(-6.55, 47)
+          : i === marketStop
+            ? toward(3.6, 14)
+            : toward(at.x, at.z - 1),
+      routine:
+        i === 1
+          ? [
+              { clip: 'Kneel', seconds: 12 },
+              { clip: 'Wipe_Brow', seconds: 3 },
+            ]
+          : [{ clip: 'Idle', seconds: 12 }],
+    })),
   },
   {
     // Goes to the edge of the western wood to look for tracks, then back.
@@ -311,7 +317,14 @@ export const furniture: readonly Furniture[] = [
     z: 19.22,
     yaw: -1.98,
   },
-  { id: 'ravnhavn:prop/bucket', kind: 'bucket', x: 0.72, z: -4.35, y: 0.9, yaw: 0.4 },
+  {
+    id: 'ravnhavn:prop/bucket',
+    kind: 'bucket',
+    x: 0.72,
+    z: -4.35,
+    y: 0.9,
+    yaw: 0.4,
+  },
 ]
 
 /**

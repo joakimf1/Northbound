@@ -23,7 +23,11 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-export function talk(village: Village, standing: Standing) {
+export function talk(
+  village: Village,
+  standing: Standing,
+  respond?: (speaker: string, topic: string) => string | undefined,
+) {
   const hint = element('div', 'talk-hint')
   hint.hidden = true
   const panel = element('section', 'dialogue')
@@ -75,7 +79,8 @@ export function talk(village: Village, standing: Standing) {
     if (view.kind === 'line') {
       text.textContent = view.text
       text.hidden = false
-      keys.textContent = (view.more ? 'F  Continue' : 'F  Leave') + '   ·   Esc  Leave'
+      keys.textContent =
+        (view.more ? 'F  Continue' : 'F  Leave') + '   ·   Esc  Leave'
     } else if (view.kind === 'menu') {
       text.hidden = true
       view.options.forEach((o, i) => {
@@ -88,7 +93,8 @@ export function talk(village: Village, standing: Standing) {
         item.append(button)
         options.append(item)
       })
-      keys.textContent = '1–' + view.options.length + '  Choose   ·   Esc  Leave'
+      keys.textContent =
+        '1–' + view.options.length + '  Choose   ·   Esc  Leave'
     }
     panel.hidden = false
   }
@@ -96,7 +102,7 @@ export function talk(village: Village, standing: Standing) {
   function open(id: string) {
     const conversation = conversationFor(id)
     if (!conversation) return
-    dialogue = new Dialogue(conversation, standing)
+    dialogue = new Dialogue(conversation, standing, respond)
     speaker = id
     hint.hidden = true
     sync()
@@ -185,13 +191,15 @@ export function talk(village: Village, standing: Standing) {
         const agent = village.get(speaker)
         const far =
           !agent ||
-          Math.hypot(agent.current.x - at.x, agent.current.z - at.z) > leaveBeyond
+          Math.hypot(agent.current.x - at.x, agent.current.z - at.z) >
+            leaveBeyond
         if (!enabled || far) close()
         else sync()
       }
-      const candidates = enabled && !dialogue
-        ? village.sample(1).filter((s) => conversationFor(s.id))
-        : []
+      const candidates =
+        enabled && !dialogue
+          ? village.sample(1).filter((s) => conversationFor(s.id))
+          : []
       const next = talkTarget(player, lookYaw, candidates)?.id
       if (next !== target) {
         target = next

@@ -1,3 +1,4 @@
+import { meal } from '../npc/market-job.ts'
 // The inventory panel. I opens and closes it; click a stack or a worn item to
 // select it, then Equip / Unequip (double-click does the same). Escape closes.
 // While it is open the keyboard belongs to the panel and the player stands
@@ -56,7 +57,11 @@ type Selection =
 
 export function inventoryPanel(
   bag: Bag,
-  options: { changed: () => void; canOpen: () => boolean },
+  options: {
+    changed: () => void
+    canOpen: () => boolean
+    use?: (slot: number) => boolean
+  },
 ) {
   const panel = document.createElement('section')
   panel.id = 'inventory'
@@ -111,6 +116,23 @@ export function inventoryPanel(
       b.addEventListener('click', () => equip())
       box.append(b)
     }
+    if (
+      !worn &&
+      selected?.kind === 'slot' &&
+      stack.item === meal &&
+      options.use
+    ) {
+      const slot = selected.index
+      const button = make('button', 'Eat')
+      button.type = 'button'
+      button.addEventListener('click', () => {
+        if (!options.use?.(slot)) return
+        selected = undefined
+        message = 'Well fed · Move 8% faster for 90 seconds of play.'
+        render()
+      })
+      box.append(button)
+    }
     if (message) box.append(make('span', message, 'hint'))
     return box
   }
@@ -144,7 +166,9 @@ export function inventoryPanel(
 
     const body = make('div', '', 'body')
     const worn = make('ul', '', 'worn')
-    for (const position of equipmentRows(equipment.entries().map((e) => e.position))) {
+    for (const position of equipmentRows(
+      equipment.entries().map((e) => e.position),
+    )) {
       const stack = equipment.at(position)
       const li = make('li')
       const b = make('button', '', stack ? 'filled' : '')
@@ -180,7 +204,8 @@ export function inventoryPanel(
         b.append(make('span', item.name))
         if (stack.count > 1) b.append(make('small', '×' + stack.count))
         b.title = item.name
-        if (selected?.kind === 'slot' && selected.index === i) b.classList.add('selected')
+        if (selected?.kind === 'slot' && selected.index === i)
+          b.classList.add('selected')
         b.addEventListener('click', () => {
           selected = { kind: 'slot', index: i }
           message = ''
@@ -194,7 +219,11 @@ export function inventoryPanel(
       grid.append(b)
     }
     body.append(worn, grid)
-    panel.append(body, describe(), make('div', 'I  Close   ·   Esc  Close', 'keys'))
+    panel.append(
+      body,
+      describe(),
+      make('div', 'I  Close   ·   Esc  Close', 'keys'),
+    )
   }
 
   function open() {
@@ -206,7 +235,8 @@ export function inventoryPanel(
 
   function close() {
     panel.hidden = true
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur()
   }
 
   window.addEventListener(

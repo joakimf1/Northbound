@@ -1,0 +1,192 @@
+import { creek, trail, type Land } from '../world/cove.ts'
+import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
+import { farmHome } from '../world/market-day.ts'
+import { deliveryId } from '../npc/market-job.ts'
+import type { Standing } from '../npc/standing.ts'
+
+export function localMap(
+  land: Land,
+  standing: Standing,
+  canOpen: () => boolean,
+  clearInput: () => void,
+) {
+  const panel = document.createElement('section')
+  panel.id = 'local-map'
+  panel.setAttribute('aria-label', 'Map of Ravnhavn')
+  panel.hidden = true
+  const title = document.createElement('h2')
+  title.textContent = 'Ravnhavn'
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.textContent = 'Close map (M)'
+  const canvas = document.createElement('canvas')
+  canvas.width = 630
+  canvas.height = 570
+  canvas.setAttribute(
+    'aria-label',
+    'Ravnhavn local map: pier, smithy, market and Sigrid’s farm',
+  )
+  const status = document.createElement('p')
+  panel.append(title, canvas, status, close)
+  document.body.append(panel)
+  const ctx = canvas.getContext('2d')!
+  const paper = document.createElement('canvas')
+  paper.width = canvas.width
+  paper.height = canvas.height
+  const ink = paper.getContext('2d')!
+  const mapX = (x: number) => 315 - x * 10
+  const mapY = (z: number) => 505 - z * 7
+  function line(
+    points: readonly (readonly [number, number])[],
+    color: string,
+    width: number,
+  ) {
+    ink.beginPath()
+    ink.strokeStyle = color
+    ink.lineWidth = width
+    ink.lineJoin = 'round'
+    ink.lineCap = 'round'
+    points.forEach(([x, z], i) =>
+      i ? ink.lineTo(mapX(x), mapY(z)) : ink.moveTo(mapX(x), mapY(z)),
+    )
+    ink.stroke()
+  }
+
+  function drawTerrain() {
+    for (let py = 0; py < paper.height; py += 3)
+      for (let px = 0; px < paper.width; px += 3) {
+        const x = (315 - px) / 10,
+          z = (505 - py) / 7
+        const height = land.height(x, z)
+        const slope = land.height(x - 1, z + 0.8) - height
+        const grain =
+          2 * Math.sin(px * 0.39 + py * 0.58) +
+          3 * Math.cos(px * 0.14 - py * 0.29)
+        const shade = Math.min(21, Math.max(-25, slope * 17)) + grain
+        const contour = height > 0 && height % 2 < 0.16 ? -13 : 0
+        ink.fillStyle =
+          height < 0
+            ? `rgb(${114 + shade},${146 + shade},${142 + shade})`
+            : `rgb(${219 + shade + contour},${203 + shade + contour},${157 + shade + contour})`
+        ink.fillRect(px, py, 3, 3)
+      }
+    line(
+      Array.from({ length: 73 }, (_, z) => [creek(z), z]),
+      '#6d9694',
+      10,
+    )
+    line(
+      Array.from({ length: 73 }, (_, z) => [trail(z), z]),
+      '#a67b51',
+      6,
+    )
+    for (const lane of lanes) line(lane, '#a67b51', 6)
+    line(
+      [
+        [0, -5.7],
+        [0, 4],
+      ],
+      '#5a3a26',
+      12,
+    )
+    for (const parcel of [...dwellings, ...fields]) {
+      ink.fillStyle = 'style' in parcel ? '#634437' : '#827a4d'
+      ink.fillRect(
+        mapX(parcel.x + parcel.w / 2),
+        mapY(parcel.z + parcel.d / 2),
+        parcel.w * 10,
+        parcel.d * 7,
+      )
+    }
+    ink.font = 'bold 20px Georgia'
+    ink.fillStyle = '#392c20'
+    ink.textBaseline = 'middle'
+    ink.fillText('↑ Inland', 24, 31)
+    for (const [x, z, name] of [
+      [0, -3, 'Pier'],
+      [-14.2, 19.5, 'Smithy'],
+      [3.6, 14, 'Market'],
+      [farmHome.x, farmHome.z, 'Sigrid’s farm'],
+    ] as const) {
+      ink.fillStyle = '#694226'
+      ink.fillRect(mapX(x) - 4, mapY(z) - 4, 8, 8)
+      ink.lineWidth = 4
+      ink.strokeStyle = '#e4d2a0'
+      ink.strokeText(name, mapX(x) + 12, mapY(z))
+      ink.fillStyle = '#33251d'
+      ink.fillText(name, mapX(x) + 12, mapY(z))
+    }
+  }
+  let ready = false
+  let at = { x: 0, z: 0 }
+  const closeMap = () => {
+    panel.hidden = true
+    clearInput()
+  }
+  close.onclick = closeMap
+  function draw() {
+    if (!ready) {
+      drawTerrain()
+      ready = true
+    }
+    ctx.drawImage(paper, 0, 0)
+    function marker(x: number, z: number, color: string, radius: number) {
+      ctx.beginPath()
+      ctx.arc(mapX(x), mapY(z), radius, 0, Math.PI * 2)
+      ctx.fillStyle = color
+      ctx.strokeStyle = '#fff5d9'
+      ctx.lineWidth = 2
+      ctx.fill()
+      ctx.stroke()
+    }
+    const active = standing.quest(deliveryId) === 'active'
+    if (active) marker(3.6, 14, '#a54729', 9)
+    const inside =
+      mapX(at.x) > 10 && mapX(at.x) < 620 && mapY(at.z) > 10 && mapY(at.z) < 560
+    if (inside) marker(at.x, at.z, '#234c56', 6)
+    status.textContent = [
+      active
+        ? 'Barley delivery · Take the basket to Asmund at the market.'
+        : 'Blue marker · Your position.',
+      inside ? '' : 'You are outside the local map.',
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (
+        event.repeat ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.metaKey ||
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLSelectElement
+      )
+        return
+      if (event.code === 'KeyM' && panel.hidden && canOpen()) {
+        panel.hidden = false
+        clearInput()
+        draw()
+        close.focus()
+      } else if (
+        !panel.hidden &&
+        (event.code === 'KeyM' || event.code === 'Escape')
+      )
+        closeMap()
+      else if (panel.hidden || !/^Key[WASDQEGCTRHIFV]$/.test(event.code)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    { capture: true },
+  )
+  return {
+    get active() {
+      return !panel.hidden
+    },
+    update(position: { x: number; z: number }) {
+      at = position
+    },
+  }
+}

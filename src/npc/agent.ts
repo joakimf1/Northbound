@@ -69,6 +69,7 @@ export class Agent {
   private stops: Resident['stops']
   private routine: RoutineStep[] = []
   private stopIndex = 0
+  private scheduledStop: number | undefined
   private walk = false
   private pass = 0
   /** Seconds into the current stop's routine (paused while talking). */
@@ -139,6 +140,30 @@ export class Agent {
     )
   }
 
+  /** Rebuild the location after a load or clock seek, otherwise walk the route. */
+  schedule(stop: number, seek = false) {
+    if (this.scheduledStop === undefined || seek) {
+      this.stopIndex = stop
+      this.walk = false
+      this.aside = this.pace = this.routineTime = 0
+      this.listener = undefined
+      this.speaking = false
+      const at = this.stops[stop]!
+      this.path = { x: at.x, z: at.z }
+      this.current = {
+        ...this.path,
+        y: this.groundAt(at.x, at.z),
+        yaw: yawToward(at, at.facing),
+        speed: 0,
+      }
+      this.previous = this.current
+      this.plan()
+      this.clip = this.wantedClip()
+      this.clipStart = this.clock
+    }
+    this.scheduledStop = stop
+  }
+
   get walking() {
     return this.walk
   }
@@ -165,7 +190,7 @@ export class Agent {
 
   private stepElapsed() {
     const step = stepAt(this.routine, this.routineTime)
-    return this.routineTime - step.start
+    return (this.routineTime % routineLength(this.routine)) - step.start
   }
 
   private wantedClip() {
@@ -207,8 +232,11 @@ export class Agent {
       wanted = yawToward(this.current, here.facing)
       if (!this.listener) this.routineTime += dt
       if (
+        !this.listener &&
         this.stops.length > 1 &&
-        this.routineTime >= routineLength(this.routine)
+        (this.scheduledStop === undefined
+          ? this.routineTime >= routineLength(this.routine)
+          : this.stopIndex !== this.scheduledStop)
       ) {
         this.walk = true
         this.stopIndex = (this.stopIndex + 1) % this.stops.length
@@ -263,7 +291,8 @@ export class Agent {
     asideTarget = Math.max(-limit, Math.min(limit, asideTarget))
     const sideStep = sidestep * dt
     const aside =
-      this.aside + Math.max(-sideStep, Math.min(sideStep, asideTarget - this.aside))
+      this.aside +
+      Math.max(-sideStep, Math.min(sideStep, asideTarget - this.aside))
     if (this.walk && left > 0) {
       this.sideX = dirZ
       this.sideZ = -dirX
@@ -275,7 +304,13 @@ export class Agent {
     const moved = Math.hypot(px - this.current.x, pz - this.current.z)
     this.distance += moved
     this.pace = speed
-    this.current = { x: px, z: pz, y: this.groundAt(px, pz), yaw, speed: moved / dt }
+    this.current = {
+      x: px,
+      z: pz,
+      y: this.groundAt(px, pz),
+      yaw,
+      speed: moved / dt,
+    }
     const clip = this.wantedClip()
     if (clip !== this.clip) {
       this.clip = clip
