@@ -20,16 +20,20 @@ export function contactShadow(scene: T.Scene) {
   canvas.width = canvas.height = 64
   const ctx = canvas.getContext('2d')!
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  gradient.addColorStop(0, '#000000bb')
+  gradient.addColorStop(0, '#17130edc')
+  gradient.addColorStop(0.32, '#17130ea0')
+  gradient.addColorStop(0.67, '#17130e37')
   gradient.addColorStop(1, '#00000000')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 64, 64)
   const mesh = new T.Mesh(
-    new T.PlaneGeometry(1, 0.75),
+    new T.PlaneGeometry(1.21, 0.91),
     new T.MeshBasicMaterial({
       map: new T.CanvasTexture(canvas),
       transparent: true,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
     }),
   )
   mesh.rotation.x = -Math.PI / 2

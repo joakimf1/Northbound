@@ -1,3 +1,5 @@
+import { day } from './daylight.ts'
+import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type Land } from './cove.ts'
@@ -22,6 +24,16 @@ export function homestead(land: Land) {
   const rubble = new T.MeshStandardMaterial({
     ...surface('rock'),
     vertexColors: true,
+  })
+  const exposedStone = new T.MeshStandardMaterial({
+    ...surface('rock'),
+    vertexColors: true,
+  })
+  exposed(exposedStone, {
+    damp: 0.1,
+    absorption: 1.34,
+    wetRoughness: 0.23,
+    poolLight: 0.08,
   })
   const cloth = new T.MeshStandardMaterial({
     ...surface('cloth'),
@@ -68,6 +80,20 @@ export function homestead(land: Land) {
       parts.forEach((part) => part.dispose())
     }
     bundles.clear()
+  }
+  // Flat rubble and paving follow the actual land surface. Keep the top
+  // within a few centimetres of the walkable terrain beneath.
+  function flatStone(x: number, z: number, w: number, d: number, tint: number) {
+    const paver = new T.CylinderGeometry(1, 1, 0.049, 6)
+    paver.scale(w, 0.93, d).rotateY(rng() * 0.23)
+    const vertices = paver.attributes.position!
+    for (let i = 0; i < vertices.count; i++) {
+      const px = x + vertices.getX(i),
+        pz = z + vertices.getZ(i)
+      vertices.setXYZ(i, px, land.height(px, pz) + vertices.getY(i) + 0.01, pz)
+    }
+    paver.computeVertexNormals()
+    add(paver, tint, exposedStone)
   }
   const floor = land.height(house.x, house.z)
   for (const wall of houseWalls) {
@@ -118,6 +144,61 @@ export function homestead(land: Land) {
       0x76583d,
     )
 
+  for (let i = 0; i < 11; i++) {
+    const z = house.z - house.d * 0.5 - 0.17 - i * 0.24
+    const x = house.x + 0.26 * Math.sin(i * 0.37)
+    flatStone(
+      x,
+      z,
+      0.51 + 0.11 * rng(),
+      0.135 + 0.041 * rng(),
+      i % 3 === 0 ? 0x919183 : 0x7b786d,
+    )
+  }
+  // Separate stones along the plinth break the silhouette without widening
+  // the wall colliders or cluttering the opening.
+  for (const side of [-1, 1])
+    for (let i = 0; i < 12; i++) {
+      const z = house.z - house.d * 0.5 + 0.19 + i * 0.38
+      const x = house.x + side * (house.w * 0.5 + 0.175 + 0.07 * rng())
+      const height = land.height(x, z)
+      add(
+        new T.IcosahedronGeometry(1, 0)
+          .scale(0.15 + 0.09 * rng(), 0.15 + 0.04 * rng(), 0.23 + 0.04 * rng())
+          .rotateY(rng() * 0.75)
+          .translate(x, height + 0.049, z),
+        i % 3 ? 0x6d685b : 0x676f4e,
+        exposedStone,
+      )
+    }
+  // A carved door frame reads as an entrance from across the yard.
+  for (const side of [-1, 1]) {
+    const x = house.x + side * 0.765
+    for (let i = 0; i < 4; i++)
+      board(
+        x,
+        floor + 0.74 + i * 0.245,
+        house.z - house.d / 2 - 0.128,
+        0.091,
+        0.028,
+        0.027,
+        0x473021,
+        wood,
+        -0.39,
+      )
+  }
+  for (let i = 0; i < 12; i++)
+    board(
+      house.x + (i - 5.5) * 0.115,
+      floor + 2.2,
+      house.z - house.d / 2 - 0.132,
+      0.072,
+      0.065,
+      0.022,
+      i % 2 === 0 ? 0xa38454 : 0x6c492f,
+      wood,
+      0.28,
+    )
   // Furnish only the perimeter; the doorway and central aisle stay clear.
   for (const x of [house.x - 2.13, house.x + 2.07])
     board(x, floor + 0.37, house.z + 0.24, 0.74, 0.16, 1.23, 0x745033)
@@ -192,7 +273,19 @@ export function homestead(land: Land) {
             width + 0.02,
             0.095,
             length / rows + 0.11,
-            j % 2 ? 0x514139 : 0x67523f,
+            plot === shed &&
+              !damaged &&
+              side === -1 &&
+              i >= 2 &&
+              i < sections - 1 &&
+              j >= 1 &&
+              j <= 4
+              ? i % 2
+                ? 0x957347
+                : 0xa17f51
+              : j % 2
+                ? 0x564437
+                : 0x735d48,
             wood,
             side * pitch,
           )
@@ -288,6 +381,11 @@ export function homestead(land: Land) {
       0.23,
       0x583d29,
     )
+  for (let i = 0; i < 8; i++) {
+    const z = shed.z + (i - 3.5) * 0.34
+    const x = shed.x - shed.w * 0.5 - 0.14
+    flatStone(x, z, 0.23, 0.24, i % 3 ? 0x6c695f : 0x707257)
+  }
   const rackY = land.height(timberPile.x, timberPile.z)
   for (const side of [-1, 1]) {
     board(
@@ -309,6 +407,8 @@ export function homestead(land: Land) {
       0x694a32,
     )
   }
+  board(house.x - 1.92, floor + 1.2, house.z + 0.72, 0.15, 0.13, 0.14, 0x44372b)
+  board(house.x - 2.36, floor + 1.14, house.z + 0.72, 1.08, 0.08, 0.1, 0x5d422d)
   bake(root)
 
   const damaged = new T.Group(),
@@ -337,8 +437,8 @@ export function homestead(land: Land) {
   repaired.visible = false
 
   // One local light keeps the storage chest readable under the roof.
-  const lamp = new T.PointLight(0xffaf66, 2.1, 4.3)
-  lamp.position.set(house.x - 1.34, floor + 1.58, house.z - 0.42)
+  const lamp = new T.PointLight(0xffb781, 1.65, 3.95)
+  lamp.position.set(house.x - 1.92, floor + 1.28, house.z + 0.72)
   const flame = new T.Mesh(
     new T.SphereGeometry(0.044, 7, 5),
     new T.MeshBasicMaterial({ color: new T.Color(1.7, 0.72, 0.19) }),
@@ -348,6 +448,7 @@ export function homestead(land: Land) {
   return {
     root,
     update(roofFixed: boolean, hasTimber: boolean) {
+      lamp.intensity = 1.65 + (1 - day.value) * 0.85
       damaged.visible = !roofFixed
       repaired.visible = roofFixed
       logs.visible = hasTimber

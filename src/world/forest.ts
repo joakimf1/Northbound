@@ -109,11 +109,13 @@ export function forest(land: Land) {
       horizon: batch(distant, foliage, false),
     }
   })
+  const lastDetail = new Uint8Array(land.trees.length)
   let lastRange = 0,
     lastX = Infinity,
     lastZ = Infinity
   function update(x: number, z: number, range: number) {
     if (lastRange === range && Math.hypot(x - lastX, z - lastZ) < 3) return
+    const profileChanged = range !== lastRange
     lastRange = range
     lastX = x
     lastZ = z
@@ -124,7 +126,18 @@ export function forest(land: Land) {
           d = Math.hypot(t.x - x, t.z - z)
         if (d > 114) continue
         trunks.setMatrixAt(trunks.count++, placements[i]!)
-        const mesh = d < range ? near : d < 76 ? far : horizon
+        let detail = d < range ? 1 : d < 76 ? 2 : 3
+        if (
+          !profileChanged &&
+          lastDetail[i] &&
+          Math.abs(d - range) < 3 &&
+          lastDetail[i]! < 3
+        )
+          detail = lastDetail[i]!
+        if (!profileChanged && lastDetail[i]! >= 2 && Math.abs(d - 76) < 3)
+          detail = lastDetail[i]!
+        lastDetail[i] = detail
+        const mesh = detail === 1 ? near : detail === 2 ? far : horizon
         mesh.setMatrixAt(mesh.count++, placements[i]!)
       }
       for (const mesh of [trunks, near, far, horizon]) {

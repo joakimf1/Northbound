@@ -1,3 +1,4 @@
+import { house, shed } from './homestead-layout.ts'
 import { laneDistance, dwellings } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
 import { vegetationWind } from './vegetation-wind.ts'
@@ -33,7 +34,8 @@ export function ground(land: Land) {
     packed = new T.Color(0x735943),
     gravel = new T.Color(0x9c8d77),
     yard = new T.Color(0x686047),
-    tidal = new T.Color(0x6e6a5b)
+    tidal = new T.Color(0x6e6a5b),
+    skirting = new T.Color(0x463b2b)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i),
@@ -55,6 +57,14 @@ export function ground(land: Land) {
       c.lerp(yard, (1 - smooth(outside / 1.45)) * 0.72)
       c.lerp(tidal, (1 - smooth((y - 0.15) / 1.18)) * 0.62)
     }
+    if (x > -15 && x < 1 && z > 61 && z < 73)
+      for (const plot of [house, shed]) {
+        const edge = Math.max(
+          Math.abs(x - plot.x) - plot.w / 2,
+          Math.abs(z - plot.z) - plot.d / 2,
+        )
+        c.lerp(skirting, (1 - smooth(edge / 0.92)) * 0.58)
+      }
     c.lerp(stone, 1 - smooth((Math.abs(x - creek(z)) - 1.1) / 1.14))
     c.lerp(new T.Color(0xa0916e), 1 - smooth((y - 0.16) / 0.62))
     c.multiplyScalar(0.7 + 0.24 * rng() + 0.4 * n(x * 0.4, z * 0.4))
@@ -140,7 +150,11 @@ export function stream(time: T.IUniform<number>) {
 }
 
 // Blades are batched by patch and culled outside the near field.
-export function meadow(land: Land) {
+export function meadow(
+  land: Land,
+  viewer: T.IUniform<T.Vector2>,
+  extent: T.IUniform<number>,
+) {
   const patch = new T.Group(),
     rng = random(381)
   const mat = new T.MeshLambertMaterial({
@@ -148,10 +162,34 @@ export function meadow(land: Land) {
     vertexColors: true,
   })
   mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\n normal *= faceDirection;',
-    )
+    s.uniforms.grassViewer = viewer
+    s.uniforms.grassExtent = extent
+    s.vertexShader =
+      'uniform vec2 grassViewer; uniform float grassExtent; varying float grassCoverage;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+        vec2 patchCenter = vec2(-98.,1.) +
+          14.*vec2(mod(uv.x,32.),floor(uv.x/32.));
+        float range = length(patchCenter-grassViewer);
+        grassCoverage = 1. - smoothstep(grassExtent-7.,grassExtent,range);
+        #include <project_vertex>`,
+      )
+    s.fragmentShader =
+      'varying float grassCoverage;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <alphatest_fragment>',
+          `
+        #include <alphatest_fragment>
+        if (grassCoverage < .999 &&
+            fract(52.9829189 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > grassCoverage)
+          discard;`,
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          '#include <normal_fragment_begin>\n normal *= faceDirection;',
+        )
   }
   vegetationWind(mat, 0.056, 'uv.y')
   for (let pz = -6; pz < 120; pz += 14)
@@ -232,6 +270,8 @@ export function meadow(land: Land) {
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
       g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      const patchId = (px + 105) / 14 + 32 * ((pz + 6) / 14)
+      for (let i = 0; i < uv.length; i += 2) uv[i] = patchId
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       const normals = new Float32Array(points.length)
       for (let i = 1; i < normals.length; i += 3) normals[i] = 1

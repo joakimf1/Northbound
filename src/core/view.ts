@@ -1,3 +1,4 @@
+import { house } from '../world/homestead-layout.ts'
 import { preferences } from '../ui/preferences.ts'
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
 import type { Motor, Pose } from '../character/motor.ts'
@@ -22,6 +23,7 @@ export function createView(canvas: HTMLCanvasElement) {
     pitch = 0.122,
     distance = 3.86,
     actual = distance,
+    boom = distance,
     offset = 0
   let lastY = NaN,
     phase = 0,
@@ -73,7 +75,7 @@ export function createView(canvas: HTMLCanvasElement) {
   function reset() {
     yaw = 0
     pitch = 0.122
-    actual = distance = 3.86
+    boom = actual = distance = 3.86
     phase = landing = offset = 0
     lastY = NaN
     air = false
@@ -96,8 +98,7 @@ export function createView(canvas: HTMLCanvasElement) {
     },
     follow(p: Pose, motor: Motor, dt: number) {
       // Ease in and out over about a tenth of a second; 2 rad/s at full turn.
-      const wanted =
-        Number(turning.has('KeyQ')) - Number(turning.has('KeyE'))
+      const wanted = Number(turning.has('KeyQ')) - Number(turning.has('KeyE'))
       spin += (wanted - spin) * followWeight(dt, 14)
       if (Math.abs(spin) < 0.001 && !wanted) spin = 0
       yaw += spin * 2 * dt
@@ -135,12 +136,28 @@ export function createView(canvas: HTMLCanvasElement) {
           ? 0
           : motor.cameraDistance(pivot, side, Math.abs(offset))
       target.copy(pivot).addScaledVector(side, shift)
-      direction.set(
-        Math.sin(yaw) * Math.cos(pitch),
-        Math.sin(pitch),
-        Math.cos(yaw) * Math.cos(pitch),
+      // Shorten and level the boom on the approach to the smallholding's
+      // doorway, then retain the swept-sphere limit inside the room.
+      const edge = Math.max(
+        Math.abs(p.x - house.x) - house.w / 2,
+        Math.abs(p.z - house.z) - house.d / 2,
       )
-      const limit = motor.cameraDistance(target, direction, distance)
+      const interior = 1 - MathUtils.smoothstep(edge, -0.22, 1.28)
+      const roomDistance = MathUtils.lerp(
+        distance,
+        Math.min(distance, 2.45),
+        interior,
+      )
+      boom = first
+        ? roomDistance
+        : MathUtils.lerp(boom, roomDistance, followWeight(dt, 8))
+      const angle = MathUtils.lerp(pitch, Math.min(pitch, 0.26), interior)
+      direction.set(
+        Math.sin(yaw) * Math.cos(angle),
+        Math.sin(angle),
+        Math.cos(yaw) * Math.cos(angle),
+      )
+      const limit = motor.cameraDistance(target, direction, boom)
       actual = Math.min(limit, actual + (limit - actual) * followWeight(dt, 12))
       camera.position.copy(target).addScaledVector(direction, actual)
       camera.lookAt(target)
