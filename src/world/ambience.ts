@@ -1,3 +1,5 @@
+import { windStrength } from './weather.ts'
+import { swellShader } from './waves.ts'
 import { day, lamps as lampLevel } from './daylight.ts'
 import * as T from 'three'
 import { hut, random, type Land } from './cove.ts'
@@ -30,30 +32,29 @@ function surf(land: Land, time: T.IUniform<number>) {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time, day },
-      vertexShader: `
+      uniforms: { swellTime: time, day, windStrength },
+      vertexShader:
+        swellShader +
+        `
    attribute float bed;
-   uniform float time,day;
    varying float height;
    varying vec2 shore;
    void main(){
     shore=position.xz;
-    float wave=sin(8.*bed-2.25*time+.71*sin(position.x*1.3+time*.46)+position.x*.34);
     height=bed;
-    float crest=smoothstep(.36,.98,wave)*smoothstep(-1.4,-.2,bed)*(1.-smoothstep(-.04,.14,bed));
     vec3 v=position;
-    v.y=.009+.082*crest;
+    v.y=.022+swell(shore);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
    }`,
       fragmentShader: `
-   uniform float time,day;
+   uniform float swellTime,day,windStrength;
    varying float height;
    varying vec2 shore;
    void main(){
-    float wave=sin(8.*height-2.25*time+.71*sin(shore.x*1.3+time*.46)+shore.x*.34+.14*sin(shore.x*7.+time));
+    float wave=sin(7.*height-2.35*swellTime+.71*sin(shore.x*1.3+swellTime*.46)+shore.x*.34+.14*sin(shore.x*7.+swellTime));
     float crest=smoothstep(.49,.98,wave)*smoothstep(-1.4,-.2,height)*(1.-smoothstep(-.04,.14,height));
-    float foam=sin(shore.x*13.+time)*sin(shore.y*23.-time)+.5*sin(shore.x*37.+shore.y*14.);
-    gl_FragColor=vec4(.55,.81,.87,crest*(.12+.88*day)*(.18+.33*smoothstep(.1,.88,foam)));
+    float foam=sin(shore.x*13.+swellTime)*sin(shore.y*23.-swellTime)+.5*sin(shore.x*37.+shore.y*14.);
+    gl_FragColor=vec4(.55,.81,.87,crest*(.12+.88*day)*(.12+.49*smoothstep(-.05,.68,foam))*clamp(windStrength*.65,.65,1.));
     #include <colorspace_fragment>
    }`,
     }),

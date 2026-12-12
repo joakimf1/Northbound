@@ -1,8 +1,9 @@
 import { moon, rotation, aurora, nightShader } from './night.ts'
 import { day } from './daylight.ts'
-import { skyCover, windTime } from './weather.ts'
+import { skyCover, windTime, windStrength } from './weather.ts'
 import * as T from 'three'
 import { Water } from 'three/addons/objects/Water.js'
+import { swellShader } from './waves.ts'
 import { mountains } from './mountains.ts'
 
 const sun = new T.Vector3(0.13, 0.254, -1).normalize()
@@ -95,12 +96,87 @@ function sea() {
     waterColor: 0x0e3846,
     distortionScale: 0.66,
   })
-  water.material.fragmentShader = water.material.fragmentShader.replace(
-    'vec3( 0.1 ) + reflectionSample * 0.9',
-    'vec3(0.003,0.016,0.023) + reflectionSample * 0.89',
+  // Subdivide the playable shore only. The reflection camera stays planar.
+  const near = new T.PlaneGeometry(216, 256, 144, 176).translate(0, 71, 0)
+  const far = water.geometry
+  water.geometry = new T.BufferGeometry()
+  const a = near.attributes.position!,
+    positions = Array.from(a.array)
+  const indices = Array.from(near.index!.array)
+  // Join the edge of the detailed surface to a distant, flat perimeter.
+  const perimeter = [
+    Array.from({ length: 145 }, (_, i) => i),
+    Array.from({ length: 177 }, (_, i) => i * 145 + 144),
+    Array.from({ length: 145 }, (_, i) => 176 * 145 + 144 - i),
+    Array.from({ length: 177 }, (_, i) => (176 - i) * 145),
+  ]
+  for (const edge of perimeter) {
+    const first = positions.length / 3
+    for (const index of edge)
+      positions.push(a.getX(index) * 15, 71 + (a.getY(index) - 71) * 15, 0)
+    for (let i = 0; i < edge.length - 1; i++)
+      indices.push(
+        edge[i]!,
+        edge[i + 1]!,
+        first + i,
+        edge[i + 1]!,
+        first + i + 1,
+        first + i,
+      )
+  }
+  water.geometry.setAttribute(
+    'position',
+    new T.Float32BufferAttribute(positions, 3),
   )
+  water.geometry.setAttribute(
+    'normal',
+    new T.Float32BufferAttribute(
+      Array.from({ length: positions.length }, (_, i) => (i % 3 === 2 ? 1 : 0)),
+      3,
+    ),
+  )
+  water.geometry.setIndex(indices)
+  near.dispose()
+  far.dispose()
+  const { material } = water
+  material.uniforms.swellTime = material.uniforms.time!
+  material.uniforms.windStrength = windStrength
+  material.vertexShader =
+    swellShader +
+    material.vertexShader.replace(
+      'vec4 mvPosition =  modelViewMatrix * vec4( position, 1.0 );',
+      `
+      vec3 displaced = position;
+      vec2 edge = abs(position.xy - vec2(0.,71.));
+      float mask = (1.-smoothstep(80.,107.,edge.x))*(1.-smoothstep(99.,127.,edge.y));
+      displaced.z += swell(worldPosition.xz) * mask;
+      vec4 mvPosition = modelViewMatrix * vec4(displaced,1.);
+    `,
+    )
+  material.fragmentShader =
+    swellShader +
+    material.fragmentShader
+      .replace(
+        'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
+        `
+      vec2 p = worldPosition.xz;
+      float wave = swell(p);
+      vec2 slope = vec2(swell(p+vec2(.08,0.)),swell(p+vec2(0.,.08))) - wave;
+      vec3 surfaceNormal = normalize(vec3(noise.x*.72-slope.x*12.5,1.,noise.y*.72-slope.y*12.5));
+    `,
+      )
+      .replace('float rf0 = 0.3;', 'float rf0 = 0.065;')
+      .replace(
+        'vec3( 0.1 ) + reflectionSample * 0.9 + reflectionSample * specularLight',
+        'reflectionSample * 0.92',
+      )
+      .replace(
+        'vec3 outgoingLight = albedo;',
+        'vec3 outgoingLight = albedo + specularLight*.3*getShadowMask();',
+      )
   water.rotation.x = -Math.PI / 2
-  water.material.uniforms.size!.value = 4
+  material.uniforms.size!.value = 4
+  material.uniforms.distortionScale!.value = 0.47
   // Reuse the mirror between refreshes only while its projection is fixed.
   // Animated water normals still advance every frame.
   const reflect = water.onBeforeRender
