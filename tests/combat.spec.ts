@@ -39,7 +39,9 @@ test('a sparring bout runs without errors', async ({ page }) => {
   await frames(10)
   await page.mouse.up({ button: 'right' })
   for (let i = 0; i < 4; i++) {
-    await page.mouse.click(540, 340)
+    // Z stabs as well as a click.
+    if (i % 2) await page.keyboard.press('z')
+    else await page.mouse.click(540, 340)
     await frames(14)
     if (toasts.some((t) => /Touch!|touches you/.test(t))) break
   }
