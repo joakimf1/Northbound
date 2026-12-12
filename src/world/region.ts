@@ -47,23 +47,43 @@ export function keysAt(x: number, z: number, reach: number) {
       }
   return keys
 }
+// Every tile shares the same grid topology, so one index array serves all.
+const tileIndices = (() => {
+  const w = span + 1,
+    indices = new Uint32Array(span * span * 6)
+  let k = 0
+  for (let z = 0; z < span; z++)
+    for (let x = 0; x < span; x++) {
+      const a = z * w + x
+      indices.set([a, a + w, a + 1, a + 1, a + w, a + w + 1], k)
+      k += 6
+    }
+  return indices
+})()
+// Physics (motor.ts) and visuals (region-view.ts) request the same tiles,
+// often within moments of each other. Generating one costs a few
+// milliseconds, so keep the most recent ones. Tiles are read-only.
+const recentTiles = new Map<string, ReturnType<typeof buildTile>>()
+const keepTiles = 64
 export function regionTile(key: string) {
+  let tile = recentTiles.get(key)
+  if (tile) recentTiles.delete(key)
+  else tile = buildTile(key)
+  recentTiles.set(key, tile)
+  if (recentTiles.size > keepTiles)
+    recentTiles.delete(recentTiles.keys().next().value!)
+  return tile
+}
+function buildTile(key: string) {
   const [i, j] = key.split(',').map(Number) as [number, number]
   const x0 = i * span,
     z0 = j * span,
     w = span + 1
   const positions = new Float32Array(w * w * 3),
-    indices = new Uint32Array(span * span * 6)
-  let k = 0
+    indices = tileIndices
   for (let z = 0; z < w; z++)
-    for (let x = 0; x < w; x++) {
-      const a = z * w + x
-      positions.set([x + x0, sample(x + x0, z + z0), z + z0], 3 * a)
-      if (x < span && z < span) {
-        indices.set([a, a + w, a + 1, a + 1, a + w, a + w + 1], k)
-        k += 6
-      }
-    }
+    for (let x = 0; x < w; x++)
+      positions.set([x + x0, sample(x + x0, z + z0), z + z0], 3 * (z * w + x))
   const rng = random(7927 * i + 419 * j + 91)
   const trees: { x: number; y: number; z: number; size: number }[] = [],
     rocks: typeof trees = []
@@ -87,4 +107,4 @@ export function regionTile(key: string) {
   }
   return { positions, indices, trees, rocks }
 }
-export type Tile = ReturnType<typeof regionTile>
+export type Tile = ReturnType<typeof buildTile>
