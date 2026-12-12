@@ -25,3 +25,11 @@ test('lunar illumination repeats with the synodic month', () => {
     assert.ok(Math.abs(m.lit + moonAt((phase + 0.5) * month).lit - 1) < 1e-7)
   }
 })
+
+import { morningMist } from '../src/world/mist.ts'
+test('morning banks form near sunrise and disperse before noon', () => {
+  assert.equal(morningMist(0.25, 4), 1)
+  assert.equal(morningMist(0.25, -9), 0)
+  assert.equal(morningMist(0.4, 25), 0)
+  assert.equal(morningMist(0.75, 4), 0)
+})

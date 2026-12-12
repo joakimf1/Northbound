@@ -15,6 +15,7 @@ export function lighting(
   sun: T.Vector3,
 ) {
   const hdr = renderer.extensions.has('EXT_color_buffer_float')
+  const projectedSun = new T.Vector4()
   const target = new T.WebGLRenderTarget(1, 1, {
     type: hdr ? T.HalfFloatType : T.UnsignedByteType,
     depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
@@ -55,7 +56,7 @@ export function lighting(
         ao: { value: ambient.texture },
         pixel: { value: texel },
         rays,
-        solar: { value: solar },
+        solar: { value: projectedSun },
         nearZ: { value: camera.near },
         farZ: { value: camera.far },
       },
@@ -65,7 +66,7 @@ export function lighting(
    uniform sampler2D image,ao;
    uniform highp sampler2D depthMap;
    uniform vec2 pixel;
-   uniform float rays;uniform vec3 solar;
+   uniform float rays;uniform vec4 solar;
    uniform float nearZ,farZ;
    float meters(vec2 p){
     float z=texture2D(depthMap,p).r;
@@ -100,9 +101,9 @@ export function lighting(
      for(int i=0;i<16;i++){
        vec2 p=v+ray*((float(i)+jitter)*.056);
        if(all(greaterThan(p,vec2(0.)))&&all(lessThan(p,vec2(1.))))
-        scatter+=smoothstep(450.,1700.,meters(p));
+        scatter+=smoothstep(.999998,1.,texture2D(depthMap,p).r);
      }
-     c+=vec3(1.,.54,.21)*rays*scatter*.014*exp(-4.8*r)*smoothstep(.5,15.,d);
+     c+=mix(vec3(1.,.59,.29),vec3(.87,.88,1.),smoothstep(.1,.65,solar.w))*rays*scatter*.018*exp(-4.8*r)*smoothstep(.5,15.,d);
     }
     c+=glow(2.)*.135+glow(4.)*.20+glow(5.4)*.21;
     // Filmic shoulder in linear space, then a single display conversion.
@@ -146,14 +147,16 @@ export function lighting(
     const facing = solar
       .copy(sun)
       .transformDirection(camera.matrixWorldInverse).z
-    solar
-      .copy(sun)
-      .multiplyScalar(1000)
-      .add(camera.position)
-      .project(camera)
-      .multiplyScalar(0.5)
-      .addScalar(0.5)
-    solar.z = -facing
+    if (facing < -0.001)
+      solar
+        .copy(sun)
+        .multiplyScalar(1000)
+        .add(camera.position)
+        .project(camera)
+        .multiplyScalar(0.5)
+        .addScalar(0.5)
+    solar.z = facing < -0.001 ? -facing : 0
+    projectedSun.set(solar.x, solar.y, solar.z, sun.y)
     renderer.setRenderTarget(ambient)
     occlusion.render(renderer)
     renderer.setRenderTarget(display)
