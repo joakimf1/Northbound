@@ -1,3 +1,4 @@
+import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
 import * as T from 'three'
 import { WorldClock } from '../simulation/calendar.ts'
 import { Climate, forecast, conditions, type Sky } from './climate.ts'
@@ -14,12 +15,14 @@ export function weather(
   scene: T.Scene,
   light: T.DirectionalLight,
   backdrop: T.Group,
+  clock: WorldClock,
+  sun: T.Vector3,
+  water: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
 ) {
   const selector = document.querySelector<HTMLSelectElement>('#weather')!
   for (const name of Object.keys(conditions))
     selector.add(new Option(name, name))
-  const clock = new WorldClock(),
-    climate = new Climate(),
+  const climate = new Climate(),
     sound = stormSound()
   const rng = random(4217),
     rainGeo = new T.BufferGeometry()
@@ -66,6 +69,14 @@ export function weather(
     { length: 2100 },
     () => [rng() * 20, rng() * 15, rng() * 20] as const,
   )
+  const hemi = scene.children.find(
+    (o) => o instanceof T.HemisphereLight,
+  ) as T.HemisphereLight
+  const fill = scene.children.find(
+    (o) => o instanceof T.DirectionalLight && o !== light,
+  ) as T.DirectionalLight
+  const dusk = new T.Color(0xffad72),
+    nightFog = new T.Color(0x213653)
   const fog = scene.fog as T.FogExp2
   const haze = new T.Color(0x8997a1)
   const materials = new Set<T.MeshBasicMaterial>()
@@ -85,7 +96,11 @@ export function weather(
     course: boolean,
   ) => {
     t += dt
-    clock.step(dt)
+    const solar = clock.sun
+    const levels = sunLevels(solar.elevation)
+    day.value = levels.daylight
+    lamps.value = levels.lamps
+    sun.copy(celestialDirection(solar.direction))
     const target =
       selector.value === 'Auto'
         ? forecast(t, clock.date.season, p.y)
@@ -111,14 +126,34 @@ export function weather(
     }
     flash *= Math.exp(-dt * 5)
     sound(gust, rain, strike)
-    light.intensity = 1.71 * (1 - cloud * 0.82) + flash * 5
+    rays.value = levels.direct * (1 - cloud)
+    light.intensity =
+      levels.direct * (2.05 - 0.46 * levels.warmth) * (1 - cloud * 0.82) +
+      flash * 5
+    light.color.set(0xfff4e0).lerp(dusk, levels.warmth)
+    hemi.intensity = 0.23 + 0.91 * day.value
+    fill.intensity = 0.15 + 0.48 * day.value
+    water.material.uniforms
+      .sunColor!.value.copy(light.color)
+      .multiplyScalar(rays.value)
+    water.material.uniforms
+      .waterColor!.value.set(0x0e3846)
+      .multiplyScalar(0.19 + 0.81 * day.value)
     fog.density =
       0.012 + 0.039 * mist * (1 - 0.45 * Math.min(1, Math.max(0, p.y / 75)))
-    fog.color.set(0x7a97ae).lerp(haze, mist)
+    fog.color
+      .set(0x7a97ae)
+      .lerp(dusk, levels.warmth * 0.38)
+      .lerp(haze, mist)
+      .lerp(nightFog, 1 - day.value)
     for (const m of materials) {
       m.transparent = mist > 0.01
       m.opacity = 1 - 0.97 * mist
-      m.color.setScalar(1 - cloud * 0.43)
+      m.color
+        .set(0xffffff)
+        .lerp(dusk, 0.18 * levels.warmth)
+        .lerp(nightFog, 1 - day.value)
+        .multiplyScalar(1 - cloud * 0.43)
     }
     const snowy = snow > rain,
       amount = Math.max(snow, rain)

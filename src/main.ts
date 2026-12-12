@@ -1,3 +1,4 @@
+import { dayControls } from './world/daylight.ts'
 import { weather } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
@@ -38,7 +39,8 @@ async function start() {
   const camera = view.camera
   camera.layers.enable(1)
   const { scene, water, time, light, sun, backdrop } = createFjord()
-  const changeWeather = weather(scene, light, backdrop)
+  const cycle = dayControls()
+  const changeWeather = weather(scene, light, backdrop, cycle.clock, sun, water)
   const post = lighting(renderer, camera, sun)
   const marker = addPier(scene)
   const physics: PhysicsWorld = new FloatTest()
@@ -136,6 +138,7 @@ async function start() {
     last = now
     const preview = panel.preview
     const alpha = clock.advance(dt, (step) => {
+      cycle.clock.step(step)
       physics.step(step)
       if (preview !== 'Live') input.clear()
       else if (motor.step(step, input.read(view.yaw))) {
@@ -149,6 +152,7 @@ async function start() {
     const pose = motor.sample(preview === 'Live' ? alpha : 1)
     const frame = Math.min(dt, 0.1)
     time.value += frame
+    cycle.sync()
     changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
     water.visible = pose.z < 230

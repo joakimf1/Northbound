@@ -1,3 +1,4 @@
+import { rays } from '../world/daylight.ts'
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import * as T from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
@@ -53,6 +54,7 @@ export function lighting(
         depthMap: { value: target.depthTexture },
         ao: { value: ambient.texture },
         pixel: { value: texel },
+        rays,
         solar: { value: solar },
         nearZ: { value: camera.near },
         farZ: { value: camera.far },
@@ -63,7 +65,7 @@ export function lighting(
    uniform sampler2D image,ao;
    uniform highp sampler2D depthMap;
    uniform vec2 pixel;
-   uniform vec3 solar;
+   uniform float rays;uniform vec3 solar;
    uniform float nearZ,farZ;
    float meters(vec2 p){
     float z=texture2D(depthMap,p).r;
@@ -90,7 +92,7 @@ export function lighting(
     }
     vec2 ray=solar.xy-v;
     float r=length(ray*vec2(pixel.y/pixel.x,1.));
-    if(solar.z>0. && r<.62){
+    if(rays>0. && solar.z>0. && r<.62){
      // Integrate visible sky along the projected sun ray. Occluders
      // interrupt the beams and foreground surfaces receive less haze.
      float scatter=0.;
@@ -100,7 +102,7 @@ export function lighting(
        if(all(greaterThan(p,vec2(0.)))&&all(lessThan(p,vec2(1.))))
         scatter+=smoothstep(450.,1700.,meters(p));
      }
-     c+=vec3(1.,.54,.21)*scatter*.014*exp(-4.8*r)*smoothstep(.5,15.,d);
+     c+=vec3(1.,.54,.21)*rays*scatter*.014*exp(-4.8*r)*smoothstep(.5,15.,d);
     }
     c+=glow(2.)*.135+glow(4.)*.20+glow(5.4)*.21;
     // Filmic shoulder in linear space, then a single display conversion.
