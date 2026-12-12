@@ -11,8 +11,10 @@ import {
   newGame,
   resetGame,
   snapshot,
+  startSeconds,
 } from '../src/save/session.ts'
 import { MemorySaveStore } from '../src/save/store.ts'
+import { WorldClock } from '../src/simulation/calendar.ts'
 
 const at = { position: [1.5, 0.9, -3] as [number, number, number], facing: 1.2 }
 
@@ -136,4 +138,15 @@ test('play time reads in minutes and hours', () => {
   assert.equal(formatPlayTime(0), '0 min')
   assert.equal(formatPlayTime(59 * 60 + 59), '59 min')
   assert.equal(formatPlayTime(3725), '1 h 2 min')
+})
+
+test('a game can share the daylight clock; a new game starts at 07:45 at the same speed', () => {
+  const shared = new WorldClock({ seconds: 3600, timeScale: 4 })
+  const game = newGame(undefined, shared)
+  assert.equal(game.clock, shared)
+  shared.skip(86400 * 2)
+  resetGame(game)
+  assert.equal(game.clock, shared)
+  assert.equal(shared.state.seconds, startSeconds)
+  assert.equal(shared.state.timeScale, 4)
 })

@@ -235,6 +235,15 @@ body.clean canvas {
   overflow: auto;
   z-index: 2;
 }
+#hour {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+#hour-label {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
 /* Talking to residents (src/ui/talk.ts). */
 #talk-hint {
   position: fixed;

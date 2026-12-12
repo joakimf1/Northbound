@@ -1,5 +1,6 @@
-// TEMPORARY blockout furniture for the residents' posts: a bench, an anvil on
-// a stump, a shipwright's trestle and a bait bucket. Simple primitives sized
+// TEMPORARY blockout furniture for the residents' posts: a bench and a bait
+// bucket (the smith and shipwright work at the forge and boatyard in
+// waterfront.ts). Simple primitives sized
 // by `furnitureSize` (which also sizes their colliders); replace with Meshy
 // props when they exist (docs/ASSET_INTAKE.md).
 import {
@@ -41,28 +42,6 @@ function build(kind: Furniture['kind']) {
     g.add(box(w, 0.07, d, 0, h - 0.035, 0))
     for (const x of [-w / 2 + 0.2, w / 2 - 0.2])
       g.add(box(0.09, h - 0.07, d * 0.8, x, (h - 0.07) / 2, 0, dark))
-  } else if (kind === 'anvil') {
-    const stump = new Mesh(new CylinderGeometry(0.24, 0.28, 0.5, 10), dark)
-    stump.position.y = 0.25
-    g.add(stump)
-    g.add(box(0.36, 0.16, 0.2, 0, 0.58, 0, iron))
-    g.add(box(w, 0.1, d * 0.5, 0, 0.71, 0, iron))
-    const horn = new Mesh(new CylinderGeometry(0.01, 0.06, 0.2, 8), iron)
-    horn.rotation.z = Math.PI / 2
-    horn.position.set(-w / 2 - 0.08, 0.71, 0)
-    g.add(horn)
-  } else if (kind === 'trestle') {
-    for (const x of [-w / 2 + 0.15, w / 2 - 0.15])
-      for (const s of [-1, 1]) {
-        const leg = box(0.07, h * 1.05, 0.07, x, h / 2, (s * d) / 4, dark)
-        leg.rotation.x = s * 0.32
-        g.add(leg)
-      }
-    // A keel timber resting on the trestles.
-    const log = new Mesh(new CylinderGeometry(0.13, 0.13, w, 10), wood)
-    log.rotation.z = Math.PI / 2
-    log.position.y = h - 0.05
-    g.add(log)
   } else {
     const bucket = new Mesh(new CylinderGeometry(w / 2, w * 0.42, h, 12), wood)
     bucket.position.y = h / 2

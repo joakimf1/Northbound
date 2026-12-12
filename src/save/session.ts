@@ -28,9 +28,19 @@ export interface GameState {
   character: string
 }
 
-export function newGame(character = defaultCharacter): GameState {
+/** A new game starts at 07:45, like the daylight preview (world/daylight.ts). */
+export const startSeconds = 7.75 * 3600
+
+/**
+ * `clock` lets the game share the clock that already drives daylight and
+ * weather, so the saved time is the time on screen.
+ */
+export function newGame(
+  character = defaultCharacter,
+  clock = new WorldClock({ seconds: startSeconds }),
+): GameState {
   return {
-    clock: new WorldClock(),
+    clock,
     bag: starterBag(),
     standing: new Standing(),
     deltas: new WorldDeltas(),
@@ -45,8 +55,8 @@ export function resetGame(state: GameState) {
   state.bag.inventory.adopt(fresh.bag.inventory)
   state.bag.equipment.adopt(fresh.bag.equipment)
   state.standing.adopt(fresh.standing)
-  state.clock.state.seconds = fresh.clock.state.seconds
-  state.clock.state.timeScale = fresh.clock.state.timeScale
+  // The time scale is a view preference, not part of the game.
+  state.clock.state.seconds = startSeconds
   state.deltas = fresh.deltas
   state.playSeconds = 0
 }
@@ -86,7 +96,6 @@ export function load(state: GameState, file: SaveFile): Transform | undefined {
   state.bag.equipment.adopt(live.equipment)
   state.standing.adopt(live.standing)
   state.clock.state.seconds = live.clock.state.seconds
-  state.clock.state.timeScale = live.clock.state.timeScale
   state.deltas = live.deltas
   state.playSeconds = file.playSeconds
   state.character = live.character

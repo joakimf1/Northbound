@@ -1,8 +1,11 @@
+import { vegetationWind } from './vegetation-wind.ts'
+import { day } from './daylight.ts'
+import { exposed } from './weather.ts'
+import { river, spring } from './ecology.ts'
 import { project, surface } from './grain.ts'
 import * as T from 'three'
 import {
   creek,
-  creekLevel,
   hutDistance,
   n,
   pathDistance,
@@ -37,26 +40,57 @@ export function ground(land: Land) {
     colors.push(...c.toArray())
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  const mesh = new T.Mesh(
-    project(geometry, false),
-    new T.MeshStandardMaterial({
-      ...surface('earth'),
-      vertexColors: true,
-      flatShading: true,
-    }),
-  )
-  mesh.receiveShadow = true
-  return mesh
+  project(geometry, false)
+  const material = new T.MeshStandardMaterial({
+    ...surface('earth'),
+    vertexColors: true,
+    flatShading: true,
+  })
+  exposed(material)
+  const group = new T.Group()
+  const side = Math.sqrt(p.count) - 1
+  const span = 75
+  // Share all vertex attributes. Only the index buffer and the culling
+  // bounds vary between patches, preserving the original terrain seams.
+  const point = new T.Vector3()
+  for (let z = 0; z < side; z += span)
+    for (let x = 0; x < side; x += span) {
+      const tile = new T.BufferGeometry()
+      for (const [name, attr] of Object.entries(geometry.attributes))
+        tile.setAttribute(name, attr)
+      const indices: number[] = [],
+        box = new T.Box3()
+      const end = Math.min(side, x + span)
+      for (let row = z; row <= Math.min(side, z + span); row++) {
+        for (let column = x; column <= end; column++)
+          box.expandByPoint(
+            point.fromBufferAttribute(p, row * (side + 1) + column),
+          )
+        if (row < Math.min(side, z + span))
+          indices.push(
+            ...land.indices.subarray(
+              6 * (row * side + x),
+              6 * (row * side + end),
+            ),
+          )
+      }
+      tile.setIndex(indices)
+      tile.boundingBox = box
+      tile.boundingSphere = box.getBoundingSphere(new T.Sphere())
+      const mesh = new T.Mesh(tile, material)
+      mesh.receiveShadow = true
+      group.add(mesh)
+    }
+  return group
 }
 
 export function stream(time: T.IUniform<number>) {
   const geometry = new T.BufferGeometry(),
     points = [],
     indices = []
-  for (let i = 0; i <= 300; i++) {
+  for (let i = 0; i <= spring * 2; i++) {
     const z = i * 0.5
-    for (const side of [-1, 1])
-      points.push(creek(z) + side * 1.72, creekLevel(z), z)
+    for (const side of [-1, 1]) points.push(creek(z) + side * 1.72, river(z), z)
     const a = i * 2
     if (i) indices.push(a - 2, a, a - 1, a - 1, a, a + 1)
   }
@@ -65,17 +99,19 @@ export function stream(time: T.IUniform<number>) {
   return new T.Mesh(
     geometry,
     new T.ShaderMaterial({
-      uniforms: { time },
+      uniforms: { time, day },
       side: T.DoubleSide,
       vertexShader: `varying vec3 p;
  void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-      fragmentShader: `varying vec3 p;uniform float time;
+      fragmentShader: `varying vec3 p;uniform float time,day;
  void main(){
  float z=p.z+time*1.6;
  float w=sin(z*11.+sin(9.*p.x+z*2.))+sin(5.*p.x-z*4.)+sin(18.*p.x+z*6.);
  vec3 c=mix(vec3(.015,.052,.068),vec3(.1,.21,.256),smoothstep(-1.,1.,w));
  c+=smoothstep(2.36,3.,w)*vec3(.46,.52,.56);
- gl_FragColor=vec4(c,1.);
+ float fall=1.-smoothstep(1.,4.,abs(p.z-225.));
+ float froth=smoothstep(-.5,2.,w)*fall;
+ gl_FragColor=vec4(mix(c,vec3(.74,.89,.93),froth)*(.06+.94*day),1.);
  #include <colorspace_fragment>
  }`,
     }),
@@ -83,7 +119,7 @@ export function stream(time: T.IUniform<number>) {
 }
 
 // Blades are batched by patch and culled outside the near field.
-export function meadow(land: Land, time: T.IUniform<number>) {
+export function meadow(land: Land) {
   const patch = new T.Group(),
     rng = random(381)
   const mat = new T.MeshLambertMaterial({
@@ -91,21 +127,12 @@ export function meadow(land: Land, time: T.IUniform<number>) {
     vertexColors: true,
   })
   mat.onBeforeCompile = (s) => {
-    s.uniforms.breeze = time
     s.fragmentShader = s.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\n normal *= faceDirection;',
     )
-    s.vertexShader =
-      'uniform float breeze;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-   vec3 transformed=position;
-   transformed.x+=uv.y*(.038*sin(position.z*1.4+breeze*2.5+position.x*.65)+.026);
-  `,
-      )
   }
+  vegetationWind(mat, 0.056, 'uv.y')
   for (let pz = -6; pz < 120; pz += 14)
     for (let px = -105; px < 105; px += 14) {
       const points = [],
