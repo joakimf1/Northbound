@@ -19,8 +19,14 @@ const page = html
           'data:model/gltf-binary;base64,' + asset,
         )
         .replace(meshyUrl, 'data:model/gltf-binary;base64,' + meshy)
+        // The residents stay separate files (26 MB), fetched by relative path.
+        // Hosts that serve dist/assets beside the page (an artifact published
+        // from files, `vite preview`) show them; a bare file:// page skips them.
+        .replace('"/assets/characters/"', '"assets/characters/"')
       if (!code.includes(asset) || !code.includes(meshy))
         throw new Error('Model URL not found')
+      if (!code.includes('"assets/characters/"'))
+        throw new Error('Residents path not found')
       return (
         '<script type="module">' +
         code.replaceAll('</script', '<\\/script') +

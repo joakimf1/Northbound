@@ -21,13 +21,12 @@ export class Models {
   ) {
     this.manifest = manifest
     this.loader = loader
-    // Inline models are parsed with an empty path. Their embedded textures load
-    // through <img> instead of fetch(), which sandboxed previews also block.
+    // Embedded textures load through <img> instead of fetch(): GLTFLoader's
+    // default decodes them from a blob: URL with fetch(), which sandboxed
+    // previews (and any connect-src policy) block. <img> is governed by img-src.
     loader.register((parser) => {
-      if (parser.options.path === '') {
-        parser.textureLoader = new TextureLoader(parser.options.manager)
-      }
-      return { name: 'northbound_inline_images' }
+      parser.textureLoader = new TextureLoader(parser.options.manager)
+      return { name: 'northbound_img_textures' }
     })
   }
 

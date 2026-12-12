@@ -17,6 +17,7 @@ import { Motor } from './character/motor.ts'
 import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
 import { loadMeshyTraveller } from './character/meshy.ts'
+import { loadResidents, type Residents } from './character/residents.ts'
 import { lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { start as trailhead } from './world/cove.ts'
@@ -71,6 +72,15 @@ async function start() {
     training = new Motor()
   let motor = outside
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
+  // Ravnhavn's residents load in the background; the game never waits for them.
+  let residents: Residents | undefined
+  if (location.hash !== '#procedural')
+    loadResidents(scene, vale.land.height)
+      .then((loaded) => {
+        residents = loaded
+        loaded.setVisible(motor === outside)
+      })
+      .catch((error) => console.warn('Residents unavailable', error))
   const playStep = footsteps()
   let airborne = false
   const animation = new Animator()
@@ -82,6 +92,7 @@ async function start() {
       ? 'Trail (H)'
       : 'Course (T)'
     motor = course ? training : outside
+    residents?.setVisible(!course)
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
@@ -125,6 +136,7 @@ async function start() {
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
     if (!panel.paused) {
+      if (motor === outside) residents?.update(pose.x, pose.z, frame)
       const phase = meshy ? meshy.phase : animation.phase
       if (meshy) meshy.update(pose, frame)
       else
