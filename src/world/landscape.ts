@@ -1,3 +1,4 @@
+import { day } from './daylight.ts'
 import { exposed } from './weather.ts'
 import { river, spring } from './ecology.ts'
 import { project, surface } from './grain.ts'
@@ -97,11 +98,11 @@ export function stream(time: T.IUniform<number>) {
   return new T.Mesh(
     geometry,
     new T.ShaderMaterial({
-      uniforms: { time },
+      uniforms: { time, day },
       side: T.DoubleSide,
       vertexShader: `varying vec3 p;
  void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-      fragmentShader: `varying vec3 p;uniform float time;
+      fragmentShader: `varying vec3 p;uniform float time,day;
  void main(){
  float z=p.z+time*1.6;
  float w=sin(z*11.+sin(9.*p.x+z*2.))+sin(5.*p.x-z*4.)+sin(18.*p.x+z*6.);
@@ -109,7 +110,7 @@ export function stream(time: T.IUniform<number>) {
  c+=smoothstep(2.36,3.,w)*vec3(.46,.52,.56);
  float fall=1.-smoothstep(1.,4.,abs(p.z-225.));
  float froth=smoothstep(-.5,2.,w)*fall;
- gl_FragColor=vec4(mix(c,vec3(.74,.89,.93),froth),1.);
+ gl_FragColor=vec4(mix(c,vec3(.74,.89,.93),froth)*(.06+.94*day),1.);
  #include <colorspace_fragment>
  }`,
     }),

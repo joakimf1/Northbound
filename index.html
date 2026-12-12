@@ -40,7 +40,31 @@
       </nav>
     </footer>
     <section id="settings" hidden aria-label="Camera and lighting">
-      <small>VIEW</small
+      <small>VIEW</small>
+      <label
+        >Time <b id="hour-label"></b
+        ><input
+          id="hour"
+          type="range"
+          min="0"
+          max="1439"
+          aria-label="Time of day"
+      /></label>
+      <label
+        >Clock<select id="rate">
+          <option value="0">Paused</option>
+          <option value="1" selected>Normal</option>
+          <option value="10">10×</option>
+          <option value="60">60×</option>
+        </select></label
+      >
+      <label
+        >Season<select id="season">
+          <option value="spring">Spring</option>
+          <option value="summer">Summer</option>
+          <option value="autumn">Autumn</option>
+          <option value="winter">Winter</option>
+        </select></label
       ><label
         >Weather<select id="weather">
           <option>Auto</option>

@@ -1,3 +1,4 @@
+import { day, lamps as lampLevel } from './daylight.ts'
 import * as T from 'three'
 import { hut, random, type Land } from './cove.ts'
 
@@ -29,10 +30,10 @@ function surf(land: Land, time: T.IUniform<number>) {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time },
+      uniforms: { time, day },
       vertexShader: `
    attribute float bed;
-   uniform float time;
+   uniform float time,day;
    varying float height;
    varying vec2 shore;
    void main(){
@@ -45,14 +46,14 @@ function surf(land: Land, time: T.IUniform<number>) {
     gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
    }`,
       fragmentShader: `
-   uniform float time;
+   uniform float time,day;
    varying float height;
    varying vec2 shore;
    void main(){
     float wave=sin(8.*height-2.25*time+.71*sin(shore.x*1.3+time*.46)+shore.x*.34+.14*sin(shore.x*7.+time));
     float crest=smoothstep(.49,.98,wave)*smoothstep(-1.4,-.2,height)*(1.-smoothstep(-.04,.14,height));
     float foam=sin(shore.x*13.+time)*sin(shore.y*23.-time)+.5*sin(shore.x*37.+shore.y*14.);
-    gl_FragColor=vec4(.55,.81,.87,crest*(.18+.33*smoothstep(.1,.88,foam)));
+    gl_FragColor=vec4(.55,.81,.87,crest*(.12+.88*day)*(.18+.33*smoothstep(.1,.88,foam)));
     #include <colorspace_fragment>
    }`,
     }),
@@ -178,8 +179,10 @@ export function ambience(
       )
       p.scale.setScalar(0.65 + age * 3)
       p.material.rotation = age * 2 + t * 0.18 + i
-      p.material.opacity = 0.55 * Math.sin(Math.PI * age) ** 0.65
+      p.material.opacity =
+        (0.12 + 0.43 * day.value) * Math.sin(Math.PI * age) ** 0.65
     })
+    fire.visible = sparks.visible = lampLevel.value > 0.15
     lamps.forEach((l, i) => {
       const f = Math.sin(t * 16 + i) + 0.45 * Math.sin(t * 23 + i)
       temp.position.copy(l.position)
