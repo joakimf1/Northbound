@@ -1,3 +1,4 @@
+import { contact, footsteps } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
 import './ui/style.css'
@@ -58,6 +59,8 @@ async function start() {
     training = new Motor()
   let motor = outside
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
+  const playStep = footsteps()
+  let airborne = false
   const animation = new Animator()
   const cloth = mantle(rig)
   function reset(place: 'course' | 'pier' | 'trail') {
@@ -70,6 +73,7 @@ async function start() {
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
+    airborne = false
     view.reset()
     input.clear()
     panel.live()
@@ -93,6 +97,7 @@ async function start() {
       if (preview !== 'Live') input.clear()
       else if (motor.step(step, input.read(view.yaw))) {
         input.clear()
+        airborne = false
         view.reset()
       }
     })
@@ -108,9 +113,18 @@ async function start() {
     rig.root.rotation.y = pose.yaw
     rig.root.visible = view.follow(pose, motor, frame) > 0.48
     if (!panel.paused) {
+      const phase = animation.phase
       animation.update(rig, pose, frame, preview, (x, y, z) =>
         motor.floor(x, y, z),
       )
+      if (
+        preview === 'Live' &&
+        pose.grounded &&
+        (airborne || (pose.speed > 0.12 && contact(phase, animation.phase)))
+      ) {
+        playStep(pose, motor === training, airborne)
+      }
+      airborne = preview === 'Live' && !pose.grounded
       cloth(
         frame,
         pose.yaw,
