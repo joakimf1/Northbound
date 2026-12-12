@@ -1,3 +1,9 @@
+import { wildlife } from './wildlife.ts'
+import { forestFloor } from './forest-floor.ts'
+import { waterfront } from './waterfront.ts'
+import { windStrength } from './weather.ts'
+import { markers } from './wilds.ts'
+import { regionView } from './region-view.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
 import { Group, Vector2, type Scene } from 'three'
@@ -8,11 +14,13 @@ import { lodge } from './lodge.ts'
 import { addCourse } from './training.ts'
 
 export function addVale(scene: Scene, time: { value: number }) {
+  const region = regionView()
   const land = createLand()
-  const field = meadow(land, time),
-    trees = forest(land, time),
+  const field = meadow(land),
+    trees = forest(land),
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
+  const fauna = wildlife(time)
   const vale = new Group(),
     lab = new Group()
   addCourse(lab)
@@ -22,8 +30,17 @@ export function addVale(scene: Scene, time: { value: number }) {
   for (const child of [...details.children, ...field.children])
     child.layers.set(1)
   vale.add(
+    waterfront(land),
+    markers(),
+    region.root,
     air.root,
+    fauna.root,
     details,
+    forestFloor()(
+      land.trees.filter(({ x, z }) => Math.abs(x) < 45 && z > 6 && z < 102),
+      land.height,
+      79,
+    ),
     ground(land),
     field,
     trees.root,
@@ -38,14 +55,17 @@ export function addVale(scene: Scene, time: { value: number }) {
       lab.visible = active
       vale.visible = !active
     },
-    update(x: number, z: number) {
+    update(x: number, z: number, settings: { grass: number; trees: number }) {
       if (!vale.visible) return
+      region.update(x, z)
       position.set(x, z)
       for (const patch of field.children)
         patch.visible =
-          position.distanceToSquared(patch.userData.center) < 32 * 32
-      trees.update(x, z)
-      air.update(time.value)
+          position.distanceToSquared(patch.userData.center) <
+          settings.grass ** 2
+      trees.update(x, z, settings.trees)
+      fauna.update(x, z)
+      air.update(time.value, windStrength.value)
       cabin.update(time.value)
     },
   }

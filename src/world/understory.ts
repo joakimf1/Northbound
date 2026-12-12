@@ -1,7 +1,8 @@
+import { vegetationWind } from './vegetation-wind.ts'
 import * as T from 'three'
 import { random, type Land, creek, hutDistance, pathDistance } from './cove.ts'
 
-function fern() {
+export function fern() {
   const p: number[] = [],
     colors: number[] = []
   const rng = random(213)
@@ -45,11 +46,12 @@ export function understory(land: Land) {
   const group = new T.Group(),
     rng = random(702)
   const dummy = new T.Object3D()
-  const ferns = new T.InstancedMesh(
-    fern(),
-    new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true }),
-    1200,
-  )
+  const leaves = new T.MeshLambertMaterial({
+    side: T.DoubleSide,
+    vertexColors: true,
+  })
+  vegetationWind(leaves, 0.25)
+  const ferns = new T.InstancedMesh(fern(), leaves, 1200)
   const stones = new T.InstancedMesh(
     new T.IcosahedronGeometry(1, 0),
     new T.MeshStandardMaterial({ roughness: 0.86, flatShading: true }),

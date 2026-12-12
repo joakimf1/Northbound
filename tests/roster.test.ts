@@ -3,12 +3,7 @@ import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTTextureWebP } from '@gltf-transform/extensions'
 import { createLand, creek, hutDistance } from '../src/world/cove.ts'
-import {
-  offsetFor,
-  residents,
-  stepAt,
-  yawToward,
-} from '../src/world/roster.ts'
+import { offsetFor, residents, stepAt, yawToward } from '../src/world/roster.ts'
 
 const land = createLand()
 
@@ -46,7 +41,10 @@ test('residents stand on clear ground, apart from each other', () => {
   for (const a of residents)
     for (const b of residents)
       if (a !== b)
-        assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2, a.id + ' crowds ' + b.id)
+        assert.ok(
+          Math.hypot(a.x - b.x, a.z - b.z) > 1.2,
+          a.id + ' crowds ' + b.id,
+        )
 })
 
 test('yawToward turns the -Z forward axis toward the target', () => {
@@ -91,4 +89,13 @@ test('every routine clip exists in the resident GLB', async () => {
     for (const step of r.routine)
       assert.ok(names.has(step.clip), r.id + ' lacks clip ' + step.clip)
   }
+})
+
+import { sites, cleared } from '../src/world/sites.ts'
+test('market, workshop and boat frames clear residents, pier and trees', () => {
+  assert.equal(new Set(sites.map((s) => s.id)).size, 3)
+  for (const r of residents)
+    assert.equal(cleared(r.x, r.z, 0.36), false, r.name)
+  for (const t of land.trees) assert.equal(cleared(t.x, t.z, 1), false)
+  for (let z = -6; z <= 25; z += 0.2) assert.equal(cleared(0, z, 1.45), false)
 })
