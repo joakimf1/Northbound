@@ -79,6 +79,9 @@ async function start() {
       .then((loaded) => {
         residents = loaded
         loaded.setVisible(motor === outside)
+        // Residents are solid. They stand still for now; moving ones will
+        // call setResidents again from the fixed tick.
+        outside.setResidents(loaded.bodies())
       })
       .catch((error) => console.warn('Residents unavailable', error))
   const playStep = footsteps()

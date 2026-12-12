@@ -18,6 +18,7 @@ test('resident ids and files are unique and well formed', () => {
   for (const r of residents) {
     assert.match(r.id, /^ravnhavn:npc\/[a-z-]+$/)
     assert.ok(r.routine.length > 0)
+    assert.ok(r.stature > 1.5 && r.stature < 2, r.id + ' stature')
     for (const step of r.routine) assert.ok(step.seconds > 0)
   }
 })
