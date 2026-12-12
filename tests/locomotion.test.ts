@@ -1,0 +1,141 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { Locomotion, cycles } from '../src/character/locomotion.ts'
+import { Motor, speeds, strafeSpeeds, type Command, type Pose } from '../src/character/motor.ts'
+import { STEP } from '../src/core/clock.ts'
+import { spawn } from '../src/world/course.ts'
+
+await RAPIER.init()
+const still: Pose = {
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  speed: 0,
+  grounded: true,
+  vy: 0,
+  forward: 0,
+  side: 0,
+  turn: 0,
+}
+const run = (l: Locomotion, pose: Partial<Pose>, seconds: number) => {
+  for (let t = 0; t < seconds; t += STEP) l.update({ ...still, ...pose }, STEP)
+  return l.weights
+}
+const near = (a: number, b: number, e = 0.03) => Math.abs(a - b) < e
+
+test('gaits blend by speed and direction', () => {
+  const l = new Locomotion()
+  assert.ok(near(run(l, {}, 1).idle, 1))
+  let w = run(l, { speed: 1.5, forward: 1.5 }, 1)
+  assert.ok(near(w.walk, 1) && w.run < 0.03)
+  w = run(l, { speed: 3.35, forward: 3.35 }, 1)
+  assert.ok(near(w.run, 1))
+  w = run(l, { speed: 1.1, forward: -1.1 }, 1)
+  assert.ok(near(w.back, 1))
+  w = run(l, { speed: 1.2, side: 1.2 }, 1)
+  assert.ok(near(w.right, 1))
+  w = run(l, { speed: 1.2, side: -0.85, forward: 0.85 }, 1)
+  assert.ok(near(w.left, 0.5) && near(w.walk, 0.5))
+})
+
+test('clip loops follow travelled distance', () => {
+  const l = new Locomotion()
+  run(l, { speed: 1.23, forward: 1.23 }, 0.5)
+  const before = l.forward
+  run(l, { speed: 1.23, forward: 1.23 }, 0.25)
+  // 0.25 s at the clip's own pace is a quarter of a walk loop.
+  const moved = (l.forward - before + 1) % 1
+  assert.ok(near(moved, (1.23 * 0.25) / cycles.walk, 0.02), String(moved))
+})
+
+test('stopping finishes the step on a foot strike', () => {
+  const l = new Locomotion()
+  run(l, { speed: 1.5, forward: 1.5 }, 1.37)
+  run(l, {}, 1)
+  // Settled with a foot down: footstep phase at 0 or 0.5.
+  const p = l.phase
+  assert.ok(Math.min(p, Math.abs(p - 0.5), 1 - p) < 0.02, String(p))
+  assert.ok(near(l.weights.idle, 1))
+})
+
+test('turning on the spot shuffles toward the turn', () => {
+  const l = new Locomotion()
+  const w = run(l, { turn: 3 }, 0.6)
+  assert.ok(w.left > 0.8 && w.right < 0.05)
+  const r = run(new Locomotion(), { turn: -3 }, 0.6)
+  assert.ok(r.right > 0.8)
+})
+
+test('jump, fall and landing are separate phases', () => {
+  const l = new Locomotion()
+  run(l, {}, 0.5)
+  let w = run(l, { grounded: false, vy: 5 }, 0.1)
+  assert.ok(w.start > 0.5, 'takeoff ' + w.start)
+  w = run(l, { grounded: false, vy: 1 }, 0.4)
+  assert.ok(w.air > 0.7, 'air ' + w.air)
+  w = run(l, { grounded: false, vy: -7 }, 0.4)
+  assert.ok(w.fall > 0.7, 'fall ' + w.fall)
+  w = run(l, {}, 0.12)
+  assert.ok(w.land > 0.6, 'land ' + w.land)
+  // A hard landing holds longer than a hop.
+  run(l, {}, 0.3)
+  assert.ok(l.weights.land > 0.3)
+  run(l, {}, 1)
+  assert.ok(near(l.weights.idle, 1))
+  // Stepping off a small ledge does not flash the airborne pose.
+  w = run(l, { grounded: false, vy: -1 }, 0.06)
+  assert.ok(w.air + w.fall + w.start < 0.05)
+})
+
+test('the body leans into acceleration and sprint, banks into turns', () => {
+  const l = new Locomotion()
+  for (let i = 0; i < 20; i++)
+    l.update({ ...still, speed: i * 0.25, forward: i * 0.25 }, STEP)
+  assert.ok(l.pitch > 0.01)
+  run(l, { speed: 5.6, forward: 5.6 }, 1.5)
+  assert.ok(l.pitch > 0.09)
+  run(l, { speed: 3.35, forward: 3.35, turn: 2 }, 1)
+  assert.ok(l.roll < -0.05)
+})
+
+const advance = (m: Motor, n: number, cmd: Command) => {
+  for (let i = 0; i < n; i++) m.step(STEP, cmd)
+  return m.current
+}
+
+test('walk mode keeps facing the view: sidestep and back up', () => {
+  const m = new Motor()
+  m.reset(spawn)
+  const face = 0
+  let p = advance(m, 60, { x: 1, z: 0, pace: 'walk', jump: false, face })
+  assert.ok(Math.abs(p.yaw) < 1e-6)
+  assert.ok(near(p.side, strafeSpeeds.side, 0.05), 'side ' + p.side)
+  p = advance(m, 60, { x: 0, z: 1, pace: 'walk', jump: false, face })
+  assert.ok(near(p.forward, -strafeSpeeds.back, 0.05), 'back ' + p.forward)
+  p = advance(m, 60, { x: 0, z: -1, pace: 'walk', jump: false, face })
+  assert.ok(near(p.forward, speeds.walk, 0.05))
+  m.dispose()
+})
+
+test('standing in walk mode, the body turns once the view is far off', () => {
+  const m = new Motor()
+  m.reset(spawn)
+  const idle = { x: 0, z: 0, pace: 'walk' as const, jump: false }
+  let p = advance(m, 30, { ...idle, face: 0.8 })
+  assert.equal(p.yaw, 0)
+  p = advance(m, 60, { ...idle, face: 1.6 })
+  assert.ok(near(p.yaw, 1.6, 0.06), 'yaw ' + p.yaw)
+  m.dispose()
+})
+
+test('from a standstill the traveller turns before pushing off', () => {
+  const m = new Motor()
+  m.reset(spawn)
+  // Ask to go straight back (+Z) while facing -Z.
+  const p = advance(m, 6, { x: 0, z: 1, pace: 'jog', jump: false })
+  assert.ok(Math.abs(p.yaw) > 1, 'yaw ' + p.yaw)
+  assert.ok(p.speed < 1.5, 'speed ' + p.speed)
+  m.dispose()
+})

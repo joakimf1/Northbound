@@ -9,8 +9,17 @@ export interface Command {
   z: number
   pace: 'walk' | 'jog' | 'sprint'
   jump: boolean
+  /**
+   * Strafe: keep facing this yaw while moving (walk pace only), so sideways
+   * and backward input sidesteps and backs up instead of turning around.
+   */
+  face?: number
 }
 export const speeds = { walk: 1.55, jog: 3.35, sprint: 5.6 }
+/** Proposed strafe speeds (m/s) while facing a fixed direction. */
+export const strafeSpeeds = { side: 1.2, back: 1.1 }
+const brake = 15
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const halfHeight = 0.9
 // Residents block the traveller but not the camera or the foot rays: their
 // colliders belong to group 2 only, while those queries look at group 1.
@@ -33,7 +42,19 @@ const orientation = (pitch: number) => ({
   w: Math.cos(pitch / 2),
 })
 function initial(at: typeof spawn) {
-  return { ...at, y: deck + 0.015, yaw: 0, speed: 0, grounded: true, vy: 0 }
+  return {
+    ...at,
+    y: deck + 0.015,
+    yaw: 0,
+    speed: 0,
+    grounded: true,
+    vy: 0,
+    /** Horizontal velocity in the body's frame: forward and to the right. */
+    forward: 0,
+    side: 0,
+    /** Yaw rate in radians per second (positive turns left). */
+    turn: 0,
+  }
 }
 export type Pose = ReturnType<typeof initial>
 
@@ -50,6 +71,8 @@ export class Motor {
   private cameraShape = new RAPIER.Ball(0.17)
   private residents = new Map<string, RAPIER.RigidBody>()
   private vx = 0
+  /** Standing in strafe mode, the body only turns once the view is far off. */
+  private aligning = false
   private vz = 0
   current = initial(spawn)
   previous = initial(spawn)
@@ -175,10 +198,25 @@ export class Motor {
     const p = this.current
     this.previous = p
     const norm = Math.hypot(input.x, input.z)
-    const scale = speeds[input.pace] / Math.max(1, norm)
+    const strafing = input.face !== undefined && input.pace === 'walk'
+    let scale = speeds[input.pace] / Math.max(1, norm)
+    if (strafing && norm > 0) {
+      // An ellipse of speeds: full walk forward, slower sideways and back.
+      const f = -Math.sin(input.face!) * input.x - Math.cos(input.face!) * input.z
+      const r = Math.cos(input.face!) * input.x - Math.sin(input.face!) * input.z
+      const ahead = f >= 0 ? speeds.walk : strafeSpeeds.back
+      scale =
+        Math.min(1, norm) /
+        norm /
+        Math.hypot(f / norm / ahead, r / norm / strafeSpeeds.side)
+    }
+    const wanted = norm ? Math.atan2(-input.x, -input.z) : p.yaw
+    // From a standstill, turn toward the new direction before pushing off.
+    const facing = strafing ? 1 : Math.max(0, Math.cos(wrap(wanted - p.yaw)))
+    const pivot = norm && p.speed < 1 ? 0.3 + 0.7 * facing : 1
     const dx = input.x * scale - this.vx,
       dz = input.z * scale - this.vz
-    const acceleration = p.grounded ? (norm ? 16 : 22) : 4
+    const acceleration = p.grounded ? (norm ? 16 * pivot : brake) : 4
     const blend = Math.min(1, (dt * acceleration) / (Math.hypot(dx, dz) || 1))
     this.vx += dx * blend
     this.vz += dz * blend
@@ -192,17 +230,31 @@ export class Motor {
     const grounded = vy <= 0 && this.controller.computedGrounded()
     if (grounded) vy = 0
     const speed = Math.hypot(move.x, move.z) / dt
-    const delta = speed > 0.08 ? Math.atan2(-move.x, -move.z) - p.yaw : 0
+    const delta = strafing
+      ? input.face! - p.yaw
+      : speed > 0.08
+        ? (p.speed < 1 && norm ? wanted : Math.atan2(-move.x, -move.z)) - p.yaw
+        : norm
+          ? wanted - p.yaw
+          : input.face !== undefined
+            ? input.face - p.yaw
+            : 0
+    let rate = strafing ? 10 : 14
+    if (strafing && !norm) {
+      const error = Math.abs(wrap(input.face! - p.yaw))
+      if (error > 1.1) this.aligning = true
+      else if (error < 0.05) this.aligning = false
+      rate = this.aligning ? 4.5 : 0
+    } else this.aligning = false
     const yaw =
-      p.yaw +
-      Math.max(
-        -dt * 14,
-        Math.min(dt * 14, Math.atan2(Math.sin(delta), Math.cos(delta))),
-      )
+      p.yaw + Math.max(-dt * rate, Math.min(dt * rate, wrap(delta)))
+    const forward = (-Math.sin(yaw) * move.x - Math.cos(yaw) * move.z) / dt
+    const side = (Math.cos(yaw) * move.x - Math.sin(yaw) * move.z) / dt
     const x = p.x + move.x,
       y = p.y + move.y,
       z = p.z + move.z
-    this.current = { x, y, z, yaw, speed, grounded, vy }
+    const turn = (yaw - p.yaw) / dt
+    this.current = { x, y, z, yaw, speed, grounded, vy, forward, side, turn }
     this.body.setNextKinematicTranslation({ x, y: y + halfHeight, z })
     this.stream(x, z)
     this.world.timestep = dt
@@ -264,6 +316,9 @@ export class Motor {
       z: lerp(p.z, c.z),
       yaw: lerp(p.yaw, c.yaw),
       speed: lerp(p.speed, c.speed),
+      forward: lerp(p.forward, c.forward),
+      side: lerp(p.side, c.side),
+      turn: lerp(p.turn, c.turn),
     }
   }
   floor(x: number, y: number, z: number) {
