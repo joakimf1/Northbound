@@ -178,7 +178,7 @@ export class Motor {
       undefined,
       this.capsule,
     )
-    return hit ? Math.max(0.05, hit.time_of_impact - 0.03) : distance
+    return hit ? Math.max(0, hit.time_of_impact - 0.03) : distance
   }
   dispose() {
     this.world.free()

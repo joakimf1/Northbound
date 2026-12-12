@@ -1,0 +1,163 @@
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
+import * as T from 'three'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import {
+  GTAOShader,
+  generateMagicSquareNoise,
+} from 'three/addons/shaders/GTAOShader.js'
+
+// The opaque scene supplies depth and HDR radiance once. Reconstruct normals
+// from depth instead of drawing animated meshes again with a replacement material.
+export function lighting(
+  renderer: T.WebGLRenderer,
+  camera: T.PerspectiveCamera,
+  sun: T.Vector3,
+) {
+  const hdr = renderer.extensions.has('EXT_color_buffer_float')
+  const target = new T.WebGLRenderTarget(1, 1, {
+    type: hdr ? T.HalfFloatType : T.UnsignedByteType,
+    depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType),
+    minFilter: T.LinearMipmapLinearFilter,
+    generateMipmaps: true,
+  })
+  const ambient = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const u = T.UniformsUtils.clone(GTAOShader.uniforms)
+  u.tDepth.value = target.depthTexture
+  u.tNoise.value = generateMagicSquareNoise(5)
+  u.cameraNear.value = camera.near
+  u.cameraFar.value = camera.far
+  u.cameraProjectionMatrix.value = camera.projectionMatrix
+  u.cameraProjectionMatrixInverse.value = camera.projectionMatrixInverse
+  u.radius.value = 0.64
+  u.thickness.value = 0.67
+  u.distanceExponent.value = 1.65
+  u.scale.value = 1.22
+  const occlusion = new FullScreenQuad(
+    new T.ShaderMaterial({
+      uniforms: u,
+      defines: { ...GTAOShader.defines, NORMAL_VECTOR_TYPE: 0, SAMPLES: 12 },
+      vertexShader: GTAOShader.vertexShader,
+      fragmentShader: GTAOShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  )
+  const solar = new T.Vector3(),
+    texel = new T.Vector2()
+  const composite = new FullScreenQuad(
+    new T.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        image: { value: target.texture },
+        depthMap: { value: target.depthTexture },
+        ao: { value: ambient.texture },
+        pixel: { value: texel },
+        solar: { value: solar },
+        nearZ: { value: camera.near },
+        farZ: { value: camera.far },
+      },
+      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader: `
+   varying vec2 v;
+   uniform sampler2D image,ao;
+   uniform highp sampler2D depthMap;
+   uniform vec2 pixel;
+   uniform vec3 solar;
+   uniform float nearZ,farZ;
+   float meters(vec2 p){
+    float z=texture2D(depthMap,p).r;
+    return nearZ*farZ/(farZ-z*(farZ-nearZ));
+   }
+   vec3 glow(float lod){
+    vec2 s=pixel*exp2(lod)*.54;
+    vec3 sum=textureLod(image,v+s,lod).rgb+textureLod(image,v-s,lod).rgb
+     +textureLod(image,v+vec2(s.x,-s.y),lod).rgb+textureLod(image,v-vec2(s.x,-s.y),lod).rgb;
+    return max(sum*.25-vec3(.39),vec3(0.));
+   }
+   void main(){
+    float d=meters(v);
+    vec3 c=texture2D(image,v).rgb;
+    if(d<50.){
+     float a=0.,weights=0.;
+     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+      vec2 p=v+pixel*vec2(i,j)*1.45;
+      float w=1./(1.+abs(meters(p)-d)*24.);
+      a+=texture2D(ao,p).r*w;
+      weights+=w;
+     }
+     c*=mix(.29+.71*a/weights,1.,smoothstep(24.,50.,d));
+    }
+    vec2 ray=solar.xy-v;
+    float r=length(ray*vec2(pixel.y/pixel.x,1.));
+    if(solar.z>0. && r<.62){
+     // Integrate visible sky along the projected sun ray. Occluders
+     // interrupt the beams and foreground surfaces receive less haze.
+     float scatter=0.;
+     float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+     for(int i=0;i<16;i++){
+       vec2 p=v+ray*((float(i)+jitter)*.056);
+       if(all(greaterThan(p,vec2(0.)))&&all(lessThan(p,vec2(1.))))
+        scatter+=smoothstep(450.,1700.,meters(p));
+     }
+     c+=vec3(1.,.54,.21)*scatter*.014*exp(-4.8*r)*smoothstep(.5,15.,d);
+    }
+    c+=glow(2.)*.135+glow(4.)*.20+glow(5.4)*.21;
+    // Filmic shoulder in linear space, then a single display conversion.
+    c=max(vec3(0.),c*1.05+.001);
+    c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+    gl_FragColor=vec4(clamp(c,0.,1.),1.);
+    gl_FragColor = sRGBTransferOETF(gl_FragColor);
+   }`,
+    }),
+  )
+  // Filter high contrast edges in display space after tone mapping.
+  const display = new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
+  const aa = new FullScreenQuad(
+    new T.ShaderMaterial({
+      ...FXAAShader,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tDiffuse: { value: display.texture },
+        resolution: { value: texel },
+      },
+    }),
+  )
+  function resize() {
+    const size = renderer.getDrawingBufferSize(new T.Vector2())
+    const w = Math.max(1, size.x),
+      h = Math.max(1, size.y)
+    target.setSize(w, h)
+    display.setSize(w, h)
+    ambient.setSize(Math.ceil(w * 0.6), Math.ceil(h * 0.6))
+    u.resolution.value.set(ambient.width, ambient.height)
+    texel.set(1 / w, 1 / h)
+  }
+  function draw(scene: T.Scene, enhanced: boolean) {
+    if (!enhanced) {
+      renderer.render(scene, camera)
+      return
+    }
+    renderer.setRenderTarget(target)
+    renderer.render(scene, camera)
+    const facing = solar
+      .copy(sun)
+      .transformDirection(camera.matrixWorldInverse).z
+    solar
+      .copy(sun)
+      .multiplyScalar(1000)
+      .add(camera.position)
+      .project(camera)
+      .multiplyScalar(0.5)
+      .addScalar(0.5)
+    solar.z = -facing
+    renderer.setRenderTarget(ambient)
+    occlusion.render(renderer)
+    renderer.setRenderTarget(display)
+    composite.render(renderer)
+    renderer.setRenderTarget(null)
+    aa.render(renderer)
+  }
+  return { draw, resize }
+}

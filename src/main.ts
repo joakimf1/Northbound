@@ -1,3 +1,5 @@
+import { outfit } from './character/outfit.ts'
+import { lighting } from './core/lighting.ts'
 import './ui/style.css'
 import { WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
@@ -28,13 +30,16 @@ async function start() {
   const stats = createStats(renderer)
   const view = createView(canvas)
   const camera = view.camera
-  const { scene, water, time, light } = createFjord()
+  camera.layers.enable(1)
+  const { scene, water, time, light, sun } = createFjord()
+  const post = lighting(renderer, camera, sun)
   const marker = addPier(scene)
   const physics: PhysicsWorld = new FloatTest()
   const clock = new FixedClock()
   function resize() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
     renderer.setSize(innerWidth, innerHeight)
+    post.resize()
     camera.aspect = innerWidth / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
   }
@@ -42,6 +47,7 @@ async function start() {
   window.addEventListener('resize', resize)
   const vale = addVale(scene, time)
   const [rig] = await Promise.all([loadRig('traveller'), RAPIER.init()])
+  outfit(rig)
   scene.add(rig.root)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
@@ -97,7 +103,7 @@ async function start() {
     time.value += frame
     vale.update(pose.x, pose.z)
     light.target.position.set(pose.x, pose.y, pose.z)
-    light.position.set(pose.x + 30, pose.y + 32, pose.z - 46)
+    light.position.copy(light.target.position).addScaledVector(sun, 60)
     rig.root.position.set(pose.x, pose.y - 0.015, pose.z)
     rig.root.rotation.y = pose.yaw
     rig.root.visible = view.follow(pose, motor, frame) > 0.48
@@ -113,7 +119,19 @@ async function start() {
       )
     }
     shadow.visible = pose.grounded
-    shadow.position.set(pose.x, pose.y - 0.006, pose.z)
+    if (shadow.visible) {
+      const { x, y, z } = pose
+      const floor = motor.floor(x, y, z)
+      shadow.position.set(x, floor + 0.012, z)
+      const dx = motor.floor(x + 0.15, y, z) - motor.floor(x - 0.15, y, z)
+      const dz = motor.floor(x, y, z + 0.15) - motor.floor(x, y, z - 0.15)
+      shadow.rotation.set(
+        -Math.PI / 2 + Math.atan2(dz, 0.3),
+        0,
+        Math.atan2(dx, 0.3),
+        'ZXY',
+      )
+    }
     const status = !pose.grounded
       ? 'Airborne'
       : pose.speed < 0.07
@@ -137,7 +155,7 @@ async function start() {
     )
 
     renderer.info.reset()
-    renderer.render(scene, camera)
+    post.draw(scene, view.enhanced)
     stats(dt)
   })
 }

@@ -1,7 +1,20 @@
-# AI handoff — 2026-12-12
+# Northbound handoff — 2026-12-12
 
-M1.5 on codex/m15-ravnhavn-cove builds on M1 PR #2. Read AGENTS.md and ROADMAP.md first. README has controls and portable build instructions. See ARCHITECTURE.md for the cove, collision, gait and mantle. No external art or Cloudflare deployment.
+## Resume here
 
-Changed src/world, character, view, UI, tools/traveller.mjs and tools/portable.mjs. Local typecheck, 12 unit checks, production build and Chromium smoke passed. Reviewed pier and cabin views and rendered a separate rig sequence for walk, jog, sprint, jump and turns. No desktop GPU or Safari measurements. The cabin is exterior-only. The cloth can intersect limbs under abrupt motion. Foot placement is approximate and far scenery is decorative.
+- Current work is PR #4, codex/m16-cove-depth, based on #3 codex/m15-ravnhavn-cove, which depends on #2 codex/m1-character-lab. Implementation checkpoint fe83dda. Fetch and check the PR bases before continuing. Keep the stack in order and preserve the user's changes. No deployment or merge performed in this pass.
+- Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
+- Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
 
-Next: review desktop pacing, slope contact and the camera around trunks. Profile shadows and reflections on target hardware before expanding into M2. Keep the cabin trail (H), pier (R) and isolated course (T) available during terrain work.
+## Implemented in M1.6
+
+- src/core/view.ts sweeps the pivot, shoulder offset and camera arm against Rapier. V cycles framing. View controls FOV, motion and effects. Reset view restores centre and 58 degrees.
+- src/core/lighting.ts uses a depth texture, GTAO, screen-space shafts, glow, filmic mapping and FXAA. Disabling effects bypasses these passes. The main camera includes layer 1 for foliage omitted from water reflections.
+- src/world has displaced mountains and groves, cutout pine branches, procedural surface maps, ferns, petals, trail stones and a detailed cabin exterior. Distant mountains are scenery. Playable land remains 300 m square.
+- src/character/outfit.ts attaches accessories by joint. mantle.ts draws the raven on the existing spring-driven cape. The gait still uses distance and bounded foot placement. Review accessory fit if replacing the GLB.
+
+## Verification and next steps
+
+Node 24, npm ci, npm run typecheck, npm test (13 passed), npm run portable and npm run smoke passed locally with Chromium software WebGL. Open dist/Northbound.html directly. The portable export was also tested offline at the cabin trail (H) and pier (R), rotating inland, switching shoulders, sprinting, jumping and landing. T opens the isolated collision course. Check the latest GitHub Actions result on #4 before integrating.
+
+Next measure F3 stats on a desktop GPU, including Safari, with effects enabled and disabled. Check camera clearance by the porch, logs and trunks. Cabin collision is approximate and trim is decorative. Cloth may intersect limbs on quick turns. Compare foot contact on the 22-degree slope and stairs before further animation work. Software-rendered frames are visual checks only.

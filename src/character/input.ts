@@ -15,7 +15,12 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (e.code === 'Space') {
-      if (e.target instanceof HTMLButtonElement) return
+      if (
+        e.target instanceof HTMLButtonElement ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return
       e.preventDefault()
     }
     if (e.repeat) return

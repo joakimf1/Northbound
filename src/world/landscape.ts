@@ -1,4 +1,4 @@
-import { patina } from './grain.ts'
+import { project, surface } from './grain.ts'
 import * as T from 'three'
 import {
   creek,
@@ -38,9 +38,9 @@ export function ground(land: Land) {
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   const mesh = new T.Mesh(
-    geometry,
+    project(geometry, false),
     new T.MeshStandardMaterial({
-      map: patina(geometry),
+      ...surface('earth'),
       vertexColors: true,
       flatShading: true,
     }),
@@ -124,8 +124,8 @@ export function meadow(land: Land, time: T.IUniform<number>) {
           continue
         const mix = smooth(0.4 + n(x * 0.22, z * 0.22) + rng() * 0.4)
         const c = new T.Color(0x64812f).lerp(new T.Color(0xcaaa54), mix)
-        const flower = rng() < 0.038
-        for (let j = 0; j < 4; j++) {
+        const flower = rng() < 0.023
+        for (let j = 0; j < 6; j++) {
           const angle = rng() * 6.28,
             dx = Math.cos(angle),
             dz = Math.sin(angle)
@@ -133,12 +133,12 @@ export function meadow(land: Land, time: T.IUniform<number>) {
             Z = z + 0.085 * dz,
             H = h + 0.09 + rng() * 0.15
           points.push(
-            X - 0.026 * dz,
+            X - 0.015 * dz,
             h - 0.07,
-            Z + 0.038 * dx,
-            X + 0.026 * dz,
+            Z + 0.017 * dx,
+            X + 0.015 * dz,
             h - 0.07,
-            Z - 0.038 * dx,
+            Z - 0.017 * dx,
             X + dx * 0.14,
             H,
             Z + dz * 0.14,
@@ -158,20 +158,23 @@ export function meadow(land: Land, time: T.IUniform<number>) {
           if (flower) {
             const tint = z % 7 > 3 ? 0xffd466 : 0xb994ff
             const fl = new T.Color(tint)
-            points.push(
-              X - 0.04,
-              H - 0.04,
-              Z,
-              X + 0.04,
-              H - 0.04,
-              Z + 0.015,
-              X,
-              H + 0.065,
-              Z - 0.045,
-            )
-            for (let k = 0; k < 3; k++) {
-              colors.push(...fl.toArray())
-              uv.push(0, 1)
+            const tx = X + dx * 0.14,
+              tz = Z + dz * 0.14
+            for (let k = 0; k < 5; k++) {
+              const a = angle + k * Math.PI * 0.4
+              points.push(
+                tx,
+                H,
+                tz,
+                tx + 0.043 * Math.cos(a - 0.51),
+                H + 0.022,
+                tz + 0.043 * Math.sin(a - 0.51),
+                tx + 0.043 * Math.cos(a + 0.51),
+                H + 0.028,
+                tz + 0.043 * Math.sin(a + 0.51),
+              )
+              colors.push(0.87, 0.48, 0.09, ...fl.toArray(), ...fl.toArray())
+              uv.push(0, 1, 0, 1, 0, 1)
             }
           }
         }

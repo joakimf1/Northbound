@@ -1,3 +1,5 @@
+import { embroidery } from './outfit.ts'
+import { surface } from '../world/grain.ts'
 import * as T from 'three'
 import type { Rig } from './rig.ts'
 
@@ -12,30 +14,17 @@ export function mantle(rig: Rig) {
   const colors = []
   for (let j = 0; j <= rows; j++)
     for (let i = 0; i <= cols; i++) {
-      const x = Math.abs(i - cols / 2)
-      const braid =
-        j === 38 ||
-        x === 22 ||
-        (j === 35 && i % 3 === 0) ||
-        (x === Math.abs(j - 17) && j >= 9 && j <= 25) ||
-        (x === 0 && j >= 9 && j <= 28) ||
-        (x === Math.abs(j - 21) && j >= 16 && j <= 26) ||
-        (x < 13 && x > 4 && (j === 21 - x || j === 24 - x))
-      const shade = braid
-        ? 0xffc45e
-        : j === 40 || x === 24
-          ? 0x391c20
-          : 0xa52321
-      colors.push(
-        ...new T.Color(shade)
-          .multiplyScalar(0.82 + 0.16 * Math.cos(i * 1.26))
-          .toArray(),
-      )
+      const shade = 0.82 + 0.16 * Math.cos(i * 1.26)
+      colors.push(shade, shade, shade)
     }
+  const artwork = embroidery()
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   const cape = new T.Mesh(
     geometry,
     new T.MeshStandardMaterial({
+      ...surface('cloth'),
+      map: artwork,
+      color: artwork ? 0xffffff : 0x921a20,
       vertexColors: true,
       side: T.DoubleSide,
       roughness: 0.94,

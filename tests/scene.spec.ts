@@ -59,8 +59,21 @@ test('renders the fjord and handles desktop controls', async ({
   expect(
     after.filter((value, i) => Math.abs(value - before[i]!) > 12).length,
   ).toBeGreaterThan(100)
+  await page.locator('#view').click()
+  for (const v of ['1', '-1', '0']) {
+    await page.keyboard.press('v')
+    await expect(page.locator('#framing')).toHaveValue(v)
+    await frames()
+  }
+  await page.locator('#fov').press('End')
+  await expect(page.locator('#degrees')).toHaveText('78°')
+  await page.locator('#effects').uncheck()
+  await frames()
+  await page.locator('#effects').check()
+  await page.locator('#view').click()
   await page.mouse.wheel(0, -150)
   await page.getByRole('button', { name: 'Reset view' }).click()
+  await expect(page.locator('#fov')).toHaveValue('58')
   await page.setViewportSize({ width: 880, height: 550 })
   await expect(page.locator('canvas')).toHaveAttribute('width', '880')
   await page.keyboard.press('t')
@@ -83,7 +96,7 @@ test('renders the fjord and handles desktop controls', async ({
   await frames(1)
   await expect(state).toHaveText('Idle · 0.0 m/s')
   await page.getByRole('button', { name: 'Controls & poses' }).click()
-  await page.locator('select').selectOption('Walk')
+  await page.locator('#pose').selectOption('Walk')
   await frames(2)
   await expect(state).toHaveText('Inspect · Walk')
   await page.getByRole('button', { name: 'Pause pose' }).click()
