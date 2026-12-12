@@ -6,9 +6,9 @@
 - Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
 - Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
 
-## Meshy player candidate (Claude, PR #10)
+## Meshy player candidate (Claude, PRs #10 and #11)
 
-The owner generated a Meshy traveller (25k triangles, Mixamo-style 24-joint rig, 15 clips) on the Meshy Premium plan; paid plans give the owner full ownership and commercial use. Findings, clip speeds and integration steps are in docs/ASSET_INTAKE.md. The export is 51 MB; a 6.2 MB version (2048² WebP) loads in three.js. Faces +Z, no finger bones, left strafe missing. Claude is adding a mirrored left strafe and split jump clips next.
+The owner generated a Meshy traveller (25k triangles, Mixamo-style 24-joint rig, 15 clips) on the Meshy Premium plan; paid plans give the owner full ownership and commercial use. Findings, clip speeds and integration steps are in docs/ASSET_INTAKE.md. The export is 51 MB; a 6.2 MB version (2048² WebP) loads in three.js. Faces +Z, no finger bones. Claude added a mirrored Strafe_Left, an in-place Strafe_Right and approximate Jump_Start/Air/Land with tools/derive_meshy_clips.py, and committed the optimized model (3.7 MB, 18 clips) at public/assets/characters/meshy-traveller-male.glb. Not wired into the game: Codex owns the rig adapter and animation integration (steps in ASSET_INTAKE.md). Still missing: turn in place, standing jump, fall.
 
 ## Portable export fix (Claude, PR #9, merged)
 
