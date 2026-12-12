@@ -24,7 +24,7 @@ From T, the left lane is a 22° incline, the center lane has eight steps, and th
 ## Run locally
 Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open the printed local URL.
 
-For a portable desktop demo, run `npm run portable` and open `dist/Northbound.html` directly in a WebGL 2 browser. This extra build inlines the model and bundled code only in the disposable export. Use the regular build for hosting.
+For a portable desktop demo, run `npm run portable` and open `dist/Northbound.html` directly in a WebGL 2 browser. This extra build inlines the traveller and bundled code only in the disposable export. The nine Ravnhavn residents stay separate files in `dist/assets/characters/` and appear when the page is served from `dist` (for example `npm run preview`); opened as a bare file the game starts without them. Use the regular build for hosting.
 
 ## Verify
 ```sh

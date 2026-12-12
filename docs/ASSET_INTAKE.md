@@ -82,3 +82,7 @@ npx @gltf-transform/cli webp tmp2.glb npc-name.glb --quality 85
 ```
 
 A new NPC therefore only needs rigging in Meshy (free); shared clips come from the existing files, and only new kinds of motion need downloading once.
+
+## Residents in the game
+
+The NPC files load at run time through src/character/residents.ts from src/world/roster.ts. The portable build leaves them as separate files (dist/assets/characters/), fetched by relative path; publish them next to Northbound.html when sharing the portable build. Opened as a bare file:// page the game runs without them.
