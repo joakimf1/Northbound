@@ -36,3 +36,14 @@ test('walk from cove over two seams and unload distant collision on return', () 
   assert.equal(m.loadedTiles, 0)
   m.dispose()
 })
+
+import { river, spring } from '../src/world/ecology.ts'
+import { creek, creekLevel } from '../src/world/cove.ts'
+test('headwater joins the old channel and flows downhill over a step', () => {
+  assert.equal(river(150), creekLevel(150))
+  for (let z = 150; z <= spring; z += 0.5) {
+    assert.ok(river(z) > river(z - 0.5))
+    assert.ok(regionHeight(creek(z), z) < river(z), String(z))
+  }
+  assert.ok(river(227) - river(224) > 4)
+})

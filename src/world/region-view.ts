@@ -1,3 +1,5 @@
+import { wilds } from './wilds.ts'
+import { habitat } from './ecology.ts'
 import * as T from 'three'
 import { keysAt, regionTile, span } from './region.ts'
 import { canopy, shoots } from './boughs.ts'
@@ -5,6 +7,7 @@ import { project, surface } from './grain.ts'
 import { smooth, trail } from './cove.ts'
 
 export function regionView() {
+  const populate = wilds()
   const root = new T.Group()
   const soil = new T.MeshStandardMaterial({
     ...surface('earth'),
@@ -47,7 +50,15 @@ export function regionView() {
       const x = pos.getX(i),
         z = pos.getZ(i)
       tint
-        .set(0x52633b)
+        .set(
+          {
+            shore: 0x958456,
+            alpine: 0x838589,
+            marsh: 0x465832,
+            grove: 0x667731,
+            pine: 0x52633b,
+          }[habitat(x, z, pos.getY(i))],
+        )
         .lerp(granite, smooth((0.96 - geo.attributes.normal!.getY(i)) / 0.4))
       if (z > 0)
         tint.lerp(earth, 1 - smooth((Math.abs(x - trail(z)) - 0.72) / 0.9))
@@ -59,8 +70,9 @@ export function regionView() {
     const ground = new T.Mesh(project(geo), soil)
     ground.receiveShadow = true
     group.add(ground)
+    const plantsInTile = populate(tile, group)
     function objects(g: T.BufferGeometry, m: T.Material, plants: boolean) {
-      const points = plants ? tile.trees : tile.rocks
+      const points = plants ? plantsInTile.conifers : tile.rocks
       const mesh = new T.InstancedMesh(g, m, points.length)
       points.forEach(({ x, y, z, size }, i) => {
         dummy.position.set(x, y - (plants ? 0.22 : 0), z)
@@ -78,6 +90,7 @@ export function regionView() {
     root.add(group)
     return {
       update(distance: number) {
+        plantsInTile.update(distance)
         for (const mesh of [trunks, crowns, stones])
           mesh.visible = distance < 115
         const lod = distance < 48 ? branches : distant
@@ -90,6 +103,7 @@ export function regionView() {
       },
       dispose() {
         root.remove(group)
+        plantsInTile.dispose()
         geo.dispose()
         for (const mesh of [trunks, crowns, stones]) mesh.dispose()
       },

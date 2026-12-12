@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { random, type Land, creek, hutDistance, pathDistance } from './cove.ts'
 
-function fern() {
+export function fern() {
   const p: number[] = [],
     colors: number[] = []
   const rng = random(213)

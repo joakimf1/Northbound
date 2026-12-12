@@ -1,8 +1,8 @@
+import { river, spring } from './ecology.ts'
 import { project, surface } from './grain.ts'
 import * as T from 'three'
 import {
   creek,
-  creekLevel,
   hutDistance,
   n,
   pathDistance,
@@ -84,10 +84,9 @@ export function stream(time: T.IUniform<number>) {
   const geometry = new T.BufferGeometry(),
     points = [],
     indices = []
-  for (let i = 0; i <= 300; i++) {
+  for (let i = 0; i <= spring * 2; i++) {
     const z = i * 0.5
-    for (const side of [-1, 1])
-      points.push(creek(z) + side * 1.72, creekLevel(z), z)
+    for (const side of [-1, 1]) points.push(creek(z) + side * 1.72, river(z), z)
     const a = i * 2
     if (i) indices.push(a - 2, a, a - 1, a - 1, a, a + 1)
   }
@@ -106,7 +105,9 @@ export function stream(time: T.IUniform<number>) {
  float w=sin(z*11.+sin(9.*p.x+z*2.))+sin(5.*p.x-z*4.)+sin(18.*p.x+z*6.);
  vec3 c=mix(vec3(.015,.052,.068),vec3(.1,.21,.256),smoothstep(-1.,1.,w));
  c+=smoothstep(2.36,3.,w)*vec3(.46,.52,.56);
- gl_FragColor=vec4(c,1.);
+ float fall=1.-smoothstep(1.,4.,abs(p.z-225.));
+ float froth=smoothstep(-.5,2.,w)*fall;
+ gl_FragColor=vec4(mix(c,vec3(.74,.89,.93),froth),1.);
  #include <colorspace_fragment>
  }`,
     }),
