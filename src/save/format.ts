@@ -10,11 +10,15 @@ import type { ItemRegistry } from '../items/definitions.ts'
 import { Inventory, type InventoryData } from '../items/inventory.ts'
 import { Equipment, type EquipmentData } from '../items/equipment.ts'
 import { WorldDeltas, type DeltaData } from './world-deltas.ts'
+import { Standing, type StandingData } from '../npc/standing.ts'
 
 export const SAVE_FORMAT = 'northbound-save'
-export const CURRENT_VERSION = 1
+export const CURRENT_VERSION = 2
 
-/** Version 1 contents. Add fields through a new version and a migration. */
+/** The character model a save was made with (room for character creation). */
+export const defaultCharacter = 'meshy-traveller'
+
+/** Version 2 contents. Add fields through a new version and a migration. */
 export interface SaveData {
   calendar: CalendarState
   player: {
@@ -22,6 +26,10 @@ export interface SaveData {
     equipment: EquipmentData
     /** Feet position in meters and facing in radians, if known. */
     transform?: { position: [number, number, number]; facing: number }
+    /** Friendship, flags and quest states (added in version 2). */
+    standing: StandingData
+    /** Which character model the player used (added in version 2). */
+    character: { model: string }
   }
   world: DeltaData
 }
@@ -48,7 +56,20 @@ export interface SaveFile extends SaveSummary {
 export type Migration = (data: unknown) => unknown
 
 // Register migrations here when SaveData changes, keyed by the old version.
-export const migrations: Readonly<Record<number, Migration>> = {}
+export const migrations: Readonly<Record<number, Migration>> = {
+  // 1 → 2: residents' standing and the character model.
+  1: (data) => {
+    const old = data as { player?: Record<string, unknown> }
+    return {
+      ...(old as object),
+      player: {
+        ...old.player,
+        standing: { friendship: {}, flags: [], quests: {} },
+        character: { model: defaultCharacter },
+      },
+    }
+  },
+}
 
 export class SaveError extends Error {}
 
@@ -57,8 +78,16 @@ export interface LiveState {
   inventory: Inventory
   equipment: Equipment
   deltas: WorldDeltas
+  /** Defaults to nobody known. */
+  standing?: Standing
+  /** Defaults to the traveller. */
+  character?: string
   transform?: SaveData['player']['transform']
 }
+
+/** What `restoreSave` returns: everything filled in. */
+export type RestoredState = Required<Omit<LiveState, 'transform'>> &
+  Pick<LiveState, 'transform'>
 
 /** Builds a save file from live state. */
 export function captureSave(
@@ -78,6 +107,8 @@ export function captureSave(
       player: {
         inventory: state.inventory.toData(),
         equipment: state.equipment.toData(),
+        standing: (state.standing ?? new Standing()).toJSON(),
+        character: { model: state.character ?? defaultCharacter },
         ...(state.transform && { transform: structuredClone(state.transform) }),
       },
       world: state.deltas.toData(),
@@ -86,7 +117,10 @@ export function captureSave(
 }
 
 /** Rebuilds live state from a migrated, validated save file. */
-export function restoreSave(file: SaveFile, registry: ItemRegistry): LiveState {
+export function restoreSave(
+  file: SaveFile,
+  registry: ItemRegistry,
+): RestoredState {
   const { data } = file
   try {
     return {
@@ -94,6 +128,8 @@ export function restoreSave(file: SaveFile, registry: ItemRegistry): LiveState {
       inventory: Inventory.from(registry, data.player.inventory),
       equipment: Equipment.from(registry, data.player.equipment),
       deltas: WorldDeltas.from(data.world),
+      standing: Standing.from(data.player.standing),
+      character: data.player.character.model,
       ...(data.player.transform && { transform: data.player.transform }),
     }
   } catch (cause) {
@@ -191,6 +227,13 @@ function checkStructure(file: SaveFile) {
     fail('inventory')
   }
   if (!isObject(player.equipment)) fail('equipment')
+  if (!isObject(player.standing)) fail('standing')
+  if (
+    !isObject(player.character) ||
+    typeof player.character.model !== 'string'
+  ) {
+    fail('character')
+  }
   if (player.transform !== undefined) {
     const t = player.transform
     if (

@@ -4,48 +4,118 @@ import { NodeIO } from '@gltf-transform/core'
 import { EXTTextureWebP } from '@gltf-transform/extensions'
 import { createLand, creek, hutDistance } from '../src/world/cove.ts'
 import {
+  fitRoutine,
+  furniture,
+  furnitureSize,
   offsetFor,
   residents,
   stepAt,
   yawToward,
+  type Furniture,
 } from '../src/world/roster.ts'
 
 const land = createLand()
+const onPier = (x: number, z: number) =>
+  Math.abs(x) < 1.2 && z > -6 && z < 4.1
 
-test('resident ids and files are unique and well formed', () => {
+/** Distance from a point to a furniture piece's footprint rectangle. */
+function gap(f: Furniture, x: number, z: number) {
+  const { w, d } = furnitureSize[f.kind]
+  const c = Math.cos(f.yaw),
+    s = Math.sin(f.yaw)
+  // World offset into the prop's local frame (yaw about +Y).
+  const lx = c * (x - f.x) - s * (z - f.z)
+  const lz = s * (x - f.x) + c * (z - f.z)
+  return Math.hypot(
+    Math.max(0, Math.abs(lx) - w / 2),
+    Math.max(0, Math.abs(lz) - d / 2),
+  )
+}
+
+/** Clear ground for a standing person (or a prop of `size` metres). */
+function assertClear(label: string, x: number, z: number, deck: boolean, size = 0) {
+  if (!deck) {
+    assert.ok(land.height(x, z) > 0.8, label + ' is in the water')
+    assert.ok(hutDistance(x, z) > 0.8, label + ' is inside the hut')
+    assert.ok(Math.abs(x - creek(z)) > 2.5, label + ' is in the creek')
+  }
+  for (const t of land.trees)
+    assert.ok(
+      Math.hypot(t.x - x, t.z - z) > 1 + t.size * 0.04 + size,
+      label + ' is inside a tree',
+    )
+  for (const rock of land.rocks)
+    assert.ok(
+      Math.hypot(rock.x - x, rock.z - z) > 0.6 + rock.size * 0.5 + size,
+      label + ' is inside a rock',
+    )
+}
+
+test('resident ids, files, rigs and routines are well formed', () => {
   assert.equal(new Set(residents.map((r) => r.id)).size, residents.length)
   assert.equal(new Set(residents.map((r) => r.file)).size, residents.length)
   for (const r of residents) {
     assert.match(r.id, /^ravnhavn:npc\/[a-z-]+$/)
-    assert.ok(r.routine.length > 0)
-    for (const step of r.routine) assert.ok(step.seconds > 0)
+    assert.ok(r.stature > 1.5 && r.stature < 2, r.id + ' stature')
+    assert.ok(r.walkCycle > 0.8 && r.walkCycle < 1.6, r.id + ' walk cycle')
+    assert.ok(r.stops.length > 0)
+    for (const stop of r.stops) {
+      assert.ok(stop.routine.length > 0)
+      for (const step of stop.routine) assert.ok(step.seconds > 0)
+      if (stop.seat) {
+        const bench = furniture.find((f) => f.id === stop.seat)
+        assert.ok(bench?.kind === 'bench', r.id + ' sits on a missing bench')
+        assert.equal(r.stops.length, 1, 'seated residents stay seated')
+        for (const step of stop.routine) assert.match(step.clip, /^Sitting/)
+      }
+    }
   }
 })
 
-test('residents stand on clear ground, apart from each other', () => {
+test('posts are on clear ground, apart from each other and from props', () => {
+  for (const r of residents)
+    for (const stop of r.stops) {
+      assertClear(r.id, stop.x, stop.z, stop.y !== undefined)
+      for (const f of furniture)
+        if (f.id !== stop.seat)
+          assert.ok(gap(f, stop.x, stop.z) > 0.3, r.id + ' stands in ' + f.id)
+    }
+  const posts = residents.flatMap((r) => r.stops.map((s) => ({ r, s })))
+  for (const a of posts)
+    for (const b of posts)
+      if (a.r !== b.r)
+        assert.ok(
+          Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) > 1.2,
+          a.r.id + ' crowds ' + b.r.id,
+        )
+})
+
+test('walking routes stay on land and clear of props and obstacles', () => {
   for (const r of residents) {
-    if (r.y === undefined) {
-      assert.ok(land.height(r.x, r.z) > 0.8, r.id + ' is in the water')
-      assert.ok(hutDistance(r.x, r.z) > 0.8, r.id + ' is inside the hut')
-      assert.ok(Math.abs(r.x - creek(r.z)) > 2.5, r.id + ' is in the creek')
-    }
-    for (const t of land.trees) {
-      assert.ok(
-        Math.hypot(t.x - r.x, t.z - r.z) > 1 + t.size * 0.04,
-        r.id + ' is inside a tree',
-      )
-    }
-    for (const rock of land.rocks) {
-      assert.ok(
-        Math.hypot(rock.x - r.x, rock.z - r.z) > 0.6 + rock.size * 0.5,
-        r.id + ' is inside a rock',
-      )
-    }
+    if (r.stops.length < 2) continue
+    r.stops.forEach((from, i) => {
+      const to = r.stops[(i + 1) % r.stops.length]!
+      const length = Math.hypot(to.x - from.x, to.z - from.z)
+      for (let d = 0; d <= length; d += 0.25) {
+        const x = from.x + ((to.x - from.x) * d) / length
+        const z = from.z + ((to.z - from.z) * d) / length
+        const label = `${r.id} route ${i} at (${x.toFixed(1)}, ${z.toFixed(1)})`
+        assertClear(label, x, z, onPier(x, z))
+        for (const f of furniture)
+          assert.ok(gap(f, x, z) > 0.3, label + ' crosses ' + f.id)
+      }
+    })
   }
-  for (const a of residents)
-    for (const b of residents)
-      if (a !== b)
-        assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 1.2, a.id + ' crowds ' + b.id)
+})
+
+test('furniture stands on clear ground', () => {
+  assert.equal(new Set(furniture.map((f) => f.id)).size, furniture.length)
+  for (const f of furniture) {
+    assert.match(f.id, /^ravnhavn:prop\/[a-z-]+$/)
+    const { w, d } = furnitureSize[f.kind]
+    assertClear(f.id, f.x, f.z, f.y !== undefined, Math.hypot(w, d) / 2 - 0.3)
+    if (f.y !== undefined) assert.ok(onPier(f.x, f.z), f.id + ' is off the pier')
+  }
 })
 
 test('yawToward turns the -Z forward axis toward the target', () => {
@@ -63,7 +133,7 @@ test('yawToward turns the -Z forward axis toward the target', () => {
   }
 })
 
-test('routines wrap around and offsets are stable', () => {
+test('routines wrap around, report step starts and offsets are stable', () => {
   const routine = [
     { clip: 'A', seconds: 2 },
     { clip: 'B', seconds: 3 },
@@ -71,10 +141,31 @@ test('routines wrap around and offsets are stable', () => {
   assert.equal(stepAt(routine, 0).clip, 'A')
   assert.equal(stepAt(routine, 1.99).clip, 'A')
   assert.equal(stepAt(routine, 2).clip, 'B')
+  assert.equal(stepAt(routine, 2.5).start, 2)
   assert.equal(stepAt(routine, 5).clip, 'A')
+  assert.equal(stepAt(routine, 6).start, 5)
   assert.equal(stepAt(routine, -0.5).clip, 'B')
   assert.equal(offsetFor('x'), offsetFor('x'))
   assert.ok(offsetFor('x') >= 0 && offsetFor('x') < 1)
+})
+
+test('fitted routines end on whole clip loops', () => {
+  const durations = new Map([
+    ['Hammer', 2.4],
+    ['Wipe', 5],
+  ])
+  const fitted = fitRoutine(
+    [
+      { clip: 'Hammer', seconds: 10 },
+      { clip: 'Wipe', seconds: 1 },
+      { clip: 'Unknown', seconds: 3 },
+    ],
+    durations,
+    () => 1.2,
+  )
+  assert.equal(fitted[0]!.seconds, 12) // 12 s ≈ 5 loops of 2.4 s
+  assert.equal(fitted[1]!.seconds, 5) // never less than one loop
+  assert.ok(Math.abs(fitted[2]!.seconds - 3.6) < 1e-9)
 })
 
 test('every routine clip exists in the resident GLB', async () => {
@@ -87,7 +178,32 @@ test('every routine clip exists in the resident GLB', async () => {
         .listAnimations()
         .map((a) => a.getName()),
     )
-    for (const step of r.routine)
-      assert.ok(names.has(step.clip), r.id + ' lacks clip ' + step.clip)
+    for (const stop of r.stops)
+      for (const step of stop.routine)
+        assert.ok(names.has(step.clip), r.id + ' lacks clip ' + step.clip)
+    if (r.stops.length > 1) assert.ok(names.has('Walking'), r.id + ' cannot walk')
   }
+})
+
+import { sites, cleared } from '../src/world/sites.ts'
+test('market, workshop and boat frames clear residents, pier and trees', () => {
+  assert.equal(new Set(sites.map((s) => s.id)).size, 3)
+  for (const r of residents)
+    for (const [i, s] of r.stops.entries())
+      assert.equal(cleared(s.x, s.z, 0.36), false, r.name + ' stop ' + i)
+  for (const f of furniture) {
+    const { w, d } = furnitureSize[f.kind]
+    // Footprint corners after the prop's yaw.
+    const c = Math.abs(Math.cos(f.yaw)),
+      s = Math.abs(Math.sin(f.yaw))
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        assert.equal(
+          cleared(f.x + (sx * (c * w + s * d)) / 2, f.z + (sz * (s * w + c * d)) / 2, 0.05),
+          false,
+          f.id,
+        )
+  }
+  for (const t of land.trees) assert.equal(cleared(t.x, t.z, 1), false)
+  for (let z = -6; z <= 25; z += 0.2) assert.equal(cleared(0, z, 1.45), false)
 })

@@ -5,6 +5,13 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
+
+M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.
+
+M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
+
+M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto changes about every 85 seconds. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
+The M2 regional prototype covers 2 × 2 km including sea. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
 M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller is a temporary Meshy-generated character (add #procedural to the URL for the original fixture); the exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
@@ -13,6 +20,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
+| View → Graphics | Low, Medium, High (default) or Ultra. Camera and sound settings remain independent. |
 | U / Escape | Toggle interface / restore it |
 | View | Toggle footsteps or enter fullscreen where supported |
 | T / R / H | Training course / reset to pier / return to cabin trail |
@@ -51,4 +59,3 @@ Alternatively, the checks workflow can publish a verified main push to an existi
 - [AI handoff](docs/AI_HANDOFF.md): current status and next action.
 
 All game text, code and documentation in English; communicate with the owner in Norwegian.
-

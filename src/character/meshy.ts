@@ -1,15 +1,19 @@
 // Meshy-generated traveller (Mixamo-style 24-joint rig, see docs/ASSET_INTAKE.md).
-// Locomotion clips are driven by travelled distance rather than wall time, so
-// the feet keep pace with the capsule at any speed or frame rate.
+// Blending is decided in locomotion.ts; this module applies it to the clips,
+// leans the spine and plants the feet (foot-ik.ts) on slopes and stairs.
 import {
   AnimationMixer,
   Group,
   LoopOnce,
+  Quaternion,
+  Vector3,
   type AnimationAction,
   type Object3D,
 } from 'three'
 import { Models } from '../assets/models.ts'
 import type { Pose } from './motor.ts'
+import { clips, Locomotion, type Clip } from './locomotion.ts'
+import { footPlanter, setWorldRotation, type Floor } from './foot-ik.ts'
 
 const id = 'meshy-traveller-male'
 const models = new Models(
@@ -27,20 +31,40 @@ const models = new Models(
   ]),
 )
 
-// Metres covered by one full cycle of each clip at its natural ground speed
-// (measured from the stance foot; ASSET_INTAKE.md).
-const walkCycle = 1.25 * 1.033
-const runCycle = 4.37 * 0.633
+const names: Record<Clip, string[]> = {
+  idle: ['Idle'],
+  walk: ['Walking'],
+  run: ['Running'],
+  back: ['Walk_Backward_inplace'],
+  left: ['Strafe_Left'],
+  right: ['Strafe_Right'],
+  start: ['Jump_Start'],
+  air: ['Jump_Air'],
+  // No fall loop yet (requested from Meshy); the airborne pose stands in.
+  fall: ['Fall', 'Falling_Idle', 'Jump_Air'],
+  land: ['Jump_Land'],
+}
 
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
+/** Mixamo-style bone lookup; GLTFLoader strips the ':' from names. */
+function boneNamed(model: Object3D, name: string) {
+  const wanted = name.replace(/[:_]/g, '')
+  let found: Object3D | undefined
+  model.traverse((node) => {
+    if (!found && node.name.replace(/[:_]/g, '') === wanted) found = node
+  })
+  if (!found) throw new Error('Missing bone: ' + name)
+  return found
 }
 
 export type MeshyTraveller = Awaited<ReturnType<typeof loadMeshyTraveller>>
 
+const right = new Vector3(),
+  ahead = new Vector3(),
+  spineWorld = new Quaternion(),
+  bend = new Quaternion()
+
 export async function loadMeshyTraveller() {
-  const { root: model, clips, rigId } = await models.instantiate(id)
+  const { root: model, clips: animations, rigId } = await models.instantiate(id)
   if (rigId !== 'meshy-humanoid-v1') throw new Error('Unexpected rig: ' + rigId)
   const root = new Group()
   root.name = id
@@ -54,76 +78,87 @@ export async function loadMeshyTraveller() {
     node.frustumCulled = false
   })
   const mixer = new AnimationMixer(model)
-  function action(name: string) {
-    const clip = clips.find((c) => c.name === name)
-    if (!clip) throw new Error('Missing clip: ' + name)
-    const a = mixer.clipAction(clip)
-    a.setEffectiveWeight(0)
-    a.play()
-    return a
+  const actions = {} as Record<Clip, AnimationAction>
+  for (const clip of clips) {
+    const found = names[clip]
+      .map((n) => animations.find((a) => a.name === n))
+      .find(Boolean)
+    if (!found) throw new Error('Missing clip for ' + clip)
+    // Several roles may share one clip (fall uses the air pose for now).
+    const action = mixer.clipAction(found.clone())
+    action.setEffectiveWeight(0)
+    action.play()
+    actions[clip] = action
   }
-  const idle = action('Idle')
-  const walk = action('Walking')
-  const run = action('Running')
-  const air = action('Jump_Air')
-  const land = action('Jump_Land')
-  walk.timeScale = run.timeScale = air.timeScale = 0
-  land.setLoop(LoopOnce, 1)
-  land.clampWhenFinished = true
-  const actions: [AnimationAction, number][] = [
-    [idle, 1],
-    [walk, 0],
-    [run, 0],
-    [air, 0],
-    [land, 0],
+  // Distance- and time-driven clips are positioned by hand each frame.
+  for (const clip of ['walk', 'run', 'back', 'left', 'right', 'start'] as const)
+    actions[clip].timeScale = 0
+  actions.land.setLoop(LoopOnce, 1)
+  actions.land.clampWhenFinished = true
+  const spine = [
+    boneNamed(model, 'mixamorig:Spine'),
+    boneNamed(model, 'mixamorig:Spine1'),
   ]
-  let phase = 0
-  let landing = 0
-  let wasGrounded = true
+  const legs = (['Left', 'Right'] as const).map((side) => ({
+    upper: boneNamed(model, `mixamorig:${side}UpLeg`),
+    lower: boneNamed(model, `mixamorig:${side}Leg`),
+    foot: boneNamed(model, `mixamorig:${side}Foot`),
+  }))
+  const planter = footPlanter(model, legs)
+  const loco = new Locomotion()
   let lift = 0
+  let landSeen = Infinity
 
-  function update(pose: Pose, dt: number) {
-    const speed = pose.grounded ? pose.speed : 0
-    const running = smooth(1.9, 2.8, speed)
-    const cycle = walkCycle + (runCycle - walkCycle) * running
-    phase = (phase + (speed * dt) / cycle) % 1
-    walk.time = phase * walk.getClip().duration
-    run.time = phase * run.getClip().duration
-    if (pose.grounded && !wasGrounded) {
-      land.reset().play()
-      // A quick touch-down when moving, a fuller absorb when landing still.
-      landing = speed > 1.5 ? 0.22 : 0.45
+  function update(pose: Pose, dt: number, floor?: Floor) {
+    loco.update(pose, dt)
+    const at = (clip: Clip, phase: number) => {
+      const a = actions[clip]
+      a.time = phase * a.getClip().duration
     }
-    wasGrounded = pose.grounded
-    landing = Math.max(0, landing - dt)
-    const inAir = pose.grounded ? 0 : 1
-    const landed = landing > 0 ? 1 : 0
-    const ground = (1 - inAir) * (1 - landed)
-    const moving = smooth(0.05, 0.45, speed)
-    const targets = [
-      ground * (1 - moving),
-      ground * moving * (1 - running),
-      ground * moving * running,
-      inAir,
-      (1 - inAir) * landed,
-    ]
-    const k = 1 - Math.exp(-14 * dt)
-    actions.forEach((entry, i) => {
-      entry[1] += (targets[i]! - entry[1]) * k
-      entry[0].setEffectiveWeight(entry[1])
-    })
+    at('walk', loco.forward)
+    at('run', loco.forward)
+    at('back', loco.back)
+    at('left', loco.strafe)
+    at('right', loco.strafe)
+    // Takeoff: show the extension half of the jump start while rising.
+    actions.start.time = Math.min(
+      actions.start.getClip().duration,
+      0.08 + loco.airTime * 0.6,
+    )
+    if (loco.landTime < landSeen) actions.land.reset().play()
+    landSeen = loco.landTime
+    for (const clip of clips) actions[clip].setEffectiveWeight(loco.weights[clip])
     // The airborne pose hangs its feet below the root; lift it clear.
-    lift += (0.12 * inAir - lift) * k
+    const inAir = loco.weights.air + loco.weights.fall + loco.weights.start
+    lift += (0.12 * inAir - lift) * (1 - Math.exp(-14 * dt))
     model.position.y = lift
     mixer.update(dt)
+    // Lean and bank, shared over two spine bones, in world space.
+    const yaw = root.rotation.y
+    right.set(Math.cos(yaw), 0, -Math.sin(yaw))
+    ahead.set(-Math.sin(yaw), 0, -Math.cos(yaw))
+    root.updateMatrixWorld(true)
+    for (const bone of spine) {
+      bone.getWorldQuaternion(spineWorld)
+      bend
+        .setFromAxisAngle(right, -loco.pitch / spine.length)
+        .multiply(tmp.setFromAxisAngle(ahead, loco.roll / spine.length))
+      setWorldRotation(bone, spineWorld.premultiply(bend))
+    }
+    if (floor && loco.plant > 0.01)
+      planter.plant(floor, root.position.y, right, dt, loco.plant)
   }
 
   return {
     root,
+    /** The skinned model and its rig id, for attaching worn items. */
+    model,
+    rigId,
     update,
     /** 0–1 through the stride; feet strike near 0 and 0.5. */
     get phase() {
-      return phase
+      return loco.phase
     },
   }
 }
+const tmp = new Quaternion()

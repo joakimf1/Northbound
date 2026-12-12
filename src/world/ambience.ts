@@ -1,3 +1,6 @@
+import { windStrength } from './weather.ts'
+import { swellShader } from './waves.ts'
+import { day, lamps as lampLevel } from './daylight.ts'
 import * as T from 'three'
 import { hut, random, type Land } from './cove.ts'
 
@@ -29,30 +32,29 @@ function surf(land: Land, time: T.IUniform<number>) {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time },
-      vertexShader: `
+      uniforms: { swellTime: time, day, windStrength },
+      vertexShader:
+        swellShader +
+        `
    attribute float bed;
-   uniform float time;
    varying float height;
    varying vec2 shore;
    void main(){
     shore=position.xz;
-    float wave=sin(8.*bed-2.25*time+.71*sin(position.x*1.3+time*.46)+position.x*.34);
     height=bed;
-    float crest=smoothstep(.36,.98,wave)*smoothstep(-1.4,-.2,bed)*(1.-smoothstep(-.04,.14,bed));
     vec3 v=position;
-    v.y=.009+.082*crest;
+    v.y=.022+swell(shore);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
    }`,
       fragmentShader: `
-   uniform float time;
+   uniform float swellTime,day,windStrength;
    varying float height;
    varying vec2 shore;
    void main(){
-    float wave=sin(8.*height-2.25*time+.71*sin(shore.x*1.3+time*.46)+shore.x*.34+.14*sin(shore.x*7.+time));
+    float wave=sin(7.*height-2.35*swellTime+.71*sin(shore.x*1.3+swellTime*.46)+shore.x*.34+.14*sin(shore.x*7.+swellTime));
     float crest=smoothstep(.49,.98,wave)*smoothstep(-1.4,-.2,height)*(1.-smoothstep(-.04,.14,height));
-    float foam=sin(shore.x*13.+time)*sin(shore.y*23.-time)+.5*sin(shore.x*37.+shore.y*14.);
-    gl_FragColor=vec4(.55,.81,.87,crest*(.18+.33*smoothstep(.1,.88,foam)));
+    float foam=sin(shore.x*13.+swellTime)*sin(shore.y*23.-swellTime)+.5*sin(shore.x*37.+shore.y*14.);
+    gl_FragColor=vec4(.55,.81,.87,crest*(.12+.88*day)*(.12+.49*smoothstep(-.05,.68,foam))*clamp(windStrength*.65,.65,1.));
     #include <colorspace_fragment>
    }`,
     }),
@@ -109,9 +111,14 @@ export function ambience(
   // Two jointed wing sections per side share one draw with the flock.
   const gulls = new T.InstancedMesh(
     new T.SphereGeometry(1, 8, 5),
-    new T.MeshLambertMaterial({ color: 0x28313a }),
+    new T.MeshLambertMaterial({ color: 0xffffff }),
     5 * 5,
   )
+  const feather = new T.Color()
+  for (let i = 0; i < gulls.count; i++) {
+    feather.set(i % 5 === 0 ? 0xc7c8bd : i % 2 === 0 ? 0x3a4853 : 0x99a4a5)
+    gulls.setColorAt(i, feather)
+  }
   gulls.frustumCulled = false
   root.add(gulls)
   const body = new T.Object3D()
@@ -131,13 +138,16 @@ export function ambience(
     temp.updateMatrix()
     gulls.setMatrixAt(i, temp.matrix.premultiply(body.matrix))
   }
-  function update(t: number) {
+  function update(t: number, windScale = 1) {
+    // In rough weather the flock rides the wind farther out and flies lower.
+    const rough = T.MathUtils.smoothstep(windScale, 1.15, 2.3)
+    const retreat = rough * 28 + (1 - day.value) * 20
     for (let i = 0; i < 5; i++) {
       const a = t * 0.117 + i * 0.102
       body.position.set(
         29 * Math.sin(a) + i * 1.2 - 16,
-        10 + Math.sin(a * 3 + i) * 1.3 + i * 0.58,
-        -45 + 12 * Math.cos(a) - i * 2,
+        8.6 - 3 * rough + Math.sin(a * 3 + i) * 1.3 + i * 0.58,
+        -29 - retreat + 12 * Math.cos(a) - i * 2,
       )
       body.rotation.set(
         0,
@@ -168,7 +178,7 @@ export function ambience(
       }
     }
     gulls.instanceMatrix.needsUpdate = true
-    const wind = 0.82 + 0.24 * Math.sin(t * 0.71)
+    const wind = windScale * (0.82 + 0.24 * Math.sin(t * 0.71))
     smoke.forEach((p, i) => {
       const age = (t * 0.18 + i / smoke.length) % 1
       p.position.set(
@@ -178,8 +188,10 @@ export function ambience(
       )
       p.scale.setScalar(0.65 + age * 3)
       p.material.rotation = age * 2 + t * 0.18 + i
-      p.material.opacity = 0.55 * Math.sin(Math.PI * age) ** 0.65
+      p.material.opacity =
+        (0.12 + 0.43 * day.value) * Math.sin(Math.PI * age) ** 0.65
     })
+    fire.visible = sparks.visible = lampLevel.value > 0.15
     lamps.forEach((l, i) => {
       const f = Math.sin(t * 16 + i) + 0.45 * Math.sin(t * 23 + i)
       temp.position.copy(l.position)

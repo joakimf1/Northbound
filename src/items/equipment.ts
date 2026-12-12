@@ -108,6 +108,13 @@ export class Equipment {
     return { ok: true, displaced: [stack] }
   }
 
+  /** Replaces this equipment's contents with another's (loading a save). */
+  adopt(other: Equipment) {
+    this.worn = new Map(
+      other.entries().map(({ position, stack }) => [position, { ...stack }]),
+    )
+  }
+
   toData(): EquipmentData {
     const data: EquipmentData = {}
     for (const [position, stack] of this.worn) data[position] = { ...stack }

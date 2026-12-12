@@ -1,15 +1,41 @@
+import { sites } from '../world/sites.ts'
+import { keysAt, limit, span, regionTile } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
+import { furniture, furnitureSize } from '../world/roster.ts'
 
 export interface Command {
   x: number
   z: number
   pace: 'walk' | 'jog' | 'sprint'
   jump: boolean
+  /**
+   * Strafe: keep facing this yaw while moving (walk pace only), so sideways
+   * and backward input sidesteps and backs up instead of turning around.
+   */
+  face?: number
 }
 export const speeds = { walk: 1.55, jog: 3.35, sprint: 5.6 }
+/** Proposed strafe speeds (m/s) while facing a fixed direction. */
+export const strafeSpeeds = { side: 1.2, back: 1.1 }
+const brake = 15
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const halfHeight = 0.9
+// Residents block the traveller but not the camera or the foot rays: their
+// colliders belong to group 2 only, while those queries look at group 1.
+const residentGroups = 0x0002ffff
+const sceneryOnly = 0xffff0001
+export const residentRadius = 0.28
+
+/** A standing resident: a capsule from the ground at y up to its height. */
+export interface ResidentBody {
+  id: string
+  x: number
+  y: number
+  z: number
+  stature: number
+}
 const orientation = (pitch: number) => ({
   x: Math.sin(pitch / 2),
   y: 0,
@@ -17,7 +43,19 @@ const orientation = (pitch: number) => ({
   w: Math.cos(pitch / 2),
 })
 function initial(at: typeof spawn) {
-  return { ...at, y: deck + 0.015, yaw: 0, speed: 0, grounded: true, vy: 0 }
+  return {
+    ...at,
+    y: deck + 0.015,
+    yaw: 0,
+    speed: 0,
+    grounded: true,
+    vy: 0,
+    /** Horizontal velocity in the body's frame: forward and to the right. */
+    forward: 0,
+    side: 0,
+    /** Yaw rate in radians per second (positive turns left). */
+    turn: 0,
+  }
 }
 export type Pose = ReturnType<typeof initial>
 
@@ -32,12 +70,67 @@ export class Motor {
     this.body,
   )
   private cameraShape = new RAPIER.Ball(0.17)
+  private residents = new Map<string, RAPIER.RigidBody>()
   private vx = 0
+  /** Standing in strafe mode, the body only turns once the view is far off. */
+  private aligning = false
   private vz = 0
   current = initial(spawn)
   previous = initial(spawn)
 
+  private regional = false
+  private cell = ''
+  private active = new Map<string, RAPIER.Collider[]>()
+  private stream(x: number, z: number) {
+    if (!this.regional) return
+    const cell = Math.floor(x / span) + ',' + Math.floor(z / span)
+    if (this.cell === cell) return
+    this.cell = cell
+    const wanted = new Set(keysAt(x, z, 1))
+    for (const [key, colliders] of this.active)
+      if (!wanted.has(key)) {
+        for (const collider of colliders)
+          this.world.removeCollider(collider, false)
+        this.active.delete(key)
+      }
+    for (const key of wanted) {
+      if (this.active.has(key)) continue
+      const t = regionTile(key),
+        shape = RAPIER.ColliderDesc
+      const colliders = [
+        this.world.createCollider(
+          shape.trimesh(
+            t.positions,
+            t.indices,
+            RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+          ),
+        ),
+      ]
+      for (const p of t.trees)
+        colliders.push(
+          this.world.createCollider(
+            shape
+              .cylinder(p.size * 0.39, p.size * 0.019)
+              .setTranslation(p.x, p.y + p.size * 0.36, p.z),
+          ),
+        )
+      for (const p of t.rocks)
+        if (p.size > 0.35)
+          colliders.push(
+            this.world.createCollider(
+              shape
+                .ball(p.size * 0.86)
+                .setTranslation(p.x, p.y - 0.12 * p.size, p.z),
+            ),
+          )
+      this.active.set(key, colliders)
+    }
+  }
+  get loadedTiles() {
+    return this.active.size
+  }
   constructor(land?: Land) {
+    this.regional = !!land
     const shape = RAPIER.ColliderDesc
     this.world.createCollider(
       shape.cuboid(1.325, 0.07, 5.115).setTranslation(0, 0.83, -0.965),
@@ -57,6 +150,12 @@ export class Motor {
       this.world.createCollider(
         shape.cuboid(3.13, 2.6, 3.56).setTranslation(hut.x, hut.y + 2.5, hut.z),
       )
+      for (const { x, z, w, d, h } of sites)
+        this.world.createCollider(
+          shape
+            .cuboid(w / 2, h / 2 + 0.3, d / 2)
+            .setTranslation(x, land.height(x, z) + h / 2 - 0.3, z),
+        )
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(
           shape
@@ -68,6 +167,21 @@ export class Motor {
           this.world.createCollider(
             shape.ball(size * 0.86).setTranslation(x, y - 0.12 * size, z),
           )
+      for (const f of furniture) {
+        const { w, h, d } = furnitureSize[f.kind]
+        const y = f.y ?? land.height(f.x, f.z)
+        this.world.createCollider(
+          shape
+            .cuboid(w / 2, h / 2, d / 2)
+            .setTranslation(f.x, y + h / 2, f.z)
+            .setRotation({
+              x: 0,
+              y: Math.sin(f.yaw / 2),
+              z: 0,
+              w: Math.cos(f.yaw / 2),
+            }),
+        )
+      }
       for (const [x, z] of [
         [-2.25, 6],
         [2.45, 16],
@@ -89,9 +203,10 @@ export class Motor {
     this.controller.setMinSlopeSlideAngle((40 * Math.PI) / 180)
     this.reset(spawn)
   }
-  reset(at: typeof spawn, height = deck) {
+  reset(at: typeof spawn, height = deck, yaw = 0) {
+    this.stream(at.x, at.z)
     this.vx = this.vz = 0
-    this.previous = this.current = { ...initial(at), y: height + 0.015 }
+    this.previous = this.current = { ...initial(at), y: height + 0.015, yaw }
     this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
     this.world.step()
   }
@@ -99,10 +214,25 @@ export class Motor {
     const p = this.current
     this.previous = p
     const norm = Math.hypot(input.x, input.z)
-    const scale = speeds[input.pace] / Math.max(1, norm)
+    const strafing = input.face !== undefined && input.pace === 'walk'
+    let scale = speeds[input.pace] / Math.max(1, norm)
+    if (strafing && norm > 0) {
+      // An ellipse of speeds: full walk forward, slower sideways and back.
+      const f = -Math.sin(input.face!) * input.x - Math.cos(input.face!) * input.z
+      const r = Math.cos(input.face!) * input.x - Math.sin(input.face!) * input.z
+      const ahead = f >= 0 ? speeds.walk : strafeSpeeds.back
+      scale =
+        Math.min(1, norm) /
+        norm /
+        Math.hypot(f / norm / ahead, r / norm / strafeSpeeds.side)
+    }
+    const wanted = norm ? Math.atan2(-input.x, -input.z) : p.yaw
+    // From a standstill, turn toward the new direction before pushing off.
+    const facing = strafing ? 1 : Math.max(0, Math.cos(wrap(wanted - p.yaw)))
+    const pivot = norm && p.speed < 1 ? 0.3 + 0.7 * facing : 1
     const dx = input.x * scale - this.vx,
       dz = input.z * scale - this.vz
-    const acceleration = p.grounded ? (norm ? 16 : 22) : 4
+    const acceleration = p.grounded ? (norm ? 16 * pivot : brake) : 4
     const blend = Math.min(1, (dt * acceleration) / (Math.hypot(dx, dz) || 1))
     this.vx += dx * blend
     this.vz += dz * blend
@@ -116,25 +246,80 @@ export class Motor {
     const grounded = vy <= 0 && this.controller.computedGrounded()
     if (grounded) vy = 0
     const speed = Math.hypot(move.x, move.z) / dt
-    const delta = speed > 0.08 ? Math.atan2(-move.x, -move.z) - p.yaw : 0
+    const delta = strafing
+      ? input.face! - p.yaw
+      : speed > 0.08
+        ? (p.speed < 1 && norm ? wanted : Math.atan2(-move.x, -move.z)) - p.yaw
+        : norm
+          ? wanted - p.yaw
+          : input.face !== undefined
+            ? input.face - p.yaw
+            : 0
+    let rate = strafing ? 10 : 14
+    if (strafing && !norm) {
+      const error = Math.abs(wrap(input.face! - p.yaw))
+      if (error > 1.1) this.aligning = true
+      else if (error < 0.05) this.aligning = false
+      rate = this.aligning ? 4.5 : 0
+    } else this.aligning = false
     const yaw =
-      p.yaw +
-      Math.max(
-        -dt * 14,
-        Math.min(dt * 14, Math.atan2(Math.sin(delta), Math.cos(delta))),
-      )
+      p.yaw + Math.max(-dt * rate, Math.min(dt * rate, wrap(delta)))
+    const forward = (-Math.sin(yaw) * move.x - Math.cos(yaw) * move.z) / dt
+    const side = (Math.cos(yaw) * move.x - Math.sin(yaw) * move.z) / dt
     const x = p.x + move.x,
       y = p.y + move.y,
       z = p.z + move.z
-    this.current = { x, y, z, yaw, speed, grounded, vy }
+    const turn = (yaw - p.yaw) / dt
+    this.current = { x, y, z, yaw, speed, grounded, vy, forward, side, turn }
     this.body.setNextKinematicTranslation({ x, y: y + halfHeight, z })
+    this.stream(x, z)
     this.world.timestep = dt
     this.world.step()
-    if (y < -0.7 || Math.max(Math.abs(x), Math.abs(z)) > 149) {
+    if (
+      y < -0.7 ||
+      Math.max(Math.abs(x), Math.abs(z)) > (this.regional ? limit - 0.5 : 149)
+    ) {
       this.reset(spawn)
       return true
     }
     return false
+  }
+  /**
+   * Places a kinematic capsule for each resident. Call it again with new
+   * positions (once per tick, before step) to move them; ids missing from
+   * `bodies` are removed.
+   */
+  setResidents(bodies: readonly ResidentBody[]) {
+    const seen = new Set<string>()
+    for (const { id, x, y, z, stature } of bodies) {
+      seen.add(id)
+      const at = { x, y: y + stature / 2, z }
+      const existing = this.residents.get(id)
+      if (existing) {
+        existing.setNextKinematicTranslation(at)
+        continue
+      }
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+          at.x,
+          at.y,
+          at.z,
+        ),
+      )
+      this.world.createCollider(
+        RAPIER.ColliderDesc.capsule(
+          Math.max(0.1, stature / 2 - residentRadius),
+          residentRadius,
+        ).setCollisionGroups(residentGroups),
+        body,
+      )
+      this.residents.set(id, body)
+    }
+    for (const [id, body] of this.residents)
+      if (!seen.has(id)) {
+        this.world.removeRigidBody(body)
+        this.residents.delete(id)
+      }
   }
   sample(alpha: number): Pose {
     const p = this.previous,
@@ -147,6 +332,9 @@ export class Motor {
       z: lerp(p.z, c.z),
       yaw: lerp(p.yaw, c.yaw),
       speed: lerp(p.speed, c.speed),
+      forward: lerp(p.forward, c.forward),
+      side: lerp(p.side, c.side),
+      turn: lerp(p.turn, c.turn),
     }
   }
   floor(x: number, y: number, z: number) {
@@ -156,7 +344,7 @@ export class Motor {
       0.78,
       true,
       undefined,
-      undefined,
+      sceneryOnly,
       this.capsule,
     )
     return hit ? y + 0.36 - hit.timeOfImpact : y
@@ -175,7 +363,7 @@ export class Motor {
       distance,
       true,
       undefined,
-      undefined,
+      sceneryOnly,
       this.capsule,
     )
     return hit ? Math.max(0, hit.time_of_impact - 0.03) : distance

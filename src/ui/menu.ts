@@ -1,0 +1,161 @@
+// The main menu (New Game, Continue) and the pause menu (Esc: Resume, Save
+// game, Main menu). Both hold the player still while open. A small toast
+// confirms saves. DOM is built with textContent only.
+import { formatPlayTime } from '../save/session.ts'
+import type { SaveFile } from '../save/format.ts'
+
+export interface MenuActions {
+  newGame: () => void
+  /** Loads the save; resolves false if it could not be loaded. */
+  continueGame: (file: SaveFile) => Promise<boolean>
+  save: () => Promise<boolean>
+  /** Saves, then returns to the main menu. */
+  toMain: () => Promise<void>
+  latest: () => Promise<SaveFile | undefined>
+}
+
+const make = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text = '',
+  className = '',
+) => {
+  const node = document.createElement(tag)
+  if (text) node.textContent = text
+  if (className) node.className = className
+  return node
+}
+
+export function menus(actions: MenuActions, options: { canPause: () => boolean }) {
+  const screen = make('section', '', 'menu')
+  screen.id = 'menu'
+  screen.setAttribute('role', 'dialog')
+  const toast = make('div', '', 'toast')
+  toast.id = 'toast'
+  toast.hidden = true
+  document.body.append(screen, toast)
+
+  let mode: 'main' | 'pause' | 'closed' = 'main'
+  let toastTimer = 0
+
+  function say(text: string) {
+    toast.textContent = text
+    toast.hidden = false
+    clearTimeout(toastTimer)
+    toastTimer = window.setTimeout(() => (toast.hidden = true), 2500)
+  }
+
+  function button(label: string, run: () => void | Promise<void>, disabled = false) {
+    const b = make('button', label)
+    b.type = 'button'
+    b.disabled = disabled
+    b.addEventListener('click', () => void run())
+    return b
+  }
+
+  async function main(note = '') {
+    mode = 'main'
+    screen.hidden = false
+    screen.replaceChildren(make('small', 'Hrafnfjord'), make('h2', 'Northbound'))
+    const latest = await actions.latest()
+    // A second click on New Game confirms it when a save exists.
+    let sure = false
+    const list = make('div', '', 'choices')
+    const resume = button(
+      'Continue',
+      async () => {
+        resume.disabled = true
+        if (!(await actions.continueGame(latest!))) {
+          resume.disabled = false
+          screen.append(make('p', 'That save could not be loaded.', 'note'))
+          return
+        }
+        close()
+      },
+      !latest,
+    )
+    const fresh = button('New Game', () => {
+      if (latest && !sure) {
+        sure = true
+        fresh.textContent = 'Start over? Your autosave will be replaced'
+        return
+      }
+      actions.newGame()
+      close()
+    })
+    list.append(resume, fresh)
+    screen.append(list)
+    if (latest)
+      screen.append(
+        make(
+          'p',
+          `${latest.label} · ${latest.gameDate} · ${formatPlayTime(latest.playSeconds)} played`,
+          'note',
+        ),
+      )
+    if (note) screen.append(make('p', note, 'note'))
+    resume.focus()
+  }
+
+  function pause() {
+    mode = 'pause'
+    screen.hidden = false
+    const saved = make('p', '', 'note')
+    screen.replaceChildren(
+      make('h2', 'Paused'),
+      make('div', '', 'choices'),
+      saved,
+    )
+    screen.children[1]!.append(
+      button('Resume', close),
+      button('Save game', async () => {
+        const ok = await actions.save()
+        saved.textContent = ok ? 'Game saved.' : 'Saving failed.'
+        if (ok) say('Game saved')
+      }),
+      button('Main menu', async () => {
+        await actions.toMain()
+        void main()
+      }),
+    )
+    ;(screen.querySelector('button') as HTMLButtonElement).focus()
+  }
+
+  function close() {
+    mode = 'closed'
+    screen.hidden = true
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  }
+
+  // While a menu is open it owns the keyboard (Escape, Tab and the keys that
+  // press buttons still work); nothing reaches movement, talking or the bag.
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (mode === 'closed' || e.ctrlKey || e.metaKey || e.altKey) return
+      if (/^(Escape|Tab|Enter|Space|F\d+)$/.test(e.code)) return
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    },
+    { capture: true },
+  )
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Escape' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    // Dialogue and inventory capture Escape first, so reaching here means
+    // nothing else is open.
+    if (mode === 'pause') close()
+    else if (mode === 'closed' && options.canPause()) pause()
+    else return
+    e.preventDefault()
+  })
+
+  void main()
+  return {
+    get active() {
+      return mode !== 'closed'
+    },
+    say,
+    /** Shows the main menu (after a failed start, for instance). */
+    main,
+  }
+}

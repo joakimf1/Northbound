@@ -15,7 +15,7 @@
     <aside>
       <div id="motion">Loading traveller…</div>
       <div id="help" hidden>
-        <small>Temporary rig</small><br />WASD &nbsp; Move<br />C &nbsp; Walk /
+        <small>Temporary rig</small><br />WASD &nbsp; Move<br />F &nbsp; Talk<br />I &nbsp; Belongings<br />C &nbsp; Walk /
         jog<br />Shift &nbsp; Sprint<br />Space &nbsp; Jump<br />G &nbsp;
         Auto-run<br />Q / E &nbsp; Turn camera<br />R &nbsp; Return to pier<br />H &nbsp; Cabin trail<br />
         <label
@@ -41,6 +41,45 @@
     </footer>
     <section id="settings" hidden aria-label="Camera and lighting">
       <small>VIEW</small>
+      <label
+        >Time <b id="hour-label"></b
+        ><input
+          id="hour"
+          type="range"
+          min="0"
+          max="1439"
+          aria-label="Time of day"
+      /></label>
+      <label
+        >Clock<select id="rate">
+          <option value="0">Paused</option>
+          <option value="1" selected>Normal</option>
+          <option value="10">10×</option>
+          <option value="60">60×</option>
+        </select></label
+      >
+      <label
+        >Season<select id="season">
+          <option value="spring">Spring</option>
+          <option value="summer">Summer</option>
+          <option value="autumn">Autumn</option>
+          <option value="winter">Winter</option>
+        </select></label
+      ><label
+        >Weather<select id="weather">
+          <option>Auto</option>
+        </select></label
+      ><label
+        ><input id="ambience" type="checkbox" checked /> Nature and weather</label
+      >
+      <label
+        >Graphics<select id="quality">
+          <option>Low</option>
+          <option>Medium</option>
+          <option selected>High</option>
+          <option>Ultra</option>
+        </select></label
+      >
       <label
         >Camera (V)
         <select id="framing">
