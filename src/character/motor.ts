@@ -143,9 +143,9 @@ export class Motor {
     this.controller.setMinSlopeSlideAngle((40 * Math.PI) / 180)
     this.reset(spawn)
   }
-  reset(at: typeof spawn, height = deck) {
+  reset(at: typeof spawn, height = deck, yaw = 0) {
     this.vx = this.vz = 0
-    this.previous = this.current = { ...initial(at), y: height + 0.015 }
+    this.previous = this.current = { ...initial(at), y: height + 0.015, yaw }
     this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
     this.world.step()
   }
