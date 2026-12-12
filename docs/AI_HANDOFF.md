@@ -2,9 +2,13 @@
 
 ## Resume here
 
-- M1.7 is in open PR #5 on codex/m17-world-polish, based on PR #4, codex/m16-cove-depth, based on #3 codex/m15-ravnhavn-cove, which depends on #2 codex/m1-character-lab. Checkpoints are 245b5f3 (character), 84f3248 (environment) and a0981de (interface and tests). Fetch and check the PR bases before continuing. Keep the stack in order and preserve the user's changes. No deployment or merge performed in this pass.
+- main (301afa7) contains M1 to M1.7 and the simulation systems. On owner request, Claude merged PRs #2, #3, #4 and #5 in stack order, then #7; all are closed. main matched codex/m17-world-polish exactly before #7. GitHub Actions passed on main after the stack merge (c6e51a8) and after #7 (301afa7). The codex/* branches are kept but no longer needed. Start new work from main. Cloudflare is not in use yet; the Pages step only runs if NORTHBOUND_PAGES_PROJECT is set.
 - Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
 - Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
+
+## Simulation systems (Claude, PR #7)
+
+New pure modules, not yet imported by the game: src/simulation/calendar.ts (world clock, seasons, sun direction and daylight), src/items/ (item registry, proposed starter catalog, slot inventory, layered equipment) and src/save/ (versioned saves, migrations, world deltas, IndexedDB store). See docs/SYSTEMS.md. 20 unit tests and an IndexedDB browser test; also verified on top of M1.7. Integration next: drive the clock from the fixed tick and the sun from sunAt, and wire save/load once a menu exists. Proposed numbers need owner approval.
 
 ## M1.7 progress
 
