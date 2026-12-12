@@ -46,7 +46,8 @@ export function forest(land: Land, time: T.IUniform<number>) {
   }
   const bark = trunk(),
     fine = canopy(),
-    coarse = canopy(8, 5)
+    coarse = canopy(8, 5),
+    distant = canopy(5, 4)
   const rng = random(1234)
   const dummy = new T.Object3D()
   const placements = land.trees.map((t) => {
@@ -110,6 +111,7 @@ export function forest(land: Land, time: T.IUniform<number>) {
       trunks: batch(bark, material, true),
       near: batch(fine, foliage, true),
       far: batch(coarse, foliage, false),
+      horizon: batch(distant, foliage, false),
     }
   })
   let lastX = Infinity,
@@ -118,17 +120,17 @@ export function forest(land: Land, time: T.IUniform<number>) {
     if (Math.hypot(x - lastX, z - lastZ) < 3) return
     lastX = x
     lastZ = z
-    for (const { ids, trunks, near, far } of patches) {
-      trunks.count = near.count = far.count = 0
+    for (const { ids, trunks, near, far, horizon } of patches) {
+      trunks.count = near.count = far.count = horizon.count = 0
       for (const i of ids) {
         const t = land.trees[i]!,
           d = Math.hypot(t.x - x, t.z - z)
         if (d > 114) continue
         trunks.setMatrixAt(trunks.count++, placements[i]!)
-        const mesh = d < 42 ? near : far
+        const mesh = d < 42 ? near : d < 76 ? far : horizon
         mesh.setMatrixAt(mesh.count++, placements[i]!)
       }
-      for (const mesh of [trunks, near, far]) {
+      for (const mesh of [trunks, near, far, horizon]) {
         mesh.visible = mesh.count > 0
         if (!mesh.visible) continue
         mesh.instanceMatrix.needsUpdate = true

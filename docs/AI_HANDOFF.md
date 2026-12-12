@@ -8,6 +8,8 @@
 
 ## M1.8 rendering review (Codex)
 
+Follow-up on PR #18. Beyond 76 m the cove uses a third canopy LOD. The water mirror refreshes at up to 30 Hz while stationary and immediately on view or projection changes. Browser GPU timing remains unverified.
+
 Branch codex/m18-rendering from efb4744. landscape.ts uses shared vertex attributes and 75 m indexed patches. forest.ts batches trees by 75 m cell, refreshes wind-padded bounds after LOD changes and reduces trunk subdivisions. No changes to collision, NPCs or lighting.
 Typecheck, 42 unit tests, production build, portable packaging and two Chromium smoke tests passed locally. tests/rendering.test.ts checks triangle coverage, shared positions and bounds.
 
