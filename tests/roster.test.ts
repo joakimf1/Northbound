@@ -184,3 +184,26 @@ test('every routine clip exists in the resident GLB', async () => {
     if (r.stops.length > 1) assert.ok(names.has('Walking'), r.id + ' cannot walk')
   }
 })
+
+import { sites, cleared } from '../src/world/sites.ts'
+test('market, workshop and boat frames clear residents, pier and trees', () => {
+  assert.equal(new Set(sites.map((s) => s.id)).size, 3)
+  for (const r of residents)
+    for (const [i, s] of r.stops.entries())
+      assert.equal(cleared(s.x, s.z, 0.36), false, r.name + ' stop ' + i)
+  for (const f of furniture) {
+    const { w, d } = furnitureSize[f.kind]
+    // Footprint corners after the prop's yaw.
+    const c = Math.abs(Math.cos(f.yaw)),
+      s = Math.abs(Math.sin(f.yaw))
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+        assert.equal(
+          cleared(f.x + (sx * (c * w + s * d)) / 2, f.z + (sz * (s * w + c * d)) / 2, 0.05),
+          false,
+          f.id,
+        )
+  }
+  for (const t of land.trees) assert.equal(cleared(t.x, t.z, 1), false)
+  for (let z = -6; z <= 25; z += 0.2) assert.equal(cleared(0, z, 1.45), false)
+})

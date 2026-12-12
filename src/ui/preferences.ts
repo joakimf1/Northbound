@@ -1,13 +1,16 @@
 const key = 'northbound.view.v1'
 
 export function preferences() {
+  const profile = document.querySelector<HTMLSelectElement>('#quality')!
   const framing = document.querySelector<HTMLSelectElement>('#framing')!
   const fov = document.querySelector<HTMLInputElement>('#fov')!
-  const flags = ['effects', 'sway', 'sound'].map((id) =>
+  const flags = ['effects', 'sway', 'sound', 'ambience'].map((id) =>
     document.querySelector<HTMLInputElement>('#' + id)!,
   )
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? '{}')
+    if (Array.from(profile.options).some((o) => o.value === saved?.quality))
+      profile.value = saved.quality
     if (['0', '1', '-1'].includes(saved?.framing)) framing.value = saved.framing
     if (Number.isFinite(saved?.fov)) fov.valueAsNumber = saved.fov
     for (const flag of flags)
@@ -20,6 +23,7 @@ export function preferences() {
       localStorage.setItem(
         key,
         JSON.stringify({
+          quality: profile.value,
           framing: framing.value,
           fov: fov.valueAsNumber,
           ...Object.fromEntries(flags.map((f) => [f.id, f.checked])),
@@ -29,7 +33,7 @@ export function preferences() {
       /* Keep the current session usable in private browsing. */
     }
   }
-  for (const input of [framing, fov, ...flags])
+  for (const input of [profile, framing, fov, ...flags])
     input.addEventListener('change', save)
   const full = document.querySelector<HTMLButtonElement>('#fullscreen')!
   full.hidden = !document.fullscreenEnabled
