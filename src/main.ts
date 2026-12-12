@@ -97,6 +97,10 @@ async function start() {
       .catch((error) => console.warn('Residents unavailable', error))
   if (location.hash === '#uplands')
     motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
+  if (location.hash === '#market')
+    motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
+  if (location.hash === '#forge')
+    motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
   const playStep = footsteps()
   let airborne = false
   const animation = new Animator()
