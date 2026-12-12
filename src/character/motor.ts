@@ -1,3 +1,4 @@
+import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
 
@@ -36,7 +37,7 @@ export class Motor {
   current = initial(spawn)
   previous = initial(spawn)
 
-  constructor() {
+  constructor(land?: Land) {
     const shape = RAPIER.ColliderDesc
     this.world.createCollider(
       shape.cuboid(1.325, 0.07, 5.115).setTranslation(0, 0.83, -0.965),
@@ -45,22 +46,52 @@ export class Motor {
       this.world.createCollider(
         shape.cylinder(1.25, 0.156).setTranslation(x, 0.38, z),
       )
-    for (const b of course)
+    if (land) {
       this.world.createCollider(
-        shape
-          .cuboid(b.w / 2, b.h / 2, b.d / 2)
-          .setTranslation(b.x, b.y, b.z)
-          .setRotation(orientation(b.pitch)),
+        shape.trimesh(
+          land.positions,
+          land.indices,
+          RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+        ),
       )
+      this.world.createCollider(
+        shape.cuboid(3.13, 2.6, 3.56).setTranslation(hut.x, hut.y + 2.5, hut.z),
+      )
+      for (const { x, y, z, size } of land.trees)
+        this.world.createCollider(
+          shape
+            .cylinder(size * 0.39, 0.019 * size)
+            .setTranslation(x, y + size * 0.36, z),
+        )
+      for (const { x, y, z, size } of land.rocks)
+        if (size > 0.35)
+          this.world.createCollider(
+            shape.ball(size * 0.86).setTranslation(x, y - 0.12 * size, z),
+          )
+      for (const [x, z] of [
+        [-2.25, 6],
+        [2.45, 16],
+      ] as const)
+        this.world.createCollider(
+          shape.cylinder(1, 0.11).setTranslation(x, land.height(x, z) + 1, z),
+        )
+    } else
+      for (const b of course)
+        this.world.createCollider(
+          shape
+            .cuboid(b.w / 2, b.h / 2, b.d / 2)
+            .setTranslation(b.x, b.y, b.z)
+            .setRotation(orientation(b.pitch)),
+        )
     this.controller.enableAutostep(0.24, 0.22, false)
     this.controller.enableSnapToGround(0.24)
     this.controller.setMaxSlopeClimbAngle((36 * Math.PI) / 180)
     this.controller.setMinSlopeSlideAngle((40 * Math.PI) / 180)
     this.reset(spawn)
   }
-  reset(at: typeof spawn) {
+  reset(at: typeof spawn, height = deck) {
     this.vx = this.vz = 0
-    this.previous = this.current = initial(at)
+    this.previous = this.current = { ...initial(at), y: height + 0.015 }
     this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
     this.world.step()
   }
@@ -99,7 +130,7 @@ export class Motor {
     this.body.setNextKinematicTranslation({ x, y: y + halfHeight, z })
     this.world.timestep = dt
     this.world.step()
-    if (y < -0.7) {
+    if (y < -0.7 || Math.max(Math.abs(x), Math.abs(z)) > 149) {
       this.reset(spawn)
       return true
     }
@@ -117,6 +148,18 @@ export class Motor {
       yaw: lerp(p.yaw, c.yaw),
       speed: lerp(p.speed, c.speed),
     }
+  }
+  floor(x: number, y: number, z: number) {
+    const ray = new RAPIER.Ray({ x, y: y + 0.36, z }, { x: 0, y: -1, z: 0 })
+    const hit = this.world.castRay(
+      ray,
+      0.78,
+      true,
+      undefined,
+      undefined,
+      this.capsule,
+    )
+    return hit ? y + 0.36 - hit.timeOfImpact : y
   }
   cameraDistance(
     origin: RAPIER.Vector,

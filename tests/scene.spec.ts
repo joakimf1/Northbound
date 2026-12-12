@@ -9,12 +9,23 @@ test('renders the fjord and handles desktop controls', async ({
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
+  // Step the production render loop deterministically. Software WebGL on CI
+  // otherwise queues expensive, unrelated reflections between interactions.
+  const now = new Date('2026-01-01T00:00:00Z')
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(new Date(now.getTime() + 10000))
+  const frames = async (count = 1) => {
+    for (let i = 0; i < count; i++) await page.clock.fastForward(100)
+  }
   await page.goto('/')
+  await expect(page.locator('#pose option')).toHaveCount(6)
+  await frames()
   await expect(page.getByRole('alert')).toBeHidden()
   await expect(page.locator('#motion')).toContainText('Idle', {
     timeout: 30000,
   })
   await page.keyboard.press('F3')
+  await frames(5)
   await expect(page.locator('output')).toContainText(/[1-9]\d* draws/, {
     timeout: 30000,
   })
@@ -39,35 +50,41 @@ test('renders the fjord and handles desktop controls', async ({
   await page.mouse.down()
   await page.mouse.move(650, 310)
   await page.mouse.up()
-  await expect
-    .poll(
-      async () => {
-        const after = skyline(PNG.sync.read(await page.screenshot()))
-        return after.filter((value, i) => Math.abs(value - before[i]!) > 12)
-          .length
-      },
-      { timeout: 40000 },
-    )
-    .toBeGreaterThan(100)
+  await frames()
+  const after = skyline(
+    PNG.sync.read(
+      await page.screenshot({ path: info.outputPath('orbit.png') }),
+    ),
+  )
+  expect(
+    after.filter((value, i) => Math.abs(value - before[i]!) > 12).length,
+  ).toBeGreaterThan(100)
   await page.mouse.wheel(0, -150)
   await page.getByRole('button', { name: 'Reset view' }).click()
   await page.setViewportSize({ width: 880, height: 550 })
   await expect(page.locator('canvas')).toHaveAttribute('width', '880')
   await page.keyboard.press('t')
+  await frames(1)
   const state = page.locator('#motion')
   await expect(state).toContainText('stairs')
   await page.keyboard.down('w')
+  await frames(2)
   await expect(state).toContainText('Jog')
   await page.keyboard.press('Space')
+  await frames(1)
   await expect(state).toContainText('Airborne')
   await page.keyboard.up('w')
+  await frames(10)
   await expect(state).toContainText('Idle')
   await page.keyboard.press('g')
+  await frames(1)
   await expect(state).toContainText('Auto')
   await page.keyboard.press('r')
+  await frames(1)
   await expect(state).toHaveText('Idle · 0.0 m/s')
   await page.getByRole('button', { name: 'Controls & poses' }).click()
   await page.locator('select').selectOption('Walk')
+  await frames(2)
   await expect(state).toHaveText('Inspect · Walk')
   await page.getByRole('button', { name: 'Pause pose' }).click()
   await expect(page.getByRole('button', { name: 'Resume pose' })).toBeVisible()

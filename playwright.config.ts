@@ -3,8 +3,8 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.ts',
-  timeout: 240000,
-  expect: { timeout: 15000 },
+  timeout: 320000,
+  expect: { timeout: 32000 },
   use: {
     baseURL: 'http://127.0.0.1:4173',
     viewport: { width: 1080, height: 680 },

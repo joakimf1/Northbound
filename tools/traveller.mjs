@@ -97,6 +97,23 @@ profile(head, hair, 0, [
   [1.824, 0.05, 0.067],
   [1.83, 0.014, 0.022],
 ])
+// Iron cap with a bronze band and cheek guards
+profile(head, 0x445364, 0, [
+  [1.706, 0.11, 0.129],
+  [1.78, 0.107, 0.126],
+  [1.829, 0.076, 0.084],
+  [1.859, 0.014, 0.026],
+])
+profile(head, trim, 0, [
+  [1.709, 0.113, 0.133],
+  [1.731, 0.112, 0.132],
+])
+for (const s of [-1, 1])
+  profile(head, 0x34404f, 0.092 * s, [
+    [1.59, 0.009, 0.035, -0.036],
+    [1.702, 0.021, 0.06, -0.027],
+    [1.727, 0.019, 0.059, -0.025],
+  ])
 profile(head, hair, 0, [
   [1.44, 0.013, 0.018, 0.15],
   [1.62, 0.038, 0.039, 0.139],
@@ -139,6 +156,26 @@ for (const side of [-1, 1]) {
   const arm = joint('Arm' + tag, chest, a, 0.284)
   const fore = joint('Fore' + tag, arm, 0, -0.304)
   const hand = joint('Hand' + tag, fore, 0, -0.262)
+  // Riveted shoulder pieces follow the upper arm independently.
+  for (let j = 0; j < 3; j++) {
+    const y = 1.303 + j * 0.054
+    const r = 0.093 + j * 0.006
+    profile(arm, 0x455263, a, [
+      [y, r, 0.109],
+      [y + 0.03, r + 0.008, 0.112],
+      [y + 0.083, r - 0.014, 0.093],
+    ])
+    profile(arm, trim, a, [
+      [y, r + 0.003, 0.111],
+      [y + 0.01, r + 0.006, 0.113],
+    ])
+  }
+  profile(arm, 0x394554, a, [
+    [1.445, 0.106, 0.105],
+    [1.49, 0.092, 0.093],
+    [1.516, 0.049, 0.061],
+    [1.519, 0.014, 0.018],
+  ])
   profile(thigh, 0x433837, x, [
     [0.49, 0.066, 0.073],
     [0.56, 0.075, 0.084],

@@ -1,5 +1,5 @@
 import './ui/style.css'
-import { WebGLRenderer } from 'three'
+import { WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
 import { createFjord } from './world/fjord.ts'
@@ -8,22 +8,27 @@ import { FloatTest, type PhysicsWorld } from './world/physics.ts'
 import { createStats } from './ui/stats.ts'
 
 import RAPIER from '@dimforge/rapier3d-compat'
+import { mantle } from './character/mantle.ts'
 import { Animator } from './character/animation.ts'
 import { Motor } from './character/motor.ts'
 import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
 import { lab, spawn } from './world/course.ts'
-import { addCourse, contactShadow } from './world/training.ts'
+import { addVale } from './world/vale.ts'
+import { start as trailhead } from './world/cove.ts'
+import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 
 async function start() {
   const canvas = document.querySelector('canvas')!
   const renderer = new WebGLRenderer({ canvas, antialias: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFShadowMap
   renderer.info.autoReset = false // Include the reflection pass.
   const stats = createStats(renderer)
   const view = createView(canvas)
   const camera = view.camera
-  const { scene, water } = createFjord()
+  const { scene, water, time, light } = createFjord()
   const marker = addPier(scene)
   const physics: PhysicsWorld = new FloatTest()
   const clock = new FixedClock()
@@ -35,20 +40,39 @@ async function start() {
   }
   resize()
   window.addEventListener('resize', resize)
-  addCourse(scene)
+  const vale = addVale(scene, time)
   const [rig] = await Promise.all([loadRig('traveller'), RAPIER.init()])
   scene.add(rig.root)
   const shadow = contactShadow(scene)
-  const motor = new Motor()
+  rig.root.traverse((node) => {
+    node.castShadow = true
+    node.receiveShadow = true
+  })
+  const outside = new Motor(vale.land),
+    training = new Motor()
+  let motor = outside
+  motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
   const animation = new Animator()
-  function reset(course: boolean) {
-    motor.reset(course ? lab : spawn)
+  const cloth = mantle(rig)
+  function reset(place: 'course' | 'pier' | 'trail') {
+    const course = place === 'course'
+    vale.showLab(course)
+    document.querySelector('#lab')!.textContent = course
+      ? 'Trail (H)'
+      : 'Course (T)'
+    motor = course ? training : outside
+    if (place === 'trail')
+      motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
+    else motor.reset(course ? lab : spawn)
     view.reset()
     input.clear()
     panel.live()
   }
   const input = keyboard(reset)
-  const panel = labPanel(() => reset(true), input.clear)
+  const panel = labPanel(
+    () => reset(motor === training ? 'trail' : 'course'),
+    input.clear,
+  )
   let last = performance.now()
   document.addEventListener('visibilitychange', () => {
     last = performance.now()
@@ -70,10 +94,24 @@ async function start() {
     water.material.uniforms.time!.value += Math.min(dt, 0.1)
     const pose = motor.sample(preview === 'Live' ? alpha : 1)
     const frame = Math.min(dt, 0.1)
+    time.value += frame
+    vale.update(pose.x, pose.z)
+    light.target.position.set(pose.x, pose.y, pose.z)
+    light.position.set(pose.x + 30, pose.y + 32, pose.z - 46)
     rig.root.position.set(pose.x, pose.y - 0.015, pose.z)
     rig.root.rotation.y = pose.yaw
     rig.root.visible = view.follow(pose, motor, frame) > 0.48
-    if (!panel.paused) animation.update(rig, pose, frame, preview)
+    if (!panel.paused) {
+      animation.update(rig, pose, frame, preview, (x, y, z) =>
+        motor.floor(x, y, z),
+      )
+      cloth(
+        frame,
+        pose.yaw,
+        animation.velocity,
+        preview === 'Live' ? pose.vy : 0,
+      )
+    }
     shadow.visible = pose.grounded
     shadow.position.set(pose.x, pose.y - 0.006, pose.z)
     const status = !pose.grounded
@@ -85,7 +123,8 @@ async function start() {
           : pose.speed < 4
             ? 'Jog'
             : 'Sprint'
-    const hint = pose.z > 16 ? ' · 22° / stairs / 50°' : ''
+    const hint =
+      motor === training && pose.z > 16 ? ' · 22° / stairs / 50°' : ''
     panel.show(
       preview === 'Live'
         ? (input.auto ? 'Auto · ' : '') +
