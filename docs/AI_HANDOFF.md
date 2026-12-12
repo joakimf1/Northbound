@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.5.1 codex/m251-night on #28. The clock now drives lunar phases, moonlit terrain and water, stars and aurora. Check the pier around 23:00. Typecheck and 50 tests passed. Reviewed Chromium night, dawn and noon. Listen to the owl on hardware. The lunar orbit is stylized.
+
 M2.5 codex/m25-daylight on #27. One fixed-step WorldClock drives the sun, weather seasons and lamps. View includes time, speed and season previews. Typecheck and 49 tests passed. Reviewed four times in Chromium and reduced excessive stream and smoke brightness at night. Clock state stays local to the session.
 
 M3 first waterfront on codex/m3-waterfront, stacked on #26, #25 and #21. Review #market, #forge, #uplands, H and R. New site footprints in sites.ts drive cove clearances and motor.ts collision. Keep Claude resident and animation changes during integration. 48 tests, typecheck, production and portable builds passed. Both Chromium smoke tests passed before final headwater smoothing. Inspected offline trail, market and forge. Next align work clips with props, add interaction and roof shelter. No interiors or economy in this pass. No merge or deployment.

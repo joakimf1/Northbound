@@ -14,3 +14,14 @@ test('lighting follows seasonal altitude and lamps fade at dawn', () => {
   const v = sunAt(35000).direction
   assert.equal(celestialDirection(v).y, v.y)
 })
+
+import { moonAt } from '../src/world/night.ts'
+test('lunar illumination repeats with the synodic month', () => {
+  const month = 29.53 * 86400
+  for (const phase of [0, 0.25, 0.5, 0.75]) {
+    const m = moonAt(phase * month)
+    assert.ok(Math.abs(m.direction.length() - 1) < 1e-7)
+    assert.ok(Math.abs(m.lit - moonAt((phase + 1) * month).lit) < 1e-7)
+    assert.ok(Math.abs(m.lit + moonAt((phase + 0.5) * month).lit - 1) < 1e-7)
+  }
+})

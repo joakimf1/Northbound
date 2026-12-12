@@ -158,7 +158,9 @@ async function start() {
     water.visible = pose.z < 230
     vale.update(pose.x, pose.z, settings)
     light.target.position.set(pose.x, pose.y, pose.z)
-    light.position.copy(light.target.position).addScaledVector(sun, 60)
+    light.position
+      .copy(light.target.position)
+      .addScaledVector(light.userData.direction, 60)
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
