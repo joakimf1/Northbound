@@ -1,3 +1,4 @@
+import { preferences } from '../ui/preferences.ts'
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
 import type { Motor, Pose } from '../character/motor.ts'
 
@@ -5,6 +6,7 @@ export function followWeight(dt: number, rate: number) {
   return 1 - Math.exp(-Math.max(0, dt) * rate)
 }
 export function createView(canvas: HTMLCanvasElement) {
+  const save = preferences()
   const fov = document.querySelector<HTMLInputElement>('#fov')!
   const framing = document.querySelector<HTMLSelectElement>('#framing')!
   const effects = document.querySelector<HTMLInputElement>('#effects')!
@@ -35,6 +37,7 @@ export function createView(canvas: HTMLCanvasElement) {
   const modes = ['0', '1', '-1']
   function toggle() {
     framing.value = modes[(modes.indexOf(framing.value) + 1) % 3]!
+    save()
   }
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey)
@@ -69,6 +72,7 @@ export function createView(canvas: HTMLCanvasElement) {
     framing.value = '0'
     fov.value = '58'
     syncFov()
+    save()
   })
   return {
     camera,

@@ -5,7 +5,7 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
-M1.6 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller, exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
+M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller, exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
 | --- | --- |
@@ -13,6 +13,8 @@ M1.6 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
+| U / Escape | Toggle interface / restore it |
+| View | Toggle footsteps or enter fullscreen where supported |
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |

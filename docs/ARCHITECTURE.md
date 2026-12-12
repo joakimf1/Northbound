@@ -29,3 +29,8 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - grain.ts caches tileable generated colour, roughness and normal maps. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
 - The follow rig sweeps the lag, shoulder offset and boom separately. Centre, right and left are camera-relative. Reset view restores 58 degrees and centre framing. Teleports clear spring state.
 - lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Composite uses depth-weighted sampling, mip glow, screen-space sun shafts and a filmic curve. The View effects toggle bypasses the post chain. Off-screen sources cannot produce shafts.
+
+## M1.7 world polish
+- Character speed blends use smoothstep at gait boundaries. Gait phase crossings and grounded landings trigger generated Web Audio impacts after user input. The bank holds at most four variants per surface. Surface selection approximates wood, soil and stone using the pier footprint, shore and creek zones.
+- The cove group owns layered chimney smoke, instanced gulls, flame and ember batches and a waterline grid trimmed by seabed height. Smoke and embers share a wind signal. All pause on the separate course.
+- northbound.view.v1 in localStorage holds framing, FOV, camera motion, post-processing and footstep preferences when storage is permitted. Fullscreen and UI visibility are session-only. U restores the UI. Escape also restores it when the browser forwards the key.

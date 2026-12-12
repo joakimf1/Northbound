@@ -219,3 +219,19 @@ footer > span {
     display: none;
   }
 }
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 18px;
+}
+body.clean :is(header, aside, footer, output, #settings) {
+  display: none;
+}
+body.clean canvas {
+  cursor: none;
+}
+#settings {
+  max-height: calc(100vh - 140px);
+  overflow: auto;
+  z-index: 2;
+}
