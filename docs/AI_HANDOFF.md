@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M3.2 market day on codex/m32-ravnhavn-market-day, on top of #40. Sigrid follows a local farm/market routine derived from the game clock. Adds a barley delivery, local map on M, finite stew stock and a saved temporary food benefit. Quest, payout and trade share the existing inventory and standing format. Typecheck, 109 tests, production and portable builds, and both Chromium smoke tests passed. Browser walkthrough checked accepting at the farm, the map marker, save and Continue, one payout, buying and eating. Basket and work pose are temporary. Next tune route interactions and expand market stock only as needed.
+
 M3.1 visual pass on codex/m31-ravnhavn-visuals, stacked on #39. Adds terrain-fitted rubble, differentiated gravel and yards, wet pier and coastal wood, and a smaller forge light over textured masonry and individual embers. No layout or collision edits. Typecheck, 106 tests, portable build and both Chromium smoke tests passed locally. Reviewed three fixed views in clear daylight, rain and dusk at High and Medium; counters add 1–3 draws and at most 1.01% triangles. Physical GPU timing is unmeasured.
 
 M3.1 codex/m31-ravnhavn from merged main. The harbour route links the market and walk-in smithy to three new homes and two farmsteads. See RAVNHAVN_LAYOUT.md. The new housing is exterior-only and existing resident schedules are preserved. Tests cover the round trip from the pier to the smithy, furnace collision and housing clearance along NPC routes. Local typecheck, 106 tests, production and portable builds, and both Chromium smoke tests passed.

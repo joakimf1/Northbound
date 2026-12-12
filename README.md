@@ -6,6 +6,8 @@ Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exp
 
 ## Development status
 
+You can take Sigrid’s barley to Ravnhavn’s market. Use F to speak with residents and M to see the local map and active delivery.
+
 M3.1 extends Ravnhavn with three houses, two farmsteads and a walk-in smithy. Follow the signs from the harbour or see [the layout](docs/RAVNHAVN_LAYOUT.md).
 
 M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.

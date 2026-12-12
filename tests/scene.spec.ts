@@ -77,6 +77,14 @@ test('renders the fjord and handles desktop controls', async ({
   await frames(5)
   await page.keyboard.up('e')
   await frames(2)
+  await page.keyboard.press('m')
+  await expect(
+    page.getByRole('region', { name: 'Map of Ravnhavn' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(
+    page.getByRole('region', { name: 'Map of Ravnhavn' }),
+  ).toBeHidden()
   await page.locator('#view').click()
   await page.locator('#rate').selectOption('0')
   await page.locator('#hour').press('Home')
@@ -101,7 +109,10 @@ test('renders the fjord and handles desktop controls', async ({
   ] as const) {
     await page.locator('#quality').selectOption(name)
     await frames()
-    await expect(page.locator('canvas')).toHaveAttribute('width', String(width))
+    await expect(page.locator('canvas[data-engine]')).toHaveAttribute(
+      'width',
+      String(width),
+    )
     expect(
       await page.evaluate(
         () => JSON.parse(localStorage.getItem('northbound.view.v1')!).quality,
@@ -139,7 +150,10 @@ test('renders the fjord and handles desktop controls', async ({
   await page.getByRole('button', { name: 'Reset view' }).click()
   await expect(page.locator('#fov')).toHaveValue('58')
   await page.setViewportSize({ width: 880, height: 550 })
-  await expect(page.locator('canvas')).toHaveAttribute('width', '880')
+  await expect(page.locator('canvas[data-engine]')).toHaveAttribute(
+    'width',
+    '880',
+  )
   await page.keyboard.press('t')
   await frames(1)
   const state = page.locator('#motion')

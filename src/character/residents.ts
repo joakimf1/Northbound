@@ -1,3 +1,4 @@
+import { sigrid } from '../world/market-day.ts'
 // Ravnhavn's residents on screen. The Village (src/npc/village.ts) decides
 // where each one is and what they do on the fixed tick; this module loads the
 // Meshy models, poses them from the interpolated samples and turns heads
@@ -5,6 +6,10 @@
 // missing or slow file never blocks play, and they stop animating when far.
 import {
   AnimationMixer,
+  CylinderGeometry,
+  Mesh,
+  MeshStandardMaterial,
+  TorusGeometry,
   Euler,
   Group,
   LoopRepeat,
@@ -76,16 +81,36 @@ async function spawn(resident: Resident) {
   root.add(model)
   let head: Object3D | undefined
   let neck: Object3D | undefined
+  let rightHand: Object3D | undefined
   model.traverse((node: Object3D) => {
     node.castShadow = true
     node.receiveShadow = true
     node.frustumCulled = false
     if (/Head$/.test(node.name)) head = node
     if (/Neck$/.test(node.name)) neck = node
+    if (/RightHand$/.test(node.name)) rightHand = node
   })
+  // Temporary woven-goods prop. It follows the hand in metre-space, outside
+  // the imported armature scale. Other residents allocate no basket.
+  const basket = resident.id === sigrid && rightHand ? new Group() : undefined
+  if (basket) {
+    const weave = new MeshStandardMaterial({ color: 0x795335, roughness: 0.93 })
+    const rim = new MeshStandardMaterial({ color: 0xb79258, roughness: 0.94 })
+    const bowl = new Mesh(new CylinderGeometry(0.106, 0.072, 0.132, 10), weave)
+    bowl.position.y = -0.142
+    const handle = new Mesh(
+      new TorusGeometry(0.101, 0.012, 5, 10, Math.PI),
+      rim,
+    )
+    handle.position.y = -0.112
+    basket.add(bowl, handle)
+    basket.visible = false
+    root.add(basket)
+  }
   const durations = new Map(clips.map((c) => [c.name, c.duration]))
   const idle =
-    clips.find((c) => c.name === 'Idle') ?? clips.find((c) => /^Idle/.test(c.name))
+    clips.find((c) => c.name === 'Idle') ??
+    clips.find((c) => /^Idle/.test(c.name))
   const walk = clips.find((c) => c.name === 'Walking')
   const mixer = new AnimationMixer(model)
   const actions = new Map<string, AnimationAction>()
@@ -141,6 +166,13 @@ async function spawn(resident: Resident) {
       }
       mixer.update(0)
       root.updateMatrixWorld(true)
+      if (basket && rightHand) {
+        basket.visible = s.walking || s.clip === 'Kneel'
+        if (basket.visible) {
+          rightHand.getWorldPosition(basket.position)
+          root.worldToLocal(basket.position)
+        }
+      }
       if (!head || !neck) return
       // Glance at a nearby player, easing in and out.
       head.getWorldPosition(scratch.head)
@@ -155,20 +187,33 @@ async function spawn(resident: Resident) {
       )
       const wantsLook =
         !s.walking && flat < lookRange && Math.abs(yaw) < lookYaw + 0.5
-      look += Math.max(-dt * 1.5, Math.min(dt * 1.5, (wantsLook ? 1 : 0) - look))
+      look += Math.max(
+        -dt * 1.5,
+        Math.min(dt * 1.5, (wantsLook ? 1 : 0) - look),
+      )
       if (wantsLook) {
         lookYawNow = Math.max(-lookYaw, Math.min(lookYaw, yaw))
-        lookPitchNow = Math.max(-lookPitch, Math.min(lookPitch, Math.atan2(dy, flat)))
+        lookPitchNow = Math.max(
+          -lookPitch,
+          Math.min(lookPitch, Math.atan2(dy, flat)),
+        )
       }
       if (look <= 0.001) return
       // Neck takes 40% of the turn, the head the rest, in world space.
-      scratch.right.set(Math.cos(s.yaw + lookYawNow), 0, -Math.sin(s.yaw + lookYawNow))
+      scratch.right.set(
+        Math.cos(s.yaw + lookYawNow),
+        0,
+        -Math.sin(s.yaw + lookYawNow),
+      )
       for (const [bone, share] of [
         [neck, 0.4],
         [head, 0.6],
       ] as const) {
         scratch.turn.setFromAxisAngle(up, lookYawNow * share * look)
-        scratch.tilt.setFromAxisAngle(scratch.right, lookPitchNow * share * look)
+        scratch.tilt.setFromAxisAngle(
+          scratch.right,
+          lookPitchNow * share * look,
+        )
         bone.getWorldQuaternion(scratch.q)
         scratch.q.premultiply(scratch.turn).premultiply(scratch.tilt)
         setWorldRotation(bone, scratch.q)
@@ -205,8 +250,8 @@ export async function loadResidents(
     village,
     count: loaded.length,
     /** One fixed tick of the village simulation. */
-    step(dt: number, player: Point) {
-      village.step(dt, player)
+    step(dt: number, player: Point, worldSeconds: number) {
+      village.step(dt, player, worldSeconds)
     },
     /** Call each frame with the player's interpolated position. */
     update(alpha: number, player: Point & { y: number }, dt: number) {

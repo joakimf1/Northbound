@@ -67,7 +67,7 @@ export const fields = [
   { x: -12, z: 56.4, w: 4.8, d: 8.6 },
 ] as const
 
-const lanes = [
+export const lanes = [
   [
     [0, 13],
     [-2.8, 16.4],
