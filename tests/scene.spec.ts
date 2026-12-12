@@ -60,6 +60,21 @@ test('renders the fjord and handles desktop controls', async ({
     after.filter((value, i) => Math.abs(value - before[i]!) > 12).length,
   ).toBeGreaterThan(100)
   await page.locator('#view').click()
+  for (const [name, width] of [
+    ['Low', 810],
+    ['Medium', 1080],
+    ['Ultra', 1080],
+    ['High', 1080],
+  ] as const) {
+    await page.locator('#quality').selectOption(name)
+    await frames()
+    await expect(page.locator('canvas')).toHaveAttribute('width', String(width))
+    expect(
+      await page.evaluate(
+        () => JSON.parse(localStorage.getItem('northbound.view.v1')!).quality,
+      ),
+    ).toBe(name)
+  }
   for (const v of ['1', '-1', '0']) {
     await page.keyboard.press('v')
     await expect(page.locator('#framing')).toHaveValue(v)

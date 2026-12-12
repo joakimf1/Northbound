@@ -1,3 +1,4 @@
+import { quality } from './core/quality.ts'
 import { contact, footsteps } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
@@ -39,8 +40,17 @@ async function start() {
   const marker = addPier(scene)
   const physics: PhysicsWorld = new FloatTest()
   const clock = new FixedClock()
+  const preset = document.querySelector<HTMLSelectElement>('#quality')!
+  let settings = quality(preset.value)
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    settings = quality(preset.value)
+    water.userData.hz = settings.hz
+    if (light.shadow.mapSize.x !== settings.shadow) {
+      light.shadow.map?.dispose()
+      light.shadow.map = null
+      light.shadow.mapSize.setScalar(settings.shadow)
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, settings.scale))
     renderer.setSize(innerWidth, innerHeight)
     post.resize()
     camera.aspect = innerWidth / Math.max(1, innerHeight)
@@ -48,6 +58,7 @@ async function start() {
   }
   resize()
   window.addEventListener('resize', resize)
+  preset.addEventListener('change', resize)
   const vale = addVale(scene, time)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
   const [rig, meshy] = await Promise.all([
@@ -129,7 +140,7 @@ async function start() {
     const pose = motor.sample(preview === 'Live' ? alpha : 1)
     const frame = Math.min(dt, 0.1)
     time.value += frame
-    vale.update(pose.x, pose.z)
+    vale.update(pose.x, pose.z, settings)
     light.target.position.set(pose.x, pose.y, pose.z)
     light.position.copy(light.target.position).addScaledVector(sun, 60)
     body.position.set(pose.x, pose.y - 0.015, pose.z)
