@@ -1,3 +1,4 @@
+import { forestFloor } from './forest-floor.ts'
 import { waterfront } from './waterfront.ts'
 import { windStrength } from './weather.ts'
 import { markers } from './wilds.ts'
@@ -32,6 +33,11 @@ export function addVale(scene: Scene, time: { value: number }) {
     region.root,
     air.root,
     details,
+    forestFloor()(
+      land.trees.filter(({ x, z }) => Math.abs(x) < 45 && z > 6 && z < 102),
+      land.height,
+      79,
+    ),
     ground(land),
     field,
     trees.root,

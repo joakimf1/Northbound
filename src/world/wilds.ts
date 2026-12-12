@@ -1,3 +1,4 @@
+import { forestFloor } from './forest-floor.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -105,16 +106,7 @@ export function wilds() {
       0xb64a24,
     ),
   ])
-  const log = mergeGeometries([
-    paint(
-      new T.CylinderGeometry(0.16, 0.18, 1, 8).translate(0, 0.5, 0),
-      0x533f2b,
-    ),
-    paint(
-      new T.CylinderGeometry(0.14, 0.14, 0.01, 8).translate(0, 1, 0),
-      0xbc9766,
-    ),
-  ])
+  const dressFloor = forestFloor()
   const bloom = mergeGeometries(
     Array.from({ length: 15 }, (_, i) =>
       paint(
@@ -158,7 +150,14 @@ export function wilds() {
       }
       return true
     })
+    let deadwood: T.Group | undefined
     const buildFloor = () => {
+      deadwood = dressFloor(
+        tile.trees,
+        regionHeight,
+        3137 + tile.positions[0]! * 17 + tile.positions[2]! * 53,
+      )
+      group.add(deadwood)
       for (let i = 0; i < 430; i++) {
         const x = tile.positions[0]! + rng() * 50,
           z = tile.positions[2]! + rng() * 50
@@ -172,19 +171,26 @@ export function wilds() {
         const kind = habitat(x, z, y)
         const size = 0.55 + rng() * 0.7
         place(grass, x, y, z, kind === 'marsh' ? size * 1.55 : size)
-        if (i % 14 === 0)
-          place(
-            kind === 'grove' || kind === 'marsh' ? frond : bloom,
-            x,
-            y,
-            z,
-            size,
-          )
+        if (i % 14 === 0) {
+          if (kind === 'grove' || kind === 'marsh') {
+            for (let j = 0; j < 3; j++) {
+              const angle = j * 2.4 + x
+              const px = x + Math.cos(angle) * j * 0.37
+              const pz = z + Math.sin(angle) * j * 0.37
+              if (
+                Math.abs(px - trail(pz)) < 1.65 ||
+                (pz < spring && Math.abs(px - creek(pz)) < 1.9)
+              )
+                continue
+              place(frond, px, regionHeight(px, pz), pz, size * (1 - j * 0.18))
+            }
+          } else {
+            place(bloom, x, y, z, size)
+          }
+        }
         if (i % 38 === 0)
           for (let j = 0; j < 4; j++)
             place(fungus, x + 0.09 * j, y, z + 0.1 * rng(), size)
-        if (i % 91 === 0)
-          place(log, x, y - 0.08, z, size, i % 2 ? 0 : 1.52, i % 2 ? 0.42 : 1.6)
       }
     }
     let built = false
@@ -197,7 +203,7 @@ export function wilds() {
             ? bark
             : geo === leafy
               ? canopy
-              : geo === log || geo === fungus
+              : geo === fungus
                 ? foliage
                 : floorPlants,
           list.length,
@@ -220,6 +226,7 @@ export function wilds() {
           flush()
           built = true
         }
+        if (deadwood) deadwood.visible = d < 45
         for (const m of meshes) {
           const tree = m.geometry === stem || m.geometry === leafy
           m.visible = d < (tree ? 115 : 45)
@@ -228,6 +235,9 @@ export function wilds() {
       },
       dispose() {
         meshes.forEach((m) => m.dispose())
+        deadwood?.children.forEach((mesh) =>
+          (mesh as T.InstancedMesh).dispose(),
+        )
       },
     }
   }

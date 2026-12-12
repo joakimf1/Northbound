@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.8 codex/m28-forest-floor on #34 → #33 → #31. Adds seeded moss, stumps, fallen wood and fern clusters beside the trail and in streamed woodland. Both ends of fallen trunks are checked for clearances and grade. Deadwood is decorative and uses existing detail visibility. Inspected the cove and #uplands, including storm weather, in Chromium. Typecheck, 51 unit tests and the portable build passed. Round 2 priorities complete through M2.8. M2.9 wildlife and M3.1 waterfront details remain. Coordinate integration with Claude. No merge or deployment.
+
 M2.7 codex/m27-wind on M2.6. Cove and streamed trees share a world-space gust field with grass and ferns. Tree shadow passes use the same deformation. This is a visual wind field. Typecheck and portable build passed, and the cove rendered in Chromium without shader errors. Next M2.8 forest floor.
 
 M2.6 codex/m26-water on #31 adds a wind-driven swell shared by the fjord and shoreline foam. The near mesh is subdivided and joins a flat perimeter. The reflection is planar with angle-dependent strength. Typecheck, portable build and Chromium day/night inspection completed. Foam remains limited to the cove. Next M2.7 vegetation wind.
