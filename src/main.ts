@@ -51,6 +51,7 @@ import { strawPuff } from './world/straw-puff.ts'
 import { boutScore } from './ui/bout-score.ts'
 import { remark } from './combat/remarks.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
+import type { Opponent } from './combat/sparring.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
 import { loadSparringPartner, yard } from './character/sparring-partner.ts'
@@ -133,6 +134,14 @@ async function start() {
   const score = boutScore('Brand', 3)
   const hitLog = new HitLog()
   const playCombat = combatSounds()
+  /** Brand's axe, swept against the player like the player's blade. */
+  const axe = {
+    base: new Vector3(),
+    tip: new Vector3(),
+    last: [new Vector3(), new Vector3()] as const,
+    valid: false,
+  }
+  const playerCapsule: Capsule = { x: 0, z: 0, y0: 0, y1: 0, radius: 0.32 }
   const edge = {
     base: new Vector3(),
     tip: new Vector3(),
@@ -521,7 +530,7 @@ async function start() {
         playCombat('swing')
       // Brand watches the player's blade and fights back.
       if (partner && motor === outside) {
-        const events = partner.bout.update(fight, {
+        const opponent: Opponent = {
           x: pose.x,
           z: pose.z,
           armed: blade.state === 'drawn' || blade.state === 'drawing',
@@ -529,8 +538,31 @@ async function start() {
           striking: strike.playing && strike.time <= strike.stroke.hit[1],
           yaw: pose.yaw,
           guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
-        })
+        }
+        const events = partner.bout.update(fight, opponent)
         partnerSaw = strike.count
+        partner.update(fight)
+        // His axe sweeps from last frame's place to this one's.
+        const axeHeld = partner.axe(axe.base, axe.tip)
+        if (axeHeld && axe.valid && partner.bout.cutting) {
+          playerCapsule.x = pose.x
+          playerCapsule.z = pose.z
+          playerCapsule.y0 = pose.y + 0.3
+          playerCapsule.y1 = pose.y + 1.5
+          if (
+            sweepHit(
+              axe.last[0].toArray(),
+              axe.last[1].toArray(),
+              axe.base.toArray(),
+              axe.tip.toArray(),
+              playerCapsule,
+            )
+          )
+            events.push(...partner.bout.axeLanded(opponent))
+        }
+        axe.valid = axeHeld
+        axe.last[0].copy(axe.base)
+        axe.last[1].copy(axe.tip)
         for (const event of events) {
           const { player, partner: his } = partner.bout.score
           if (event.kind === 'challenge')
@@ -557,7 +589,6 @@ async function start() {
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
         }
-        partner.update(fight)
         const bout = partner.bout
         score.show(bout.state === 'waiting' ? undefined : bout.score)
         // In a bout the view eases round to keep Brand in sight.

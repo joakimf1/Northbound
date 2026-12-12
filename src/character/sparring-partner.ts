@@ -6,6 +6,7 @@ import {
   AnimationMixer,
   Group,
   LoopOnce,
+  Vector3,
   type AnimationAction,
   type Object3D,
 } from 'three'
@@ -57,6 +58,13 @@ const clipFor: Record<SparState | 'walk' | 'flinch2', string> = {
   yielded: 'Surrender',
   won: 'Shrug',
 }
+/**
+ * His axe in the right hand bone's frame (measured from the mesh: the head's
+ * centroid is 0.62 m from the hand). The struck segment runs from part way
+ * up the haft to just past the head, where the edge is.
+ */
+const axeHead = new Vector3(0.483, 0.334, -0.18)
+const axeSpan = [0.35, 1.18] as const
 const once = new Set(['attack', 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
 const fade = 0.2
 
@@ -90,6 +98,12 @@ export async function loadSparringPartner(
     actions.set(key, action)
   }
   const bout = new Sparring(yard, undefined, Math.random, walled)
+  let hand: Object3D | undefined
+  model.traverse((node) => {
+    if (!hand && /RightHand$/.test(node.name)) hand = node
+  })
+  // With the hand found, his touches are judged by sweeping the axe.
+  bout.swept = !!hand
   let showing = ''
   function show(key: string) {
     if (key === showing) return
@@ -131,6 +145,17 @@ export async function loadSparringPartner(
       target.z = bout.z
       target.y0 = ground + 0.55
       target.y1 = ground + 1.55
+    },
+    /**
+     * His axe in world space, from haft to edge, after `update`. False when
+     * the model has no right hand.
+     */
+    axe(base: Vector3, tip: Vector3) {
+      if (!hand) return false
+      hand.updateWorldMatrix(true, false)
+      base.copy(axeHead).multiplyScalar(axeSpan[0]).applyMatrix4(hand.matrixWorld)
+      tip.copy(axeHead).multiplyScalar(axeSpan[1]).applyMatrix4(hand.matrixWorld)
+      return true
     },
     /** For the player's motor: he is solid. */
     body() {

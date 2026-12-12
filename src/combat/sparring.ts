@@ -73,6 +73,9 @@ const close = 1.55 // he keeps about this distance
 const reach = 2.05 // his attack touches within this distance …
 const cone = 1.15 // … and this angle off his facing (radians)
 const guardCone = 1.2 // the player's guard covers blows this far off their facing
+// His axe head only reaches about 1.2 m ahead in the clip, so he steps in
+// as he swings; a player who steps back makes him miss (when swept).
+const lunge = { from: 0.45, to: 0.8, speed: 1.0, nearest: 0.95 }
 const regroupDistance = 2.5 // he backs off to this distance after a touch …
 const regroupTime = 1.3 // … for this long
 const doubleChance = 0.3 // chance to follow a swing at once with another
@@ -96,6 +99,12 @@ export class Sparring {
   readonly score = { player: 0, partner: 0 }
   /** Which flinch clip to show next (0 or 1). */
   flinchVariant = 0
+  /**
+   * True when the game sweeps his axe against the player and reports
+   * contact with `axeLanded`; otherwise a touch is judged by reach and
+   * angle in his swing's time window.
+   */
+  swept = false
   readonly home: Readonly<Spot & { yaw: number }>
   readonly timing: SparTiming
   private pause = 1.2
@@ -161,6 +170,41 @@ export class Sparring {
     return 'touched'
   }
 
+  /**
+   * His axe reached the player (swept by the game; see `swept`). Counts
+   * once per swing, only while the swing can cut.
+   */
+  axeLanded(player: Opponent): SparEvent[] {
+    if (!this.cutting || this.touchedThisSwing) return []
+    return this.land(player)
+  }
+
+  /** A blow reaching the player: guarded, parried or a touch. */
+  private land(player: Opponent): SparEvent[] {
+    this.touchedThisSwing = true
+    // Facing him with the guard up, the player takes it on the arm.
+    const guard = player.guard ?? 'none'
+    const facing =
+      player.yaw !== undefined &&
+      Math.abs(wrap(Math.atan2(player.x - this.x, player.z - this.z) - player.yaw)) <
+        guardCone
+    if (guard !== 'none' && facing) {
+      if (guard === 'parry') {
+        this.enter('stagger')
+        this.nextPause()
+        return [{ kind: 'parried' }]
+      }
+      return [{ kind: 'guarded' }]
+    }
+    this.score.partner++
+    this.regroup = regroupTime
+    if (this.score.partner >= Sparring.touches) {
+      this.enter('won')
+      return [{ kind: 'touch-player' }, { kind: 'won' }]
+    }
+    return [{ kind: 'touch-player' }]
+  }
+
   update(dt: number, player: Opponent): SparEvent[] {
     const events: SparEvent[] = []
     const step = Math.max(0, Math.min(dt, 0.1))
@@ -218,31 +262,13 @@ export class Sparring {
       case 'attack': {
         // Committed: he turns a little toward the player while winding up.
         if (this.time > this.timing.attack.hit[0]) wantYaw = this.yaw
-        if (this.cutting && !this.touchedThisSwing) {
+        if (this.time >= lunge.from && this.time <= lunge.to && distance > lunge.nearest)
+          move = lunge.speed
+        if (this.cutting && !this.touchedThisSwing && !this.swept) {
           const off = Math.abs(wrap(toward - this.yaw))
           if (distance < reach && off < cone) {
-            this.touchedThisSwing = true
-            // Facing him with the guard up, the player takes it on the arm.
-            const guard = player.guard ?? 'none'
-            const facing =
-              player.yaw !== undefined &&
-              Math.abs(wrap(Math.atan2(dx, dz) - player.yaw)) < guardCone
-            if (guard !== 'none' && facing) {
-              if (guard === 'parry') {
-                this.enter('stagger')
-                this.nextPause()
-                events.push({ kind: 'parried' })
-              } else events.push({ kind: 'guarded' })
-              break
-            }
-            this.score.partner++
-            this.regroup = regroupTime
-            events.push({ kind: 'touch-player' })
-            if (this.score.partner >= Sparring.touches) {
-              this.enter('won')
-              events.push({ kind: 'won' })
-              break
-            }
+            events.push(...this.land(player))
+            if (this.state !== 'attack') break
           }
         }
         if (this.time >= this.timing.attack.length) {

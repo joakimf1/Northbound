@@ -37,8 +37,8 @@ test('he attacks after a pause and touches a player in reach once per swing', ()
   assert.equal(s.state, 'guard')
 })
 
-test('a swing misses a player behind him or out of reach', () => {
-  for (const where of [{ z: 2.2 }, { z: -2.6 }]) {
+test('a swing misses a player out of reach, even with his step in', () => {
+  for (const where of [{ z: 2.6 }, { z: -2.6 }]) {
     const s = new Sparring(home, raiderTiming, () => 0)
     run(s, 0.04, player())
     s.state = 'attack'
@@ -189,4 +189,48 @@ test('a swing is sometimes followed at once by another', () => {
   assert.equal(s.state, 'guard')
   const events = run(s, 0.4, player())
   assert.ok(events.includes('swing'))
+})
+
+test('he steps in as he swings, but not into the player', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.99)
+  run(s, 0.04, player({ z: -1.6 }))
+  s.state = 'attack'
+  s.time = 0
+  s.yaw = 0
+  const z0 = s.z
+  run(s, 1, player({ z: -1.6 }))
+  assert.ok(z0 - s.z > 0.25, `stepped ${(z0 - s.z).toFixed(2)} m`)
+  const t = new Sparring(home, raiderTiming, () => 0.99)
+  run(t, 0.04, player({ z: -0.9 }))
+  t.state = 'attack'
+  t.time = 0
+  run(t, 1, player({ z: -0.9 }))
+  assert.ok(Math.abs(t.z) < 0.05, 'already close: no step')
+})
+
+test('when swept, only a reported axe contact touches, once per swing', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.99)
+  s.swept = true
+  run(s, 0.04, player())
+  s.state = 'attack'
+  s.time = 0
+  s.yaw = 0
+  const events = run(s, 0.5, player())
+  assert.ok(!events.includes('touch-player'), 'no timed touch')
+  assert.deepEqual(s.axeLanded(player()), [], 'before the window')
+  run(s, raiderTiming.attack.hit[0] - 0.5 + 0.05, player())
+  assert.deepEqual(s.axeLanded(player()).map((e) => e.kind), ['touch-player'])
+  assert.deepEqual(s.axeLanded(player()), [], 'once per swing')
+  assert.equal(s.score.partner, 1)
+})
+
+test('a swept blow on a guard facing him is guarded', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.99)
+  s.swept = true
+  run(s, 0.04, player())
+  s.state = 'attack'
+  s.time = raiderTiming.attack.hit[0] + 0.01
+  s.yaw = 0
+  const landed = s.axeLanded(player({ yaw: Math.PI, guard: 'up' }))
+  assert.deepEqual(landed.map((e) => e.kind), ['guarded'])
 })
