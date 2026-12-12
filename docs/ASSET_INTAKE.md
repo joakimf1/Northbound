@@ -38,11 +38,18 @@ Play rate should be game speed ÷ clip ground speed to avoid foot sliding. Root 
 - Resized to 2048² and converted to WebP (quality 88) with `@gltf-transform/cli` (`resize`, then `webp`): **6.2 MB**. Loads in three.js r180 with all 15 clips, height 1.80 m, textures intact (checked in Chromium with software WebGL). KTX2/Basis would cut GPU memory further once a toktx build is available.
 - Suggested budgets: player 2048² textures; NPCs 1024²–2048² and 10,000–15,000 triangles.
 
-### Still missing for the first batch
-Left strafe, turn in place, separate jump start / air / land, fall.
+### Derived clips (tools/derive_meshy_clips.py)
+Committed as `public/assets/characters/meshy-traveller-male.glb` (3.7 MB, 2048² WebP, 18 clips, height 1.80 m, checked in three.js r180).
+- `Strafe_Right`: the original right strafe made in place by removing the linear horizontal drift from the whole skeleton (the sway stays).
+- `Strafe_Left`: `Strafe_Right` mirrored across the character's left–right axis with left and right bones swapped. The rest pose is symmetric under this mirror (rotation difference ≤ 0.016). Checked: stance feet move the opposite way to the right strafe, legs stay attached.
+- `Jump_Start` (frames 5→0 of the running jump, reversed: crouch, then extend), `Jump_Air` (held airborne pose), `Jump_Land` (frames 0–12: touch down, absorb, recover). These are approximations from a running jump; a standing jump from the Meshy library would look better. In place: the motor supplies the height, and the airborne pose's feet sit about 0.1 m below the root, so start lifting the body by the end of `Jump_Start`.
+- Removed: `strafe_left__right_walk` (mislabeled, moved right) and the drifting `strafe_right`.
+
+### Still missing
+Turn in place (a mirrored or library clip is needed; the walking turns carry root motion), a proper standing jump, fall loop.
 
 ### Integration steps (for Codex, after the license is recorded)
-1. Commit the optimized GLB under public/assets with source, plan, license and date in the manifest (license now recorded above).
+1. Done: the optimized GLB is committed at public/assets/characters/meshy-traveller-male.glb. Add it to the model manifest with attribution "Meshy (Premium plan, owner-generated 2026-12-12)".
 2. Add a `meshy-humanoid-v1` rig adapter: 180° Y rotation, bone mapping to the motor's needs, sockets above.
 3. Drive Idle / Walking / Running / sprint / backward / strafe from gait and measured speed, with play rate matched to ground speed and root XZ removed.
 4. Keep the procedural traveller as fallback until foot contact is verified at 30, 60 and uncapped fps.
