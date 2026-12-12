@@ -47,7 +47,8 @@ function atmosphere(time: T.IUniform<number>) {
         float clouds=noise2(p)*.5+noise2(2.7*p)*.28+noise2(p*6.)*.15+noise2(p*15.)*.07;
         sky=mix(sky,vec3(.099,.142,.22),smoothstep(.41,.73,clouds)*smoothstep(.02,.15,v.y));
         float warm=(1.-smoothstep(.01,.38,abs(sun.y)))*exp(-abs(v.y)*4.);
-        sky=mix(sky,vec3(.84,.31,.13),warm*(.15+.66*d));
+        vec3 horizon=mix(vec3(.87,.22,.11),vec3(.92,.45,.25),.5+.5*sin(rotation));
+        sky=mix(sky,horizon,warm*(.15+.66*d));
         sky=mix(vec3(.008,.019,.047)*(1.-.8*smoothstep(.0,.5,v.y)),sky,day);
         sky += smoothstep(-.15,.03,sun.y)*vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
         sky += smoothstep(-.01,.01,sun.y)*vec3(2.) * smoothstep(.99979,.99982,d);

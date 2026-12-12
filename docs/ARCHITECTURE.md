@@ -40,6 +40,12 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - Motor preloads a 3 by 3 neighbourhood for movement and camera sweeps. region-view.ts builds nearby patches immediately and one queued outer patch per frame, removes remote groups and disposes their instance buffers and terrain geometry. The maximum visual load radius is 165 m. The sea is hidden beyond Z 230. The decorative mountain backdrop follows the player horizontally.
 - Outer terrain has a trail, trees and rocks. Rich ground cover, a continuous upstream channel and settlements outside the cove are future work. Tile generation is synchronous. Profile hitches before increasing density.
 
+## Daylight and atmosphere
+
+- dayControls owns the session WorldClock. Advance it on the fixed simulation tick only. The View panel seeks by game minute and preserves the day within a season. Pausing the calendar leaves weather, audio and character motion running.
+- daylight.ts rotates the simulation sun toward the opening view. weather.ts derives the directional key, shadow direction, lamps, water and fog from this clock. night.ts approximates a 29.53-day lunar cycle. The sky shader draws stars, the Milky Way and aurora in both the main and reflected view.
+- mist.ts uses one instanced draw for 49 low banks. The grid recycles outside its visible radius and samples regional heights when crossing cells. Layer 1 excludes the banks from planar reflections. The banks are translucent planes, so they cannot model fully volumetric fog. Screen-space shafts sample clear depth and change colour with solar elevation. Cloud shadows are a moving approximation on exposed surfaces.
+
 ## Nature, weather and the waterfront
 - ecology.ts shapes the shared height samples. river(z) extends the creek to z=354 with a steep cascade around z=225. wilds.ts batches decorative vegetation per tile, reuses geometry and releases instance buffers on eviction. Existing tree positions drive both canopy types and collision.
 - climate.ts blends seven presets. Auto advances every 85 seconds and uses the local WorldClock season and player elevation. weather.ts controls sky, mist, cloud shade, wet surfaces and nearby precipitation. Wind, rain and delayed thunder start on input. Integrate the clock with a future shared simulation before persisting weather.

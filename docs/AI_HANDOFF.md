@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.5.2 codex/m252-atmosphere on #30 → #28 → #27. Round 1 adds drifting ground mist, cloud shade, depth-masked shafts and dawn/dusk colours. Typecheck, 51 tests, production and portable builds and both Chromium tests passed locally. Reviewed the offline nine-resident export at 00:00, 07:45, 12:00, 18:00 and 23:00. Check Safari, GPU performance and audio on hardware. Preserve Claude’s #29 fixed-tick village during future integration. No merge or deployment.
+
 M2.5.1 codex/m251-night on #28. The clock now drives lunar phases, moonlit terrain and water, stars and aurora. Check the pier around 23:00. Typecheck and 50 tests passed. Reviewed Chromium night, dawn and noon. Listen to the owl on hardware. The lunar orbit is stylized.
 
 M2.5 codex/m25-daylight on #27. One fixed-step WorldClock drives the sun, weather seasons and lamps. View includes time, speed and season previews. Typecheck and 49 tests passed. Reviewed four times in Chromium and reduced excessive stream and smoke brightness at night. Clock state stays local to the session.

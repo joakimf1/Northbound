@@ -1,3 +1,4 @@
+import { mistBanks, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
 import * as T from 'three'
@@ -76,9 +77,11 @@ export function weather(
   const fill = scene.children.find(
     (o) => o instanceof T.DirectionalLight && o !== light,
   ) as T.DirectionalLight
-  const dusk = new T.Color(0xffad72),
+  const newDawn = new T.Color(0xffc69b),
+    dusk = new T.Color(0xffad72),
     nightFog = new T.Color(0x213653)
   const fog = scene.fog as T.FogExp2
+  const banks = mistBanks(scene, fog.color, windTime)
   const haze = new T.Color(0x8997a1)
   const materials = new Set<T.MeshBasicMaterial>()
   backdrop.traverse((o) => {
@@ -98,6 +101,11 @@ export function weather(
   ) => {
     t += dt
     const solar = clock.sun
+    const fraction = clock.date.dayFraction
+    const dawn = morningMist(fraction, solar.elevation)
+    dusk
+      .set(0xff9666)
+      .lerp(newDawn, 0.5 + 0.5 * Math.sin(fraction * 2 * Math.PI))
     const lunar = moonAt(clock.state.seconds)
     moon.value.copy(lunar.direction)
     rotation.value = (clock.state.seconds * Math.PI) / 43200
@@ -165,6 +173,7 @@ export function weather(
       .lerp(dusk, levels.warmth * 0.38)
       .lerp(haze, mist)
       .lerp(nightFog, 1 - day.value)
+    banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.48 + mist * 0.48))
     for (const m of materials) {
       m.transparent = mist > 0.01
       m.opacity = 1 - 0.97 * mist
@@ -243,16 +252,23 @@ export function exposed(material: T.MeshStandardMaterial) {
  #include <project_vertex>`,
       )
     s.fragmentShader =
-      'varying vec3 place;uniform float wet,clouds,blow;\n' +
+      `varying vec3 place;uniform float wet,clouds,blow;
+ float cloudHash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
+ float cloudNoise(vec2 p){
+ vec2 a=floor(p),f=fract(p);
+ f=f*f*(3.-2.*f);
+ return mix(mix(cloudHash(a),cloudHash(a+vec2(1,0)),f.x),mix(cloudHash(a+vec2(0,1)),cloudHash(a+1.),f.x),f.y);}
+ ` +
       s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
         `
  #include <roughnessmap_fragment>
- float shade=.5+.5*sin(.11*place.x+blow*.31+sin(.083*place.z+blow*.2));
+ vec2 field=place.xz*.028+vec2(blow*.014,0.);
+ float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float film=wet*(.62+.38*pools);
  roughnessFactor=mix(roughnessFactor,.085,film);
- diffuseColor.rgb*=1.-.36*film-.19*clouds*shade;
+ diffuseColor.rgb*=1.-.36*film-(.08+.23*clouds)*shade;
  diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools;
  `,
       )
