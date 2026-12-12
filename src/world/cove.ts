@@ -1,3 +1,4 @@
+import { cleared } from './sites.ts'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 const noise = new ImprovedNoise()
 export const n = (x: number, z: number) => noise.noise(x, 2.31, z)
@@ -30,7 +31,7 @@ export const hutDistance = (x: number, z: number) =>
   Math.max(Math.abs(x - hut.x) - 3.4, Math.abs(z - hut.z) - 3.7)
 export const creekLevel = (z: number) =>
   0.092 * (z - 1) + Math.max(0, z - 33) * 0.107
-function elevation(x: number, z: number) {
+export function elevation(x: number, z: number) {
   const side = Math.abs(x)
   const shore =
     z -
@@ -148,6 +149,10 @@ export function createLand() {
     const size = (0.13 + rng() ** 2 * 1.35) * (bank < 2.1 ? 0.32 : 1)
     rocks.push({ x, y, z, size })
   }
-  return { ...grid, trees, rocks }
+  return {
+    ...grid,
+    trees: trees.filter((t) => !cleared(t.x, t.z, 1.25)),
+    rocks: rocks.filter((r) => !cleared(r.x, r.z, r.size)),
+  }
 }
 export type Land = ReturnType<typeof createLand>

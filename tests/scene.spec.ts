@@ -60,6 +60,36 @@ test('renders the fjord and handles desktop controls', async ({
     after.filter((value, i) => Math.abs(value - before[i]!) > 12).length,
   ).toBeGreaterThan(100)
   await page.locator('#view').click()
+  await page.locator('#rate').selectOption('0')
+  await page.locator('#hour').press('Home')
+  await page.locator('#season').selectOption('winter')
+  await frames()
+  await expect(page.locator('#hour-label')).toHaveText('00:00')
+  await expect(page.locator('#season')).toHaveValue('winter')
+  await page.locator('#season').selectOption('spring')
+  await page.locator('#hour').fill('465')
+  await expect(page.locator('#hour-label')).toHaveText('07:45')
+  await page.locator('#rate').selectOption('1')
+  await expect(page.locator('#weather option')).toHaveCount(8)
+  await page.locator('#weather').selectOption('Rain')
+  await frames()
+  await page.locator('#ambience').uncheck()
+  await page.locator('#weather').selectOption('Clear')
+  for (const [name, width] of [
+    ['Low', 810],
+    ['Medium', 1080],
+    ['Ultra', 1080],
+    ['High', 1080],
+  ] as const) {
+    await page.locator('#quality').selectOption(name)
+    await frames()
+    await expect(page.locator('canvas')).toHaveAttribute('width', String(width))
+    expect(
+      await page.evaluate(
+        () => JSON.parse(localStorage.getItem('northbound.view.v1')!).quality,
+      ),
+    ).toBe(name)
+  }
   for (const v of ['1', '-1', '0']) {
     await page.keyboard.press('v')
     await expect(page.locator('#framing')).toHaveValue(v)
