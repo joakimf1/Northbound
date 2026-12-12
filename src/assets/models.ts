@@ -30,7 +30,7 @@ export class Models {
     }
     let source = this.cache.get(id)
     if (!source) {
-      source = this.loader.loadAsync(spec.url).catch((cause) => {
+      source = this.fetch(spec.url).catch((cause) => {
         this.cache.delete(id)
         throw new Error('Cannot load ' + id, { cause })
       })
@@ -40,5 +40,19 @@ export class Models {
     const root = clone(asset.scene)
     root.scale.multiplyScalar(spec.metersPerUnit)
     return { root, clips: asset.animations, rigId: spec.rigId }
+  }
+
+  // The portable export inlines models as base64 data URLs. Decode them here
+  // rather than fetching, because sandboxed previews block fetch() by policy.
+  private fetch(url: string) {
+    const marker = ';base64,'
+    const start = url.startsWith('data:') ? url.indexOf(marker) : -1
+    if (start < 0) return this.loader.loadAsync(url)
+    return Promise.resolve().then(() => {
+      const text = atob(url.slice(start + marker.length))
+      const bytes = new Uint8Array(text.length)
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
+      return this.loader.parseAsync(bytes.buffer, '')
+    })
   }
 }
