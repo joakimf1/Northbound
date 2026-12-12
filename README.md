@@ -5,6 +5,7 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
+The M2 regional prototype covers 2 × 2 km including sea. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
 M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller is a temporary Meshy-generated character (add #procedural to the URL for the original fixture); the exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
