@@ -2,13 +2,14 @@
 
 ## Resume here
 
-- Current work is M1.7 on codex/m17-world-polish, based on PR #4, codex/m16-cove-depth, based on #3 codex/m15-ravnhavn-cove, which depends on #2 codex/m1-character-lab. Implementation checkpoint fe83dda. Fetch and check the PR bases before continuing. Keep the stack in order and preserve the user's changes. No deployment or merge performed in this pass.
+- Current work is M1.7 on codex/m17-world-polish, based on PR #4, codex/m16-cove-depth, based on #3 codex/m15-ravnhavn-cove, which depends on #2 codex/m1-character-lab. Character checkpoint 245b5f3. Fetch and check the PR bases before continuing. Keep the stack in order and preserve the user's changes. No deployment or merge performed in this pass.
 - Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
 - Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
 
 ## M1.7 progress
 
-- Character checkpoint. animation.ts blends strides and idle weight transfer. steps.ts generates Web Audio impacts at gait contacts and landings. Sound follows surface zones, not individual stones. Typecheck and 15 tests passed. Next add cove effects, preferences and verify the portable build.
+- Character checkpoint. animation.ts blends strides and idle weight transfer. steps.ts generates Web Audio impacts at gait contacts and landings. Sound follows surface zones, not individual stones. Typecheck and 15 tests passed.
+- Environment checkpoint. world/ambience.ts adds shoreline crests, gulls, drifting smoke, lantern flames and sparks. vale.ts pauses the group on the course. Typecheck and portable build passed. Reviewed the pier and cabin in Chromium. Adjusted foam falloff and culled deep and dry grid triangles.
 
 ## Implemented in M1.6
 

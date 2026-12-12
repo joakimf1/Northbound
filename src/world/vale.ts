@@ -1,3 +1,4 @@
+import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
 import { Group, Vector2, type Scene } from 'three'
 import { createLand } from './cove.ts'
@@ -11,6 +12,7 @@ export function addVale(scene: Scene, time: { value: number }) {
   const field = meadow(land, time),
     trees = forest(land, time),
     cabin = lodge()
+  const air = ambience(land, time, cabin.lamps)
   const vale = new Group(),
     lab = new Group()
   addCourse(lab)
@@ -19,7 +21,15 @@ export function addVale(scene: Scene, time: { value: number }) {
   const details = understory(land)
   for (const child of [...details.children, ...field.children])
     child.layers.set(1)
-  vale.add(details, ground(land), field, trees.root, cabin.root, stream(time))
+  vale.add(
+    air.root,
+    details,
+    ground(land),
+    field,
+    trees.root,
+    cabin.root,
+    stream(time),
+  )
   scene.add(vale, lab)
   const position = new Vector2()
   return {
@@ -35,6 +45,7 @@ export function addVale(scene: Scene, time: { value: number }) {
         patch.visible =
           position.distanceToSquared(patch.userData.center) < 32 * 32
       trees.update(x, z)
+      air.update(time.value)
       cabin.update(time.value)
     },
   }

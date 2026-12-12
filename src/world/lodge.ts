@@ -198,8 +198,14 @@ export function lodge() {
     depthWrite: false,
   })
   const lamps: T.PointLight[] = []
+  const glass = new T.MeshBasicMaterial({
+    color: 0xff902f,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  })
   function lantern(X: number, Y: number, Z: number, intensity: number) {
-    const bulb = new T.Mesh(new T.CylinderGeometry(0.107, 0.14, 0.32, 8), hot)
+    const bulb = new T.Mesh(new T.CylinderGeometry(0.107, 0.14, 0.32, 8), glass)
     bulb.position.set(X, Y, Z)
     root.add(bulb)
     for (const sign of [-1, 1])
@@ -256,6 +262,7 @@ export function lodge() {
   root.add(mesh)
   return {
     root,
+    lamps,
     update(t: number) {
       lamps.forEach((l, i) => {
         l.intensity =
