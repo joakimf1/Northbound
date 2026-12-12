@@ -111,9 +111,14 @@ export function ambience(
   // Two jointed wing sections per side share one draw with the flock.
   const gulls = new T.InstancedMesh(
     new T.SphereGeometry(1, 8, 5),
-    new T.MeshLambertMaterial({ color: 0x28313a }),
+    new T.MeshLambertMaterial({ color: 0xffffff }),
     5 * 5,
   )
+  const feather = new T.Color()
+  for (let i = 0; i < gulls.count; i++) {
+    feather.set(i % 5 === 0 ? 0xc7c8bd : i % 2 === 0 ? 0x3a4853 : 0x99a4a5)
+    gulls.setColorAt(i, feather)
+  }
   gulls.frustumCulled = false
   root.add(gulls)
   const body = new T.Object3D()
@@ -134,12 +139,15 @@ export function ambience(
     gulls.setMatrixAt(i, temp.matrix.premultiply(body.matrix))
   }
   function update(t: number, windScale = 1) {
+    // In rough weather the flock rides the wind farther out and flies lower.
+    const rough = T.MathUtils.smoothstep(windScale, 1.15, 2.3)
+    const retreat = rough * 28 + (1 - day.value) * 20
     for (let i = 0; i < 5; i++) {
       const a = t * 0.117 + i * 0.102
       body.position.set(
         29 * Math.sin(a) + i * 1.2 - 16,
-        10 + Math.sin(a * 3 + i) * 1.3 + i * 0.58,
-        -45 + 12 * Math.cos(a) - i * 2,
+        8.6 - 3 * rough + Math.sin(a * 3 + i) * 1.3 + i * 0.58,
+        -29 - retreat + 12 * Math.cos(a) - i * 2,
       )
       body.rotation.set(
         0,

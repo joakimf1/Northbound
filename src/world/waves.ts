@@ -9,3 +9,9 @@ float swell(vec2 point) {
   return strength * (.045*primary + .024*cross);
 }
 `
+
+export function swellAt(x: number, z: number, time: number, wind: number) {
+  const primary = Math.sin(x * 0.44 + z * 0.96 - time * 2.35)
+  const cross = Math.sin(-x * 0.83 + z * 1.39 - time * 2.92)
+  return Math.min(2.9, Math.max(0.6, wind)) * (0.045 * primary + 0.024 * cross)
+}

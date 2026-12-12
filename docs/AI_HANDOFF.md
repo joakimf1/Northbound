@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.9 codex/m29-wildlife on #35 adds a fish rise and ripples by the pier, weather-sensitive gulls, local insect batches and shore, creek and bird audio under View → Nature and weather. Typecheck, 51 unit tests, portable build and both Chromium smoke scenarios passed locally. Also checked the pier and uplands in Chromium and verified that disabling ambience suspended its audio context. Wildlife is scenery and the sounds are synthesized. Check sound balance on speakers and Safari. Next M3.1 dockside detail, in coordination with Claude. No merge or deployment.
+
 M2.8 codex/m28-forest-floor on #34 → #33 → #31. Adds seeded moss, stumps, fallen wood and fern clusters beside the trail and in streamed woodland. Both ends of fallen trunks are checked for clearances and grade. Deadwood is decorative and uses existing detail visibility. Inspected the cove and #uplands, including storm weather, in Chromium. Typecheck, 51 unit tests and the portable build passed. Round 2 priorities complete through M2.8. M2.9 wildlife and M3.1 waterfront details remain. Coordinate integration with Claude. No merge or deployment.
 
 M2.7 codex/m27-wind on M2.6. Cove and streamed trees share a world-space gust field with grass and ferns. Tree shadow passes use the same deformation. This is a visual wind field. Typecheck and portable build passed, and the cove rendered in Chromium without shader errors. Next M2.8 forest floor.

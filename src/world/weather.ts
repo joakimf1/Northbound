@@ -9,6 +9,7 @@ import { random, creek, creekLevel } from './cove.ts'
 import { regionHeight } from './region.ts'
 import { river } from './ecology.ts'
 
+export const wildlifeActivity = { value: 0 }
 export const windStrength = { value: 1 },
   skyCover = { value: 0 },
   windTime = { value: 0 },
@@ -140,7 +141,20 @@ export function weather(
       next = t + 8 + 15 * rng()
     }
     flash *= Math.exp(-dt * 5)
-    sound(gust, rain, strike, (1 - day.value) * (1 - cloud))
+    wildlifeActivity.value =
+      day.value *
+      (1 - cloud) *
+      (1 - rain) *
+      (clock.date.season === 'winter' ? 0 : 1)
+    sound(gust, rain, strike, {
+      night: course ? 0 : (1 - day.value) * (1 - cloud),
+      life: course ? 0 : wildlifeActivity.value,
+      shore: course ? 0 : 1 - T.MathUtils.smoothstep(p.z, 6, 25),
+      stream:
+        course || p.z < 2 || p.z > 354
+          ? 0
+          : 1 - T.MathUtils.smoothstep(Math.abs(p.x - creek(p.z)), 2, 13),
+    })
     rays.value = levels.direct * (1 - cloud)
     light.intensity =
       levels.direct * (2.05 - 0.46 * levels.warmth) * (1 - cloud * 0.82) +
