@@ -127,13 +127,16 @@ export function lighting(
       },
     }),
   )
-  function resize() {
+  function resize(occlusionScale = 0.6) {
     const size = renderer.getDrawingBufferSize(new T.Vector2())
     const w = Math.max(1, size.x),
       h = Math.max(1, size.y)
     target.setSize(w, h)
     display.setSize(w, h)
-    ambient.setSize(Math.ceil(w * 0.6), Math.ceil(h * 0.6))
+    ambient.setSize(
+      Math.ceil(w * occlusionScale),
+      Math.ceil(h * occlusionScale),
+    )
     u.resolution.value.set(ambient.width, ambient.height)
     texel.set(1 / w, 1 / h)
   }

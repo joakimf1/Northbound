@@ -189,7 +189,13 @@ export function weather(
       .lerp(nightFog, 1 - day.value)
     banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.48 + mist * 0.48))
     for (const m of materials) {
-      m.transparent = mist > 0.01
+      // Transparency selects a different shader variant (OPAQUE forces
+      // alpha to 1), so the material must recompile when it flips.
+      const transparent = mist > 0.01
+      if (m.transparent !== transparent) {
+        m.transparent = transparent
+        m.needsUpdate = true
+      }
       m.opacity = 1 - 0.97 * mist
       m.color
         .set(0xffffff)

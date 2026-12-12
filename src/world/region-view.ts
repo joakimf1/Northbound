@@ -122,7 +122,8 @@ export function regionView() {
   const live = new Map<string, ReturnType<typeof load>>()
   let lastX = Infinity,
     lastZ = Infinity
-  let pending: string[] = []
+  // Outer tiles wait here with their edge distance, built one per frame.
+  let pending: [string, number][] = []
   function update(x: number, z: number) {
     if (Math.hypot(x - lastX, z - lastZ) > 8) {
       lastX = x
@@ -139,7 +140,7 @@ export function regionView() {
         wanted.add(key)
         if (!live.has(key)) {
           if (d < 65) live.set(key, load(key))
-          else pending.push(key)
+          else pending.push([key, d])
         }
         live.get(key)?.update(d)
       }
@@ -150,10 +151,13 @@ export function regionView() {
         }
     }
     // Construct at most one noncritical patch per frame.
-    const key = pending.shift()
-    if (key) {
+    // Apply the real distance: a fixed placeholder showed trees and rocks
+    // beyond their 115 m cutoff until the player next moved 8 m.
+    const next = pending.shift()
+    if (next) {
+      const [key, d] = next
       const tile = load(key)
-      tile.update(100)
+      tile.update(d)
       live.set(key, tile)
     }
   }

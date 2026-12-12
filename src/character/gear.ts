@@ -13,11 +13,14 @@ import {
   Vector3,
   LatheGeometry,
   DoubleSide,
+  Euler,
+  Matrix4,
+  Quaternion,
   type Object3D,
 } from 'three'
 import type { Equipment } from '../items/equipment.ts'
 import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
-import { findBone, sockets } from './sockets.ts'
+import { findBone, grips, holsters, sockets, type Socket } from './sockets.ts'
 import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
@@ -170,6 +173,38 @@ export function visibleGear(equipment: Equipment, rigId: string) {
   return out
 }
 
+const degrees = Math.PI / 180
+const held = new Matrix4(),
+  unit = new Vector3(1, 1, 1),
+  turn = new Quaternion(),
+  euler = new Euler()
+
+/** Places `node` on `bone` at `socket`, in metres whatever the bone's scale. */
+function mount(node: Object3D, bone: Object3D, socket: Socket) {
+  const scale = bone.getWorldScale(new Vector3()).x || 1
+  node.scale.setScalar(1 / scale)
+  node.position.set(...socket.position).divideScalar(scale)
+  node.rotation.set(
+    socket.rotation[0] * degrees,
+    socket.rotation[1] * degrees,
+    socket.rotation[2] * degrees,
+  )
+  bone.add(node)
+}
+
+/**
+ * A worn item that has a sheath (`userData.sheath` on its model, with a
+ * `userData.seat`) and a holster on this rig: the sheath stays on the
+ * holster and the item moves between the seat and the hand.
+ */
+interface Sheathed {
+  sheath: Object3D
+  seat: Object3D
+  hand: Object3D
+  socket: Socket
+  stowed: boolean
+}
+
 /**
  * Keeps `model`'s sockets in step with worn equipment. Call `sync` whenever
  * equipment changes.
@@ -182,15 +217,27 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
   const names = [...bones.keys()]
   const shown = new Map<
     SlotKind,
-    { id: string; node: Object3D; untuck?: () => void }
+    { id: string; node: Object3D; untuck?: () => void; sheathed?: Sheathed }
   >()
   const scale = new Vector3()
 
   function clear(slot: SlotKind) {
     const entry = shown.get(slot)
     entry?.node.removeFromParent()
+    entry?.sheathed?.sheath.removeFromParent()
     entry?.untuck?.()
     shown.delete(slot)
+  }
+
+  function place(entry: { node: Object3D; sheathed?: Sheathed }) {
+    const s = entry.sheathed
+    if (!s) return
+    if (s.stowed) {
+      entry.node.position.set(0, 0, 0)
+      entry.node.quaternion.identity()
+      entry.node.scale.setScalar(1)
+      s.seat.add(entry.node)
+    } else mount(entry.node, s.hand, s.socket)
   }
 
   return {
@@ -200,7 +247,10 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
         if (wanted.get(slot)?.id !== shown.get(slot)!.id) clear(slot)
       for (const [slot, item] of wanted) {
         if (shown.has(slot)) continue
-        const socket = sockets[rigId]![slot]!
+        const family = item.equip?.family ?? ''
+        const socket =
+          (slot === 'mainHand' ? grips[rigId]?.[family] : undefined) ??
+          sockets[rigId]![slot]!
         const bone = bones.get(findBone(socket, names) ?? '')
         if (!bone) continue
         // Real models must be fitted to this rig; blockouts fit any.
@@ -225,8 +275,83 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
         const untuck = shell
           ? tuckHair(model, bone.name, shell, scale.x || 1)
           : undefined
-        shown.set(slot, { id: item.id, node, untuck })
+        // A sheath goes on its holster; the item starts sheathed.
+        const sheath = node.userData.sheath as Object3D | undefined
+        const holster = holsters[rigId]?.[family]
+        const belt = holster && bones.get(findBone(holster, names) ?? '')
+        let sheathed: Sheathed | undefined
+        if (sheath && holster && belt) {
+          sheath.traverse((n) => {
+            n.castShadow = true
+          })
+          mount(sheath, belt, holster)
+          sheathed = {
+            sheath,
+            seat: (sheath.userData.seat as Object3D | undefined) ?? sheath,
+            hand: bone,
+            socket,
+            stowed: true,
+          }
+        }
+        const entry = { id: item.id, node, untuck, sheathed }
+        place(entry)
+        shown.set(slot, entry)
       }
+    },
+    /** Whether the item in `slot` can be sheathed on this rig. */
+    canSheathe(slot: SlotKind) {
+      return !!shown.get(slot)?.sheathed
+    },
+    /** Moves a sheathable item between its sheath and the hand. */
+    stow(slot: SlotKind, stowed: boolean) {
+      const entry = shown.get(slot)
+      if (!entry?.sheathed || entry.sheathed.stowed === stowed) return
+      entry.sheathed.stowed = stowed
+      place(entry)
+    },
+    /**
+     * The world pose the hand bone needs so that the held item would lie
+     * exactly in its sheath: the target for reaching to draw or sheathe.
+     * Returns false when the slot has nothing sheathable.
+     */
+    gripTarget(slot: SlotKind, position: Vector3, quaternion: Quaternion) {
+      const s = shown.get(slot)?.sheathed
+      if (!s) return false
+      s.seat.updateWorldMatrix(true, false)
+      const size = s.hand.getWorldScale(scale).x || 1
+      turn.setFromEuler(
+        euler.set(
+          s.socket.rotation[0] * degrees,
+          s.socket.rotation[1] * degrees,
+          s.socket.rotation[2] * degrees,
+        ),
+      )
+      held
+        .compose(
+          position.set(...s.socket.position).divideScalar(size),
+          turn,
+          unit.setScalar(1 / size),
+        )
+        .invert()
+        .premultiply(s.seat.matrixWorld)
+        .decompose(position, quaternion, scale)
+      return true
+    },
+    /**
+     * The held blade in `slot` in world space, from where it leaves the grip
+     * to its point (`userData.blade` on the model). False when the slot has
+     * no blade or it is sheathed.
+     */
+    bladeSegment(slot: SlotKind, base: Vector3, tip: Vector3) {
+      const entry = shown.get(slot)
+      const blade = entry?.node.userData.blade as
+        | readonly [number, number]
+        | undefined
+      if (!entry || !blade || entry.sheathed?.stowed) return false
+      entry.node.updateWorldMatrix(true, false)
+      base.set(0, blade[0], 0).applyMatrix4(entry.node.matrixWorld)
+      tip.set(0, blade[1], 0).applyMatrix4(entry.node.matrixWorld)
+      return true
     },
     /** Slots currently showing something (for tests and tooling). */
     get slots() {

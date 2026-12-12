@@ -43,6 +43,15 @@ import { Saver, load, newGame, resetGame, snapshot } from './save/session.ts'
 import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
+import { Sheath } from './character/draw.ts'
+import { Strike } from './character/strike.ts'
+import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
+import { combatSounds } from './combat/sounds.ts'
+import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
+import { loadSparringPartner, yard } from './character/sparring-partner.ts'
+import { itemModel } from './items/item-models.ts'
+import { loadItemAssets } from './items/item-assets.ts'
+import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
 
 async function start() {
@@ -72,9 +81,14 @@ async function start() {
       light.shadow.map = null
       light.shadow.mapSize.setScalar(settings.shadow)
     }
+    const mirror = water.material.uniforms.mirrorSampler!.value.renderTarget
+    mirror?.setSize(
+      Math.round(512 * settings.mirror),
+      Math.round(384 * settings.mirror),
+    )
     renderer.setPixelRatio(Math.min(devicePixelRatio, settings.scale))
     renderer.setSize(innerWidth, innerHeight)
-    post.resize()
+    post.resize(settings.ao)
     camera.aspect = innerWidth / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
   }
@@ -93,6 +107,7 @@ async function start() {
           return undefined
         }),
     RAPIER.init(),
+    loadItemAssets(),
   ])
   outfit(rig)
   const body = meshy?.root ?? rig.root
@@ -100,7 +115,46 @@ async function start() {
   const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
   const bag = game.bag
   const standing = game.standing
-  const worn = meshy ? gear(meshy.model, meshy.rigId) : undefined
+  const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
+  // The seax is drawn and sheathed with X; it starts in its sheath.
+  const blade = new Sheath()
+  const grip = { position: new Vector3(), rotation: new Quaternion() }
+  // Left click stabs with the drawn seax (drawing it first if sheathed).
+  const strike = new Strike()
+  const hitLog = new HitLog()
+  const playCombat = combatSounds()
+  const edge = {
+    base: new Vector3(),
+    tip: new Vector3(),
+    last: [new Vector3(), new Vector3()] as const,
+    valid: false,
+  }
+  /** Things the blade can hit where the player is now. */
+  const targets: {
+    id: string
+    capsule: Capsule
+    active: () => boolean
+    struck: (contact: Contact, dx: number, dz: number) => void
+  }[] = []
+  let strikeFacing = 0
+  let strikeCount = 0
+  function aimAt(at: { x: number; z: number }, yaw: number) {
+    let best = yaw,
+      closest = 2.6
+    for (const target of targets) {
+      if (!target.active()) continue
+      const dx = target.capsule.x - at.x,
+        dz = target.capsule.z - at.z
+      const distance = Math.hypot(dx, dz)
+      const toward = Math.atan2(-dx, -dz)
+      const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
+      if (distance < closest && Math.abs(off) < 1.6) {
+        closest = distance
+        best = toward
+      }
+    }
+    return best
+  }
   const belongings = inventoryPanel(bag, {
     changed: () => worn?.sync(bag.equipment),
     canOpen: () =>
@@ -115,6 +169,24 @@ async function start() {
   })
   const outside = new Motor(vale.land),
     training = new Motor()
+  // The straw dummy on the course: solid, and a target for the blade.
+  training.setResidents([{ id: 'dummy', ...dummyPlace, stature: 1.75 }])
+  let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
+  loadDummy(scene)
+    .then((loaded) => {
+      dummy = loaded
+      loaded.root.visible = motor === training
+      targets.push({
+        id: 'dummy',
+        capsule: dummyTarget,
+        active: () => motor === training,
+        struck(contact, dx, dz) {
+          loaded.sway.push(dx, dz, Math.min(1, contact.travel / 0.12))
+          playCombat('straw', Math.min(1, contact.travel / 0.1))
+        },
+      })
+    })
+    .catch((error) => console.warn('Training dummy unavailable', error))
   let motor = outside
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
   // Ravnhavn's residents load in the background; the game never waits for them.
@@ -135,16 +207,53 @@ async function start() {
           (speaker, topic) => barleyPrompt(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
-        // Residents are solid; the fixed tick moves their colliders.
-        outside.setResidents(loaded.bodies())
       })
       .catch((error) => console.warn('Residents unavailable', error))
-  if (location.hash === '#uplands')
-    motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
-  if (location.hash === '#market')
-    motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
-  if (location.hash === '#forge')
-    motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+  // Brand spars in the yard: draw a blade near him to start a bout.
+  let partner: Awaited<ReturnType<typeof loadSparringPartner>> | undefined
+  let partnerSaw = 0
+  if (location.hash !== '#procedural')
+    loadSparringPartner(scene, vale.land.height)
+      .then((loaded) => {
+        partner = loaded
+        loaded.root.visible = motor === outside
+        targets.push({
+          id: 'partner',
+          capsule: loaded.target,
+          active: () => motor === outside && loaded.bout.fighting,
+          struck() {
+            const result = loaded.bout.struck()
+            const { player, partner: his } = loaded.bout.score
+            if (result === 'blocked') playCombat('block')
+            else if (result) playCombat('hit')
+            if (result === 'touched') menu.say(`Touch! ${player}–${his}`)
+            if (result === 'yielded')
+              menu.say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
+          },
+        })
+      })
+      .catch((error) => console.warn('Sparring partner unavailable', error))
+  /** Residents and Brand are solid; the fixed tick moves their colliders. */
+  const solidBodies = () => [
+    ...(residents?.bodies() ?? []),
+    ...(partner ? [partner.body()] : []),
+  ]
+  // Test starts by URL hash; New Game keeps them.
+  function hashStart() {
+    if (location.hash === '#uplands')
+      motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
+    if (location.hash === '#market')
+      motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
+    if (location.hash === '#yard')
+      motor.reset(
+        { x: yard.x, z: yard.z - 3.2 },
+        vale.land.height(yard.x, yard.z - 3.2),
+        Math.PI,
+      )
+    if (location.hash === '#forge')
+      motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+  }
+  hashStart()
   const playStep = footsteps()
   let airborne = false
   const animation = new Animator()
@@ -157,6 +266,9 @@ async function start() {
       : 'Course (T)'
     motor = course ? training : outside
     residents?.setVisible(!course)
+    if (dummy) dummy.root.visible = course
+    if (partner) partner.root.visible = !course
+    strike.reset()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
@@ -176,8 +288,10 @@ async function start() {
     typeof indexedDB === 'undefined'
       ? new MemorySaveStore()
       : new IndexedDbSaveStore()
-  const saver = new Saver(store, (slot, label) =>
-    snapshot(
+  const saver = new Saver(store, (slot, label) => {
+    // A stroke or a draw in progress saves as drawn.
+    game.drawn = blade.state === 'drawn' || blade.state === 'drawing'
+    return snapshot(
       game,
       {
         position: [outside.current.x, outside.current.y, outside.current.z],
@@ -185,9 +299,11 @@ async function start() {
       },
       slot,
       label,
-    ),
-  )
+    )
+  })
   function refreshBelongings() {
+    blade.reset()
+    strike.reset()
     worn?.sync(bag.equipment)
     belongings.refresh()
   }
@@ -198,11 +314,13 @@ async function start() {
         refreshBelongings()
         reset('trail')
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
+        hashStart()
       },
       async continueGame(file) {
         try {
           const at = load(game, file)
           refreshBelongings()
+          if (game.drawn && worn?.canSheathe('mainHand')) blade.setDrawn()
           reset('trail')
           if (at) {
             const [x, y, z] = at.position
@@ -273,10 +391,19 @@ async function start() {
         game.playSeconds += step
         saver.tick(step)
       }
+      const command = input.read(view.yaw)
+      // Committed to a stroke: stand and turn to where it was aimed.
+      if (strike.committed) {
+        command.x = command.z = 0
+        command.jump = false
+        command.face = strikeFacing
+        // Not the careful-walk strafe, which only turns past a threshold.
+        command.pace = 'jog'
+      }
       if (preview !== 'Live') input.clear()
       else if (
         motor.step(step, {
-          ...input.read(view.yaw),
+          ...command,
           speedScale: motor === outside && wellFed(game) ? 1.08 : 1,
         })
       ) {
@@ -284,9 +411,9 @@ async function start() {
         airborne = false
         view.reset()
       }
-      if (residents && motor === outside) {
-        residents.step(step, motor.current, cycle.clock.state.seconds)
-        outside.setResidents(residents.bodies())
+      if (motor === outside) {
+        residents?.step(step, motor.current, cycle.clock.state.seconds)
+        if (residents || partner) outside.setResidents(solidBodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -318,6 +445,7 @@ async function start() {
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
+    dummy?.update(frame)
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)
       talking?.update(
@@ -331,8 +459,96 @@ async function start() {
           !belongings.active,
       )
       const phase = meshy ? meshy.phase : animation.phase
-      if (meshy) meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))
-      else
+      const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
+      if (!sheathable) blade.reset()
+      const busy =
+        talking?.active ||
+        belongings.active ||
+        menu.active ||
+        map.active ||
+        holding.active
+      const live = sheathable && !busy && preview === 'Live'
+      if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
+      if (input.takeDraw() && live && !strike.playing && !strike.queued)
+        blade.toggle()
+      blade.update(frame)
+      const swingBefore = strike.time
+      strike.update(frame, blade)
+      if (strike.count !== strikeCount) {
+        // A new stroke aims where the camera looks, or at a target close
+        // by and roughly ahead.
+        strikeCount = strike.count
+        strikeFacing = aimAt(pose, view.yaw)
+      }
+      if (
+        strike.playing &&
+        swingBefore < strike.stroke.hit[0] &&
+        strike.time >= strike.stroke.hit[0]
+      )
+        playCombat('swing')
+      // Brand watches the player's blade and fights back.
+      if (partner && motor === outside) {
+        const events = partner.bout.update(frame, {
+          x: pose.x,
+          z: pose.z,
+          armed: blade.state === 'drawn' || blade.state === 'drawing',
+          strikes: strike.count !== partnerSaw && strike.playing,
+          striking: strike.playing && strike.time <= strike.stroke.hit[1],
+        })
+        partnerSaw = strike.count
+        for (const event of events) {
+          const { player, partner: his } = partner.bout.score
+          if (event.kind === 'challenge')
+            menu.say('Brand: "Three touches wins. Guard yourself!"')
+          if (event.kind === 'swing') playCombat('swing', 0.8)
+          if (event.kind === 'touch-player') {
+            meshy?.flinch()
+            playCombat('hit')
+            menu.say(`Brand touches you, ${player}–${his}.`)
+          }
+          if (event.kind === 'won')
+            menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
+        }
+        partner.update(frame)
+      }
+      if (meshy) {
+        meshy.update(
+          pose,
+          frame,
+          (x, y, z) => motor.floor(x, y, z),
+          blade,
+          strike,
+        )
+        worn?.stow('mainHand', !blade.inHand)
+        // Close the hand on the sheathed grip as it draws or lets go.
+        if (
+          blade.reach > 0 &&
+          worn?.gripTarget('mainHand', grip.position, grip.rotation)
+        )
+          meshy.reach(grip.position, grip.rotation, blade.reach)
+        // The blade sweeps from last frame's place to this one's.
+        const held = !!worn?.bladeSegment('mainHand', edge.base, edge.tip)
+        if (held && edge.valid && strike.cutting)
+          for (const target of targets) {
+            if (!target.active()) continue
+            const contact = sweepHit(
+              edge.last[0].toArray(),
+              edge.last[1].toArray(),
+              edge.base.toArray(),
+              edge.tip.toArray(),
+              target.capsule,
+            )
+            if (contact && hitLog.first(strike.count, target.id))
+              target.struck(
+                contact,
+                contact.point[0] - pose.x,
+                contact.point[2] - pose.z,
+              )
+          }
+        edge.valid = held
+        edge.last[0].copy(edge.base)
+        edge.last[1].copy(edge.tip)
+      } else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )

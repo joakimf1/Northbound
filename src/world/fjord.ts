@@ -9,7 +9,7 @@ import { mountains } from './mountains.ts'
 const sun = new T.Vector3(0.13, 0.254, -1).normalize()
 
 function atmosphere(time: T.IUniform<number>) {
-  return new T.Mesh(
+  const dome = new T.Mesh(
     new T.SphereGeometry(2800, 48, 24),
     new T.ShaderMaterial({
       side: T.BackSide,
@@ -26,7 +26,7 @@ function atmosphere(time: T.IUniform<number>) {
       vertexShader: `
       varying vec3 ray;
       void main(){
-        ray = position - cameraPosition;
+        ray = (modelMatrix * vec4(position,1.)).xyz - cameraPosition;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
       }`,
       fragmentShader: `
@@ -60,6 +60,15 @@ function atmosphere(time: T.IUniform<number>) {
       }`,
     }),
   )
+  // Centre the dome on whichever camera draws it (main view or mirror).
+  // Fixed at the origin, its far side fell beyond the 3200 m far plane once
+  // the player was more than 400 m out, clipping the sky near the horizon.
+  dome.frustumCulled = false
+  dome.onBeforeRender = (_renderer, _scene, camera) => {
+    dome.position.setFromMatrixPosition(camera.matrixWorld)
+    dome.updateMatrixWorld()
+  }
+  return dome
 }
 
 function sea() {

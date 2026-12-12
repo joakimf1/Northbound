@@ -1,8 +1,43 @@
+// mirror scales the 512 × 384 water reflection target; ao is the ambient
+// occlusion resolution as a share of the drawing buffer. High and Ultra keep
+// the original values.
 export const profiles = {
-  Low: { scale: 0.75, shadow: 512, hz: 8, grass: 17, trees: 24 },
-  Medium: { scale: 1, shadow: 1024, hz: 15, grass: 24, trees: 32 },
-  High: { scale: 1.5, shadow: 1536, hz: 30, grass: 32, trees: 42 },
-  Ultra: { scale: 2, shadow: 2048, hz: 60, grass: 44, trees: 55 },
+  Low: {
+    scale: 0.75,
+    shadow: 512,
+    hz: 8,
+    grass: 17,
+    trees: 24,
+    mirror: 0.5,
+    ao: 0.45,
+  },
+  Medium: {
+    scale: 1,
+    shadow: 1024,
+    hz: 15,
+    grass: 24,
+    trees: 32,
+    mirror: 0.75,
+    ao: 0.5,
+  },
+  High: {
+    scale: 1.5,
+    shadow: 1536,
+    hz: 30,
+    grass: 32,
+    trees: 42,
+    mirror: 1,
+    ao: 0.6,
+  },
+  Ultra: {
+    scale: 2,
+    shadow: 2048,
+    hz: 60,
+    grass: 44,
+    trees: 55,
+    mirror: 1,
+    ao: 0.6,
+  },
 }
 export function quality(name: string) {
   return Object.hasOwn(profiles, name)
