@@ -13,6 +13,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
+| View → Graphics | Low, Medium, High (default) or Ultra. Camera and sound settings remain independent. |
 | U / Escape | Toggle interface / restore it |
 | View | Toggle footsteps or enter fullscreen where supported |
 | T / R / H | Training course / reset to pier / return to cabin trail |
@@ -51,4 +52,3 @@ Alternatively, the checks workflow can publish a verified main push to an existi
 - [AI handoff](docs/AI_HANDOFF.md): current status and next action.
 
 All game text, code and documentation in English; communicate with the owner in Norwegian.
-

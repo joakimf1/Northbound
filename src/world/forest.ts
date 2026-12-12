@@ -114,10 +114,12 @@ export function forest(land: Land, time: T.IUniform<number>) {
       horizon: batch(distant, foliage, false),
     }
   })
-  let lastX = Infinity,
+  let lastRange = 0,
+    lastX = Infinity,
     lastZ = Infinity
-  function update(x: number, z: number) {
-    if (Math.hypot(x - lastX, z - lastZ) < 3) return
+  function update(x: number, z: number, range: number) {
+    if (lastRange === range && Math.hypot(x - lastX, z - lastZ) < 3) return
+    lastRange = range
     lastX = x
     lastZ = z
     for (const { ids, trunks, near, far, horizon } of patches) {
@@ -127,7 +129,7 @@ export function forest(land: Land, time: T.IUniform<number>) {
           d = Math.hypot(t.x - x, t.z - z)
         if (d > 114) continue
         trunks.setMatrixAt(trunks.count++, placements[i]!)
-        const mesh = d < 42 ? near : d < 76 ? far : horizon
+        const mesh = d < range ? near : d < 76 ? far : horizon
         mesh.setMatrixAt(mesh.count++, placements[i]!)
       }
       for (const mesh of [trunks, near, far, horizon]) {

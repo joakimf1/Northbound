@@ -38,13 +38,14 @@ export function addVale(scene: Scene, time: { value: number }) {
       lab.visible = active
       vale.visible = !active
     },
-    update(x: number, z: number) {
+    update(x: number, z: number, settings: { grass: number; trees: number }) {
       if (!vale.visible) return
       position.set(x, z)
       for (const patch of field.children)
         patch.visible =
-          position.distanceToSquared(patch.userData.center) < 32 * 32
-      trees.update(x, z)
+          position.distanceToSquared(patch.userData.center) <
+          settings.grass ** 2
+      trees.update(x, z, settings.trees)
       air.update(time.value)
       cabin.update(time.value)
     },
