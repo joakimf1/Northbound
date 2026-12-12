@@ -1,4 +1,4 @@
-import { barleyHint, barleyStage, tendBarley } from '../world/barley-state.ts'
+import { barleyStatus, tendBarley } from '../world/barley-state.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingTargets } from '../world/homestead-layout.ts'
 import {
@@ -175,7 +175,7 @@ export function holdingPanel(
       if (near) {
         const label =
           near.id === 'barley'
-            ? barleyHint(barleyStage(game))
+            ? barleyStatus(game)
             : near.id === 'roof' && roofFixed(game)
               ? 'Inspect repaired roof'
               : near.id === 'wood' && timberLeft(game) < 1

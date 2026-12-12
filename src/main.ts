@@ -1,4 +1,9 @@
-import { barleyReply, barleyStage } from './world/barley-state.ts'
+import {
+  barleyPrompt,
+  barleyReply,
+  barleyStage,
+  barleyStatus,
+} from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
@@ -127,6 +132,7 @@ async function start() {
             claimReply(game, speaker, topic) ??
             barleyReply(game, speaker, topic) ??
             marketReply(game, speaker, topic),
+          (speaker, topic) => barleyPrompt(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
         // Residents are solid; the fixed tick moves their colliders.
@@ -234,6 +240,7 @@ async function start() {
       !holding.active &&
       motor === outside,
     input.clear,
+    () => barleyStatus(game),
   )
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()

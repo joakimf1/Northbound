@@ -11,6 +11,7 @@ export function localMap(
   standing: Standing,
   canOpen: () => boolean,
   clearInput: () => void,
+  plotStatus?: () => string,
 ) {
   const panel = document.createElement('section')
   panel.id = 'local-map'
@@ -127,6 +128,7 @@ export function localMap(
   }
   let ready = false
   let at = { x: 0, z: 0 }
+  let lastPlotStatus = ''
   const closeMap = () => {
     panel.hidden = true
     clearInput()
@@ -149,8 +151,11 @@ export function localMap(
     }
     const active = standing.quest(deliveryId) === 'active'
     if (active) marker(3.6, 14, '#a54729', 9)
-    if (standing.has(ownHolding)) {
+    const ownsPlot = standing.has(ownHolding)
+    lastPlotStatus = ownsPlot ? (plotStatus?.() ?? '') : ''
+    if (ownsPlot) {
       marker(house.x, house.z, '#4e6842', 7)
+      marker(barleyPlot.x, barleyPlot.z, '#997235', 6)
       ctx.font = 'bold 17px Georgia'
       ctx.fillStyle = '#33251d'
       ctx.fillText('Your smallholding', mapX(house.x) + 11, mapY(house.z) + 5)
@@ -162,6 +167,7 @@ export function localMap(
       active
         ? 'Barley delivery · Take the basket to Asmund at the market.'
         : 'Blue marker · Your position.',
+      lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
       inside ? '' : 'You are outside the local map.',
     ]
       .filter(Boolean)
@@ -201,6 +207,12 @@ export function localMap(
     },
     update(position: { x: number; z: number }) {
       at = position
+      if (
+        !panel.hidden &&
+        standing.has(ownHolding) &&
+        (plotStatus?.() ?? '') !== lastPlotStatus
+      )
+        draw()
     },
   }
 }

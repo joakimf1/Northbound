@@ -220,6 +220,12 @@ export const conversations: readonly Conversation[] = [
         lines: ['I’ll buy a measure of barley for two silver pennies.'],
       },
       {
+        id: 'sell-all-barley',
+        prompt: 'Sell all my harvested barley.',
+        when: { flag: seedGift },
+        lines: ['I can buy the whole lot.'],
+      },
+      {
         id: 'trade',
         prompt: 'Buy barley stew (2 silver).',
         effects: [{ kind: 'trade' }],
