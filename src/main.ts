@@ -24,6 +24,8 @@ import { addProps } from './world/props.ts'
 import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
+import { talk } from './ui/talk.ts'
+import { Standing } from './npc/standing.ts'
 
 async function start() {
   const canvas = document.querySelector('canvas')!
@@ -76,10 +78,14 @@ async function start() {
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
   // Ravnhavn's residents load in the background; the game never waits for them.
   let residents: Residents | undefined
+  // Friendship, flags and quests; the save system (task 6) will store it.
+  const standing = new Standing()
+  let talking: ReturnType<typeof talk> | undefined
   if (location.hash !== '#procedural')
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
         residents = loaded
+        talking = talk(loaded.village, standing)
         loaded.setVisible(motor === outside)
         // Residents are solid; the fixed tick moves their colliders.
         outside.setResidents(loaded.bodies())
@@ -121,6 +127,8 @@ async function start() {
     const preview = panel.preview
     const alpha = clock.advance(dt, (step) => {
       physics.step(step)
+      // In a conversation the player stands still.
+      if (talking?.active) input.clear()
       if (preview !== 'Live') input.clear()
       else if (motor.step(step, input.read(view.yaw))) {
         input.clear()
@@ -145,6 +153,7 @@ async function start() {
     body.visible = view.follow(pose, motor, frame) > 0.48
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)
+      talking?.update(pose, view.yaw, motor === outside && preview === 'Live')
       const phase = meshy ? meshy.phase : animation.phase
       if (meshy)
         meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))
