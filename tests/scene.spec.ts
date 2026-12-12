@@ -60,6 +60,11 @@ test('renders the fjord and handles desktop controls', async ({
     after.filter((value, i) => Math.abs(value - before[i]!) > 12).length,
   ).toBeGreaterThan(100)
   await page.locator('#view').click()
+  await expect(page.locator('#weather option')).toHaveCount(8)
+  await page.locator('#weather').selectOption('Rain')
+  await frames()
+  await page.locator('#ambience').uncheck()
+  await page.locator('#weather').selectOption('Clear')
   for (const [name, width] of [
     ['Low', 810],
     ['Medium', 1080],

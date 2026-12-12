@@ -4,7 +4,7 @@ export function preferences() {
   const profile = document.querySelector<HTMLSelectElement>('#quality')!
   const framing = document.querySelector<HTMLSelectElement>('#framing')!
   const fov = document.querySelector<HTMLInputElement>('#fov')!
-  const flags = ['effects', 'sway', 'sound'].map((id) =>
+  const flags = ['effects', 'sway', 'sound', 'ambience'].map((id) =>
     document.querySelector<HTMLInputElement>('#' + id)!,
   )
   try {

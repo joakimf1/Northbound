@@ -1,3 +1,4 @@
+import { exposed } from './weather.ts'
 import { canopy, shoots } from './boughs.ts'
 import { surface } from './grain.ts'
 import * as T from 'three'
@@ -83,6 +84,7 @@ export function forest(land: Land, time: T.IUniform<number>) {
     new T.MeshStandardMaterial({ vertexColors: true, ...surface('rock') }),
     land.rocks.length,
   )
+  exposed(rocks.material)
   land.rocks.forEach(({ x, y, z, size }, i) => {
     dummy.position.set(x, y, z)
     dummy.scale.set(size, 0.79 * size, 0.9 * size)
