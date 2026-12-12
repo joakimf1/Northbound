@@ -15,6 +15,8 @@ export interface Resident {
   name: string
   /** File name under public/assets/characters/. */
   file: string
+  /** Standing height in metres (docs/ASSET_INTAKE.md); sizes the collider. */
+  stature: number
   x: number
   z: number
   /** Overrides the terrain height, e.g. for the pier deck. */
@@ -31,6 +33,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/chieftain',
     name: 'Chieftain',
     file: 'npc-chieftain.glb',
+    stature: 1.9,
     x: -1.6,
     z: 20.2,
     facing: toward(-4.6, 17.4),
@@ -43,6 +46,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/wise-woman',
     name: 'Wise woman',
     file: 'npc-wise-woman.glb',
+    stature: 1.6,
     x: -4.6,
     z: 17.4,
     facing: toward(-1.6, 20.2),
@@ -55,6 +59,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/guard',
     name: 'Guard',
     file: 'npc-guard.glb',
+    stature: 1.83,
     x: 0.9,
     z: 9.5,
     facing: toward(0, 26),
@@ -67,6 +72,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/smith',
     name: 'Smith',
     file: 'npc-smith.glb',
+    stature: 1.8,
     x: -11,
     z: 19.5,
     facing: toward(-14, 19.5),
@@ -80,6 +86,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/shipwright',
     name: 'Shipwright',
     file: 'npc-shipwright.glb',
+    stature: 1.75,
     x: 3.2,
     z: 5.5,
     facing: toward(6, 5.5),
@@ -92,10 +99,13 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/fisherman',
     name: 'Fisherman',
     file: 'npc-fisherman.glb',
-    x: 0.4,
-    z: -4.2,
+    stature: 1.75,
+    // At the east edge between two bollards, fishing over the side, so the
+    // walkway past him stays two metres wide.
+    x: 0.95,
+    z: -3.7,
     y: 0.9,
-    facing: toward(0.4, -30),
+    facing: toward(8, -3.7),
     routine: [
       { clip: 'Idle', seconds: 12 },
       { clip: 'Wipe_Brow', seconds: 4 },
@@ -105,6 +115,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/merchant',
     name: 'Merchant',
     file: 'npc-merchant.glb',
+    stature: 1.83,
     x: 3.6,
     z: 14,
     facing: toward(2.4, 16.4),
@@ -117,6 +128,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/farmer-woman',
     name: 'Farmer',
     file: 'npc-farmer-woman.glb',
+    stature: 1.63,
     x: 2.4,
     z: 16.4,
     facing: toward(3.6, 14),
@@ -129,6 +141,7 @@ export const residents: readonly Resident[] = [
     id: 'ravnhavn:npc/hunter',
     name: 'Hunter',
     file: 'npc-hunter.glb',
+    stature: 1.87,
     x: -9,
     z: 22,
     facing: toward(0, 26),

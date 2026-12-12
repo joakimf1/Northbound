@@ -10,6 +10,7 @@ import {
   type Scene,
 } from 'three'
 import { Models } from '../assets/models.ts'
+import type { ResidentBody } from './motor.ts'
 import {
   offsetFor,
   residents,
@@ -98,6 +99,7 @@ async function spawn(
   mixer.update(0)
   return {
     id: resident.id,
+    stature: resident.stature,
     root,
     update(dt: number) {
       time += dt
@@ -136,6 +138,16 @@ export async function loadResidents(
         npc.root.visible = distance < hideBeyond
         if (distance < awake) npc.update(dt)
       }
+    },
+    /** Where each loaded resident stands, for the motor's colliders. */
+    bodies(): ResidentBody[] {
+      return loaded.map(({ id, stature, root: { position } }) => ({
+        id,
+        x: position.x,
+        y: position.y,
+        z: position.z,
+        stature,
+      }))
     },
     setVisible(visible: boolean) {
       group.visible = visible

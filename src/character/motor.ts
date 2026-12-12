@@ -12,6 +12,20 @@ export interface Command {
 }
 export const speeds = { walk: 1.55, jog: 3.35, sprint: 5.6 }
 const halfHeight = 0.9
+// Residents block the traveller but not the camera or the foot rays: their
+// colliders belong to group 2 only, while those queries look at group 1.
+const residentGroups = 0x0002ffff
+const sceneryOnly = 0xffff0001
+export const residentRadius = 0.28
+
+/** A standing resident: a capsule from the ground at y up to its height. */
+export interface ResidentBody {
+  id: string
+  x: number
+  y: number
+  z: number
+  stature: number
+}
 const orientation = (pitch: number) => ({
   x: Math.sin(pitch / 2),
   y: 0,
@@ -34,6 +48,7 @@ export class Motor {
     this.body,
   )
   private cameraShape = new RAPIER.Ball(0.17)
+  private residents = new Map<string, RAPIER.RigidBody>()
   private vx = 0
   private vz = 0
   current = initial(spawn)
@@ -201,6 +216,43 @@ export class Motor {
     }
     return false
   }
+  /**
+   * Places a kinematic capsule for each resident. Call it again with new
+   * positions (once per tick, before step) to move them; ids missing from
+   * `bodies` are removed.
+   */
+  setResidents(bodies: readonly ResidentBody[]) {
+    const seen = new Set<string>()
+    for (const { id, x, y, z, stature } of bodies) {
+      seen.add(id)
+      const at = { x, y: y + stature / 2, z }
+      const existing = this.residents.get(id)
+      if (existing) {
+        existing.setNextKinematicTranslation(at)
+        continue
+      }
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+          at.x,
+          at.y,
+          at.z,
+        ),
+      )
+      this.world.createCollider(
+        RAPIER.ColliderDesc.capsule(
+          Math.max(0.1, stature / 2 - residentRadius),
+          residentRadius,
+        ).setCollisionGroups(residentGroups),
+        body,
+      )
+      this.residents.set(id, body)
+    }
+    for (const [id, body] of this.residents)
+      if (!seen.has(id)) {
+        this.world.removeRigidBody(body)
+        this.residents.delete(id)
+      }
+  }
   sample(alpha: number): Pose {
     const p = this.previous,
       c = this.current
@@ -221,7 +273,7 @@ export class Motor {
       0.78,
       true,
       undefined,
-      undefined,
+      sceneryOnly,
       this.capsule,
     )
     return hit ? y + 0.36 - hit.timeOfImpact : y
@@ -240,7 +292,7 @@ export class Motor {
       distance,
       true,
       undefined,
-      undefined,
+      sceneryOnly,
       this.capsule,
     )
     return hit ? Math.max(0, hit.time_of_impact - 0.03) : distance
