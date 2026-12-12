@@ -56,3 +56,9 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - waves.ts shares wind-driven displacement between the near-water mesh and the cove foam. The reflection camera remains planar and the wave normal controls its distortion and viewing-angle response.
 - vegetation-wind.ts applies the weather gust field to foliage and tree shadow materials. Grass is weighted from root to tip. Tree placement and physical collision use the static roots.
 - forest-floor.ts seeds small moss-covered stones, stumps and fallen trunks around trees. The placement checks samples at both ends of a trunk against trail, creek, building and slope constraints. Regional batches follow the existing near-detail streaming distance. These are decorative props.
+
+## M2.9 wildlife
+
+- wildlife.ts renders a near-player insect batch in seeded 9 m cells, plus a recurring fish rise and surface ripple in the cove. Whole cells are recycled beyond the fade radius. All three effects skip the planar reflection pass.
+- The existing instanced gull flock moves farther into the fjord at night and in rough weather. Insects respond to daylight, season, rain and cloud cover.
+- storm-sound.ts uses a single user-activated AudioContext for weather, shore and stream loops and synthesized bird calls. Shore and creek gain follow listener position. Calls become quieter as visibility falls and change with day and night. The View toggle controls the full ambient mix. These effects are scenery. Fishing and wildlife simulation remain separate milestones.

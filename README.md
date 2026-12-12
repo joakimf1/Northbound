@@ -6,6 +6,8 @@ Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exp
 
 ## Development status
 
+M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.
+
 M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
 
 M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto changes about every 85 seconds. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.

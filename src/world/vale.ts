@@ -1,3 +1,4 @@
+import { wildlife } from './wildlife.ts'
 import { forestFloor } from './forest-floor.ts'
 import { waterfront } from './waterfront.ts'
 import { windStrength } from './weather.ts'
@@ -19,6 +20,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     trees = forest(land),
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
+  const fauna = wildlife(time)
   const vale = new Group(),
     lab = new Group()
   addCourse(lab)
@@ -32,6 +34,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     markers(),
     region.root,
     air.root,
+    fauna.root,
     details,
     forestFloor()(
       land.trees.filter(({ x, z }) => Math.abs(x) < 45 && z > 6 && z < 102),
@@ -61,6 +64,7 @@ export function addVale(scene: Scene, time: { value: number }) {
           position.distanceToSquared(patch.userData.center) <
           settings.grass ** 2
       trees.update(x, z, settings.trees)
+      fauna.update(x, z)
       air.update(time.value, windStrength.value)
       cabin.update(time.value)
     },
