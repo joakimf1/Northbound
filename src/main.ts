@@ -1,3 +1,4 @@
+import { barleyReply, barleyStage } from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
@@ -124,6 +125,7 @@ async function start() {
           standing,
           (speaker, topic) =>
             claimReply(game, speaker, topic) ??
+            barleyReply(game, speaker, topic) ??
             marketReply(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
@@ -294,6 +296,7 @@ async function start() {
         !belongings.active,
     )
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
+    vale.barley.update(barleyStage(game))
     const frame = Math.min(dt, 0.1)
     time.value += frame
     cycle.sync()

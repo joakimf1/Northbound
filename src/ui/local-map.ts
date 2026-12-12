@@ -1,4 +1,4 @@
-import { house, shed } from '../world/homestead-layout.ts'
+import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
 import { ownHolding } from '../world/holding-state.ts'
 import { creek, trail, type Land } from '../world/cove.ts'
 import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
@@ -93,6 +93,7 @@ export function localMap(
     )
     for (const parcel of [
       ...dwellings,
+      barleyPlot,
       ...fields,
       { ...house, style: 'wood' },
       { ...shed, style: 'wood' },

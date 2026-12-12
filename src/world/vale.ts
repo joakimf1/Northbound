@@ -1,3 +1,4 @@
+import { makeBarleyPlot } from './barley-plot.ts'
 import { holdingVerge } from './holding-verge.ts'
 import { homestead } from './homestead.ts'
 import { settlement } from './settlement.ts'
@@ -27,6 +28,7 @@ export function addVale(scene: Scene, time: { value: number }) {
   const air = ambience(land, time, cabin.lamps)
   const fauna = wildlife(time)
   const holding = homestead(land)
+  const barley = makeBarleyPlot(land)
   const vale = new Group(),
     lab = new Group()
   addCourse(lab)
@@ -39,6 +41,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     waterfront(land),
     settlement(land),
     holding.root,
+    barley.root,
     holdingVerge(land),
     markers(),
     region.root,
@@ -60,6 +63,7 @@ export function addVale(scene: Scene, time: { value: number }) {
   return {
     land,
     holding,
+    barley,
     showLab(active: boolean) {
       lab.visible = active
       vale.visible = !active

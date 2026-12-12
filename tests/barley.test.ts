@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { load, newGame, snapshot } from '../src/save/session.ts'
+import { asmund, sigrid } from '../src/world/market-day.ts'
+import {
+  chief,
+  claimReply,
+  chestInventory,
+  transfer,
+} from '../src/world/holding-state.ts'
+import {
+  barleyReply,
+  barleyStage,
+  grain,
+  harvestAfter,
+  seed,
+  sproutAfter,
+  tendBarley,
+} from '../src/world/barley-state.ts'
+import { silver } from '../src/npc/market-job.ts'
+
+function starterPlot() {
+  const game = newGame()
+  claimReply(game, chief, 'take-smallholding')
+  barleyReply(game, sigrid, 'seed-barley')
+  return game
+}
+
+function resume(game: ReturnType<typeof newGame>) {
+  const next = newGame()
+  load(
+    next,
+    snapshot(
+      game,
+      { position: [-11.5, 11.4, 63.5], facing: 0 },
+      'manual-1',
+      'Farm',
+    ),
+  )
+  return next
+}
+
+test('Sigrid gives seed only after claim and only once', () => {
+  const game = newGame()
+  assert.match(barleyReply(game, sigrid, 'seed-barley')!, /Hallvard/)
+  assert.equal(game.bag.inventory.count(seed), 0)
+  claimReply(game, chief, 'take-smallholding')
+  for (let i = 0; i < 3; i++) barleyReply(game, sigrid, 'seed-barley')
+  assert.equal(game.bag.inventory.count(seed), 1)
+  const restored = resume(game)
+  barleyReply(restored, sigrid, 'seed-barley')
+  assert.equal(restored.bag.inventory.count(seed), 1)
+})
+
+test('saved clock drives crop stages, each sowing pays one harvest, and grain can be stored and sold', () => {
+  const game = starterPlot()
+  assert.equal(barleyStage(game), 'empty')
+  assert.match(tendBarley(game), /Sown/)
+  const planted = game.clock.state.seconds
+  assert.equal(barleyStage(game), 'sown')
+  assert.equal(game.bag.inventory.count(seed), 0)
+  game.clock.state.seconds = planted + sproutAfter
+  const green = resume(game)
+  assert.equal(barleyStage(green), 'sprout')
+  assert.match(tendBarley(green), /Green shoots/)
+  assert.equal(green.bag.inventory.count(grain), 0)
+  green.clock.state.seconds = planted + harvestAfter
+  assert.equal(barleyStage(green), 'ripe')
+  assert.match(tendBarley(green), /Harvested/)
+  const cut = resume(green)
+  assert.equal(barleyStage(cut), 'cut')
+  assert.equal(cut.bag.inventory.count(grain), 3)
+  assert.equal(cut.bag.inventory.count(seed), 1)
+  const cropSlot = cut.bag.inventory
+    .entries()
+    .find(({ stack }) => stack.item === grain)!.index
+  transfer(cut, 'store', cropSlot, true)
+  assert.equal(chestInventory(resume(cut)).count(grain), 3)
+  assert.match(barleyReply(cut, asmund, 'sell-barley')!, /Bring me/)
+  transfer(cut, 'withdraw', 0, true)
+  for (let i = 0; i < 4; i++) barleyReply(cut, asmund, 'sell-barley')
+  assert.equal(cut.bag.inventory.count(silver), 6)
+  assert.equal(cut.bag.inventory.count(grain), 0)
+  assert.match(tendBarley(cut), /Sown/)
+  assert.match(tendBarley(cut), /under the soil/)
+  assert.equal(cut.bag.inventory.count(grain), 0)
+})
+
+test('a full inventory cannot lose seed, a ripe crop or the silver from a sale', () => {
+  const game = starterPlot()
+  tendBarley(game)
+  game.clock.state.seconds += harvestAfter
+  const bag = game.bag.inventory
+  for (let i = 0; i < bag.capacity; i++)
+    if (!bag.at(i)) bag.placeAt(i, { item: 'northbound:seax', count: 1 })
+  assert.match(tendBarley(game), /Make room/)
+  assert.equal(barleyStage(game), 'ripe')
+  assert.equal(bag.count(grain), 0)
+  transfer(game, 'store', 0)
+  transfer(game, 'store', 1)
+  tendBarley(game)
+  assert.equal(barleyStage(game), 'cut')
+  assert.equal(bag.count(grain), 3)
+  assert.equal(bag.count(seed), 1)
+  assert.match(barleyReply(game, asmund, 'sell-barley')!, /Make room/)
+  assert.equal(bag.count(silver), 0)
+  assert.equal(bag.count(grain), 3)
+})

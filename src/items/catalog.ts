@@ -197,6 +197,20 @@ export const starterItems: ItemDefinition[] = [
     weight: 0.6,
     stack: 24,
   },
+  {
+    id: 'northbound:barley-seed',
+    name: 'Seed barley',
+    category: 'material',
+    weight: 0.25,
+    stack: 12,
+  },
+  {
+    id: 'northbound:barley',
+    name: 'Harvested barley',
+    category: 'trade',
+    weight: 0.55,
+    stack: 24,
+  },
   // Goods
   {
     id: 'northbound:barley-basket',

@@ -1,3 +1,4 @@
+import { seedGift } from '../world/barley-state.ts'
 import { ownHolding } from '../world/holding-state.ts'
 // What Ravnhavn's residents say. Placeholder writing for the first village
 // test: grounded, short, and careful not to promise systems that do not exist
@@ -213,6 +214,12 @@ export const conversations: readonly Conversation[] = [
         lines: ['Let’s see the basket.'],
       },
       {
+        id: 'sell-barley',
+        prompt: 'Sell a measure of my barley (2 silver).',
+        when: { flag: seedGift },
+        lines: ['I’ll buy a measure of barley for two silver pennies.'],
+      },
+      {
         id: 'trade',
         prompt: 'Buy barley stew (2 silver).',
         effects: [{ kind: 'trade' }],
@@ -239,6 +246,12 @@ export const conversations: readonly Conversation[] = [
         prompt: 'Can I carry anything to the market?',
         when: { quest: { id: deliveryId, state: 'none' } },
         lines: ['I have barley for Asmund at the market.'],
+      },
+      {
+        id: 'seed-barley',
+        prompt: 'Do you have barley I could sow at my holding?',
+        when: { flag: ownHolding, notFlag: seedGift },
+        lines: ['Take a little seed barley for your plot.'],
       },
       {
         id: 'farm',
