@@ -24,6 +24,7 @@ import { loadMeshyTraveller } from './character/meshy.ts'
 import { loadResidents, type Residents } from './character/residents.ts'
 import { lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
+import { addProps } from './world/props.ts'
 import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
@@ -65,6 +66,7 @@ async function start() {
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
   const vale = addVale(scene, time)
+  addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
   const [rig, meshy] = await Promise.all([
     loadRig('traveller'),
@@ -95,8 +97,7 @@ async function start() {
       .then((loaded) => {
         residents = loaded
         loaded.setVisible(motor === outside)
-        // Residents are solid. They stand still for now; moving ones will
-        // call setResidents again from the fixed tick.
+        // Residents are solid; the fixed tick moves their colliders.
         outside.setResidents(loaded.bodies())
       })
       .catch((error) => console.warn('Residents unavailable', error))
@@ -149,6 +150,10 @@ async function start() {
         airborne = false
         view.reset()
       }
+      if (residents && motor === outside) {
+        residents.step(step, motor.current)
+        outside.setResidents(residents.bodies())
+      }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
     water.material.uniforms.time!.value += Math.min(dt, 0.1)
@@ -168,7 +173,7 @@ async function start() {
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
     if (!panel.paused) {
-      if (motor === outside) residents?.update(pose.x, pose.z, frame)
+      if (motor === outside) residents?.update(alpha, pose, frame)
       const phase = meshy ? meshy.phase : animation.phase
       if (meshy)
         meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))

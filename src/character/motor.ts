@@ -3,6 +3,7 @@ import { keysAt, limit, span, regionTile } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
+import { furniture, furnitureSize } from '../world/roster.ts'
 
 export interface Command {
   x: number
@@ -166,6 +167,21 @@ export class Motor {
           this.world.createCollider(
             shape.ball(size * 0.86).setTranslation(x, y - 0.12 * size, z),
           )
+      for (const f of furniture) {
+        const { w, h, d } = furnitureSize[f.kind]
+        const y = f.y ?? land.height(f.x, f.z)
+        this.world.createCollider(
+          shape
+            .cuboid(w / 2, h / 2, d / 2)
+            .setTranslation(f.x, y + h / 2, f.z)
+            .setRotation({
+              x: 0,
+              y: Math.sin(f.yaw / 2),
+              z: 0,
+              w: Math.cos(f.yaw / 2),
+            }),
+        )
+      }
       for (const [x, z] of [
         [-2.25, 6],
         [2.45, 16],

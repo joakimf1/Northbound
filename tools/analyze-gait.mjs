@@ -86,6 +86,10 @@ for (const clip of gltf.animations) {
     'hips ' + Math.min(...hipY).toFixed(2) + '–' + Math.max(...hipY).toFixed(2),
   )
   console.log('   contacts', contacts.join(' '))
+  const ends = [rows[0], rows[rows.length - 1]].map((r) => r.h.join(','))
+  console.log('   hips first/last (x,y,z, model faces +Z):', ends.join('  '))
+  const feet = rows[rows.length - 1]
+  console.log('   last feet L', feet.l.join(','), 'R', feet.r.join(','))
   const dir = rows.map((r) => (r.l[0]-rows[0].l[0]).toFixed(2)+','+(r.l[2]-rows[0].l[2]).toFixed(2))
   if (process.env.VERBOSE) console.log('   left foot dx,dz', dir.join(' '))
 }

@@ -99,3 +99,24 @@ A new NPC therefore only needs rigging in Meshy (free); shared clips come from t
 ## Residents in the game
 
 The NPC files load at run time through src/character/residents.ts from src/world/roster.ts. The portable build leaves them as separate files (dist/assets/characters/), fetched by relative path; publish them next to Northbound.html when sharing the portable build. Opened as a bare file:// page the game runs without them.
+
+Walking residents stroll at 95% of their Walking clip's natural pace, from each NPC's measured `walkCycle` (metres per Walking loop, tools/analyze-gait.mjs): chieftain 1.18, wise woman 0.96, guard 1.17, smith 1.25, shipwright 1.16, fisherman 1.17, merchant 1.16, farmer 0.99, hunter 1.17, labourer (peasant) 1.44. The bench and bucket are TEMPORARY blockouts (the smith and shipwright work at the forge and boatyard from waterfront.ts) (src/world/props.ts, `userData.temporary`), sized by `furnitureSize` in roster.ts, which also sizes their colliders.
+
+Clips that would make the residents read better (Meshy library requests, in priority order): sit down and stand up from a bench (so seated residents can come and go); a seated idle without talking; a hammer-on-anvil loop at anvil height (the current Hammer swings at waist height into the air); a look-around or shift-weight idle variant for each NPC; a listening idle with small nods for conversations; a short wave or nod greeting for when the player comes close; carrying a sack or log while walking (labourer); a crouched work loop for the shipwright at the trestle.
+
+## Second batch: raider, peasant, armory, roundhouse — 2026-12-12
+
+Optimized with the new `tools/optimize-asset.mjs`: textures resized and stored as WebP, data pruned, meshes optionally simplified, scaled and grounded. `meshoptimizer` 0.22.0 and `sharp` 0.35.6 are now pinned devDependencies; before this they were only transitive. Nothing is placed in the game yet.
+
+**License.** The peasant was generated and rigged by the owner on the Meshy Premium plan (2026-12-12). The raider, armory and roundhouse models come from the Meshy Community; the owner rigged and animated the raider. The owner confirmed on 2026-12-12 that their licenses allow use in Northbound. **To do:** record each creator's name, page link and license text here. If a license is CC BY, show the credit in the game.
+
+| File | Source | Triangles | Size | Notes |
+| --- | --- | --- | --- | --- |
+| `characters/npc-peasant.glb` | Owner, Meshy Premium | 15,000 | 2.9 MB, 1024² WebP | 1.73 m. 52-joint Mixamo rig with thumb, index and middle finger bones. Clips: Walking, Running, Idle_02, Discuss_While_Moving (talks while walking), Hit_Reaction ×2, brawling (Punch_Combo, Elbow_Strike, Boxing_*). Candidate wandering villager (task 3). |
+| `characters/npc-frostfang-raider.glb` | Meshy Community; rigged and animated by the owner | 15,809 | 2.8 MB, 1024² WebP | 1.90 m. Same 52-joint rig. The axe and shield are part of the mesh and cannot be removed. The auto-rigger skinned them to fingers, arms and even the thigh, so they stretched in attacks; `tools/rigid-weapons.mjs` rebinds them rigidly: the axe (723 vertices) to RightHand, and the shield with its handle and straps (2,280 vertices) to LeftHand. Checked in eight poses from Double_Combo_Attack, Left_Slash, Simple_Kick, Alert, Running and Head_Down_Charge: both stay rigid and whole, and the shoulder fur stays in place. Clips: Walking, Running, Idle_12, Alert, Left_Slash, Double_Combo_Attack, Simple_Kick, Male_Head_Down_Charge, Shrug. Candidate M4 opponent. |
+| `props/viking-armory.glb` | Meshy Community | 7,141 | 0.9 MB | 0.95 × 0.63 m and 3 cm deep: a flat relief sheet of swords, axes, shields, spears, bows and a horn. Wall decoration only, e.g. in the smithy or hall. **Not** separate weapon models. |
+| `buildings/viking-roundhouse.glb` | Meshy Community | 1,841,040 → 80,000 | 5.1 MB, 2048² WebP | Hall with dragon-head gables and a curved, hull-like roof. Scaled to 6 m high (14.8 × 10.1 m) and stood on y = 0. The scale is a proposal. The simplified mesh holds up from 20 m; check it close up. |
+
+The original raider export without animation was not committed; the animated file has the same mesh.
+
+**Rig note.** The 52-joint rig has finger bones that the traveller lacks, which M4 needs for weapon grips. Its 24 base joints use the same Mixamo names as `meshy-humanoid-v1`, so `tools/retarget-clips.mjs` should be able to move clips between the two. Not tested yet.
