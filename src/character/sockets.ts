@@ -19,7 +19,7 @@ export type Sockets = Partial<Record<SlotKind, Socket>>
 const mixamo: Sockets = {
   mainHand: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [75, 0, 0] },
   offHand: { bone: 'LeftHand$', position: [0, 0.09, 0.02], rotation: [0, 0, 0] },
-  head: { bone: 'Head$', position: [0, 0.07, 0.03], rotation: [0, 0, 0] },
+  head: { bone: 'Head$', position: [0, 0, 0], rotation: [0, 0, 0] },
 }
 
 export const sockets: Readonly<Record<string, Sockets>> = {
