@@ -39,10 +39,21 @@ export function createView(canvas: HTMLCanvasElement) {
     framing.value = modes[(modes.indexOf(framing.value) + 1) % 3]!
     save()
   }
+  // Q and E swing the camera round the traveller while held.
+  const turning = new Set<string>()
+  let spin = 0
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey)
-      toggle()
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (e.code === 'KeyV' && !e.repeat) toggle()
+    if (
+      (e.code === 'KeyQ' || e.code === 'KeyE') &&
+      !(e.target instanceof HTMLInputElement) &&
+      !(e.target instanceof HTMLSelectElement)
+    )
+      turning.add(e.code)
   })
+  window.addEventListener('keyup', (e) => turning.delete(e.code))
+  window.addEventListener('blur', () => turning.clear())
   canvas.addEventListener('pointerdown', (e) =>
     canvas.setPointerCapture(e.pointerId),
   )
@@ -84,6 +95,12 @@ export function createView(canvas: HTMLCanvasElement) {
       return effects.checked
     },
     follow(p: Pose, motor: Motor, dt: number) {
+      // Ease in and out over about a tenth of a second; 2 rad/s at full turn.
+      const wanted =
+        Number(turning.has('KeyQ')) - Number(turning.has('KeyE'))
+      spin += (wanted - spin) * followWeight(dt, 14)
+      if (Math.abs(spin) < 0.001 && !wanted) spin = 0
+      yaw += spin * 2 * dt
       const first =
         Number.isNaN(lastY) || Math.hypot(p.x - pivot.x, p.z - pivot.z) > 2
       if (air && p.grounded) landing = 0.065

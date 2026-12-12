@@ -59,6 +59,21 @@ test('renders the fjord and handles desktop controls', async ({
   expect(
     after.filter((value, i) => Math.abs(value - before[i]!) > 12).length,
   ).toBeGreaterThan(100)
+  // Holding Q swings the camera round; E swings it back.
+  await page.keyboard.down('q')
+  await frames(5)
+  await page.keyboard.up('q')
+  await frames(2)
+  const swung = skyline(
+    PNG.sync.read(await page.screenshot({ path: info.outputPath('q.png') })),
+  )
+  expect(
+    swung.filter((value, i) => Math.abs(value - after[i]!) > 12).length,
+  ).toBeGreaterThan(100)
+  await page.keyboard.down('e')
+  await frames(5)
+  await page.keyboard.up('e')
+  await frames(2)
   await page.locator('#view').click()
   for (const v of ['1', '-1', '0']) {
     await page.keyboard.press('v')
