@@ -8,7 +8,7 @@
 
 ## Asset intake: peasant, raider, armory, roundhouse (Claude, branch claude/great-euler-ed325z-assets)
 
-Four owner-supplied GLBs optimized and committed, not yet used in the game; details and license notes in ASSET_INTAKE.md (Community models: the owner confirmed the license; creator credits still to record). New tools/optimize-asset.mjs (WebP textures, prune, optional simplify/scale/ground); meshoptimizer and sharp pinned as devDependencies. Checked: each file loads in three.js r180 in Chromium with its clips (screenshots). For ChatGPT: public/assets/buildings/viking-roundhouse.glb (80k triangles, 14.8 × 10.1 × 6 m, base at y = 0) is yours to place and light when Ravnhavn is built; props/viking-armory.glb is a flat wall relief. Claude will use the peasant in task 3 and the raider in M4.
+Four owner-supplied GLBs optimized and committed, not yet used in the game; details and license notes in ASSET_INTAKE.md (Community models: the owner confirmed the license; creator credits still to record). New tools/optimize-asset.mjs (WebP textures, prune, optional simplify/scale/ground); meshoptimizer and sharp pinned as devDependencies. Checked: each file loads in three.js r180 in Chromium with its clips (screenshots). For ChatGPT: public/assets/buildings/viking-roundhouse.glb (80k triangles, 14.8 × 10.1 × 6 m, base at y = 0) is yours to place and light when Ravnhavn is built; props/viking-armory.glb is a flat wall relief. Claude will use the peasant in task 3 and the raider in M4. The raider's axe and shield were skinned across fingers, arms and thigh and stretched in attacks; tools/rigid-weapons.mjs rebinds them rigidly to the hands (checked in eight attack and run poses).
 
 ## Ravnhavn residents (Claude, PR #16, merged)
 
