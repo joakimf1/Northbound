@@ -14,8 +14,8 @@ import { characterUrl } from './residents.ts'
 import type { Capsule } from '../combat/sweep.ts'
 import { Sparring, type SparState } from '../combat/sparring.ts'
 
-/** His spot on open ground west of the trailhead, facing it. */
-export const yard = { x: -9.75, z: 29, yaw: -Math.PI / 2 }
+/** His spot between the hearth house and the wood-edge cottage, west of the trailhead, facing it. */
+export const yard = { x: -10.5, z: 26.5, yaw: -Math.PI / 2 }
 
 const models = new Models(
   new Map([
