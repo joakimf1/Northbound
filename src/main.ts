@@ -141,7 +141,8 @@ async function start() {
     if (!panel.paused) {
       if (motor === outside) residents?.update(pose.x, pose.z, frame)
       const phase = meshy ? meshy.phase : animation.phase
-      if (meshy) meshy.update(pose, frame)
+      if (meshy)
+        meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))
       else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),

@@ -51,16 +51,19 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       const side = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
       const pressed = jump
       jump = false
+      const pace =
+        keys.has('ShiftLeft') || keys.has('ShiftRight')
+          ? 'sprint'
+          : walk
+            ? 'walk'
+            : 'jog'
       return {
         x: side * Math.cos(yaw) - forward * Math.sin(yaw),
         z: -forward * Math.cos(yaw) - side * Math.sin(yaw),
         jump: pressed,
-        pace:
-          keys.has('ShiftLeft') || keys.has('ShiftRight')
-            ? 'sprint'
-            : walk
-              ? 'walk'
-              : 'jog',
+        pace,
+        // Careful walking (C) keeps facing the view: A/D sidestep, S backs up.
+        face: pace === 'walk' ? yaw : undefined,
       }
     },
   }

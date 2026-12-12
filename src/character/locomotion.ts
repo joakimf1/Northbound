@@ -1,0 +1,168 @@
+// Locomotion blending for a clip-based character, kept free of three.js so it
+// can be tested: from the motor's pose it decides how much of each clip to
+// show and where in its cycle. Cycles follow travelled distance (or turned
+// angle), so feet keep pace with the capsule at any speed or frame rate.
+import type { Pose } from './motor.ts'
+
+/**
+ * Metres travelled per loop of each clip at its natural ground speed,
+ * measured with tools/analyze-gait.mjs on the Meshy traveller. The strafe
+ * clips hold two full steps cycles per loop.
+ */
+export const cycles = { walk: 1.23, run: 2.64, back: 0.9, strafe: 2.93 }
+/** Where in each loop the left foot strikes (the right one half a cycle on). */
+const strikes = { forward: 0.3, back: 0.12, strafe: 0.22 }
+
+export const clips = [
+  'idle',
+  'walk',
+  'run',
+  'back',
+  'left',
+  'right',
+  'start',
+  'air',
+  'fall',
+  'land',
+] as const
+export type Clip = (typeof clips)[number]
+
+export const smooth = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+const clamp = (v: number, lo: number, hi: number) =>
+  Math.max(lo, Math.min(hi, v))
+
+export class Locomotion {
+  readonly weights = Object.fromEntries(clips.map((c) => [c, 0])) as Record<
+    Clip,
+    number
+  >
+  /** 0–1 positions in the loops of the distance-driven clips. */
+  forward = 0
+  back = 0
+  strafe = 0
+  /** Seconds since leaving the ground, and since touching down. */
+  airTime = 0
+  landTime = Infinity
+  /** Forward lean and sideways bank in radians (positive: forward, right). */
+  pitch = 0
+  roll = 0
+  /** 0–1 strength of foot placement. */
+  plant = 1
+  private jumped = false
+  private wasGrounded = true
+  private lastVy = 0
+  private landing = 0
+  private landStrength = 0
+  private lastForward = 0
+  private accel = 0
+
+  constructor() {
+    this.weights.idle = 1
+  }
+
+  /** 0–1 through the dominant gait; feet strike near 0 and 0.5. */
+  get phase() {
+    const w = this.weights
+    const forward = w.walk + w.run,
+      back = w.back,
+      side = w.left + w.right
+    if (back > forward && back > side)
+      return (this.back - strikes.back + 1) % 1
+    if (side > forward)
+      return (((this.strafe * 2) % 1) - strikes.strafe + 1) % 1
+    return (this.forward - strikes.forward + 1) % 1
+  }
+
+  update(pose: Pose, dt: number) {
+    if (dt <= 0) return
+    const grounded = pose.grounded
+    // Air and landing.
+    if (!grounded) {
+      if (this.wasGrounded) {
+        this.airTime = 0
+        this.jumped = pose.vy > 2
+      }
+      this.airTime += dt
+      this.lastVy = pose.vy
+    } else if (!this.wasGrounded) {
+      const shown = this.jumped || this.airTime > 0.1
+      if (shown) {
+        const impact = -this.lastVy
+        this.landStrength = smooth(2.5, 9, impact)
+        this.landing = 0.16 + 0.3 * this.landStrength
+        this.landTime = 0
+      }
+      this.jumped = false
+    }
+    this.wasGrounded = grounded
+    if (grounded) this.landTime += dt
+    this.landing = Math.max(0, this.landing - dt)
+    const inAir = !grounded && (this.jumped || this.airTime > 0.1) ? 1 : 0
+    const rising = this.jumped ? 1 - smooth(0.12, 0.3, this.airTime) : 0
+    const falling = smooth(-2.5, -6, pose.vy)
+
+    const speed = grounded ? pose.speed : 0
+    const moving = smooth(0.05, 0.45, speed)
+    const running = smooth(1.9, 2.8, speed)
+    const f = pose.forward,
+      s = pose.side
+    const total = Math.abs(f) + Math.abs(s)
+    const wf = total > 0.01 ? Math.max(0, f) / total : 1
+    const wb = total > 0.01 ? Math.max(0, -f) / total : 0
+    const wr = total > 0.01 ? Math.max(0, s) / total : 0
+    const wl = total > 0.01 ? Math.max(0, -s) / total : 0
+    // Turning on the spot: shuffle with the sidestep toward the turn.
+    const turning = smooth(0.8, 2.5, Math.abs(pose.turn)) * (1 - moving)
+
+    const cycle = cycles.walk + (cycles.run - cycles.walk) * running
+    this.forward = (this.forward + (speed * dt) / cycle) % 1
+    this.back = (this.back + (speed * dt) / cycles.back) % 1
+    const shuffle = Math.abs(pose.turn) * dt * 0.35
+    this.strafe = (this.strafe + (speed * dt + shuffle * turning) / cycles.strafe) % 1
+    // Stopping: finish the step under way so the feet come to rest together.
+    const stepping = this.weights.walk + this.weights.run
+    if (speed < 0.25 && stepping > 0.05) {
+      const s0 = strikes.forward
+      const next = [s0, s0 + 0.5, s0 + 1].find((c) => c >= this.forward)!
+      this.forward =
+        (this.forward + Math.min(next - this.forward, (dt * 1.1) / cycles.walk)) % 1
+    }
+
+    const landed = this.landing > 0 ? 1 : 0
+    const landWeight = landed * (0.35 + 0.65 * this.landStrength) * (1 - 0.5 * running)
+    const ground = (1 - inAir) * (1 - landWeight)
+    const targets: Record<Clip, number> = {
+      idle: ground * (1 - moving) * (1 - turning),
+      walk: ground * moving * wf * (1 - running),
+      run: ground * moving * wf * running,
+      back: ground * moving * wb,
+      right: ground * (moving * wr + (pose.turn < 0 ? turning : 0)),
+      left: ground * (moving * wl + (pose.turn > 0 ? turning : 0)),
+      start: inAir * rising,
+      air: inAir * (1 - rising) * (1 - falling),
+      fall: inAir * (1 - rising) * falling,
+      land: (1 - inAir) * landWeight,
+    }
+    const k = 1 - Math.exp(-12 * dt)
+    for (const c of clips) this.weights[c] += (targets[c] - this.weights[c]) * k
+
+    // Lean into acceleration and sprinting, bank into turns.
+    const raw = (pose.forward - this.lastForward) / dt
+    this.lastForward = pose.forward
+    this.accel += (clamp(raw, -20, 20) - this.accel) * (1 - Math.exp(-6 * dt))
+    const sprint = smooth(4, 5.6, speed)
+    const pitch = grounded
+      ? clamp(0.012 * this.accel + 0.1 * sprint + 0.03 * running, -0.1, 0.2)
+      : 0
+    const roll = grounded
+      ? clamp(-pose.turn * speed * 0.02, -0.14, 0.14)
+      : 0
+    const soft = 1 - Math.exp(-8 * dt)
+    this.pitch += (pitch - this.pitch) * soft
+    this.roll += (roll - this.roll) * soft
+    this.plant += ((1 - inAir) - this.plant) * (1 - Math.exp(-10 * dt))
+  }
+}

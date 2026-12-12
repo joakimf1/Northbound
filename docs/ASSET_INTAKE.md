@@ -45,8 +45,21 @@ Committed as `public/assets/characters/meshy-traveller-male.glb` (3.7 MB, 2048²
 - `Jump_Start` (frames 5→0 of the running jump, reversed: crouch, then extend), `Jump_Air` (held airborne pose), `Jump_Land` (frames 0–12: touch down, absorb, recover). These are approximations from a running jump; a standing jump from the Meshy library would look better. In place: the motor supplies the height, and the airborne pose's feet sit about 0.1 m below the root, so start lifting the body by the end of `Jump_Start`.
 - Removed: `strafe_left__right_walk` (mislabeled, moved right) and the drifting `strafe_right`.
 
-### Still missing
-Turn in place (a mirrored or library clip is needed; the walking turns carry root motion), a proper standing jump, fall loop.
+### Measured gait (tools/analyze-gait.mjs, 2026-12-12)
+Median foot speed over the middle of each stance, sampled in three.js. These drive src/character/locomotion.ts.
+
+| Clip | Loop | Ground speed | Metres per loop | Left strike |
+| --- | --- | --- | --- | --- |
+| Walking | 1.00 s | 1.23 m/s | 1.23 | 0.30 |
+| Running | 0.63 s | 4.2 m/s | 2.64 | 0.30 |
+| Walk_Backward_inplace | 0.83 s | 1.08 m/s | 0.90 | ≈0.12 |
+| Strafe_Left / Right | 2.96 s (two cycles) | 0.99 m/s | 2.93 | ≈0.22 per cycle |
+| Lean_Forward_Sprint_inplace | 0.54 s | 3.3 m/s | 1.79 | ≈0.42 |
+
+Walking and Running strike on the same phase, so they blend without crossing feet. The sprint clip's stride is short; at the game's 5.6 m/s it would need 2.7 cycles per second, so sprint uses Running plus a procedural forward lean. NPC Walking (retargeted): 1.17 m per loop for most, 0.99 m for the farmer woman.
+
+### Still missing (Meshy library requests)
+Highest value first: turn in place 90° left and right (standing), fall loop, standing jump (start, air, land), hard landing, jog strafe left/right and jog backward (combat stance, M4), a long-stride sprint, walk start and stop. The game currently covers these with a sidestep shuffle for turns, the jump's air pose for falling and a procedural settle step on stopping.
 
 ### Integration steps (done by Claude in PR #13 unless noted)
 1. Done: the optimized GLB is committed at public/assets/characters/meshy-traveller-male.glb. Add it to the model manifest with attribution "Meshy (Premium plan, owner-generated 2026-12-12)".
