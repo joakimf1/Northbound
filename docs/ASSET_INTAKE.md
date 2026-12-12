@@ -48,7 +48,7 @@ Committed as `public/assets/characters/meshy-traveller-male.glb` (3.7 MB, 2048²
 ### Still missing
 Turn in place (a mirrored or library clip is needed; the walking turns carry root motion), a proper standing jump, fall loop.
 
-### Integration steps (for Codex, after the license is recorded)
+### Integration steps (done by Claude in PR #13 unless noted)
 1. Done: the optimized GLB is committed at public/assets/characters/meshy-traveller-male.glb. Add it to the model manifest with attribution "Meshy (Premium plan, owner-generated 2026-12-12)".
 2. Add a `meshy-humanoid-v1` rig adapter: 180° Y rotation, bone mapping to the motor's needs, sockets above.
 3. Drive Idle / Walking / Running / sprint / backward / strafe from gait and measured speed, with play rate matched to ground speed and root XZ removed.
