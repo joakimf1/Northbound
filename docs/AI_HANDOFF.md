@@ -1,0 +1,5 @@
+# AI handoff — 2026-12-12
+Status: planning complete enough to begin. Owner asked ChatGPT to upload plans only; all subsequent implementation in Codex. No source code, Meshy character assets, tests or deployment implemented by this handoff.
+Read AGENTS.md, GAME_DESIGN.md, ROADMAP.md, ARCHITECTURE.md and ASSET_PIPELINE.md for M0; WORLD_LORE.md when starting terrain/settlement.
+Next: Codex implements M0 only as defined in ROADMAP.md, on its own branch, with PR and actual check results. Then prepare M1 character lab and rig/asset adapter. Do not wait for Meshy; choose temporary licensed assets only when needed. Preserve owner-approved design. Proposed names, sizes, stack versions and timings may be adjusted with rationale. Avoid giant prompts and repeated full-repo scans; use focused tasks and relevant docs.
+Owner communication Norwegian; all project content English. Desktop first, no mobile work now. No assumption of Cloudflare credentials or live deployment. Update this handoff after each milestone.
