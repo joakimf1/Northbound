@@ -1,6 +1,8 @@
 # Northbound handoff — 2026-12-12
 
 ## Resume here
+
+M3.4 barley usability on codex/m34-barley-status-market, stacked on #44. The map and field prompt share a live stage and harvest countdown. Asmund shows the current stack count and payout and can buy one measure or all carried barley. Bulk sale commits inventory and payment together. Typecheck, 116 tests, production and portable builds and both Chromium smoke tests passed locally. No save changes.
 M3.4 barley on codex/m34-smallholding-barley, stacked on #43. A single holding plot uses a saved sow time and displays seed rows, green shoots, ripe heads and stubble. Sigrid grants the first seed. Harvest requires room for three barley and reserved seed, clears the standing crop, and supports chest storage and sales to Asmund. Typecheck, 115 tests, portable build and both Chromium smoke tests passed. Browser walkthrough verified the gift, sowing, green shoots through Continue, harvest, chest transfer and sale. Growth and prices are initial tuning.
 
 M3.3 visual follow-up on codex/m33-smallholding-visuals, stacked on #42. Adds pavers, a darker plinth, doorway detail, fresh repair planks, grouped verge plants and a warm chest lamp. Uses a shorter swept camera boom near the house, distance fade for meadow patches and stable tree detail thresholds. Typecheck, 112 tests, portable build and both Chromium smoke tests passed locally. Compared trail, yard and room in daylight, rain and dusk on High and Medium and replayed the doorway in both directions. Hardware GPU timing remains unmeasured.

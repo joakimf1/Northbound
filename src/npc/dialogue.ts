@@ -56,15 +56,19 @@ export class Dialogue {
   readonly conversation: Conversation
   private readonly respond:
     ((speaker: string, topic: string) => string | undefined) | undefined
+  private readonly promptFor:
+    ((speaker: string, topic: string) => string | undefined) | undefined
   readonly standing: Standing
 
   constructor(
     conversation: Conversation,
     standing = new Standing(),
     respond?: (speaker: string, topic: string) => string | undefined,
+    promptFor?: (speaker: string, topic: string) => string | undefined,
   ) {
     this.conversation = conversation
     this.respond = respond
+    this.promptFor = promptFor
     this.standing = standing
     const { speaker } = conversation
     const attitude = standing.attitude(speaker)
@@ -99,7 +103,7 @@ export class Dialogue {
       options: [
         ...this.available().map(({ id, prompt }) => ({
           id,
-          prompt,
+          prompt: this.promptFor?.(this.conversation.speaker, id) ?? prompt,
           asked: this.asked.has(id),
         })),
         { id: farewellId, prompt: 'Farewell.', asked: false },

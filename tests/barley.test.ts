@@ -10,6 +10,8 @@ import {
 } from '../src/world/holding-state.ts'
 import {
   barleyReply,
+  barleyPrompt,
+  barleyStatus,
   barleyStage,
   grain,
   harvestAfter,
@@ -105,4 +107,27 @@ test('a full inventory cannot lose seed, a ripe crop or the silver from a sale',
   assert.match(barleyReply(game, asmund, 'sell-barley')!, /Make room/)
   assert.equal(bag.count(silver), 0)
   assert.equal(bag.count(grain), 3)
+})
+
+test('countdown and bulk sale reflect live state across stacks', () => {
+  const game = starterPlot()
+  tendBarley(game)
+  assert.match(barleyStatus(game), /Freshly sown · Harvest in 6 h/)
+  game.clock.state.seconds += sproutAfter + 60
+  assert.match(barleyStatus(game), /Green shoots · Harvest in 3 h 59 min/)
+  game.clock.state.seconds += harvestAfter - sproutAfter
+  assert.equal(barleyStatus(game), 'Ready to harvest')
+  tendBarley(game)
+  assert.equal(barleyStatus(game), 'Harvested · Ready to sow')
+  game.bag.inventory.addAll({ item: grain, count: 53 })
+  assert.match(
+    barleyPrompt(game, asmund, 'sell-all-barley')!,
+    /56 measures · 112 silver/,
+  )
+  assert.match(barleyReply(game, asmund, 'sell-all-barley')!, /112 silver/)
+  assert.equal(game.bag.inventory.count(grain), 0)
+  assert.equal(game.bag.inventory.count(silver), 112)
+  assert.equal(game.bag.inventory.count(seed), 1)
+  assert.match(barleyReply(game, asmund, 'sell-all-barley')!, /Bring me/)
+  assert.equal(game.bag.inventory.count(silver), 112)
 })
