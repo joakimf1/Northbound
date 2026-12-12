@@ -6,5 +6,5 @@ Codex is the implementation owner. Read README, docs/AI_HANDOFF.md and the relev
 - Keep simulation, rendering, input, character rig, equipment and animation separate. No monolithic game file or base64 asset blobs.
 - Use stable entity IDs, meters, versioned saves, and extensible item definitions. Never hardcode one character or weapon model.
 - Run build, typecheck, unit and browser smoke tests as available; report actual results and limitations. Visual checks are essential for animation and environment work.
-- Keep handoff concise: scope, changed files, checks, known issues, next task. Do not claim unrun tests passed. Read only relevant files to conserve tokens.
+- Update docs/AI_HANDOFF.md at the end of every task, merge or pause, whichever agent did the work. Keep it concise: scope, changed files, checks, known issues, next task. Do not claim unrun tests passed. Read only relevant files to conserve tokens.
 - Do not implement all future mechanics at once. Distinguish owner-approved design from proposed balance and implementation details.
