@@ -77,14 +77,20 @@ function shield() {
 
 function helmet() {
   const g = new Group()
+  // Covers the crown, the sides and the back of the head (hair and braid).
   const cap = new Mesh(
-    new SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+    new SphereGeometry(0.17, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.66),
     steel,
   )
-  cap.position.y = 0.03
+  cap.scale.set(1, 1.05, 1.1)
+  cap.position.set(0, 0.035, -0.01)
   cap.castShadow = true
   g.add(cap)
-  g.add(part(box(0.02, 0.1, 0.02), 0, 0.0, 0.14))
+  // A brow band and a nose guard.
+  const band = new Mesh(new CylinderGeometry(0.172, 0.172, 0.03, 16, 1, true), steel)
+  band.position.set(0, 0.0, -0.005)
+  g.add(band)
+  g.add(part(box(0.02, 0.1, 0.02), 0, -0.03, 0.17))
   return g
 }
 
