@@ -49,6 +49,7 @@ import { Guard } from './character/guard.ts'
 import { Impact } from './combat/impact.ts'
 import { strawPuff } from './world/straw-puff.ts'
 import { boutScore } from './ui/bout-score.ts'
+import { remark } from './combat/remarks.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
@@ -226,6 +227,8 @@ async function start() {
   // Brand spars in the yard: draw a blade near him to start a bout.
   let partner: Awaited<ReturnType<typeof loadSparringPartner>> | undefined
   let partnerSaw = 0
+  /** His swings the player has guarded in a row, for a remark. */
+  let guardedRun = 0
   if (location.hash !== '#procedural')
     loadSparringPartner(scene, vale.land.height)
       .then((loaded) => {
@@ -241,7 +244,8 @@ async function start() {
             if (result === 'blocked') playCombat('block')
             else if (result) playCombat('hit')
             if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
-            if (result === 'touched') menu.say(`Touch! ${player}–${his}`)
+            if (result === 'touched')
+              menu.say(`Touch! ${player}–${his}. ${remark('touched')}`)
             if (result === 'yielded')
               menu.say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
           },
@@ -536,16 +540,19 @@ async function start() {
             meshy?.flinch()
             playCombat('hit')
             impact.hit(0.9)
-            menu.say(`Brand touches you, ${player}–${his}.`)
+            menu.say(`Brand touches you, ${player}–${his}. ${remark('touch-player')}`)
+            guardedRun = 0
           }
           if (event.kind === 'guarded') {
             playCombat('block')
             impact.hit(0.35)
+            if (++guardedRun % 3 === 0) menu.say(`Brand: ${remark('guarded-often')}`)
           }
           if (event.kind === 'parried') {
             playCombat('block', 1.25)
             impact.hit(0.6)
-            menu.say('Parried! Brand is off balance.')
+            menu.say(`Parried! Brand is off balance. ${remark('parried')}`)
+            guardedRun = 0
           }
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)

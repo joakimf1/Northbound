@@ -13,6 +13,18 @@ import { Models } from '../assets/models.ts'
 import { characterUrl } from './residents.ts'
 import type { Capsule } from '../combat/sweep.ts'
 import { Sparring, type SparState } from '../combat/sparring.ts'
+import { sites } from '../world/sites.ts'
+import { dwellings } from '../world/ravnhavn-layout.ts'
+import { bench, house, shed, timberPile } from '../world/homestead-layout.ts'
+
+/** Buildings and stacks he walks round (fields and yards are open ground). */
+const walls = [...sites, ...dwellings, house, shed, timberPile, bench]
+/** True where Brand's body (0.35 m) would be inside a building. */
+export function walled(x: number, z: number) {
+  return walls.some(
+    (w) => Math.abs(x - w.x) < w.w / 2 + 0.35 && Math.abs(z - w.z) < w.d / 2 + 0.35,
+  )
+}
 
 /** His spot between the hearth house and the wood-edge cottage, west of the trailhead, facing it. */
 export const yard = { x: -10.5, z: 26.5, yaw: -Math.PI / 2 }
@@ -77,7 +89,7 @@ export async function loadSparringPartner(
     }
     actions.set(key, action)
   }
-  const bout = new Sparring(yard)
+  const bout = new Sparring(yard, undefined, Math.random, walled)
   let showing = ''
   function show(key: string) {
     if (key === showing) return

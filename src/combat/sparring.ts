@@ -5,7 +5,10 @@
 // shield as the player strikes. A touch makes him flinch; three and he
 // yields. Three touches on the player and he wins the bout. The player can
 // guard against his swing when facing him, and a guard raised just in time
-// is a parry that staggers him and leaves him open. Nobody dies:
+// is a parry that staggers him and leaves him open. After a touch either
+// way he steps back for a moment; now and then he follows one swing with
+// another at once. He steps round walls and sheds rather than into them.
+// Nobody dies:
 // defeat in Northbound is never death (docs/GAME_DESIGN.md).
 
 export type SparState =
@@ -70,6 +73,11 @@ const close = 1.55 // he keeps about this distance
 const reach = 2.05 // his attack touches within this distance …
 const cone = 1.15 // … and this angle off his facing (radians)
 const guardCone = 1.2 // the player's guard covers blows this far off their facing
+const regroupDistance = 2.5 // he backs off to this distance after a touch …
+const regroupTime = 1.3 // … for this long
+const doubleChance = 0.3 // chance to follow a swing at once with another
+const lookAhead = 0.5 // metres checked ahead of each step for walls …
+const probes = [0.08, 0.16, 0.3, 0.5, 0.75, 1] // … at these fractions
 const walkSpeed = 1.3
 const turnRate = 6
 
@@ -92,15 +100,20 @@ export class Sparring {
   readonly timing: SparTiming
   private pause = 1.2
   private touchedThisSwing = false
+  private regroup = 0
   private readonly random: () => number
+  private readonly blocked: (x: number, z: number) => boolean
   constructor(
     home: Spot & { yaw: number },
     timing = raiderTiming,
     random: () => number = Math.random,
+    /** True where he cannot stand (walls, sheds); none by default. */
+    blocked: (x: number, z: number) => boolean = () => false,
   ) {
     this.home = home
     this.timing = timing
     this.random = random
+    this.blocked = blocked
     this.x = home.x
     this.z = home.z
     this.yaw = home.yaw
@@ -139,6 +152,7 @@ export class Sparring {
     this.score.player++
     this.flinchVariant = 1 - this.flinchVariant
     this.nextPause()
+    this.regroup = regroupTime
     if (this.score.player >= Sparring.touches) {
       this.enter('yielded')
       return 'yielded'
@@ -181,8 +195,11 @@ export class Sparring {
           events.push({ kind: 'reset' })
           break
         }
-        if (distance > close + 0.25) move = walkSpeed
-        else if (distance < close - 0.45) move = -walkSpeed * 0.6
+        // Keep his distance: close in, or back off for a moment after a touch.
+        this.regroup = Math.max(0, this.regroup - step)
+        const keep = this.regroup > 0 ? regroupDistance : close
+        if (distance > keep + 0.25) move = walkSpeed
+        else if (distance < keep - 0.45) move = -walkSpeed * (this.regroup > 0 ? 0.9 : 0.6)
         this.pause -= step
         const facing = Math.abs(wrap(toward - this.yaw)) < 0.5
         if (player.strikes && distance < reach + 0.6 && this.random() < 0.4) {
@@ -219,6 +236,7 @@ export class Sparring {
               break
             }
             this.score.partner++
+            this.regroup = regroupTime
             events.push({ kind: 'touch-player' })
             if (this.score.partner >= Sparring.touches) {
               this.enter('won')
@@ -230,6 +248,8 @@ export class Sparring {
         if (this.time >= this.timing.attack.length) {
           this.enter('guard')
           this.nextPause()
+          // Now and then a second swing follows at once.
+          if (this.regroup <= 0 && this.random() < doubleChance) this.pause = 0.2
         }
         break
       }
@@ -252,10 +272,30 @@ export class Sparring {
     // Turn, then step along the facing (backing off keeps the facing).
     this.yaw += Math.max(-turnRate * step, Math.min(turnRate * step, wrap(wantYaw - this.yaw)))
     this.yaw = wrap(this.yaw)
-    const along = this.state === 'waiting' ? this.yaw : toward
-    this.x += -Math.sin(along) * move * step
-    this.z += -Math.cos(along) * move * step
-    this.pace = Math.abs(move) / walkSpeed
+    // Step along the facing (waiting) or toward the player (backing off
+    // when negative), bending round anything in the way.
+    let along = this.state === 'waiting' ? this.yaw : toward
+    if (move < 0) along += Math.PI
+    let speed = Math.abs(move)
+    if (speed > 0) {
+      const bend = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].find(
+        (b) =>
+          !probes.some((f) =>
+            this.blocked(
+              this.x - Math.sin(along + b) * lookAhead * f,
+              this.z - Math.cos(along + b) * lookAhead * f,
+            ),
+          ),
+      )
+      if (bend === undefined) speed = 0
+      else {
+        along += bend
+        speed *= Math.cos(bend * 0.5)
+      }
+    }
+    this.x += -Math.sin(along) * speed * step
+    this.z += -Math.cos(along) * speed * step
+    this.pace = speed / walkSpeed
     return events
   }
 }

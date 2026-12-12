@@ -142,3 +142,51 @@ test('he recovers from a stagger into his guard', () => {
   run(s, 0.2, player())
   assert.equal(s.state, 'guard')
 })
+
+test('after a touch he backs off for a moment, then closes in again', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.99)
+  const p = player({ z: -1.5 })
+  run(s, 0.04, p)
+  s.struck()
+  run(s, raiderTiming.flinch + 0.05, p)
+  const before = Math.hypot(s.x - p.x, s.z - p.z)
+  run(s, 0.8, p)
+  const backed = Math.hypot(s.x - p.x, s.z - p.z)
+  assert.ok(backed > before + 0.5, `${before} → ${backed}`)
+  run(s, 3, p)
+  assert.ok(Math.hypot(s.x - p.x, s.z - p.z) < 2, 'closes in again')
+})
+
+test('he walks round a wall between him and the player', () => {
+  // A wall 1 m wide across his path at z = -3; the player beyond it.
+  const wall = (x: number, z: number) => Math.abs(z + 3) < 0.5 && Math.abs(x) < 0.6
+  const s = new Sparring(home, raiderTiming, () => 0.99, wall)
+  const p = player({ z: -6 })
+  s.state = 'guard'
+  let inside = false
+  for (let t = 0; t < 4; t += 1 / 30) {
+    s.update(1 / 30, p)
+    if (wall(s.x, s.z)) inside = true
+  }
+  assert.equal(inside, false)
+  assert.ok(s.z < -4, `got past it (z ${s.z.toFixed(2)})`)
+})
+
+test('he stops rather than walk into a wall he cannot get round', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.99, (_x, z) => z < -0.6)
+  s.state = 'guard'
+  run(s, 2, player({ z: -6 }))
+  assert.ok(s.z > -0.6)
+})
+
+test('a swing is sometimes followed at once by another', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.1)
+  run(s, 0.04, player())
+  s.state = 'attack'
+  s.time = raiderTiming.attack.length - 0.01
+  s.yaw = 0
+  run(s, 0.05, player())
+  assert.equal(s.state, 'guard')
+  const events = run(s, 0.4, player())
+  assert.ok(events.includes('swing'))
+})
