@@ -1,3 +1,4 @@
+import { ownHolding } from '../world/holding-state.ts'
 // What Ravnhavn's residents say. Placeholder writing for the first village
 // test: grounded, short, and careful not to promise systems that do not exist
 // yet (trade, jobs, boats). Choices nudge friendship a little; rudeness
@@ -19,6 +20,14 @@ export const conversations: readonly Conversation[] = [
     friend: ['Ah, our traveller. Sit with us a while, if you have the time.'],
     rival: ['You again. Say what you came to say.'],
     topics: [
+      {
+        id: 'take-smallholding',
+        prompt: 'Is there a place I could make my home?',
+        when: { notFlag: ownHolding },
+        lines: [
+          'There’s a vacant smallholding up past the fields. You can make it yours.',
+        ],
+      },
       {
         id: 'ravnhavn',
         prompt: 'Tell me about Ravnhavn.',

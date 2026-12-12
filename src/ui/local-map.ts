@@ -1,3 +1,5 @@
+import { house, shed } from '../world/homestead-layout.ts'
+import { ownHolding } from '../world/holding-state.ts'
 import { creek, trail, type Land } from '../world/cove.ts'
 import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
 import { farmHome } from '../world/market-day.ts'
@@ -89,7 +91,12 @@ export function localMap(
       '#5a3a26',
       12,
     )
-    for (const parcel of [...dwellings, ...fields]) {
+    for (const parcel of [
+      ...dwellings,
+      ...fields,
+      { ...house, style: 'wood' },
+      { ...shed, style: 'wood' },
+    ]) {
       ink.fillStyle = 'style' in parcel ? '#634437' : '#827a4d'
       ink.fillRect(
         mapX(parcel.x + parcel.w / 2),
@@ -141,6 +148,12 @@ export function localMap(
     }
     const active = standing.quest(deliveryId) === 'active'
     if (active) marker(3.6, 14, '#a54729', 9)
+    if (standing.has(ownHolding)) {
+      marker(house.x, house.z, '#4e6842', 7)
+      ctx.font = 'bold 17px Georgia'
+      ctx.fillStyle = '#33251d'
+      ctx.fillText('Your smallholding', mapX(house.x) + 11, mapY(house.z) + 5)
+    }
     const inside =
       mapX(at.x) > 10 && mapX(at.x) < 620 && mapY(at.z) > 10 && mapY(at.z) < 560
     if (inside) marker(at.x, at.z, '#234c56', 6)

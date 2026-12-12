@@ -1,3 +1,5 @@
+import { holdingPanel } from './ui/holding.ts'
+import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
@@ -95,7 +97,8 @@ async function start() {
   const worn = meshy ? gear(meshy.model, meshy.rigId) : undefined
   const belongings = inventoryPanel(bag, {
     changed: () => worn?.sync(bag.equipment),
-    canOpen: () => !talking?.active && !menu.active && !map.active,
+    canOpen: () =>
+      !talking?.active && !menu.active && !map.active && !holding.active,
     use: (slot) => eatStew(game, slot),
   })
   scene.add(body)
@@ -116,8 +119,12 @@ async function start() {
       .then((loaded) => {
         residents = loaded
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
-        talking = talk(loaded.village, standing, (speaker, topic) =>
-          marketReply(game, speaker, topic),
+        talking = talk(
+          loaded.village,
+          standing,
+          (speaker, topic) =>
+            claimReply(game, speaker, topic) ??
+            marketReply(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
         // Residents are solid; the fixed tick moves their colliders.
@@ -206,8 +213,15 @@ async function start() {
       },
       latest: () => saver.latest(),
     },
-    { canPause: () => !talking?.active && !belongings.active && !map.active },
+    {
+      canPause: () =>
+        !talking?.active &&
+        !belongings.active &&
+        !map.active &&
+        !holding.active,
+    },
   )
+  const holding = holdingPanel(game, input.clear, refreshBelongings)
   const map = localMap(
     vale.land,
     standing,
@@ -215,6 +229,7 @@ async function start() {
       !menu.active &&
       !talking?.active &&
       !belongings.active &&
+      !holding.active &&
       motor === outside,
     input.clear,
   )
@@ -239,7 +254,11 @@ async function start() {
       physics.step(step)
       // In a conversation the player stands still.
       const held =
-        talking?.active || belongings.active || menu.active || map.active
+        talking?.active ||
+        belongings.active ||
+        menu.active ||
+        map.active ||
+        holding.active
       if (held) input.clear()
       else {
         game.playSeconds += step
@@ -265,6 +284,16 @@ async function start() {
     water.material.uniforms.time!.value += Math.min(dt, 0.1)
     const pose = motor.sample(preview === 'Live' ? alpha : 1)
     map.update(pose)
+    holding.update(
+      pose,
+      motor === outside &&
+        preview === 'Live' &&
+        !talking?.active &&
+        !menu.active &&
+        !map.active &&
+        !belongings.active,
+    )
+    vale.holding.update(roofFixed(game), timberLeft(game) > 0)
     const frame = Math.min(dt, 0.1)
     time.value += frame
     cycle.sync()
@@ -287,6 +316,7 @@ async function start() {
         motor === outside &&
           preview === 'Live' &&
           !map.active &&
+          !holding.active &&
           !menu.active &&
           !belongings.active,
       )

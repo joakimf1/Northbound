@@ -1,4 +1,9 @@
 import {
+  holdingApproach,
+  house as playerHouse,
+  shed as playerShed,
+} from './homestead-layout.ts'
+import {
   forge,
   forgeApproach,
   laneDistance,
@@ -93,6 +98,23 @@ export function elevation(x: number, z: number) {
     )
     const apron = 1 - smooth((forgeApproach(x, z) - 0.55) / 2.3)
     h += (2.16 - h) * Math.max(1 - smooth(edge / 1.35), apron)
+  }
+  if (x > -18 && x < 2 && z > 58 && z < 74) {
+    for (const plot of [playerHouse, playerShed]) {
+      const edge = Math.max(
+        Math.abs(x - plot.x) - plot.w / 2,
+        Math.abs(z - plot.z) - plot.d / 2,
+      )
+      h +=
+        (plot.grade - h) *
+        (1 - smooth(edge / (plot === playerHouse ? 3.65 : 2.15)))
+    }
+  }
+  if (x > -13 && x < 4 && z >= 54 && z <= 65) {
+    const approach = holdingApproach(x, z)
+    if (approach)
+      h +=
+        (approach.height - h) * (1 - smooth((approach.lateral - 0.65) / 2.45))
   }
   return h
 }
