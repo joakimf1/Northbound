@@ -131,7 +131,7 @@ export function ambience(
     temp.updateMatrix()
     gulls.setMatrixAt(i, temp.matrix.premultiply(body.matrix))
   }
-  function update(t: number) {
+  function update(t: number, windScale = 1) {
     for (let i = 0; i < 5; i++) {
       const a = t * 0.117 + i * 0.102
       body.position.set(
@@ -168,7 +168,7 @@ export function ambience(
       }
     }
     gulls.instanceMatrix.needsUpdate = true
-    const wind = 0.82 + 0.24 * Math.sin(t * 0.71)
+    const wind = windScale * (0.82 + 0.24 * Math.sin(t * 0.71))
     smoke.forEach((p, i) => {
       const age = (t * 0.18 + i / smoke.length) % 1
       p.position.set(

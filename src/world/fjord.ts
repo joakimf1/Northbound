@@ -1,3 +1,4 @@
+import { skyCover, windTime } from './weather.ts'
 import * as T from 'three'
 import { Water } from 'three/addons/objects/Water.js'
 import { mountains } from './mountains.ts'
@@ -10,7 +11,7 @@ function atmosphere(time: T.IUniform<number>) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { time, sun: { value: sun } },
+      uniforms: { time: windTime, cover: skyCover, sun: { value: sun } },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -19,7 +20,7 @@ function atmosphere(time: T.IUniform<number>) {
       }`,
       fragmentShader: `
       varying vec3 ray;
-      uniform float time;
+      uniform float time, cover;
       uniform vec3 sun;
       float hash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
       float noise2(vec2 p){
@@ -36,6 +37,7 @@ function atmosphere(time: T.IUniform<number>) {
         sky=mix(sky,vec3(.099,.142,.22),smoothstep(.41,.73,clouds)*smoothstep(.02,.15,v.y));
         sky += vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
         sky += vec3(2.) * smoothstep(.99979,.99982,d);
+        sky=mix(sky,vec3(.17,.21,.26)*(.58+clouds),cover);
         gl_FragColor = vec4(sky,1.);
         #include <colorspace_fragment>
       }`,

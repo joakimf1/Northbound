@@ -1,3 +1,4 @@
+import { weather } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
 import { contact, footsteps } from './character/steps.ts'
@@ -37,6 +38,7 @@ async function start() {
   const camera = view.camera
   camera.layers.enable(1)
   const { scene, water, time, light, sun, backdrop } = createFjord()
+  const changeWeather = weather(scene, light, backdrop)
   const post = lighting(renderer, camera, sun)
   const marker = addPier(scene)
   const physics: PhysicsWorld = new FloatTest()
@@ -143,6 +145,7 @@ async function start() {
     const pose = motor.sample(preview === 'Live' ? alpha : 1)
     const frame = Math.min(dt, 0.1)
     time.value += frame
+    changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
     water.visible = pose.z < 230
     vale.update(pose.x, pose.z, settings)

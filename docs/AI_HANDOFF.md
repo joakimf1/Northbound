@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.4 codex/m24-weather builds on #25. View selects Auto or seven weather states. climate.ts advances a local calendar, weather.ts drives precipitation, wind, fog and surface shading. storm-sound.ts starts on interaction. Typecheck and 47 tests passed. Inspected weather in Chromium. Check audio on hardware. Snow is transient, rain rings approximate ground contact and precipitation does not detect roofs. Coordinate the clock with future M2.5.
+
 M2.3 codex/m23-nature builds on #21. ecology.ts shapes ridges and the upper stream, wilds.ts adds tile-local vegetation and decorative trail markers. #uplands starts by the cairns. Typecheck, 45 tests and Chromium forest view checked. Check steep banks and props on slopes, decorative stones and arch have no collision. Keep Claude PRs #20 and #22–24 separate.
 
 M2.1 and M2.2 prototype on codex/m2-region, stacked on #19 and #18. See ARCHITECTURE.md. Test #uplands, H and R. Region physics in motor.ts uses an independent collider map. Preserve resident collision changes when integrating. Local typecheck, 44 tests, both Chromium smoke tests and portable build passed. Reviewed the forest start in Chromium. Original cove stays loaded. Next measure tile transition latency and GPU frame time, add ground cover and connect the upstream water. PRs #18 and #19 passed CI.

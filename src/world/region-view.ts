@@ -1,3 +1,4 @@
+import { exposed, windTime } from './weather.ts'
 import { wilds } from './wilds.ts'
 import { habitat } from './ecology.ts'
 import * as T from 'three'
@@ -18,12 +19,23 @@ export function regionView() {
     ...surface('rock'),
     color: 0x756f63,
   })
+  exposed(soil)
+  exposed(stone)
   const needles = new T.MeshLambertMaterial({
     map: shoots(),
     alphaTest: 0.34,
     side: T.DoubleSide,
     vertexColors: true,
   })
+  needles.onBeforeCompile = (s) => {
+    s.uniforms.gust = windTime
+    s.vertexShader =
+      'uniform float gust;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n transformed.x+=.014*position.y*position.y*sin(gust*1.8+instanceMatrix[3].x);',
+      )
+  }
   const wood = new T.MeshLambertMaterial({ color: 0x493327 })
   const bark = new T.CylinderGeometry(0.003, 0.021, 1, 8, 2).translate(
     0,

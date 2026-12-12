@@ -1,3 +1,4 @@
+import { exposed } from './weather.ts'
 import { river, spring } from './ecology.ts'
 import { project, surface } from './grain.ts'
 import * as T from 'three'
@@ -43,6 +44,7 @@ export function ground(land: Land) {
     vertexColors: true,
     flatShading: true,
   })
+  exposed(material)
   const group = new T.Group()
   const side = Math.sqrt(p.count) - 1
   const span = 75

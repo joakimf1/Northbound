@@ -1,0 +1,206 @@
+import * as T from 'three'
+import { WorldClock } from '../simulation/calendar.ts'
+import { Climate, forecast, conditions, type Sky } from './climate.ts'
+import { stormSound } from './storm-sound.ts'
+import { random, creek, creekLevel } from './cove.ts'
+import { regionHeight } from './region.ts'
+import { river } from './ecology.ts'
+
+export const windStrength = { value: 1 },
+  skyCover = { value: 0 },
+  windTime = { value: 0 },
+  wetness = { value: 0 }
+export function weather(
+  scene: T.Scene,
+  light: T.DirectionalLight,
+  backdrop: T.Group,
+) {
+  const selector = document.querySelector<HTMLSelectElement>('#weather')!
+  for (const name of Object.keys(conditions))
+    selector.add(new Option(name, name))
+  const clock = new WorldClock(),
+    climate = new Climate(),
+    sound = stormSound()
+  const rng = random(4217),
+    rainGeo = new T.BufferGeometry()
+  const points = new Float32Array(2100 * 6)
+  rainGeo.setAttribute(
+    'position',
+    new T.BufferAttribute(points, 3).setUsage(T.DynamicDrawUsage),
+  )
+  const drops = new T.LineSegments(
+    rainGeo,
+    new T.LineBasicMaterial({
+      color: 0xc4ddf3,
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    }),
+  )
+  const flakes = new T.Points(
+    rainGeo,
+    new T.PointsMaterial({
+      size: 0.048,
+      color: 0xf6fcff,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  const rings = new T.InstancedMesh(
+    new T.RingGeometry(0.78, 1, 10).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: 0xb5d9ee,
+      transparent: true,
+      opacity: 0.29,
+      depthWrite: false,
+    }),
+    110,
+  )
+  const dummy = new T.Object3D()
+  for (const mesh of [drops, flakes, rings]) {
+    mesh.frustumCulled = false
+    mesh.layers.set(1)
+    scene.add(mesh)
+  }
+  const seeds = Array.from(
+    { length: 2100 },
+    () => [rng() * 20, rng() * 15, rng() * 20] as const,
+  )
+  const fog = scene.fog as T.FogExp2
+  const haze = new T.Color(0x8997a1)
+  const materials = new Set<T.MeshBasicMaterial>()
+  backdrop.traverse((o) => {
+    if (o instanceof T.Mesh && o.material instanceof T.MeshBasicMaterial)
+      materials.add(o.material)
+  })
+  let t = 0,
+    fall = 0,
+    drift = 0,
+    flash = 0,
+    next = 0
+  const wrap = (x: number, w: number) => x - Math.floor(x / w) * w
+  return (
+    dt: number,
+    p: { x: number; y: number; z: number },
+    course: boolean,
+  ) => {
+    t += dt
+    clock.step(dt)
+    const target =
+      selector.value === 'Auto'
+        ? forecast(t, clock.date.season, p.y)
+        : (selector.value as Sky)
+    climate.advance(target, dt, selector.value !== 'Auto')
+    const [cloud, mist, rain, snow, wind] = climate.values as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ]
+    const gust =
+      wind * (1 + 0.23 * Math.sin(t * 1.8) + 0.14 * Math.cos(t * 3.7))
+    windStrength.value = 0.6 + gust * 1.8
+    windTime.value += dt * (0.61 + gust * 2.3)
+    skyCover.value = cloud
+    wetness.value = climate.wet
+    const strike = target === 'Storm' && cloud > 0.7 && t > next
+    if (strike) {
+      flash = 1
+      next = t + 8 + 15 * rng()
+    }
+    flash *= Math.exp(-dt * 5)
+    sound(gust, rain, strike)
+    light.intensity = 1.71 * (1 - cloud * 0.82) + flash * 5
+    fog.density =
+      0.012 + 0.039 * mist * (1 - 0.45 * Math.min(1, Math.max(0, p.y / 75)))
+    fog.color.set(0x7a97ae).lerp(haze, mist)
+    for (const m of materials) {
+      m.transparent = mist > 0.01
+      m.opacity = 1 - 0.97 * mist
+      m.color.setScalar(1 - cloud * 0.43)
+    }
+    const snowy = snow > rain,
+      amount = Math.max(snow, rain)
+    drops.visible = !snowy && amount > 0.015
+    flakes.visible = snowy && amount > 0.015
+    rings.visible = rain > 0.08
+    if (amount <= 0.015) return
+    const count = Math.floor(2100 * amount)
+    rainGeo.setDrawRange(0, count * 2)
+    fall += dt * (snowy ? 1.35 : 15)
+    drift += dt * gust * 5
+    for (let i = 0; i < count; i++) {
+      const [a, b, c] = seeds[i]!
+      const x = p.x + wrap(a + drift - p.x, 20) - 10,
+        y = p.y + wrap(b - fall, 15) - 2,
+        z = p.z + wrap(c - p.z, 20) - 10
+      const j = i * 6
+      points[j] = x
+      points[j + 1] = y
+      points[j + 2] = z
+      points[j + 3] = snowy ? x + 0.03 : x - 0.1 * gust
+      points[j + 4] = y + (snowy ? 0.02 : 0.32)
+      points[j + 5] = z
+    }
+    rainGeo.attributes.position!.needsUpdate = true
+    if (rings.visible) {
+      rings.count = Math.floor(110 * rain)
+      for (let i = 0; i < rings.count; i++) {
+        const [a, b, c] = seeds[i]!,
+          age = wrap(t * 3 + b, 1)
+        if (rings.userData[i] !== Math.floor(t * 3 + b)) {
+          const x = p.x + (a - 10) * 0.57,
+            z = p.z + (c - 10) * 0.57
+          let y = course ? 0.9 : Math.max(0, regionHeight(x, z))
+          if (Math.abs(x) < 1.32 && z < 4.15 && z > -6) y = 0.9
+          if (!course && z > 0 && z < 354 && Math.abs(x - creek(z)) < 1.7)
+            y = Math.max(y, z < 150 ? creekLevel(z) : river(z))
+          rings.userData[i] = Math.floor(t * 3 + b)
+          rings.userData['p' + i] = new T.Vector3(x, y + 0.024, z)
+        }
+        dummy.position.copy(rings.userData['p' + i])
+        dummy.scale.setScalar(0.018 + 0.096 * age)
+        dummy.updateMatrix()
+        rings.setMatrixAt(i, dummy.matrix)
+      }
+      rings.instanceMatrix.needsUpdate = true
+    }
+  }
+}
+
+// Reuse one program for instanced stones and soil. World coordinates avoid
+// a visible reset of cloud shadows and puddles at streamed tile boundaries.
+export function exposed(material: T.MeshStandardMaterial) {
+  material.onBeforeCompile = (s) => {
+    s.uniforms.wet = wetness
+    s.uniforms.clouds = skyCover
+    s.uniforms.blow = windTime
+    s.vertexShader =
+      'varying vec3 place;\n' +
+      s.vertexShader.replace(
+        '#include <project_vertex>',
+        `
+ vec4 surfacePoint=vec4(transformed,1.);
+ #ifdef USE_INSTANCING
+ surfacePoint=instanceMatrix*surfacePoint;
+ #endif
+ place=(modelMatrix*surfacePoint).xyz;
+ #include <project_vertex>`,
+      )
+    s.fragmentShader =
+      'varying vec3 place;uniform float wet,clouds,blow;\n' +
+      s.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `
+ #include <roughnessmap_fragment>
+ float shade=.5+.5*sin(.11*place.x+blow*.31+sin(.083*place.z+blow*.2));
+ float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
+ float film=wet*(.62+.38*pools);
+ roughnessFactor=mix(roughnessFactor,.085,film);
+ diffuseColor.rgb*=1.-.36*film-.19*clouds*shade;
+ diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools;
+ `,
+      )
+  }
+}
