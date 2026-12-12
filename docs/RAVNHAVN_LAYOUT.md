@@ -1,0 +1,15 @@
+# Ravnhavn starter layout
+
+M3.1 extends the existing harbour uphill along the west bank of the creek. Coordinates are metres in the current cove. The pier is near z 0, and inland is increasing z. The distances and household uses below are first-pass design choices.
+
+| Area | Built in this pass | Planned use |
+| --- | --- | --- |
+| Landing and market | Existing pier, boatyard and market kept. A sign marks the turn toward the smithy. | Landing, trade and a clear route into town. |
+| Smithy, x -14.2 and z 19.5 | Walk-in east opening, stone paving, hearth and shelf. Walls, posts, furnace and anvil have individual colliders. | First usable workshop. Torstein keeps his existing working stop at the entrance. |
+| Homes above the market, z 28–33 | Two compact cottages and a wider hearth house. | Small households such as fishers and crafters, with a larger shared household near the wood edge. |
+| West-bank farms, z 46–57 | A small farmhouse with a narrow plot and a larger farmhouse with a wider plot and separate barn. | Contrasting smallholder and multi-worker farm layouts. Entrances face toward the harbour approach. |
+| Gathering area and beyond the farms | The bench and established walking routes retain their space. The creek and the meadow remain open. | Continue the public lane inland. Site a hall and any new bridge once the next group of buildings and paths is planned. |
+
+Buildings and field footprints feed land clearance. New lanes reuse the terrain path shading and vegetation clearance. House pads are blended into the original terrain, so the renderer and physics sample the same height. New houses and farm buildings have solid shells. The farm plots and crops are visual fixtures. Household assignment, NPC home schedules, crop jobs and additional interiors are future work.
+
+Review the walk from the pier past the market into the smithy. The apron approaches the east opening from the south side of the anvil; the opposite side has a barrel. Follow the inland trail behind the market to the houses and take the west branch to the farms. Test daylight for landmarks and dusk for the workshop interior.

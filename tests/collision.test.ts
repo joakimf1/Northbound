@@ -1,3 +1,4 @@
+import { dwellings } from '../src/world/ravnhavn-layout.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -59,7 +60,8 @@ test('the traveller slides around a resident when walking at an angle', () => {
   let slowest = Infinity
   for (let i = 0; i < 120; i++) {
     m.step(STEP, jog(-0.25, -1))
-    if (i > 20 && m.current.z > 0.5) slowest = Math.min(slowest, m.current.speed)
+    if (i > 20 && m.current.z > 0.5)
+      slowest = Math.min(slowest, m.current.speed)
   }
   assert.ok(m.current.z < -1, 'did not get past: ' + m.current.z)
   assert.ok(slowest > 1, 'stalled against the resident: ' + slowest)
@@ -110,4 +112,68 @@ test('residents at their posts leave the pier walkway open', () => {
   assert.ok(lowest <= -5.3, 'blocked at z ' + lowest)
   assert.ok(Math.abs(m.current.y - deck - 0.015) < 0.03)
   m.dispose()
+})
+
+test('forge entrance is walkable and the hearth still blocks passage', () => {
+  const land = createLand()
+  const motor = new Motor(land)
+  const entry = { x: -11, z: 20.56 }
+  motor.reset(entry, land.height(entry.x, entry.z))
+  for (let i = 0; i < 110; i++) motor.step(STEP, jog(-1, 0))
+  assert.ok(motor.current.x < -12.5, 'crossed into the smithy')
+  assert.ok(motor.current.x > -15.95, 'stopped by interior fixtures')
+  motor.dispose()
+})
+
+test('new dwellings leave room for resident stops and established routes', () => {
+  for (const house of dwellings)
+    for (const resident of residents)
+      for (const [i, a] of resident.stops.entries()) {
+        const b = resident.stops[(i + 1) % resident.stops.length]!
+        const count = Math.max(
+          1,
+          Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25),
+        )
+        for (let j = 0; j <= count; j++) {
+          const t = j / count,
+            x = a.x + (b.x - a.x) * t,
+            z = a.z + (b.z - a.z) * t
+          assert.ok(
+            Math.abs(x - house.x) > house.w / 2 + 0.55 ||
+              Math.abs(z - house.z) > house.d / 2 + 0.55,
+            resident.id + ' route crosses ' + house.id,
+          )
+        }
+      }
+})
+
+test('the pier and smithy are connected in both directions', () => {
+  const land = createLand()
+  const motor = new Motor(land)
+  const waypoints = [
+    [0, 13],
+    [-2.8, 16.4],
+    [-7, 17.1],
+    [-10.3, 18.2],
+    [-10.3, 20.55],
+    [-12.8, 20.55],
+  ] as const
+  for (const [x, z] of [
+    ...waypoints,
+    ...waypoints.slice(0, -1).reverse(),
+    [0, 4],
+  ] as const) {
+    for (let i = 0; i < 450; i++) {
+      const dx = x - motor.current.x
+      const dz = z - motor.current.z
+      const distance = Math.hypot(dx, dz)
+      if (distance < 0.15) break
+      motor.step(STEP, { ...jog(dx / distance, dz / distance), pace: 'walk' })
+    }
+    assert.ok(
+      Math.hypot(x - motor.current.x, z - motor.current.z) < 0.15,
+      `cannot walk to ${x},${z}`,
+    )
+  }
+  motor.dispose()
 })
