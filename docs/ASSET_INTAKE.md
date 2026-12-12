@@ -120,3 +120,22 @@ Optimized with the new `tools/optimize-asset.mjs`: textures resized and stored a
 The original raider export without animation was not committed; the animated file has the same mesh.
 
 **Rig note.** The 52-joint rig has finger bones that the traveller lacks, which M4 needs for weapon grips. Its 24 base joints use the same Mixamo names as `meshy-humanoid-v1`, so `tools/retarget-clips.mjs` should be able to move clips between the two. Not tested yet.
+
+## Seax and sheath (Blender, made from code) — 2026-12-12
+
+`public/assets/items/seax.glb` (283 KB, 6,762 triangles) is built by `tools/seax_model.py` with Blender 5.3.1 as a Python module (`pip install bpy==5.3.1`, then `python3 tools/seax_model.py public/assets/items/seax.glb`). Original work, no outside art. Rerun the script to change it; do not edit the GLB by hand.
+- Knife (node `seax`): 30 cm broken-back blade with a fuller along the back, a ground edge bevel and a pattern-welded band (steel colour and roughness maps, metal). Wooden grip, 12.5 cm, with grain texture and normal map. Brass ferrule and cap.
+- Sheath (node `seax_sheath`, with the empty `seax_seat`): folded leather that also covers the lower grip, as finds do, riveted along the edge side. Tooled border lines and a zigzag band (colour and normal maps). Brass mouth binding, chape and rivets, and two leather carrying bands.
+- Frame: metres, grip at the origin, blade along +Y, edge toward −Z (src/character/sockets.ts). The sheath shares the knife's frame, so a sheathed knife sits on `seax_seat` with no offset.
+- Textures are 512 × 128 (steel), 256 × 128 (wood) and 512 × 256 (leather), JPEG, made with numpy in the script.
+- Loaded by src/items/item-assets.ts and inlined in the portable build. If the file is missing, src/items/seax-model.ts (the earlier code-built stand-in) is used.
+
+## Seax draw, sheathe and fighting stance (Meshy text-to-motion) — 2026-12-12
+
+The owner generated these on the 24-joint traveller and the 106-joint NPC rig. Added to `meshy-traveller-male.glb` with `tools/retarget-clips.mjs` (3.66 → 3.78 MB): `Seax_Draw` (from `draw`), `Seax_Sheathe` (from `sheate`) and `Fight_Idle` (from `Kampstilling`).
+- Stroke timing measured from the right hand's path (src/character/draw.ts `seaxStrokes`). Draw: play 1.05–2.97 s at 1.45×, the hand closes on the grip at 1.78 s; the clip reaches twice, so playback starts at the second reach. Sheathe: 0–2.97 s at 1.6×, the hand lets go at 1.35 s.
+- At the grip moment the arm is pulled onto the real grip with two-bone IK (meshy.ts `reach`). Measured hand error when the knife changes parent: 0.04–0.10 cm and 0.23–0.48°.
+- Sheath holster: across the small of the back on `Hips`, level, edge up, grip toward the right hand. Grip socket for the seax family solved so that the blade points forward and up with the edge down in `Fight_Idle`.
+- Review of the other uploads: usable later are block, both hit reactions, surrender, `stab3`, `losing` (ends face down) and `go_with_knife` (root drift). Rejected: the stand-alone fight idle, `stab`, `stab_2`, the side dodge and `unnvikelse2` (both dodges spin). The owner dropped the dodge.
+- Limit: the 24-joint traveller has no finger bones, so the hand stays open around the grip. The hands rig (`meshy-humanoid-hands-v1`) would close it.
+

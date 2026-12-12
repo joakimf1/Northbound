@@ -5,6 +5,8 @@ const html = read('index.html')
 const asset = readFileSync('dist/assets/traveller.glb').toString('base64')
 const meshyUrl = '/assets/characters/meshy-traveller-male.glb'
 const meshy = readFileSync('dist' + meshyUrl).toString('base64')
+const seaxUrl = '/assets/items/seax.glb'
+const seax = readFileSync('dist' + seaxUrl).toString('base64')
 const page = html
   .replace(
     /<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/,
@@ -19,11 +21,12 @@ const page = html
           'data:model/gltf-binary;base64,' + asset,
         )
         .replace(meshyUrl, 'data:model/gltf-binary;base64,' + meshy)
+        .replace(seaxUrl, 'data:model/gltf-binary;base64,' + seax)
         // The residents stay separate files (26 MB), fetched by relative path.
         // Hosts that serve dist/assets beside the page (an artifact published
         // from files, `vite preview`) show them; a bare file:// page skips them.
         .replace('"/assets/characters/"', '"assets/characters/"')
-      if (!code.includes(asset) || !code.includes(meshy))
+      if (!code.includes(asset) || !code.includes(meshy) || !code.includes(seax))
         throw new Error('Model URL not found')
       if (!code.includes('"assets/characters/"'))
         throw new Error('Residents path not found')

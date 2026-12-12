@@ -4,10 +4,12 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   const keys = new Set<string>()
   let auto = false,
     jump = false,
-    walk = false
+    walk = false,
+    draw = false
   const clear = () => {
     auto = false
     jump = false
+    draw = false
     keys.clear()
   }
   window.addEventListener('blur', clear)
@@ -34,6 +36,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'KeyG') auto = !auto
     if (e.code === 'KeyC') walk = !walk
     if (e.code === 'Space') jump = true
+    if (e.code === 'KeyX') draw = true
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -44,6 +47,12 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     },
     get walk() {
       return walk
+    },
+    /** True once per press of X (draw or sheathe the weapon). */
+    takeDraw() {
+      const pressed = draw
+      draw = false
+      return pressed
     },
     read(yaw: number): Command {
       const forward =

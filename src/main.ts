@@ -39,6 +39,10 @@ import {
 import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
+import { Sheath } from './character/draw.ts'
+import { itemModel } from './items/item-models.ts'
+import { loadItemAssets } from './items/item-assets.ts'
+import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
 
 async function start() {
@@ -89,6 +93,7 @@ async function start() {
           return undefined
         }),
     RAPIER.init(),
+    loadItemAssets(),
   ])
   outfit(rig)
   const body = meshy?.root ?? rig.root
@@ -96,7 +101,10 @@ async function start() {
   const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
   const bag = game.bag
   const standing = game.standing
-  const worn = meshy ? gear(meshy.model, meshy.rigId) : undefined
+  const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
+  // The seax is drawn and sheathed with X; it starts in its sheath.
+  const blade = new Sheath()
+  const grip = { position: new Vector3(), rotation: new Quaternion() }
   const belongings = inventoryPanel(bag, {
     changed: () => worn?.sync(bag.equipment),
     canOpen: () => !talking?.active && !menu.active,
@@ -173,6 +181,7 @@ async function start() {
     ),
   )
   function refreshBelongings() {
+    blade.reset()
     worn?.sync(bag.equipment)
     belongings.refresh()
   }
@@ -264,9 +273,22 @@ async function start() {
       if (motor === outside) residents?.update(alpha, pose, frame)
       talking?.update(pose, view.yaw, motor === outside && preview === 'Live')
       const phase = meshy ? meshy.phase : animation.phase
-      if (meshy)
-        meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z))
-      else
+      const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
+      if (!sheathable) blade.reset()
+      const busy = talking?.active || belongings.active || menu.active
+      if (input.takeDraw() && sheathable && !busy && preview === 'Live')
+        blade.toggle()
+      blade.update(frame)
+      if (meshy) {
+        meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z), blade)
+        worn?.stow('mainHand', !blade.inHand)
+        // Close the hand on the sheathed grip as it draws or lets go.
+        if (
+          blade.reach > 0 &&
+          worn?.gripTarget('mainHand', grip.position, grip.rotation)
+        )
+          meshy.reach(grip.position, grip.rotation, blade.reach)
+      } else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )

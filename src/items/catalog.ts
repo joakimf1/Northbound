@@ -15,7 +15,9 @@ export const starterItems: ItemDefinition[] = [
     weight: 0.4,
     stack: 1,
     equip: { slot: 'mainHand', family: 'seax' },
-    rigs: rig,
+    // A rigid model: fits any rig with a main hand and a seax holster.
+    model: 'northbound:seax',
+    rigs: [...rig, 'meshy-humanoid-v1', 'meshy-humanoid-hands-v1'],
   },
   {
     id: 'northbound:sword',

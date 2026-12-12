@@ -1,0 +1,28 @@
+// Loads authored item models (public/assets/items) for src/items/item-models.ts.
+// A file that fails to load leaves that item on its built-in stand-in.
+import { Models } from '../assets/models.ts'
+import { useItemAsset } from './item-models.ts'
+
+const files = new Map([
+  [
+    'northbound:seax',
+    {
+      url: '/assets/items/seax.glb',
+      metersPerUnit: 1,
+      attribution: 'Northbound, made in Blender by tools/seax_model.py',
+    },
+  ],
+])
+
+const models = new Models(files)
+
+export async function loadItemAssets() {
+  await Promise.all(
+    [...files.keys()].map((id) =>
+      models
+        .instantiate(id)
+        .then(({ root }) => useItemAsset(id, root))
+        .catch((error) => console.warn('Item model unavailable: ' + id, error)),
+    ),
+  )
+}

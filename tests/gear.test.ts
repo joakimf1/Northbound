@@ -96,10 +96,16 @@ test('a model resolver supplies real models, only for fitted rigs', () => {
   const g = gear(root, 'meshy-humanoid-v1', (_, rig) => (rigs.push(rig), custom))
   const bag = starterBag()
   bag.equipment.equip(bag.inventory, slotOf(bag, 'seax'))
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'iron-helmet'))
   g.sync(bag.equipment)
-  // Starter items declare no model, so the blockout is used.
-  assert.equal(rigs.length, 0)
-  assert.equal(bones['mixamorig:RightHand']!.children[0]!.userData.temporary, true)
+  // The seax names a model fitted to this rig; the helmet has none yet.
+  assert.deepEqual(rigs, ['meshy-humanoid-v1'])
+  assert.equal(bones['mixamorig:RightHand']!.children[0], custom)
+  assert.equal(bones['mixamorig:Head']!.children[0]!.userData.temporary, true)
+  // When the resolver has nothing, the blockout stands in.
+  const other = skeleton()
+  gear(other.root, 'meshy-humanoid-v1', () => undefined).sync(bag.equipment)
+  assert.equal(other.bones['mixamorig:RightHand']!.children[0]!.userData.temporary, true)
 })
 
 test('blockouts cover the held and worn families and are flagged temporary', () => {
@@ -158,4 +164,69 @@ test('a helmet tucks hair inside and puts it back when removed', async () => {
   assert.deepEqual(at(3).map((n) => n * 100), points[3])
   restore()
   assert.deepEqual([...mesh.geometry.attributes.position!.array], points.flat())
+})
+
+test('a sheathed seax rests on its holster and moves to the hand', async () => {
+  const { Quaternion, Vector3 } = await import('three')
+  const { seaxModel } = await import('../src/items/seax-model.ts')
+  const root = new Group()
+  root.scale.setScalar(0.01)
+  const hips = new Bone()
+  hips.name = 'mixamorigHips'
+  const hand = new Bone()
+  hand.name = 'mixamorigRightHand'
+  hand.position.set(30, 100, 10)
+  hand.rotation.set(0.4, -0.2, 0.9)
+  root.add(hips)
+  hips.add(hand)
+  const g = gear(root, 'meshy-humanoid-v1', () => seaxModel())
+  const bag = starterBag()
+  const id = bag.inventory.entries().find((e) => e.stack.item === 'northbound:seax')!.index
+  bag.equipment.equip(bag.inventory, id)
+  g.sync(bag.equipment)
+  assert.equal(g.canSheathe('mainHand'), true)
+  const sheath = hips.children.find((c) => c.name === 'seax:sheath')!
+  assert.ok(sheath, 'sheath on the hips')
+  const knife = sheath.userData.seat.children[0]
+  assert.equal(knife.name, 'gear:northbound:seax')
+  g.stow('mainHand', false)
+  assert.equal(knife.parent, hand)
+  // The grip target puts the hand where the knife would lie in its seat.
+  const p = new Vector3(), q = new Quaternion()
+  assert.equal(g.gripTarget('mainHand', p, q), true)
+  hand.position.copy(p).multiplyScalar(100) // root scale 0.01, hips at origin
+  hand.quaternion.copy(q)
+  root.updateMatrixWorld(true)
+  const seat = (sheath.userData.seat as Object3D).getWorldPosition(new Vector3())
+  const held = knife.getWorldPosition(new Vector3())
+  assert.ok(held.distanceTo(seat) < 1e-6, 'held knife matches the seat')
+  const a = (sheath.userData.seat as Object3D).getWorldQuaternion(new Quaternion())
+  assert.ok(knife.getWorldQuaternion(new Quaternion()).angleTo(a) < 1e-6)
+  g.stow('mainHand', true)
+  assert.equal(knife.parent, sheath.userData.seat)
+  bag.equipment.unequip(bag.inventory, 'mainHand/0')
+  g.sync(bag.equipment)
+  assert.equal(hips.children.length, 1, 'sheath removed with the item')
+})
+
+test('authored item files supply the model, its sheath and seat', async () => {
+  const { useItemAsset, itemModel } = await import('../src/items/item-models.ts')
+  const scene = new Group()
+  const knife = new Group()
+  knife.name = 'seax'
+  const sheath = new Group()
+  sheath.name = 'seax_sheath'
+  const seat = new Object3D()
+  seat.name = 'seax_seat'
+  sheath.add(seat)
+  scene.add(knife, sheath)
+  const before = itemModel(registry.get('northbound:seax'))!
+  assert.equal(before.name, 'seax', 'built-in stand-in before loading')
+  useItemAsset('northbound:seax', scene)
+  const made = itemModel(registry.get('northbound:seax'))!
+  assert.notEqual(made, knife)
+  assert.equal(made.userData.sheath.name, 'seax_sheath')
+  assert.equal(made.userData.sheath.userData.seat.name, 'seax_seat')
+  assert.equal(made.userData.sheathSource, undefined)
+  assert.throws(() => useItemAsset('northbound:axe', scene))
 })
