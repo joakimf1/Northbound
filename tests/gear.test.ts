@@ -123,3 +123,39 @@ test('inventory rows list every slot kind plus extra worn layers', () => {
   assert.equal(positionLabel('torso/1'), 'Body 2')
   assert.equal(positionLabel('mainHand/0'), 'Main hand')
 })
+
+test('a helmet tucks hair inside and puts it back when removed', async () => {
+  const { BufferGeometry, Float32BufferAttribute, Uint16BufferAttribute, MeshBasicMaterial, Skeleton, SkinnedMesh } = await import('three')
+  const { tuckHair } = await import('../src/character/tuck.ts')
+  const head = new Bone()
+  head.name = 'mixamorig:Head'
+  // Bone frame in centimetres (scale 0.01), like the Meshy rigs.
+  const geometry = new BufferGeometry()
+  const points = [
+    [0, 30, -2], // hair high above the crown: must move
+    [0, 20, -20], // a knot of hair far behind: must move
+    [0, 5, 10], // the chin, below the rim: must stay
+    [0, 30, 0], // high, but bound to another bone: must stay
+  ]
+  geometry.setAttribute('position', new Float32BufferAttribute(points.flat(), 3))
+  geometry.setAttribute('skinIndex', new Uint16BufferAttribute([0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0], 4))
+  geometry.setAttribute('skinWeight', new Float32BufferAttribute([1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0], 4))
+  const other = new Bone()
+  const mesh = new SkinnedMesh(geometry, new MeshBasicMaterial())
+  const root = new Group()
+  root.add(mesh, head, other)
+  mesh.bind(new Skeleton([head, other]))
+  const shared = mesh.geometry
+  const shell = { centre: [0, 0.148, -0.012] as const, radii: { x: 0.088, up: 0.108, front: 0.068, back: 0.108 }, above: 0.152 }
+  const restore = tuckHair(root, 'mixamorig:Head', shell, 0.01)
+  assert.notEqual(mesh.geometry, shared, 'shared geometry was edited')
+  assert.deepEqual([...shared.attributes.position!.array], points.flat())
+  const at = (i: number) => [0, 1, 2].map((k) => mesh.geometry.attributes.position!.getComponent(i, k) / 100)
+  const inside = ([x, y, z]: number[]) =>
+    Math.hypot(x! / 0.088, Math.max(0, y! - 0.148) / 0.108, (z! + 0.012) / (z! + 0.012 > 0 ? 0.068 : 0.108)) <= 1.0001
+  assert.ok(inside(at(0)) && inside(at(1)), 'hair still outside')
+  assert.deepEqual(at(2).map((n) => n * 100), points[2])
+  assert.deepEqual(at(3).map((n) => n * 100), points[3])
+  restore()
+  assert.deepEqual([...mesh.geometry.attributes.position!.array], points.flat())
+})
