@@ -1,6 +1,7 @@
 import { TextureLoader } from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 export interface ModelSpec {
   url: string
@@ -21,6 +22,10 @@ export class Models {
   ) {
     this.manifest = manifest
     this.loader = loader
+    // Resident GLBs are packed with gltfpack (meshopt compression and
+    // quantization; tools/pack-characters.mjs). The decoder is plain JS
+    // with its WebAssembly inlined, so the portable build needs no file.
+    loader.setMeshoptDecoder(MeshoptDecoder)
     // Embedded textures load through <img> instead of fetch(): GLTFLoader's
     // default decodes them from a blob: URL with fetch(), which sandboxed
     // previews (and any connect-src policy) block. <img> is governed by img-src.

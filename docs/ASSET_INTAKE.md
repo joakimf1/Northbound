@@ -121,6 +121,10 @@ The original raider export without animation was not committed; the animated fil
 
 **Rig note.** The 52-joint rig has finger bones that the traveller lacks, which M4 needs for weapon grips. Its 24 base joints use the same Mixamo names as `meshy-humanoid-v1`, so `tools/retarget-clips.mjs` should be able to move clips between the two. Not tested yet.
 
+## Packed resident files (gltfpack) — 2026-12-12
+
+The eleven `characters/npc-*.glb` files are packed with `tools/pack-characters.mjs` (gltfpack 1.3, a dev dependency): meshopt compression, quantized vertices (14-bit positions, 8-bit normals, 12-bit UVs), 16-bit rotations and 30 Hz animation, keeping node, material and extras names. Together 30.3 → 9.9 MB; clip names and lengths unchanged (checked), triangles unchanged. src/assets/models.ts registers three's MeshoptDecoder (plain JS with the WebAssembly inlined). Checked side by side in Chromium at the market and close up on Brand: no visible difference. Packing is lossy and the script skips packed files; **tools/retarget-clips.mjs reads unpacked files only**, so to add clips start from the unpacked file (the commit before the packing, or the owner's export), retarget, then pack again. The traveller (`meshy-traveller-male.glb`) is not packed, so clip work on the player stays direct.
+
 ## Hand axe and round shield (Blender, made from code) — 2026-12-12
 
 `public/assets/items/hand-axe.glb` (43 KB, 692 triangles) and `round-shield.glb` (148 KB, 2,796 triangles) are built by `tools/axe_shield_model.py` (`python3 tools/axe_shield_model.py public/assets/items`, same Blender module as the seax; shared helpers in `tools/blender_kit.py`). Original work, no outside art. Rerun the script to change them.

@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
-import { EXTTextureWebP } from '@gltf-transform/extensions'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { MeshoptDecoder } from 'meshoptimizer'
 import { createLand, creek, hutDistance } from '../src/world/cove.ts'
 import {
   fitRoutine,
@@ -169,7 +170,11 @@ test('fitted routines end on whole clip loops', () => {
 })
 
 test('every routine clip exists in the resident GLB', async () => {
-  const io = new NodeIO().registerExtensions([EXTTextureWebP])
+  // The resident files are packed with meshopt (tools/pack-characters.mjs).
+  await MeshoptDecoder.ready
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
   for (const r of residents) {
     const doc = await io.read('public/assets/characters/' + r.file)
     const names = new Set(
