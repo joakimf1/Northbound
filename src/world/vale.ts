@@ -1,3 +1,4 @@
+import { understory } from './understory.ts'
 import { Group, Vector2, type Scene } from 'three'
 import { createLand } from './cove.ts'
 import { ground, meadow, stream } from './landscape.ts'
@@ -14,7 +15,11 @@ export function addVale(scene: Scene, time: { value: number }) {
     lab = new Group()
   addCourse(lab)
   lab.visible = false
-  vale.add(ground(land), field, trees.root, cabin.root, stream(time))
+  // Skip tiny foreground details in the water reflection pass.
+  const details = understory(land)
+  for (const child of [...details.children, ...field.children])
+    child.layers.set(1)
+  vale.add(details, ground(land), field, trees.root, cabin.root, stream(time))
   scene.add(vale, lab)
   const position = new Vector2()
   return {

@@ -1,9 +1,8 @@
 import * as T from 'three'
 import { Water } from 'three/addons/objects/Water.js'
-import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
+import { mountains } from './mountains.ts'
 
-const noise = new ImprovedNoise()
-const sun = new T.Vector3(0.16, 0.158, -1).normalize()
+const sun = new T.Vector3(0.13, 0.254, -1).normalize()
 
 function atmosphere(time: T.IUniform<number>) {
   return new T.Mesh(
@@ -78,62 +77,20 @@ function sea() {
     waterColor: 0x0e3846,
     distortionScale: 0.66,
   })
+  water.material.fragmentShader = water.material.fragmentShader.replace(
+    'vec3( 0.1 ) + reflectionSample * 0.9',
+    'vec3(0.003,0.016,0.023) + reflectionSample * 0.89',
+  )
   water.rotation.x = -Math.PI / 2
   water.material.uniforms.size!.value = 4
   return water
 }
 
-// Layered horizon beyond the traversable cove. Snow follows exposed ridges.
-function skyline(layer: number) {
-  const geo = new T.PlaneGeometry(1, 1, 580, 26)
-  const vertices = geo.attributes.position!,
-    colors = []
-  for (let i = 0; i < vertices.count; i++) {
-    const a = vertices.getX(i) * Math.PI * 2,
-      t = vertices.getY(i) + 0.5
-    const u = Math.sin(a),
-      v = -Math.cos(a)
-    const sample = (k: number) =>
-      noise.noise(u * k, t * (1.1 + k * 0.095) + layer * 4, v * k)
-    const rock = 0.064 * sample(15) + 0.029 * sample(38) + 0.016 * sample(93)
-    const d = (175 + layer * 130) * (1 + 0.35 * t + 0.17 * sample(6))
-    const pass = Math.exp(-24 * (u - 0.16) ** 2) * Math.max(0, -v)
-    const h =
-      t * (0.137 + 0.073 * layer + 0.118 * sample(4) + rock - 0.138 * pass) -
-      0.013
-    vertices.setXYZ(i, d * u, h * d, d * v)
-    const c = new T.Color(layer === 0 ? 0x183447 : 0x354869)
-    c.lerp(
-      new T.Color(0xcad4e5),
-      layer > 0 && h + rock * 0.48 + sample(82) * 0.072 > 0.219 ? 0.74 : 0,
-    )
-    c.lerp(
-      new T.Color(0xb7c7d5),
-      0.165 * layer + 0.42 * Math.exp(-Math.max(h, 0) * 21),
-    )
-    colors.push(
-      ...c
-        .multiplyScalar(
-          0.55 + rock * 1.6 + sample(100) * 0.15 + sample(235) * 0.13,
-        )
-        .toArray(),
-    )
-  }
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  return new T.Mesh(
-    geo,
-    new T.MeshBasicMaterial({
-      side: T.DoubleSide,
-      vertexColors: true,
-      fog: false,
-    }),
-  )
-}
 export function createFjord() {
   const scene = new T.Scene(),
     time = { value: 0 }
-  scene.fog = new T.FogExp2(0x7492a6, 0.014)
-  const light = new T.DirectionalLight(0xffd398, 1.24)
+  scene.fog = new T.FogExp2(0x7a97ae, 0.012)
+  const light = new T.DirectionalLight(0xffd398, 1.71)
   light.castShadow = true
   Object.assign(light.shadow.camera, {
     left: -26,
@@ -155,11 +112,9 @@ export function createFjord() {
     atmosphere(time),
     light,
     light.target,
-    new T.HemisphereLight(0xb2d3ff, 0x917978, 1.28),
-    skyline(0),
-    skyline(1),
-    skyline(2),
+    new T.HemisphereLight(0xb2d3ff, 0x917978, 1.12),
+    mountains(),
     water,
   )
-  return { scene, water, time, light }
+  return { scene, water, time, light, sun }
 }

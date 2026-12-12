@@ -1,29 +1,8 @@
+import { surface } from './grain.ts'
 import { posts } from './course.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { markerId } from './physics.ts'
-
-function grain() {
-  const pixels = new Uint8Array(512 * 128 * 4)
-  for (let i = 0; i < 512 * 128; i++) {
-    const u = i % 512
-    const v = Math.floor(i / 512)
-    const fibers =
-      v + 1.9 * Math.sin(u * 0.021 + v * 0.07) + 0.6 * Math.cos(u * 0.056)
-    const value =
-      201 +
-      22 * Math.sin(fibers * 2) +
-      17 * Math.sin(fibers * 5.3) +
-      14 * Math.sin(i * i * 0.65)
-    pixels.set([value, value, value, 255], 4 * i)
-  }
-  const map = new T.DataTexture(pixels, 512, 128)
-  map.generateMipmaps = true
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.magFilter = T.LinearFilter
-  map.needsUpdate = true
-  return map
-}
 
 export function addPier(scene: T.Scene) {
   const timbers: T.BufferGeometry[] = []
@@ -41,7 +20,7 @@ export function addPier(scene: T.Scene) {
         0.83,
         4 - i * 0.32,
       ),
-      0x835538,
+      0x674634,
       0.81 + 0.17 * Math.sin(i * 12),
     )
   }
@@ -59,12 +38,12 @@ export function addPier(scene: T.Scene) {
       )
     }
   }
-  scene.add(
-    new T.Mesh(
-      mergeGeometries(timbers),
-      new T.MeshStandardMaterial({ vertexColors: true, map: grain() }),
-    ),
+  const planks = new T.Mesh(
+    mergeGeometries(timbers),
+    new T.MeshStandardMaterial({ vertexColors: true, ...surface('wood') }),
   )
+  planks.castShadow = planks.receiveShadow = true
+  scene.add(planks)
   const marker = new T.Group()
   marker.name = markerId
   marker.position.set(-5.7, 0, -12)

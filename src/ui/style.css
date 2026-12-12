@@ -184,3 +184,38 @@ body {
 footer > span {
   visibility: hidden;
 }
+#settings {
+  position: fixed;
+  right: 3vw;
+  bottom: 66px;
+  padding: 20px;
+  background: #08151ced;
+  border: 1px solid #ac8e5e80;
+  min-width: 230px;
+  box-shadow: 0 12px 50px #0006;
+}
+#settings label {
+  display: block;
+  margin-top: 16px;
+}
+#settings input {
+  accent-color: #ddae68;
+}
+#settings select,
+#degrees {
+  float: right;
+  margin-left: 14px;
+}
+#fov {
+  display: block;
+  width: 100%;
+  margin: 9px 0 0;
+}
+@media (max-width: 800px) {
+  nav {
+    gap: 5px;
+  }
+  #motion {
+    display: none;
+  }
+}

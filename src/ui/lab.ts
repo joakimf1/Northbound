@@ -1,7 +1,13 @@
 import { previews, type Preview } from '../character/animation.ts'
 
 export function labPanel(teleport: () => void, clear: () => void) {
-  const select = document.querySelector('select')!
+  const settings = document.querySelector<HTMLElement>('#settings')!
+  const view = document.querySelector<HTMLButtonElement>('#view')!
+  view.onclick = () => {
+    settings.hidden = !settings.hidden
+    view.setAttribute('aria-expanded', String(!settings.hidden))
+  }
+  const select = document.querySelector<HTMLSelectElement>('#pose')!
   const freeze = document.querySelector<HTMLButtonElement>('#freeze')!
   const guide = document.querySelector<HTMLButtonElement>('#guide')!
   const help = document.querySelector<HTMLElement>('#help')!

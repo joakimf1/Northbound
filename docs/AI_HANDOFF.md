@@ -1,7 +1,7 @@
 # AI handoff — 2026-12-12
 
-M1.5 on codex/m15-ravnhavn-cove builds on M1 PR #2. Read AGENTS.md and ROADMAP.md first. README has controls and portable build instructions. See ARCHITECTURE.md for the cove, collision, gait and mantle. No external art or Cloudflare deployment.
+M1.6 on codex/m16-cove-depth builds on M1.5 PR #3, which depends on #2. Read AGENTS.md and ROADMAP.md first. No Meshy dependency or deployment. README covers controls and portable builds.
 
-Changed src/world, character, view, UI, tools/traveller.mjs and tools/portable.mjs. Local typecheck, 12 unit checks, production build and Chromium smoke passed. Reviewed pier and cabin views and rendered a separate rig sequence for walk, jog, sprint, jump and turns. No desktop GPU or Safari measurements. The cabin is exterior-only. The cloth can intersect limbs under abrupt motion. Foot placement is approximate and far scenery is decorative.
+Changed lighting, mountain meshes, cove vegetation, cabin exterior, traveller accessories and camera. See ARCHITECTURE.md for rendering and collision constraints. Typecheck, 13 unit checks and portable build passed locally. The Chromium test covers orbit, shoulder switching, FOV, effects, movement and inspection. Review trail (H), pier (R) and training course (T) after changes.
 
-Next: review desktop pacing, slope contact and the camera around trunks. Profile shadows and reflections on target hardware before expanding into M2. Keep the cabin trail (H), pier (R) and isolated course (T) available during terrain work.
+Next profile reflections, shadow maps and GTAO on a desktop GPU and test Safari. The cabin collider is approximate, trim and stacked logs are decorative, the cape can clip during abrupt turns and the playable cove is still 300 m square.

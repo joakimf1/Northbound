@@ -23,3 +23,9 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - vale.ts coordinates grass patches, two instanced pine detail levels, the lodge and animated creek. The skyline is a distant backdrop. The creek surface runs downhill over the carved bed. Only the fjord has planar reflections. Shadow coverage follows the player.
 - Live gait phase uses travelled horizontal distance. Each leg samples the world with a downward ray for a bounded height correction. The mantle uses a shoulder transform and 40 damped links for lift and yaw lag. A clearance envelope approximates contact. This is not a general cloth solver.
 - The standalone export is generated from the built Vite page. Its packager expects a single entry, stylesheet and generated GLB. Revisit it before adding split chunks or external textures.
+
+## M1.6 depth and camera
+- Eleven displaced mountain meshes and two distant groves are decorative. The playable ground and colliders remain in cove.ts. Near and distant trees share a cutout branch atlas. Layer 1 excludes meadow patches and ground clutter from water reflections.
+- grain.ts caches tileable generated colour, roughness and normal maps. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
+- The follow rig sweeps the lag, shoulder offset and boom separately. Centre, right and left are camera-relative. Reset view restores 58 degrees and centre framing. Teleports clear spring state.
+- lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Composite uses depth-weighted sampling, mip glow, screen-space sun shafts and a filmic curve. The View effects toggle bypasses the post chain. Off-screen sources cannot produce shafts.

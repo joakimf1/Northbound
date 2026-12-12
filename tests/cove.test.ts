@@ -62,3 +62,18 @@ test('stride phase follows distance at 30, 60 and 144 Hz, cloak trails turns', a
   assert.ok(pos.array.every(Number.isFinite))
   m.dispose()
 })
+
+test('camera sweeps stop before the cabin and tree trunks without extending short offsets', () => {
+  const m = new Motor(land)
+  m.reset(start, land.height(start.x, start.z))
+  m.step(STEP, { x: 0, z: 0, pace: 'walk', jump: false })
+  const wall = { x: -7, y: 3, z: 16 }
+  const forward = { x: 0, y: 0, z: -1 }
+  const reach = m.cameraDistance(wall, forward, 0.64)
+  assert.ok(reach > 0.19 && reach < 0.26)
+  assert.equal(m.cameraDistance(wall, forward, 0.02), 0.02)
+  const t = land.trees[0]!
+  const trunk = m.cameraDistance({ x: t.x, y: t.y + 1, z: t.z + 1 }, forward, 4)
+  assert.ok(trunk <= 1 - 0.019 * t.size - 0.16)
+  m.dispose()
+})

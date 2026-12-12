@@ -1,4 +1,4 @@
-import { patina } from './grain.ts'
+import { project, surface } from './grain.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hut, random } from './cove.ts'
@@ -100,7 +100,66 @@ export function lodge() {
   }
   beam(x, y + 2.25, front, 1.76, 0.23, 0.32, edge)
   beam(x, y + 0.08, front + 0.22, 1.73, 0.16, 0.69)
-  const hot = new T.MeshBasicMaterial({ color: 0xffc060 })
+  // Project the porch beyond the facade so it casts a shadow over the entry.
+  for (const s of [-1, 1]) {
+    beam(
+      x + s * 0.56,
+      y + 2.67,
+      front + 0.37,
+      1.35,
+      0.15,
+      1.16,
+      timber,
+      -s * 0.5,
+    )
+    beam(
+      x + s * 0.56,
+      y + 2.69,
+      front + 0.95,
+      1.42,
+      0.135,
+      0.125,
+      edge,
+      -s * 0.5,
+    )
+    beam(x + s * 0.78, y + 2.32, front + 0.37, 0.14, 0.15, 1.12, edge)
+    add(
+      new T.BoxGeometry(0.112, 0.12, 0.85).rotateX(-0.75),
+      timber,
+      x + s * 0.78,
+      y + 2.02,
+      front + 0.37,
+    )
+    for (const k of [-1, 1]) {
+      const sx = x + s * 1.82 + k * 0.64
+      for (let j = -1; j <= 1; j++)
+        beam(sx + j * 0.093, y + 1.49, front, 0.09, 1.14, 0.15, 0x374543)
+      for (const t of [-1, 1])
+        beam(sx, y + 1.49 + t * 0.39, front + 0.09, 0.33, 0.072, 0.07, edge)
+    }
+    beam(x + s * 1.82, y + 0.86, front + 0.1, 1.24, 0.13, 0.34, edge)
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 6 - j; i++) {
+        const X = x + s * (1.33 + i * 0.19 + j * 0.095),
+          Y = y + 0.17 + j * 0.161
+        add(
+          new T.CylinderGeometry(0.092, 0.095, 0.41, 9).rotateX(Math.PI / 2),
+          timber,
+          X,
+          Y,
+          front + 0.113,
+        )
+        add(
+          new T.CylinderGeometry(0.075, 0.078, 0.014, 9).rotateX(Math.PI / 2),
+          0xd39b60,
+          X,
+          Y,
+          front + 0.32,
+        )
+      }
+  }
+  beam(x, y + 2.36, front + 0.67, 0.04, 0.37, 0.04, 0x221c17)
+  const hot = new T.MeshBasicMaterial({ color: new T.Color(2.8, 1.26, 0.3) })
   function windowPane(X: number, Y: number, Z: number, side = false) {
     const pane = new T.Mesh(
       new T.BoxGeometry(side ? 0.06 : 0.81, 0.98, side ? 0.81 : 0.06),
@@ -145,6 +204,9 @@ export function lodge() {
     root.add(bulb)
     for (const sign of [-1, 1])
       beam(X, Y + sign * 0.18, Z, 0.32, 0.055, 0.32, 0x291e18)
+    for (const dx of [-0.1, 0.1])
+      for (const dz of [-0.1, 0.1])
+        beam(X + dx, Y, Z + dz, 0.021, 0.35, 0.021, 0x2d2420)
     const light = new T.PointLight(0xff7622, intensity, 8, 1.7)
     light.position.set(X, Y, Z)
     light.userData.power = intensity
@@ -152,7 +214,7 @@ export function lodge() {
     root.add(light)
     const halo = new T.Sprite(glow)
     halo.position.copy(light.position)
-    halo.scale.setScalar(3.1)
+    halo.scale.setScalar(1.34)
     root.add(halo)
   }
   lantern(x, y + 2.02, front + 0.68, 16)
@@ -184,10 +246,10 @@ export function lodge() {
   beam(x + 0.37, y + 1.11, front + 0.17, 0.09, 0.16, 0.11, edge)
   const geometry = mergeGeometries(parts)
   const mesh = new T.Mesh(
-    geometry,
+    project(geometry, true),
     new T.MeshStandardMaterial({
       vertexColors: true,
-      map: patina(geometry, true),
+      ...surface('wood'),
     }),
   )
   mesh.castShadow = mesh.receiveShadow = true

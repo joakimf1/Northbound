@@ -31,12 +31,37 @@
     <footer>
       <span></span>
       <nav aria-label="View controls">
-        <span>Drag to look · Scroll to zoom</span>
+        <button id="view" aria-controls="settings" aria-expanded="false">
+          View
+        </button>
         <button id="lab">Course (T)</button
         ><button id="reset">Reset view</button>
         <button id="stats" aria-pressed="false">Stats (F3)</button>
       </nav>
     </footer>
+    <section id="settings" hidden aria-label="Camera and lighting">
+      <small>VIEW</small>
+      <label
+        >Camera (V)
+        <select id="framing">
+          <option value="0">Centred</option>
+          <option value="1">Right shoulder</option>
+          <option value="-1">Left shoulder</option>
+        </select></label
+      >
+      <label
+        >Field of view <b id="degrees">58°</b
+        ><input id="fov" type="range" min="42" max="78" value="58"
+      /></label>
+      <label
+        ><input type="checkbox" id="sway" checked /> Running &amp; landing
+        motion</label
+      >
+      <label
+        ><input type="checkbox" id="effects" checked /> Ambient shadows &amp;
+        glow</label
+      >
+    </section>
     <output hidden></output>
     <p role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>
