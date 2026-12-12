@@ -148,3 +148,7 @@ Added to `meshy-traveller-male.glb` with `tools/retarget-clips.mjs` from the 106
 
 `public/assets/props/training-dummy.glb` (187 KB, 2,988 triangles) is built by `tools/dummy_model.py` (same setup as the seax). An oak post with braces on crossed feet, a straw-bundle body bound with rope, a straw-wrapped crossbar and a sackcloth head. Textures: straw, oak and sackcloth (colour and normal maps, made with numpy). Node `dummy_swing` pivots 0.12 m above the ground; the game tilts it on a spring (src/world/dummy.ts). It stands on the course (T) and is inlined in the portable build.
 
+## Sparring partner: raider clips — 2026-12-12
+
+Added to `characters/npc-frostfang-raider.glb` with `tools/retarget-clips.mjs` from the owner's 106-joint upload (2.76 → 3.11 MB): `Block` (from `block_with_shield_or_underarm`), `Hit_React`, `Hit_React_2` (from `Hit_Reaction_1`), `Surrender` and `Fight_Idle` (from `Kampstilling`). Checked in three.js on the raider: the shield comes up in Block, he crouches behind it in Fight_Idle, both reactions recoil in place, and in Surrender he raises his arms (with the axe and shield, which are part of the mesh). He plays Brand, the sparring partner (src/character/sparring-partner.ts). His own `Left_Slash` is the attack: the axe crosses in front of him between about 0.66 and 0.9 s, so a touch counts in that window when the player is within 2.05 m and 66° of his facing (src/combat/sparring.ts `raiderTiming`). `Double_Combo_Attack` travels too far to use in place. After a bout he plays `Shrug` if he won.
+

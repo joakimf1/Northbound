@@ -80,3 +80,15 @@ test('reset puts the weapon away at once and ignores bad frame times', () => {
   s.update(-1)
   assert.equal(s.time, before)
 })
+
+test('a loaded save can start with the weapon drawn and in guard', () => {
+  const s = new Sheath()
+  s.setDrawn()
+  assert.equal(s.state, 'drawn')
+  assert.equal(s.inHand, true)
+  assert.equal(s.reach, 0)
+  assert.deepEqual({ ...s.layers }, { draw: 0, sheathe: 0, stance: 1 })
+  assert.equal(s.guard, 1)
+  assert.equal(s.toggle(), true)
+  assert.equal(s.state, 'sheathing')
+})

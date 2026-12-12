@@ -13,12 +13,12 @@ import { WorldDeltas, type DeltaData } from './world-deltas.ts'
 import { Standing, type StandingData } from '../npc/standing.ts'
 
 export const SAVE_FORMAT = 'northbound-save'
-export const CURRENT_VERSION = 2
+export const CURRENT_VERSION = 3
 
 /** The character model a save was made with (room for character creation). */
 export const defaultCharacter = 'meshy-traveller'
 
-/** Version 2 contents. Add fields through a new version and a migration. */
+/** Version 3 contents. Add fields through a new version and a migration. */
 export interface SaveData {
   calendar: CalendarState
   player: {
@@ -30,6 +30,8 @@ export interface SaveData {
     standing: StandingData
     /** Which character model the player used (added in version 2). */
     character: { model: string }
+    /** Whether the weapon was drawn (added in version 3). */
+    stance: { drawn: boolean }
   }
   world: DeltaData
 }
@@ -69,6 +71,14 @@ export const migrations: Readonly<Record<number, Migration>> = {
       },
     }
   },
+  // 2 → 3: whether the weapon is drawn.
+  2: (data) => {
+    const old = data as { player?: Record<string, unknown> }
+    return {
+      ...(old as object),
+      player: { ...old.player, stance: { drawn: false } },
+    }
+  },
 }
 
 export class SaveError extends Error {}
@@ -82,6 +92,8 @@ export interface LiveState {
   standing?: Standing
   /** Defaults to the traveller. */
   character?: string
+  /** Defaults to sheathed. */
+  drawn?: boolean
   transform?: SaveData['player']['transform']
 }
 
@@ -109,6 +121,7 @@ export function captureSave(
         equipment: state.equipment.toData(),
         standing: (state.standing ?? new Standing()).toJSON(),
         character: { model: state.character ?? defaultCharacter },
+        stance: { drawn: state.drawn ?? false },
         ...(state.transform && { transform: structuredClone(state.transform) }),
       },
       world: state.deltas.toData(),
@@ -130,6 +143,7 @@ export function restoreSave(
       deltas: WorldDeltas.from(data.world),
       standing: Standing.from(data.player.standing),
       character: data.player.character.model,
+      drawn: data.player.stance.drawn,
       ...(data.player.transform && { transform: data.player.transform }),
     }
   } catch (cause) {
@@ -234,6 +248,8 @@ function checkStructure(file: SaveFile) {
   ) {
     fail('character')
   }
+  if (!isObject(player.stance) || typeof player.stance.drawn !== 'boolean')
+    fail('stance')
   if (player.transform !== undefined) {
     const t = player.transform
     if (

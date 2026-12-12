@@ -74,6 +74,15 @@ export class Sheath {
     this.guard = 0
   }
 
+  /** Drawn at once, already in guard (a loaded save). */
+  setDrawn() {
+    this.state = 'drawn'
+    this.time = this.strokes.draw.to
+    this.layers.draw = this.layers.sheathe = 0
+    this.layers.stance = 1
+    this.guard = 1
+  }
+
   /** True while the weapon is in the hand rather than the sheath. */
   get inHand() {
     if (this.state === 'drawn') return true

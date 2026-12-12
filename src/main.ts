@@ -44,6 +44,7 @@ import { Strike } from './character/strike.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
+import { loadSparringPartner, yard } from './character/sparring-partner.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
@@ -186,16 +187,53 @@ async function start() {
         residents = loaded
         talking = talk(loaded.village, standing)
         loaded.setVisible(motor === outside)
-        // Residents are solid; the fixed tick moves their colliders.
-        outside.setResidents(loaded.bodies())
       })
       .catch((error) => console.warn('Residents unavailable', error))
-  if (location.hash === '#uplands')
-    motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
-  if (location.hash === '#market')
-    motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
-  if (location.hash === '#forge')
-    motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+  // Brand spars in the yard: draw a blade near him to start a bout.
+  let partner: Awaited<ReturnType<typeof loadSparringPartner>> | undefined
+  let partnerSaw = 0
+  if (location.hash !== '#procedural')
+    loadSparringPartner(scene, vale.land.height)
+      .then((loaded) => {
+        partner = loaded
+        loaded.root.visible = motor === outside
+        targets.push({
+          id: 'partner',
+          capsule: loaded.target,
+          active: () => motor === outside && loaded.bout.fighting,
+          struck() {
+            const result = loaded.bout.struck()
+            const { player, partner: his } = loaded.bout.score
+            if (result === 'blocked') playCombat('block')
+            else if (result) playCombat('hit')
+            if (result === 'touched') menu.say(`Touch! ${player}–${his}`)
+            if (result === 'yielded')
+              menu.say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
+          },
+        })
+      })
+      .catch((error) => console.warn('Sparring partner unavailable', error))
+  /** Residents and Brand are solid; the fixed tick moves their colliders. */
+  const solidBodies = () => [
+    ...(residents?.bodies() ?? []),
+    ...(partner ? [partner.body()] : []),
+  ]
+  // Test starts by URL hash; New Game keeps them.
+  function hashStart() {
+    if (location.hash === '#uplands')
+      motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
+    if (location.hash === '#market')
+      motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
+    if (location.hash === '#yard')
+      motor.reset(
+        { x: yard.x + 3, z: yard.z },
+        vale.land.height(yard.x + 3, yard.z),
+        Math.PI / 2,
+      )
+    if (location.hash === '#forge')
+      motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+  }
+  hashStart()
   const playStep = footsteps()
   let airborne = false
   const animation = new Animator()
@@ -209,6 +247,7 @@ async function start() {
     motor = course ? training : outside
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
+    if (partner) partner.root.visible = !course
     strike.reset()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
@@ -229,8 +268,10 @@ async function start() {
     typeof indexedDB === 'undefined'
       ? new MemorySaveStore()
       : new IndexedDbSaveStore()
-  const saver = new Saver(store, (slot, label) =>
-    snapshot(
+  const saver = new Saver(store, (slot, label) => {
+    // A stroke or a draw in progress saves as drawn.
+    game.drawn = blade.state === 'drawn' || blade.state === 'drawing'
+    return snapshot(
       game,
       {
         position: [outside.current.x, outside.current.y, outside.current.z],
@@ -238,8 +279,8 @@ async function start() {
       },
       slot,
       label,
-    ),
-  )
+    )
+  })
   function refreshBelongings() {
     blade.reset()
     strike.reset()
@@ -252,11 +293,13 @@ async function start() {
         resetGame(game)
         refreshBelongings()
         reset('trail')
+        hashStart()
       },
       async continueGame(file) {
         try {
           const at = load(game, file)
           refreshBelongings()
+          if (game.drawn && worn?.canSheathe('mainHand')) blade.setDrawn()
           reset('trail')
           if (at) {
             const [x, y, z] = at.position
@@ -317,9 +360,9 @@ async function start() {
         airborne = false
         view.reset()
       }
-      if (residents && motor === outside) {
-        residents.step(step, motor.current)
-        outside.setResidents(residents.bodies())
+      if (motor === outside) {
+        residents?.step(step, motor.current)
+        if (residents || partner) outside.setResidents(solidBodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -366,6 +409,31 @@ async function start() {
         strike.time >= strike.stroke.hit[0]
       )
         playCombat('swing')
+      // Brand watches the player's blade and fights back.
+      if (partner && motor === outside) {
+        const events = partner.bout.update(frame, {
+          x: pose.x,
+          z: pose.z,
+          armed: blade.state === 'drawn' || blade.state === 'drawing',
+          strikes: strike.count !== partnerSaw && strike.playing,
+          striking: strike.playing && strike.time <= strike.stroke.hit[1],
+        })
+        partnerSaw = strike.count
+        for (const event of events) {
+          const { player, partner: his } = partner.bout.score
+          if (event.kind === 'challenge')
+            menu.say('Brand: "Three touches wins. Guard yourself!"')
+          if (event.kind === 'swing') playCombat('swing', 0.8)
+          if (event.kind === 'touch-player') {
+            meshy?.flinch()
+            playCombat('hit')
+            menu.say(`Brand touches you, ${player}–${his}.`)
+          }
+          if (event.kind === 'won')
+            menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
+        }
+        partner.update(frame)
+      }
       if (meshy) {
         meshy.update(
           pose,
