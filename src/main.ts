@@ -16,6 +16,7 @@ import { Animator } from './character/animation.ts'
 import { Motor } from './character/motor.ts'
 import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
+import { loadMeshyTraveller } from './character/meshy.ts'
 import { lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { start as trailhead } from './world/cove.ts'
@@ -47,9 +48,20 @@ async function start() {
   resize()
   window.addEventListener('resize', resize)
   const vale = addVale(scene, time)
-  const [rig] = await Promise.all([loadRig('traveller'), RAPIER.init()])
+  // The Meshy traveller is the default; #procedural keeps the original fixture.
+  const [rig, meshy] = await Promise.all([
+    loadRig('traveller'),
+    location.hash === '#procedural'
+      ? undefined
+      : loadMeshyTraveller().catch((error) => {
+          console.warn('Meshy traveller unavailable, using fixture', error)
+          return undefined
+        }),
+    RAPIER.init(),
+  ])
   outfit(rig)
-  scene.add(rig.root)
+  const body = meshy?.root ?? rig.root
+  scene.add(body)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
     node.castShadow = true
@@ -109,28 +121,32 @@ async function start() {
     vale.update(pose.x, pose.z)
     light.target.position.set(pose.x, pose.y, pose.z)
     light.position.copy(light.target.position).addScaledVector(sun, 60)
-    rig.root.position.set(pose.x, pose.y - 0.015, pose.z)
-    rig.root.rotation.y = pose.yaw
-    rig.root.visible = view.follow(pose, motor, frame) > 0.48
+    body.position.set(pose.x, pose.y - 0.015, pose.z)
+    body.rotation.y = pose.yaw
+    body.visible = view.follow(pose, motor, frame) > 0.48
     if (!panel.paused) {
-      const phase = animation.phase
-      animation.update(rig, pose, frame, preview, (x, y, z) =>
-        motor.floor(x, y, z),
-      )
+      const phase = meshy ? meshy.phase : animation.phase
+      if (meshy) meshy.update(pose, frame)
+      else
+        animation.update(rig, pose, frame, preview, (x, y, z) =>
+          motor.floor(x, y, z),
+        )
+      const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
         pose.grounded &&
-        (airborne || (pose.speed > 0.12 && contact(phase, animation.phase)))
+        (airborne || (pose.speed > 0.12 && contact(phase, next)))
       ) {
         playStep(pose, motor === training, airborne)
       }
       airborne = preview === 'Live' && !pose.grounded
-      cloth(
-        frame,
-        pose.yaw,
-        animation.velocity,
-        preview === 'Live' ? pose.vy : 0,
-      )
+      if (!meshy)
+        cloth(
+          frame,
+          pose.yaw,
+          animation.velocity,
+          preview === 'Live' ? pose.vy : 0,
+        )
     }
     shadow.visible = pose.grounded
     if (shadow.visible) {

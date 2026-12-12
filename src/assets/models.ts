@@ -1,3 +1,4 @@
+import { TextureLoader } from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
@@ -20,6 +21,14 @@ export class Models {
   ) {
     this.manifest = manifest
     this.loader = loader
+    // Inline models are parsed with an empty path. Their embedded textures load
+    // through <img> instead of fetch(), which sandboxed previews also block.
+    loader.register((parser) => {
+      if (parser.options.path === '') {
+        parser.textureLoader = new TextureLoader(parser.options.manager)
+      }
+      return { name: 'northbound_inline_images' }
+    })
   }
 
   async instantiate(id: string) {
