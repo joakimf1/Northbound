@@ -1,3 +1,4 @@
+import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { sites } from './sites.ts'
@@ -14,6 +15,7 @@ export function waterfront(land: Land) {
     const { x, z } = site
     group.position.set(x, land.height(x, z), z)
     root.add(group)
+    const masonry: T.BufferGeometry[] = []
     const timber = 0x72452a,
       oak = 0xac7040,
       iron = 0x383132
@@ -23,13 +25,14 @@ export function waterfront(land: Land) {
       x: number,
       y: number,
       z: number,
+      target = parts,
     ) {
       const tone = new T.Color(c).multiplyScalar(0.79 + rng() * 0.4)
       const colors = []
       for (let i = 0; i < g.attributes.position!.count; i++)
         colors.push(...tone.toArray())
       g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-      parts.push(g.translate(x, y, z))
+      target.push(g.translate(x, y, z))
     }
     function board(
       x: number,
@@ -40,8 +43,9 @@ export function waterfront(land: Land) {
       d: number,
       c = timber,
       angle = 0,
+      target = parts,
     ) {
-      piece(new T.BoxGeometry(w, h, d).rotateX(angle), c, x, y, z)
+      piece(new T.BoxGeometry(w, h, d).rotateX(angle), c, x, y, z, target)
     }
     function barrel(x: number, z: number) {
       const profile = [
@@ -67,6 +71,8 @@ export function waterfront(land: Land) {
             0.054,
             0.504,
             0x756f65,
+            0,
+            masonry,
           )
       // Open-fronted charcoal forge facing east.
       for (const side of [-1, 1]) {
@@ -102,19 +108,50 @@ export function waterfront(land: Land) {
             1.15,
             0.219,
             wide / 3 - 0.012,
-            0x625657,
+            j < 5 ? 0x504943 : 0x6a615c,
+            0,
+            masonry,
           )
       }
       board(0.06, 0.89, 0.48, 0.92, 0.18, 1.58, iron)
-      const coals = new T.Mesh(
-        new T.SphereGeometry(0.46, 12, 6),
-        new T.MeshBasicMaterial({ color: new T.Color(4, 0.67, 0.065) }),
+      // Small embers leave dark charcoal between highlights and keep the
+      // warm pool of light concentrated on the hearth and anvil.
+      const embers: T.BufferGeometry[] = []
+      const coalRandom = random(164)
+      for (let i = 0; i < 42; i++) {
+        const a = coalRandom() * Math.PI * 2
+        const r = Math.sqrt(coalRandom())
+        const glow = coalRandom() > 0.68
+        const coal = new T.IcosahedronGeometry(0.055 + 0.045 * coalRandom(), 0)
+        const tint = glow
+          ? new T.Color(
+              1.6 + coalRandom() * 0.7,
+              0.25 + coalRandom() * 0.24,
+              0.046,
+            )
+          : new T.Color(0.2, 0.067, 0.031)
+        const colors = new Float32Array(coal.attributes.position!.count * 3)
+        for (let k = 0; k < colors.length; k += 3) tint.toArray(colors, k)
+        coal.setAttribute('color', new T.BufferAttribute(colors, 3))
+        embers.push(
+          coal
+            .scale(1, 0.49, 1.25)
+            .translate(
+              0.09 + 0.37 * r * Math.cos(a),
+              1.016 + 0.077 * (1 - r),
+              0.48 + 0.66 * r * Math.sin(a),
+            ),
+        )
+      }
+      group.add(
+        new T.Mesh(
+          mergeGeometries(embers),
+          new T.MeshBasicMaterial({ vertexColors: true }),
+        ),
       )
-      coals.scale.set(1, 0.22, 1.36)
-      coals.position.set(0.12, 1.03, 0.48)
-      group.add(coals)
-      const glow = new T.PointLight(0xff6924, 9, 5)
-      glow.position.set(0.68, 1.45, 0.48)
+      for (const ember of embers) ember.dispose()
+      const glow = new T.PointLight(0xffa05c, 5.3, 4.5)
+      glow.position.set(0.48, 1.36, 0.43)
       group.add(glow)
       board(1.92, 0.44, 0, 0.55, 0.93, 0.65)
       board(1.92, 0.99, 0, 0.48, 0.18, 0.94, iron)
@@ -197,12 +234,29 @@ export function waterfront(land: Land) {
           piece(new T.TubeGeometry(path, 20, 0.061, 6, false), timber, 0, 0, 0)
         }
     }
-    const mesh = new T.Mesh(
-      project(mergeGeometries(parts), true),
-      new T.MeshStandardMaterial({ ...surface('wood'), vertexColors: true }),
-    )
+    const material = new T.MeshStandardMaterial({
+      ...surface('wood'),
+      vertexColors: true,
+    })
+    if (site === sites[2])
+      exposed(material, {
+        absorption: 1.22,
+        damp: 0.16,
+        wetRoughness: 0.19,
+        poolLight: 0.27,
+      })
+    const mesh = new T.Mesh(project(mergeGeometries(parts), true), material)
     mesh.castShadow = mesh.receiveShadow = true
     group.add(mesh)
+    if (masonry.length) {
+      const stone = new T.Mesh(
+        project(mergeGeometries(masonry)),
+        new T.MeshStandardMaterial({ ...surface('rock'), vertexColors: true }),
+      )
+      stone.castShadow = stone.receiveShadow = true
+      group.add(stone)
+    }
+    for (const part of [...parts, ...masonry]) part.dispose()
   }
   return root
 }

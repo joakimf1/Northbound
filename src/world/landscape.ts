@@ -1,3 +1,4 @@
+import { laneDistance, dwellings } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 import { day } from './daylight.ts'
@@ -27,7 +28,12 @@ export function ground(land: Land) {
   const grass = new T.Color(0x435e41),
     straw = new T.Color(0x99a154),
     soil = new T.Color(0x825838),
-    stone = new T.Color(0x665755)
+    stone = new T.Color(0x665755),
+    track = new T.Color(),
+    packed = new T.Color(0x735943),
+    gravel = new T.Color(0x9c8d77),
+    yard = new T.Color(0x686047),
+    tidal = new T.Color(0x6e6a5b)
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       z = p.getZ(i),
@@ -35,6 +41,20 @@ export function ground(land: Land) {
     const c = grass.clone().lerp(straw, smooth(0.36 + n(x * 0.12, z * 0.14)))
     c.lerp(stone, smooth((0.95 - normal.getY(i)) * 4))
     c.lerp(soil, 1 - smooth((pathDistance(x, z) - 0.76 + rng() * 0.43) / 0.88))
+    if (x > -26 && x < 11 && z > 1 && z < 64) {
+      const lane = Math.min(laneDistance(x, z), pathDistance(x, z))
+      const grit = smooth(0.55 + n(x * 1.13, z * 1.13) * 0.82)
+      track.copy(packed).lerp(gravel, grit * 0.57)
+      c.lerp(track, 1 - smooth((lane - 0.64) / 1.12))
+      let outside = Infinity
+      for (const house of dwellings) {
+        const dx = Math.max(0, Math.abs(x - house.x) - house.w / 2)
+        const dz = Math.max(0, Math.abs(z - house.z) - house.d / 2)
+        outside = Math.min(outside, Math.hypot(dx, dz))
+      }
+      c.lerp(yard, (1 - smooth(outside / 1.45)) * 0.72)
+      c.lerp(tidal, (1 - smooth((y - 0.15) / 1.18)) * 0.62)
+    }
     c.lerp(stone, 1 - smooth((Math.abs(x - creek(z)) - 1.1) / 1.14))
     c.lerp(new T.Color(0xa0916e), 1 - smooth((y - 0.16) / 0.62))
     c.multiplyScalar(0.7 + 0.24 * rng() + 0.4 * n(x * 0.4, z * 0.4))

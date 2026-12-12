@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M3.1 visual pass on codex/m31-ravnhavn-visuals, stacked on #39. Adds terrain-fitted rubble, differentiated gravel and yards, wet pier and coastal wood, and a smaller forge light over textured masonry and individual embers. No layout or collision edits. Typecheck, 106 tests, portable build and both Chromium smoke tests passed locally. Reviewed three fixed views in clear daylight, rain and dusk at High and Medium; counters add 1–3 draws and at most 1.01% triangles. Physical GPU timing is unmeasured.
+
 M3.1 codex/m31-ravnhavn from merged main. The harbour route links the market and walk-in smithy to three new homes and two farmsteads. See RAVNHAVN_LAYOUT.md. The new housing is exterior-only and existing resident schedules are preserved. Tests cover the round trip from the pier to the smithy, furnace collision and housing clearance along NPC routes. Local typecheck, 106 tests, production and portable builds, and both Chromium smoke tests passed.
 
 M2.9 codex/m29-wildlife on #35 adds a fish rise and ripples by the pier, weather-sensitive gulls, local insect batches and shore, creek and bird audio under View → Nature and weather. Typecheck, 51 unit tests, portable build and both Chromium smoke scenarios passed locally. Also checked the pier and uplands in Chromium and verified that disabling ambience suspended its audio context. Wildlife is scenery and the sounds are synthesized. Check sound balance on speakers and Safari. Next M3.1 dockside detail, in coordination with Claude. No merge or deployment.
