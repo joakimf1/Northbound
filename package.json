@@ -8,9 +8,13 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "smoke": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predev": "node tools/traveller.mjs",
+    "prebuild": "node tools/traveller.mjs",
+    "pretest": "node tools/traveller.mjs"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.19.3",
     "three": "0.180.0"
   },
   "devDependencies": {

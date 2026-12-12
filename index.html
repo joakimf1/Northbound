@@ -12,11 +12,27 @@
       <small>NORTHBOUND</small>
       <h1>Hrafnfjord</h1>
     </header>
+    <aside>
+      <div id="motion">Loading traveller…</div>
+      <div id="help" hidden>
+        WASD &nbsp; Move<br />C &nbsp; Walk / jog<br />Shift &nbsp; Sprint<br />Space
+        &nbsp; Jump<br />G &nbsp; Auto-run<br />R &nbsp; Return to pier<br />
+        <label
+          >Inspect pose
+          <select id="pose"></select
+        ></label>
+        <button id="freeze">Pause pose</button>
+      </div>
+      <button id="guide" aria-expanded="false" aria-controls="help">
+        Controls &amp; poses
+      </button>
+    </aside>
     <footer>
-      <span>M0 · Temporary scenery</span>
+      <span>M1 · Temporary rig</span>
       <nav aria-label="View controls">
         <span>Drag to look · Scroll to zoom</span>
-        <button id="reset">Reset view</button>
+        <button id="lab">Course (T)</button
+        ><button id="reset">Reset view</button>
         <button id="stats" aria-pressed="false">Stats (F3)</button>
       </nav>
     </footer>

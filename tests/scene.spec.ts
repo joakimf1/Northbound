@@ -11,6 +11,9 @@ test('renders the fjord and handles desktop controls', async ({
   })
   await page.goto('/')
   await expect(page.getByRole('alert')).toBeHidden()
+  await expect(page.locator('#motion')).toContainText('Idle', {
+    timeout: 30000,
+  })
   await page.keyboard.press('F3')
   await expect(page.locator('output')).toContainText(/[1-9]\d* draws/, {
     timeout: 30000,
@@ -50,5 +53,23 @@ test('renders the fjord and handles desktop controls', async ({
   await page.getByRole('button', { name: 'Reset view' }).click()
   await page.setViewportSize({ width: 880, height: 550 })
   await expect(page.locator('canvas')).toHaveAttribute('width', '880')
+  await page.keyboard.press('t')
+  const state = page.locator('#motion')
+  await expect(state).toContainText('stairs')
+  await page.keyboard.down('w')
+  await expect(state).toContainText('Jog')
+  await page.keyboard.press('Space')
+  await expect(state).toContainText('Airborne')
+  await page.keyboard.up('w')
+  await expect(state).toContainText('Idle')
+  await page.keyboard.press('g')
+  await expect(state).toContainText('Auto')
+  await page.keyboard.press('r')
+  await expect(state).toHaveText('Idle · 0.0 m/s')
+  await page.getByRole('button', { name: 'Controls & poses' }).click()
+  await page.locator('select').selectOption('Walk')
+  await expect(state).toHaveText('Inspect · Walk')
+  await page.getByRole('button', { name: 'Pause pose' }).click()
+  await expect(page.getByRole('button', { name: 'Resume pose' })).toBeVisible()
   expect(errors).toEqual([])
 })

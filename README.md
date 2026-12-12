@@ -5,7 +5,18 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
-M0 is a desktop WebGL 2 rendering test. Drag over the fjord to orbit the pier, use the wheel to zoom and F3 to inspect frame and resource counters. The scenery is temporary. Character movement starts in M1.
+M1 adds a controllable temporary traveller to the WebGL 2 test scene. The character and course are development fixtures. The playable world is still ahead.
+
+| Control | Action |
+| --- | --- |
+| WASD / C / Shift | Move relative to camera / toggle walking / hold to sprint |
+| Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
+| Drag / wheel | Orbit / zoom |
+| T / R | Training course / reset to pier |
+| Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
+| F3 | Frame and renderer counters |
+
+From T, the left lane is a 22° incline, the center lane has eight steps, and the right lane is a 50° slope that should block ascent. Walk off the deck to test automatic recovery. Swimming comes later.
 
 ## Run locally
 Use Node 24 and npm. Run `npm ci`, then `npm run dev` and open the printed local URL.
@@ -21,7 +32,9 @@ npm run smoke
 The smoke test serves the production build on port 4173. Set CHROMIUM_PATH to an installed Chromium executable to use it instead of the downloaded shell. CI uses software WebGL and uploads screenshots from test-results. Use a desktop GPU for performance measurements.
 
 ## Static deployment
-Connect the repository to Cloudflare Pages, use the repository root, set NODE_VERSION to 24, build with `npm run build` and publish only `dist`. Use a branch preview first. Verify the sky, water, camera and F3 panel before promoting main. No server functions or secrets are needed by the game.
+Choose one path. For Git integration, connect the repository to Cloudflare Pages, use the repository root, set NODE_VERSION to 24, build with `npm run build` and publish only `dist`. Use a branch preview first. Verify the sky, water, camera and F3 panel before promoting main. No server functions or secrets are needed by the game.
+
+Alternatively, the checks workflow can publish a verified main push to an existing Cloudflare Pages Direct Upload project. Configure GitHub Actions secrets CLOUDFLARE_API_TOKEN (Pages edit access) and CLOUDFLARE_ACCOUNT_ID, then set the repository variable NORTHBOUND_PAGES_PROJECT to the project name. Leave it unset for Git integration. Pull requests never run the publish step. See [Cloudflare CI guide](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
 
 ## Read first
 - [AGENTS.md](AGENTS.md): development rules and workflow.

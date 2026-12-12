@@ -23,3 +23,10 @@ jobs:
         with:
           name: fjord-check
           path: test-results/
+      - name: Publish verified main to Cloudflare Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NORTHBOUND_PAGES_PROJECT != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: ${{ vars.NORTHBOUND_PAGES_PROJECT }}
+        run: npx --yes wrangler@4 pages deploy dist --project-name="$PROJECT" --branch=main

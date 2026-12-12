@@ -1,0 +1,143 @@
+import RAPIER from '@dimforge/rapier3d-compat'
+import { course, deck, posts, spawn } from '../world/course.ts'
+
+export interface Command {
+  x: number
+  z: number
+  pace: 'walk' | 'jog' | 'sprint'
+  jump: boolean
+}
+export const speeds = { walk: 1.55, jog: 3.35, sprint: 5.6 }
+const halfHeight = 0.9
+const orientation = (pitch: number) => ({
+  x: Math.sin(pitch / 2),
+  y: 0,
+  z: 0,
+  w: Math.cos(pitch / 2),
+})
+function initial(at: typeof spawn) {
+  return { ...at, y: deck + 0.015, yaw: 0, speed: 0, grounded: true, vy: 0 }
+}
+export type Pose = ReturnType<typeof initial>
+
+export class Motor {
+  private world = new RAPIER.World({ x: 0, y: 0, z: 0 })
+  private controller = this.world.createCharacterController(0.015)
+  private body = this.world.createRigidBody(
+    RAPIER.RigidBodyDesc.kinematicPositionBased(),
+  )
+  private capsule = this.world.createCollider(
+    RAPIER.ColliderDesc.capsule(halfHeight - 0.305, 0.305),
+    this.body,
+  )
+  private cameraShape = new RAPIER.Ball(0.17)
+  private vx = 0
+  private vz = 0
+  current = initial(spawn)
+  previous = initial(spawn)
+
+  constructor() {
+    const shape = RAPIER.ColliderDesc
+    this.world.createCollider(
+      shape.cuboid(1.325, 0.07, 5.115).setTranslation(0, 0.83, -0.965),
+    )
+    for (const { x, z } of posts)
+      this.world.createCollider(
+        shape.cylinder(1.25, 0.156).setTranslation(x, 0.38, z),
+      )
+    for (const b of course)
+      this.world.createCollider(
+        shape
+          .cuboid(b.w / 2, b.h / 2, b.d / 2)
+          .setTranslation(b.x, b.y, b.z)
+          .setRotation(orientation(b.pitch)),
+      )
+    this.controller.enableAutostep(0.24, 0.22, false)
+    this.controller.enableSnapToGround(0.24)
+    this.controller.setMaxSlopeClimbAngle((36 * Math.PI) / 180)
+    this.controller.setMinSlopeSlideAngle((40 * Math.PI) / 180)
+    this.reset(spawn)
+  }
+  reset(at: typeof spawn) {
+    this.vx = this.vz = 0
+    this.previous = this.current = initial(at)
+    this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
+    this.world.step()
+  }
+  step(dt: number, input: Command) {
+    const p = this.current
+    this.previous = p
+    const norm = Math.hypot(input.x, input.z)
+    const scale = speeds[input.pace] / Math.max(1, norm)
+    const dx = input.x * scale - this.vx,
+      dz = input.z * scale - this.vz
+    const acceleration = p.grounded ? (norm ? 16 : 22) : 4
+    const blend = Math.min(1, (dt * acceleration) / (Math.hypot(dx, dz) || 1))
+    this.vx += dx * blend
+    this.vz += dz * blend
+    let vy = input.jump && p.grounded ? 5.35 : (p.grounded ? 0 : p.vy) - 16 * dt
+    this.controller.computeColliderMovement(this.capsule, {
+      x: this.vx * dt,
+      y: vy * dt,
+      z: this.vz * dt,
+    })
+    const move = this.controller.computedMovement()
+    const grounded = vy <= 0 && this.controller.computedGrounded()
+    if (grounded) vy = 0
+    const speed = Math.hypot(move.x, move.z) / dt
+    const delta = speed > 0.08 ? Math.atan2(-move.x, -move.z) - p.yaw : 0
+    const yaw =
+      p.yaw +
+      Math.max(
+        -dt * 14,
+        Math.min(dt * 14, Math.atan2(Math.sin(delta), Math.cos(delta))),
+      )
+    const x = p.x + move.x,
+      y = p.y + move.y,
+      z = p.z + move.z
+    this.current = { x, y, z, yaw, speed, grounded, vy }
+    this.body.setNextKinematicTranslation({ x, y: y + halfHeight, z })
+    this.world.timestep = dt
+    this.world.step()
+    if (y < -0.7) {
+      this.reset(spawn)
+      return true
+    }
+    return false
+  }
+  sample(alpha: number): Pose {
+    const p = this.previous,
+      c = this.current
+    const lerp = (a: number, b: number) => a + (b - a) * alpha
+    return {
+      ...c,
+      x: lerp(p.x, c.x),
+      y: lerp(p.y, c.y),
+      z: lerp(p.z, c.z),
+      yaw: lerp(p.yaw, c.yaw),
+      speed: lerp(p.speed, c.speed),
+    }
+  }
+  cameraDistance(
+    origin: RAPIER.Vector,
+    direction: RAPIER.Vector,
+    distance: number,
+  ) {
+    const hit = this.world.castShape(
+      origin,
+      orientation(0),
+      direction,
+      this.cameraShape,
+      0,
+      distance,
+      true,
+      undefined,
+      undefined,
+      this.capsule,
+    )
+    return hit ? Math.max(0.05, hit.time_of_impact - 0.03) : distance
+  }
+  dispose() {
+    this.world.free()
+  }
+}

@@ -1,0 +1,62 @@
+import type { Command } from './motor.ts'
+
+export function keyboard(reset: (course: boolean) => void) {
+  const keys = new Set<string>()
+  let auto = false,
+    jump = false,
+    walk = false
+  const clear = () => {
+    auto = false
+    jump = false
+    keys.clear()
+  }
+  window.addEventListener('blur', clear)
+  document.addEventListener('visibilitychange', clear)
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (e.code === 'Space') {
+      if (e.target instanceof HTMLButtonElement) return
+      e.preventDefault()
+    }
+    if (e.repeat) return
+    if (e.code === 'KeyT' || e.code === 'KeyR') {
+      clear()
+      reset(e.code === 'KeyT')
+      return
+    }
+    if (e.code === 'KeyS' || e.code === 'KeyW' || e.code === 'Escape')
+      auto = false
+    if (e.code === 'KeyG') auto = !auto
+    if (e.code === 'KeyC') walk = !walk
+    if (e.code === 'Space') jump = true
+    keys.add(e.code)
+  })
+  window.addEventListener('keyup', (e) => keys.delete(e.code))
+  return {
+    clear,
+    get auto() {
+      return auto
+    },
+    get walk() {
+      return walk
+    },
+    read(yaw: number): Command {
+      const forward =
+        Number(auto || keys.has('KeyW')) - Number(keys.has('KeyS'))
+      const side = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
+      const pressed = jump
+      jump = false
+      return {
+        x: side * Math.cos(yaw) - forward * Math.sin(yaw),
+        z: -forward * Math.cos(yaw) - side * Math.sin(yaw),
+        jump: pressed,
+        pace:
+          keys.has('ShiftLeft') || keys.has('ShiftRight')
+            ? 'sprint'
+            : walk
+              ? 'walk'
+              : 'jog',
+      }
+    },
+  }
+}

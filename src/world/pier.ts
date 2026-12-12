@@ -1,3 +1,4 @@
+import { posts } from './course.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { markerId } from './physics.ts'
@@ -44,20 +45,18 @@ export function addPier(scene: T.Scene) {
       0.81 + 0.17 * Math.sin(i * 12),
     )
   }
-  for (const x of [-1.21, 1.21]) {
-    for (const z of [2, -1.75, -5.6]) {
+  for (const { x, z } of posts) {
+    paint(
+      new T.CylinderGeometry(0.125, 0.16, 2.5, 14).translate(x, 0.38, z),
+      0x513425,
+    )
+    for (let j = 0; j < 5; j++) {
       paint(
-        new T.CylinderGeometry(0.125, 0.16, 2.5, 14).translate(x, 0.38, z),
-        0x513425,
+        new T.TorusGeometry(0.133, 0.022, 6, 20)
+          .rotateX(Math.PI / 2)
+          .translate(x, 1.19 + j * 0.043, z),
+        0xb19060,
       )
-      for (let j = 0; j < 5; j++) {
-        paint(
-          new T.TorusGeometry(0.133, 0.022, 6, 20)
-            .rotateX(Math.PI / 2)
-            .translate(x, 1.19 + j * 0.043, z),
-          0xb19060,
-        )
-      }
     }
   }
   scene.add(
