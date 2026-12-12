@@ -1,4 +1,5 @@
-import { exposed, windTime } from './weather.ts'
+import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
+import { exposed } from './weather.ts'
 import { wilds } from './wilds.ts'
 import { habitat } from './ecology.ts'
 import * as T from 'three'
@@ -27,16 +28,11 @@ export function regionView() {
     side: T.DoubleSide,
     vertexColors: true,
   })
-  needles.onBeforeCompile = (s) => {
-    s.uniforms.gust = windTime
-    s.vertexShader =
-      'uniform float gust;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n transformed.x+=.014*position.y*position.y*sin(gust*1.8+instanceMatrix[3].x);',
-      )
-  }
   const wood = new T.MeshLambertMaterial({ color: 0x493327 })
+  vegetationWind(needles, 0.034)
+  vegetationWind(wood, 0.034)
+  const needleDepth = vegetationDepth(0.034, needles.map!)
+  const woodDepth = vegetationDepth(0.034)
   const bark = new T.CylinderGeometry(0.003, 0.021, 1, 8, 2).translate(
     0,
     0.48,
@@ -99,6 +95,8 @@ export function regionView() {
     const trunks = objects(bark, wood, true),
       crowns = objects(branches, needles, true),
       stones = objects(rock, stone, false)
+    trunks.customDepthMaterial = woodDepth
+    crowns.customDepthMaterial = needleDepth
     root.add(group)
     return {
       update(distance: number) {
