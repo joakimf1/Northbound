@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M3 first waterfront on codex/m3-waterfront, stacked on #26, #25 and #21. Review #market, #forge, #uplands, H and R. New site footprints in sites.ts drive cove clearances and motor.ts collision. Keep Claude resident and animation changes during integration. 48 tests, typecheck, production and portable builds passed. Both Chromium smoke tests passed before final headwater smoothing. Inspected offline trail, market and forge. Next align work clips with props, add interaction and roof shelter. No interiors or economy in this pass. No merge or deployment.
+
 M2.4 codex/m24-weather builds on #25. View selects Auto or seven weather states. climate.ts advances a local calendar, weather.ts drives precipitation, wind, fog and surface shading. storm-sound.ts starts on interaction. Typecheck and 47 tests passed. Inspected weather in Chromium. Check audio on hardware. Snow is transient, rain rings approximate ground contact and precipitation does not detect roofs. Coordinate the clock with future M2.5.
 
 M2.3 codex/m23-nature builds on #21. ecology.ts shapes ridges and the upper stream, wilds.ts adds tile-local vegetation and decorative trail markers. #uplands starts by the cairns. Typecheck, 45 tests and Chromium forest view checked. Check steep banks and props on slopes, decorative stones and arch have no collision. Keep Claude PRs #20 and #22–24 separate.

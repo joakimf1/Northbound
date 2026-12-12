@@ -1,3 +1,4 @@
+import { cleared } from './sites.ts'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 const noise = new ImprovedNoise()
 export const n = (x: number, z: number) => noise.noise(x, 2.31, z)
@@ -148,6 +149,10 @@ export function createLand() {
     const size = (0.13 + rng() ** 2 * 1.35) * (bank < 2.1 ? 0.32 : 1)
     rocks.push({ x, y, z, size })
   }
-  return { ...grid, trees, rocks }
+  return {
+    ...grid,
+    trees: trees.filter((t) => !cleared(t.x, t.z, 1.25)),
+    rocks: rocks.filter((r) => !cleared(r.x, r.z, r.size)),
+  }
 }
 export type Land = ReturnType<typeof createLand>

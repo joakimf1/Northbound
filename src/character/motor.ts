@@ -1,3 +1,4 @@
+import { sites } from '../world/sites.ts'
 import { keysAt, limit, span, regionTile } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -110,6 +111,12 @@ export class Motor {
       this.world.createCollider(
         shape.cuboid(3.13, 2.6, 3.56).setTranslation(hut.x, hut.y + 2.5, hut.z),
       )
+      for (const { x, z, w, d, h } of sites)
+        this.world.createCollider(
+          shape
+            .cuboid(w / 2, h / 2 + 0.3, d / 2)
+            .setTranslation(x, land.height(x, z) + h / 2 - 0.3, z),
+        )
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(
           shape

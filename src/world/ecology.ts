@@ -19,7 +19,7 @@ export function sculpt(x: number, z: number, y: number) {
     115 * fold ** 2 + 9 * n(x * 0.034, z * 0.04) + 3 * n(x * 0.09, z * 0.082)
   y +=
     ridge * relief * smooth(Math.abs(z - 525 + 28 * Math.sin(x * 0.022)) / 82)
-  if (z <= 150 || z > spring + 14) return y
+  if (z <= 150 || z > spring + 72) return y
   const d = Math.hypot(x - creek(z), Math.max(0, z - spring))
   const channel =
     river(Math.min(z, spring)) -
@@ -30,7 +30,8 @@ export function sculpt(x: number, z: number, y: number) {
     y +
     (channel - y) *
       smooth((z - 150) / 7) *
-      (1 - smooth((d - 3) / (x < creek(z) ? Math.max(9, creek(z) - 6) : 32)))
+      (1 - smooth((z - spring) / 66)) *
+      (1 - smooth((d - 3) / (x < creek(z) ? 62 : 46)))
   )
 }
 export function habitat(x: number, z: number, y: number) {
