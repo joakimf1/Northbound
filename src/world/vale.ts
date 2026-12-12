@@ -1,3 +1,4 @@
+import { markers } from './wilds.ts'
 import { regionView } from './region-view.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
@@ -24,6 +25,7 @@ export function addVale(scene: Scene, time: { value: number }) {
   for (const child of [...details.children, ...field.children])
     child.layers.set(1)
   vale.add(
+    markers(),
     region.root,
     air.root,
     details,

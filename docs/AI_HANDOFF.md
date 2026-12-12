@@ -2,6 +2,8 @@
 
 ## Resume here
 
+M2.3 codex/m23-nature builds on #21. ecology.ts shapes ridges and the upper stream, wilds.ts adds tile-local vegetation and decorative trail markers. #uplands starts by the cairns. Typecheck, 45 tests and Chromium forest view checked. Check steep banks and props on slopes, decorative stones and arch have no collision. Keep Claude PRs #20 and #22–24 separate.
+
 M2.1 and M2.2 prototype on codex/m2-region, stacked on #19 and #18. See ARCHITECTURE.md. Test #uplands, H and R. Region physics in motor.ts uses an independent collider map. Preserve resident collision changes when integrating. Local typecheck, 44 tests, both Chromium smoke tests and portable build passed. Reviewed the forest start in Chromium. Original cove stays loaded. Next measure tile transition latency and GPU frame time, add ground cover and connect the upstream water. PRs #18 and #19 passed CI.
 
 M1.9 on codex/m19-quality builds on #18. View saves Low through Ultra locally. Profiles cap resolution, shadow size, stationary mirror frequency, meadow distance and fine trees. High preserves the previous pixel cap. Typecheck, build and both Chromium smoke tests passed including switching all profiles. GPU timing still needed.

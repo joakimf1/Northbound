@@ -1,3 +1,4 @@
+import { sculpt, habitat } from './ecology.ts'
 import { elevation, n, smooth, random, radius, creek } from './cove.ts'
 export const limit = 1000,
   span = 50
@@ -14,9 +15,11 @@ export function sample(x: number, z: number) {
   const outer =
     coast < 0 ? Math.max(-8, coast * 0.24) : Math.min(coast * 0.23, inland)
   const blend = smooth(d / 110)
-  // The headwater matches the original channel until it reaches the spring.
-  if (blend === 1) return outer
-  return elevation(x, z) * (1 - blend) + outer * blend
+  return sculpt(
+    x,
+    z,
+    blend === 1 ? outer : elevation(x, z) * (1 - blend) + outer * blend,
+  )
 }
 export function regionHeight(x: number, z: number) {
   const i = Math.floor(x),
@@ -71,10 +74,16 @@ export function regionTile(key: string) {
     if (y < 0.6 || Math.abs(x - creek(z)) < 3 || Math.abs(x) < 2) continue
     if (a < 24) rocks.push({ x, y, z, size: 0.22 + rng() * 0.78 })
     else if (
+      y < 103 &&
       n(x * 0.041, z * 0.041) > -0.28 &&
       !trees.some((p) => Math.hypot(x - p.x, z - p.z) < 3.5)
     )
-      trees.push({ x, y, z, size: 5 + rng() * 8 })
+      trees.push({
+        x,
+        y,
+        z,
+        size: (5 + rng() * 8) * (habitat(x, z, y) === 'marsh' ? 0.75 : 1),
+      })
   }
   return { positions, indices, trees, rocks }
 }
