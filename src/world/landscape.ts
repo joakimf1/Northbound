@@ -1,3 +1,4 @@
+import { cleared } from './sites.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 import { day } from './daylight.ts'
 import { exposed } from './weather.ts'
@@ -144,6 +145,7 @@ export function meadow(land: Land) {
           h = land.height(x, z)
         if (
           h < 0.46 ||
+          cleared(x, z) ||
           pathDistance(x, z) < 0.75 + rng() * 0.75 ||
           hutDistance(x, z) < 0.08 ||
           Math.abs(x - creek(z)) < 1.45

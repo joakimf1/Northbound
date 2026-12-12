@@ -1,3 +1,4 @@
+import { settlement } from './settlement.ts'
 import { wildlife } from './wildlife.ts'
 import { forestFloor } from './forest-floor.ts'
 import { waterfront } from './waterfront.ts'
@@ -31,6 +32,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     child.layers.set(1)
   vale.add(
     waterfront(land),
+    settlement(land),
     markers(),
     region.root,
     air.root,

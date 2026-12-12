@@ -56,6 +56,18 @@ export function waterfront(land: Land) {
       piece(new T.CylinderGeometry(0.28, 0.28, 0.04, 14), timber, x, 0.72, z)
     }
     if (site === sites[0]) {
+      // Flush stone paving continues from the east entrance to the hearth.
+      for (let ix = 0; ix < 8; ix++)
+        for (let iz = 0; iz < 7; iz++)
+          board(
+            -1.91 + ix * 0.54,
+            0.005,
+            -1.59 + iz * 0.52,
+            0.526,
+            0.054,
+            0.504,
+            0x756f65,
+          )
       // Open-fronted charcoal forge facing east.
       for (const side of [-1, 1]) {
         for (const X of [-2, 2])
@@ -106,6 +118,9 @@ export function waterfront(land: Land) {
       group.add(glow)
       board(1.92, 0.44, 0, 0.55, 0.93, 0.65)
       board(1.92, 0.99, 0, 0.48, 0.18, 0.94, iron)
+      board(-1.88, 0.62, -0.95, 0.33, 0.1, 1.45, oak)
+      for (const offset of [-1.53, -0.45])
+        board(-1.89, 0.29, offset, 0.2, 0.6, 0.15, oak)
       barrel(1, -1.22)
     } else if (site === sites[1]) {
       // Scalloped wool canopy, sloped to shed water towards the rear.

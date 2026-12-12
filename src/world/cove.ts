@@ -1,3 +1,9 @@
+import {
+  forge,
+  forgeApproach,
+  laneDistance,
+  dwellings,
+} from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 const noise = new ImprovedNoise()
@@ -24,6 +30,7 @@ export function pathDistance(x: number, z: number) {
   return Math.min(
     Math.hypot(x - trail(z), Math.max(0, 4 - z)),
     door,
+    laneDistance(x, z),
     Math.hypot(Math.max(0, x, -7 - x), z - 16.6 - 0.24 * (x + 7)),
   )
 }
@@ -67,6 +74,26 @@ export function elevation(x: number, z: number) {
     (1 - smooth((Math.abs(x) - 1.25) / 1.7)) *
     smooth((z - 1) / 3) *
     (1 - smooth((z - 5) / 3))
+  if (z > 15 && z < 65 && x > -27 && x < 9) {
+    for (const house of dwellings) {
+      const edge = Math.max(
+        Math.abs(x - house.x) - house.w / 2,
+        Math.abs(z - house.z) - house.d / 2,
+      )
+      // Level the footprint and gently blend its edge into the hillside.
+      if (edge < 2.6)
+        h +=
+          (house.grade - h) *
+          (1 - smooth(edge / 2.6)) *
+          smooth((bank - 1.4) / 0.9)
+    }
+    const edge = Math.max(
+      Math.abs(x - forge.x) - 2.08,
+      Math.abs(z - forge.z) - 1.75,
+    )
+    const apron = 1 - smooth((forgeApproach(x, z) - 0.55) / 2.3)
+    h += (2.16 - h) * Math.max(1 - smooth(edge / 1.35), apron)
+  }
   return h
 }
 // One metre grid split along the same diagonal in rendering, placement and physics.

@@ -1,3 +1,4 @@
+import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
 import { sites } from '../world/sites.ts'
 import { keysAt, limit, span, regionTile } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
@@ -150,11 +151,22 @@ export class Motor {
       this.world.createCollider(
         shape.cuboid(3.13, 2.6, 3.56).setTranslation(hut.x, hut.y + 2.5, hut.z),
       )
-      for (const { x, z, w, d, h } of sites)
+      for (const { x, z, w, d, h } of [...sites.slice(1), ...dwellings])
         this.world.createCollider(
           shape
             .cuboid(w / 2, h / 2 + 0.3, d / 2)
             .setTranslation(x, land.height(x, z) + h / 2 - 0.3, z),
+        )
+      const forgeY = land.height(forge.x, forge.z)
+      for (const box of forgeFixtures)
+        this.world.createCollider(
+          shape
+            .cuboid(box.w / 2, box.h / 2 + 0.22, box.d / 2)
+            .setTranslation(
+              forge.x + box.x,
+              forgeY + box.h / 2 - 0.22,
+              forge.z + box.z,
+            ),
         )
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(
@@ -218,8 +230,10 @@ export class Motor {
     let scale = speeds[input.pace] / Math.max(1, norm)
     if (strafing && norm > 0) {
       // An ellipse of speeds: full walk forward, slower sideways and back.
-      const f = -Math.sin(input.face!) * input.x - Math.cos(input.face!) * input.z
-      const r = Math.cos(input.face!) * input.x - Math.sin(input.face!) * input.z
+      const f =
+        -Math.sin(input.face!) * input.x - Math.cos(input.face!) * input.z
+      const r =
+        Math.cos(input.face!) * input.x - Math.sin(input.face!) * input.z
       const ahead = f >= 0 ? speeds.walk : strafeSpeeds.back
       scale =
         Math.min(1, norm) /
@@ -262,8 +276,7 @@ export class Motor {
       else if (error < 0.05) this.aligning = false
       rate = this.aligning ? 4.5 : 0
     } else this.aligning = false
-    const yaw =
-      p.yaw + Math.max(-dt * rate, Math.min(dt * rate, wrap(delta)))
+    const yaw = p.yaw + Math.max(-dt * rate, Math.min(dt * rate, wrap(delta)))
     const forward = (-Math.sin(yaw) * move.x - Math.cos(yaw) * move.z) / dt
     const side = (Math.cos(yaw) * move.x - Math.sin(yaw) * move.z) / dt
     const x = p.x + move.x,
