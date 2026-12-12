@@ -1,0 +1,24 @@
+.lab canvas,
+.lab canvas:active {
+  cursor: crosshair;
+}
+.lab header {
+  padding-bottom: 12px;
+}
+#character {
+  position: fixed;
+  left: 3vw;
+  bottom: 112px;
+  margin: 0;
+  padding: 12px 14px;
+  background: #081621b8;
+  font: 13px/1.6 monospace;
+  pointer-events: none;
+}
+.lab nav span {
+  font-size: 13px;
+  opacity: 0.85;
+}
+.lab button {
+  white-space: nowrap;
+}

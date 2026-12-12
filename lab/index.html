@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Northbound · Character lab</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="lab">
+    <canvas
+      aria-label="Character lab with stairs, slopes and a covered passage"
+    ></canvas>
+    <header>
+      <small>NORTHBOUND</small>
+      <h1>Character lab</h1>
+    </header>
+    <pre id="character" aria-live="off"></pre>
+    <footer>
+      <span>M1 · Temporary avatar and course</span>
+      <nav aria-label="Lab controls">
+        <span
+          >WASD move · Shift sprint · Z walk · Space jump · R auto-run · Click
+          and drag to look · Esc frees mouse</span
+        >
+        <button id="cap">Frame cap: off</button>
+        <button id="respawn">Respawn</button>
+        <button id="stats" aria-pressed="false">Stats (F3)</button>
+      </nav>
+    </footer>
+    <output hidden></output>
+    <p role="alert" hidden></p>
+    <script type="module" src="/src/lab/main.ts"></script>
+  </body>
+</html>
