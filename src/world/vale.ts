@@ -1,3 +1,4 @@
+import { holdingVerge } from './holding-verge.ts'
 import { homestead } from './homestead.ts'
 import { settlement } from './settlement.ts'
 import { wildlife } from './wildlife.ts'
@@ -18,7 +19,9 @@ import { addCourse } from './training.ts'
 export function addVale(scene: Scene, time: { value: number }) {
   const region = regionView()
   const land = createLand()
-  const field = meadow(land),
+  const position = new Vector2()
+  const grassExtent = { value: 32 }
+  const field = meadow(land, { value: position }, grassExtent),
     trees = forest(land),
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
@@ -36,6 +39,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     waterfront(land),
     settlement(land),
     holding.root,
+    holdingVerge(land),
     markers(),
     region.root,
     air.root,
@@ -53,7 +57,6 @@ export function addVale(scene: Scene, time: { value: number }) {
     stream(time),
   )
   scene.add(vale, lab)
-  const position = new Vector2()
   return {
     land,
     holding,
@@ -65,6 +68,7 @@ export function addVale(scene: Scene, time: { value: number }) {
       if (!vale.visible) return
       region.update(x, z)
       position.set(x, z)
+      grassExtent.value = settings.grass
       for (const patch of field.children)
         patch.visible =
           position.distanceToSquared(patch.userData.center) <

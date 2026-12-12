@@ -31,3 +31,11 @@ Press F to accept Sigrid's barley delivery, then bring her basket to Asmund. Pre
 Hallvard at the gathering place offers the vacant holding early through F dialogue. Accepting marks it on M. Follow the existing inland trail past the farms and take the west fork at z 54. The lane is graded for walking and leads to a furnished walk-in house, outdoor workbench and a damaged shed at the woodland edge.
 
 F opens the 12-slot chest or workbench and interacts with the timber rack and shed. Gather storm-felled pine from the rack, plane each timber into two boards and use six boards on the shed. The missing shingles are replaced in the scene. Ownership, remaining timber, chest contents and the repaired roof use existing flags and world deltas. The first build adds one recipe and one repair. Crop production and livestock are future milestones.
+
+### Smallholding visual pass
+
+Terrain-fitted stones and a shaded plinth join the cabin to the yard. Carved lintel details mark the doorway. Fresh shingles identify the repaired portion of the shed. Sparse fern, heather, stones and roots are grouped off the lane and away from the work stations. The local lamp warms the chest area at dusk, and the traveller uses a soft, wider contact shadow.
+
+The camera eases to a shorter boom near the house and keeps the existing collider sweeps. Meadow patches fade over the last seven metres of their range before culling. Trees retain their previous detail across a three-metre band to reduce repeated changes around a threshold.
+
+Compared fixed trail, yard and interior views in clear daylight, rain and dusk at High and Medium (1000 × 630). Walked through the doorway and back on each profile. The scripted doorway samples gained a mean 3.6 draws and 0.52% triangles on High, and 2.8 draws and 0.35% triangles on Medium. These are Chromium renderer counters on software WebGL. Physical GPU frame times remain unmeasured.
