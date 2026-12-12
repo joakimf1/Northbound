@@ -40,11 +40,29 @@ export function stormSound() {
     if (document.hidden) void ctx?.suspend()
     else if (enabled.checked) void ctx?.resume()
   })
-  return (wind: number, rain: number, thunder: boolean) => {
+  let nextCall = 0
+  return (wind: number, rain: number, thunder: boolean, night: number) => {
     if (!ctx || !enabled.checked || gains.length < 3) return
     const t = ctx.currentTime
     gains[0]!.gain.setTargetAtTime(wind * 0.16, t, 0.24)
     gains[1]!.gain.setTargetAtTime(rain * 0.095, t, 0.15)
+    if (night > 0.38 && t > nextCall) {
+      // Distant paired owl calls with a gently falling pitch.
+      nextCall = t + 12 + Math.random() * 14
+      for (const delay of [0, 0.74]) {
+        const note = ctx.createOscillator(),
+          envelope = ctx.createGain()
+        const at = t + delay
+        note.frequency.setValueAtTime(396 - delay * 38, at)
+        note.frequency.exponentialRampToValueAtTime(317 - delay * 41, at + 0.43)
+        envelope.gain.setValueAtTime(0, at)
+        envelope.gain.linearRampToValueAtTime(0.021 * night, at + 0.08)
+        envelope.gain.exponentialRampToValueAtTime(0.0001, at + 0.57)
+        note.connect(envelope).connect(ctx.destination)
+        note.start(at)
+        note.stop(at + 0.6)
+      }
+    }
     if (thunder) {
       const g = gains[2]!.gain
       g.setValueAtTime(0, t + 0.8)

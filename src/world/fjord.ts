@@ -1,3 +1,4 @@
+import { moon, rotation, aurora, nightShader } from './night.ts'
 import { day } from './daylight.ts'
 import { skyCover, windTime } from './weather.ts'
 import * as T from 'three'
@@ -12,7 +13,15 @@ function atmosphere(time: T.IUniform<number>) {
     new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { day, time: windTime, cover: skyCover, sun: { value: sun } },
+      uniforms: {
+        moon,
+        rotation,
+        aurora,
+        day,
+        time: windTime,
+        cover: skyCover,
+        sun: { value: sun },
+      },
       vertexShader: `
       varying vec3 ray;
       void main(){
@@ -29,6 +38,7 @@ function atmosphere(time: T.IUniform<number>) {
         f=f*f*(3.-2.*f);
         return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
       }
+      ${nightShader}
       void main(){
         vec3 v = normalize(ray);
         float d = max(0., dot(v,sun));
@@ -41,6 +51,7 @@ function atmosphere(time: T.IUniform<number>) {
         sky=mix(vec3(.008,.019,.047)*(1.-.8*smoothstep(.0,.5,v.y)),sky,day);
         sky += smoothstep(-.15,.03,sun.y)*vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
         sky += smoothstep(-.01,.01,sun.y)*vec3(2.) * smoothstep(.99979,.99982,d);
+        sky+=nightSky(v,clouds);
         sky=mix(sky,vec3(.17,.21,.26)*(.58+clouds)*(.045+.955*day),cover);
         gl_FragColor = vec4(sky,1.);
         #include <colorspace_fragment>
@@ -78,7 +89,7 @@ function sea() {
     textureWidth: 512,
     textureHeight: 384,
     waterNormals: texture,
-    sunDirection: sun,
+    sunDirection: sun.clone(),
     sunColor: 0xffdcaa,
     waterColor: 0x0e3846,
     distortionScale: 0.66,

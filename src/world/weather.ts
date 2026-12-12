@@ -1,3 +1,4 @@
+import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
 import * as T from 'three'
 import { WorldClock } from '../simulation/calendar.ts'
@@ -97,6 +98,12 @@ export function weather(
   ) => {
     t += dt
     const solar = clock.sun
+    const lunar = moonAt(clock.state.seconds)
+    moon.value.copy(lunar.direction)
+    rotation.value = (clock.state.seconds * Math.PI) / 43200
+    aurora.value =
+      (0.65 + 0.35 * Math.cos(clock.date.dayNumber * 2.7)) *
+      (clock.date.season === 'summer' ? 0.28 : 1)
     const levels = sunLevels(solar.elevation)
     day.value = levels.daylight
     lamps.value = levels.lamps
@@ -125,17 +132,29 @@ export function weather(
       next = t + 8 + 15 * rng()
     }
     flash *= Math.exp(-dt * 5)
-    sound(gust, rain, strike)
+    sound(gust, rain, strike, (1 - day.value) * (1 - cloud))
     rays.value = levels.direct * (1 - cloud)
     light.intensity =
       levels.direct * (2.05 - 0.46 * levels.warmth) * (1 - cloud * 0.82) +
       flash * 5
     light.color.set(0xfff4e0).lerp(dusk, levels.warmth)
-    hemi.intensity = 0.23 + 0.91 * day.value
+    const moonlight =
+      lunar.lit *
+      T.MathUtils.smoothstep(moon.value.y, 0, 0.22) *
+      (1 - day.value) *
+      (1 - cloud)
+    const lunarKey = solar.elevation < 0
+    if (lunarKey) {
+      light.color.set(0x98bcff)
+      light.intensity = 0.64 * moonlight + flash * 5
+    }
+    light.userData.direction = lunarKey ? moon.value : sun
+    water.material.uniforms.sunDirection!.value.copy(light.userData.direction)
+    hemi.intensity = 0.29 + 0.85 * day.value
     fill.intensity = 0.15 + 0.48 * day.value
     water.material.uniforms
       .sunColor!.value.copy(light.color)
-      .multiplyScalar(rays.value)
+      .multiplyScalar(lunarKey ? moonlight * 0.9 : rays.value)
     water.material.uniforms
       .waterColor!.value.set(0x0e3846)
       .multiplyScalar(0.19 + 0.81 * day.value)
