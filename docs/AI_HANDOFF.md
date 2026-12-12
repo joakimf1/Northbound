@@ -6,6 +6,10 @@
 - Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
 - Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
 
+## Meshy player candidate (Claude)
+
+The owner generated a Meshy traveller (25k triangles, Mixamo-style 24-joint rig, 15 clips). Findings, clip speeds and integration steps are in docs/ASSET_INTAKE.md. Not committed: the license is not recorded yet and the export is 51 MB; a 6.2 MB version (2048² WebP) loads in three.js. Faces +Z, no finger bones, left strafe missing. Open PR #9 (portable export fix) also awaits the owner's merge.
+
 ## Simulation systems (Claude, PR #7)
 
 New pure modules, not yet imported by the game: src/simulation/calendar.ts (world clock, seasons, sun direction and daylight), src/items/ (item registry, proposed starter catalog, slot inventory, layered equipment) and src/save/ (versioned saves, migrations, world deltas, IndexedDB store). See docs/SYSTEMS.md. 20 unit tests and an IndexedDB browser test; also verified on top of M1.7. Integration next: drive the clock from the fixed tick and the sun from sunAt, and wire save/load once a menu exists. Proposed numbers need owner approval.
