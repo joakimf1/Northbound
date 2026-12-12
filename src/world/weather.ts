@@ -248,11 +248,28 @@ export function weather(
 
 // Reuse one program for instanced stones and soil. World coordinates avoid
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
-export function exposed(material: T.MeshStandardMaterial) {
+interface SurfaceExposure {
+  absorption?: number
+  damp?: number
+  wetRoughness?: number
+  poolLight?: number
+}
+export function exposed(
+  material: T.MeshStandardMaterial,
+  {
+    absorption = 1,
+    damp = 0,
+    wetRoughness = 0.085,
+    poolLight = 1,
+  }: SurfaceExposure = {},
+) {
   material.onBeforeCompile = (s) => {
     s.uniforms.wet = wetness
     s.uniforms.clouds = skyCover
     s.uniforms.blow = windTime
+    s.uniforms.surfaceExposure = {
+      value: new T.Vector4(absorption, damp, wetRoughness, poolLight),
+    }
     s.vertexShader =
       'varying vec3 place;\n' +
       s.vertexShader.replace(
@@ -266,7 +283,7 @@ export function exposed(material: T.MeshStandardMaterial) {
  #include <project_vertex>`,
       )
     s.fragmentShader =
-      `varying vec3 place;uniform float wet,clouds,blow;
+      `varying vec3 place;uniform float wet,clouds,blow;uniform vec4 surfaceExposure;
  float cloudHash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
  float cloudNoise(vec2 p){
  vec2 a=floor(p),f=fract(p);
@@ -280,10 +297,11 @@ export function exposed(material: T.MeshStandardMaterial) {
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
- float film=wet*(.62+.38*pools);
- roughnessFactor=mix(roughnessFactor,.085,film);
+ float moisture=max(wet, surfaceExposure.y);
+ float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
+ roughnessFactor=mix(roughnessFactor,surfaceExposure.z,film);
  diffuseColor.rgb*=1.-.36*film-(.08+.23*clouds)*shade;
- diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools;
+ diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
  `,
       )
   }

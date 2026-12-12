@@ -1,3 +1,4 @@
+import { exposed } from './weather.ts'
 import { surface } from './grain.ts'
 import { posts } from './course.ts'
 import * as T from 'three'
@@ -14,14 +15,19 @@ export function addPier(scene: T.Scene) {
     timbers.push(part)
   }
   for (let i = 0; i < 32; i++) {
+    const plank = new T.BoxGeometry(2.65 + 0.045 * Math.cos(i * 5), 0.14, 0.303)
+    const { position, normal, uv } = plank.attributes
+    for (let v = 0; v < position!.count; v++) {
+      const x = position!.getX(v),
+        y = position!.getY(v),
+        z = position!.getZ(v)
+      const breadth = Math.abs(normal!.getY(v)) > 0.5 ? z : y
+      uv!.setXY(v, x * 0.43 + i * 0.371, breadth * 1.55 + i * 0.213)
+    }
     paint(
-      new T.BoxGeometry(2.65 + 0.045 * Math.cos(i * 5), 0.14, 0.303).translate(
-        0,
-        0.83,
-        4 - i * 0.32,
-      ),
-      0x674634,
-      0.81 + 0.17 * Math.sin(i * 12),
+      plank.translate(0, 0.83, 4 - i * 0.32),
+      0x725744,
+      0.84 + 0.17 * Math.sin(i * 12),
     )
   }
   for (const { x, z } of posts) {
@@ -38,10 +44,17 @@ export function addPier(scene: T.Scene) {
       )
     }
   }
-  const planks = new T.Mesh(
-    mergeGeometries(timbers),
-    new T.MeshStandardMaterial({ vertexColors: true, ...surface('wood') }),
-  )
+  const deckMaterial = new T.MeshStandardMaterial({
+    vertexColors: true,
+    ...surface('wood'),
+  })
+  exposed(deckMaterial, {
+    absorption: 1.45,
+    damp: 0.21,
+    wetRoughness: 0.14,
+    poolLight: 0.28,
+  })
+  const planks = new T.Mesh(mergeGeometries(timbers), deckMaterial)
   planks.castShadow = planks.receiveShadow = true
   scene.add(planks)
   const marker = new T.Group()

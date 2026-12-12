@@ -13,3 +13,9 @@ M3.1 extends the existing harbour uphill along the west bank of the creek. Coord
 Buildings and field footprints feed land clearance. New lanes reuse the terrain path shading and vegetation clearance. House pads are blended into the original terrain, so the renderer and physics sample the same height. New houses and farm buildings have solid shells. The farm plots and crops are visual fixtures. Household assignment, NPC home schedules, crop jobs and additional interiors are future work.
 
 Review the walk from the pier past the market into the smithy. The apron approaches the east opening from the south side of the anvil; the opposite side has a barrel. Follow the inland trail behind the market to the houses and take the west branch to the farms. Test daylight for landmarks and dusk for the workshop interior.
+
+## Route materials and lighting
+
+The visual pass tightens gaps between wall timbers and builds a rubble course against the sampled terrain around each home. Small stones with moss tones stay outside doors and the main lanes. Terrain tint separates compacted gravel lanes, door yards, forest edges and damp shore. The pier deck follows the plank grain and responds to rain, with separate roughness for wood, stone and earth. The forge retains the same walls, fixtures, colliders and entrance. It uses stone grain on paving and masonry, broken emissive charcoal and one smaller warm light.
+
+Compared the same pier, smithy and upper farm views at 1000 × 630 in High and Medium, in clear noon, rainy noon and clear dusk. The stepped Chromium frames show 1–3 additional draw calls and at most 1.01% more triangles relative to PR #39. These are renderer counters, not hardware frame-time measurements. The fixed-step collision test verifies the pier–smithy route in both directions.

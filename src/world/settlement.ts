@@ -1,8 +1,9 @@
+import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type Land } from './cove.ts'
 import { project, surface } from './grain.ts'
-import { dwellings, fields } from './ravnhavn-layout.ts'
+import { dwellings, fields, laneDistance } from './ravnhavn-layout.ts'
 
 export function settlement(land: Land) {
   const root = new T.Group()
@@ -24,6 +25,15 @@ export function settlement(land: Land) {
     side: T.DoubleSide,
     roughness: 0.91,
   })
+  exposed(wood, { absorption: 0.52, wetRoughness: 0.3, poolLight: 0.1 })
+  exposed(stone, {
+    absorption: 1.35,
+    damp: 0.18,
+    wetRoughness: 0.14,
+    poolLight: 0.26,
+  })
+  exposed(earth, { absorption: 0.85, wetRoughness: 0.59, poolLight: 0.04 })
+  const bedding = random(3907)
   const batches = new Map<T.Material, T.BufferGeometry[]>()
   function add(g: T.BufferGeometry, color: number, material: T.Material) {
     const c = new T.Color(color).multiplyScalar(0.83 + 0.26 * rng())
@@ -75,27 +85,72 @@ export function settlement(land: Land) {
     const floor = Math.max(...corners) + 0.06
     const bottom = Math.min(...corners) - 0.65
     for (const side of [-1, 1]) {
-      for (let u = -w / 2 + 0.18; u < w / 2; u += 0.38)
-        box(
-          x + u,
-          (floor + bottom) / 2,
-          z + (side * d) / 2,
-          0.385,
-          floor - bottom,
-          0.29,
-          0x666260,
-          stone,
-        )
+      box(
+        x,
+        (floor + bottom) / 2,
+        z + (side * d) / 2,
+        w,
+        floor - bottom,
+        0.23,
+        0x413a32,
+        stone,
+      )
       box(
         x + (side * w) / 2,
         (floor + bottom) / 2,
         z,
-        0.26,
+        0.23,
         floor - bottom,
         d,
-        0x666260,
+        0x413a32,
         stone,
       )
+      // Terrain samples keep the exposed rubble course in contact with the pad.
+      for (const edge of ['front', 'side'] as const) {
+        const run = edge === 'front' ? w : d
+        const count = Math.ceil(run / 0.43)
+        for (let i = 0; i < count; i++) {
+          const always = ((i + 0.5) * run) / count - run / 2
+          const px = edge === 'front' ? x + always : x + side * (w / 2 + 0.138)
+          const pz = edge === 'front' ? z + side * (d / 2 + 0.138) : z + always
+          const base = land.height(px, pz)
+          const cap = floor + 0.065
+          const h = Math.max(0.17, cap - base + 0.1)
+          const length = (run / count) * (0.9 + 0.13 * bedding())
+          const tone = bedding() > 0.25 ? 0x70695c : 0x505346
+          box(
+            px,
+            cap - h / 2,
+            pz,
+            edge === 'front' ? length : 0.24,
+            h,
+            edge === 'side' ? length : 0.24,
+            tone,
+            stone,
+          )
+          const fringe = 0.18 + bedding() * 0.19
+          const gx = px + (edge === 'side' ? side * fringe : 0)
+          const gz = pz + (edge === 'front' ? side * fringe : 0)
+          if (
+            laneDistance(gx, gz) < 1.05 ||
+            (edge === 'front' && side < 0 && Math.abs(always) < 1.05)
+          )
+            continue
+          const gy = land.height(gx, gz)
+          add(
+            new T.IcosahedronGeometry(1, 0)
+              .scale(
+                0.14 + 0.17 * bedding(),
+                0.055 + 0.056 * bedding(),
+                0.12 + 0.096 * bedding(),
+              )
+              .rotateY(bedding() * Math.PI)
+              .translate(gx, gy - 0.009, gz),
+            bedding() > 0.46 ? 0x6d7054 : 0x625b4d,
+            stone,
+          )
+        }
+      }
       // Posts and horizontal wall logs with a continuous sill and lintel.
       for (const end of [-1, 1])
         box(
@@ -108,8 +163,8 @@ export function settlement(land: Land) {
           0x513a27,
         )
       for (let y = 0.12; y < h; y += 0.22) {
-        box(x, floor + y, z + (side * d) / 2, w, 0.213, 0.17, 0x876342)
-        box(x + (side * w) / 2, floor + y, z, 0.17, 0.213, d, 0x806040)
+        box(x, floor + y, z + (side * d) / 2, w, 0.224, 0.17, 0x876342)
+        box(x + (side * w) / 2, floor + y, z, 0.17, 0.224, d, 0x806040)
       }
       const rise = d * 0.31
       const angle = Math.atan2(rise, d / 2)
