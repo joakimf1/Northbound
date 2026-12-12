@@ -151,6 +151,9 @@ export async function loadMeshyTraveller() {
 
   return {
     root,
+    /** The skinned model and its rig id, for attaching worn items. */
+    model,
+    rigId,
     update,
     /** 0–1 through the stride; feet strike near 0 and 0.5. */
     get phase() {

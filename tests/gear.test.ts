@@ -1,0 +1,125 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { Bone, Group, Object3D } from 'three'
+import { blockout, gear, visibleGear } from '../src/character/gear.ts'
+import { findBone, sockets, visibleSlots } from '../src/character/sockets.ts'
+import { Equipment } from '../src/items/equipment.ts'
+import { bagFrom, registry, starterBag } from '../src/items/kit.ts'
+import { equipmentRows, positionLabel } from '../src/ui/inventory.ts'
+
+function skeleton(scale = 1) {
+  const root = new Group()
+  root.scale.setScalar(scale)
+  const bones: Record<string, Bone> = {}
+  for (const name of ['mixamorig:Head', 'mixamorig:RightHand', 'mixamorig:LeftHand']) {
+    const bone = new Bone()
+    bone.name = name
+    root.add(bone)
+    bones[name] = bone
+  }
+  return { root, bones }
+}
+const slotOf = (bag: ReturnType<typeof starterBag>, item: string) =>
+  bag.inventory.entries().find((e) => e.stack.item === 'northbound:' + item)!.index
+
+test('the starter bag holds valid items and nothing is worn', () => {
+  const bag = starterBag()
+  assert.ok(bag.inventory.count('northbound:dried-fish') === 4)
+  assert.equal(bag.equipment.entries().length, 0)
+  const copy = bagFrom(bag.inventory.toData(), bag.equipment.toData())
+  assert.deepEqual(copy.inventory.toData(), bag.inventory.toData())
+})
+
+test('sockets are data per rig and resolve bones by pattern', () => {
+  for (const id of ['meshy-humanoid-v1', 'meshy-humanoid-hands-v1'])
+    assert.deepEqual(visibleSlots(id).sort(), ['head', 'mainHand', 'offHand'])
+  assert.deepEqual(visibleSlots('unknown-rig'), [])
+  const names = ['mixamorig:LeftHand', 'mixamorig:RightHand', 'mixamorig:RightHandIndex1']
+  assert.equal(findBone(sockets['meshy-humanoid-v1']!.mainHand!, names), 'mixamorig:RightHand')
+  assert.equal(findBone(sockets['meshy-humanoid-v1']!.mainHand!, ['Spine']), undefined)
+})
+
+test('visible gear follows the equipment, one item per socket', () => {
+  const bag = starterBag()
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'seax'))
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'round-shield'))
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'wool-cloak')) // no socket
+  const seen = visibleGear(bag.equipment, 'meshy-humanoid-v1')
+  assert.deepEqual([...seen.keys()].sort(), ['mainHand', 'offHand'])
+  assert.equal(visibleGear(bag.equipment, 'unknown-rig').size, 0)
+  assert.equal(visibleGear(new Equipment(registry), 'meshy-humanoid-v1').size, 0)
+})
+
+test('gear attaches, swaps and removes items on the right bones', () => {
+  const { root, bones } = skeleton()
+  const g = gear(root, 'meshy-humanoid-v1')
+  const bag = starterBag()
+  g.sync(bag.equipment)
+  assert.deepEqual(g.slots, [])
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'seax'))
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'iron-helmet'))
+  g.sync(bag.equipment)
+  assert.deepEqual(g.slots.sort(), ['head', 'mainHand'])
+  assert.equal(bones['mixamorig:RightHand']!.children[0]!.name, 'gear:northbound:seax')
+  assert.equal(bones['mixamorig:Head']!.children[0]!.name, 'gear:northbound:iron-helmet')
+  assert.equal(bones['mixamorig:LeftHand']!.children.length, 0)
+  // Swapping the weapon replaces the visual, not adds to it.
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'hand-axe'))
+  g.sync(bag.equipment)
+  assert.equal(bones['mixamorig:RightHand']!.children.length, 1)
+  assert.equal(bones['mixamorig:RightHand']!.children[0]!.name, 'gear:northbound:hand-axe')
+  // Syncing again changes nothing.
+  const before = bones['mixamorig:RightHand']!.children[0]
+  g.sync(bag.equipment)
+  assert.equal(bones['mixamorig:RightHand']!.children[0], before)
+  bag.equipment.unequip(bag.inventory, 'mainHand/0')
+  bag.equipment.unequip(bag.inventory, 'head/0')
+  g.sync(bag.equipment)
+  assert.deepEqual(g.slots, [])
+  assert.equal(bones['mixamorig:Head']!.children.length, 0)
+})
+
+test('items stay in metres on a scaled skeleton', () => {
+  const { root, bones } = skeleton(0.01)
+  const g = gear(root, 'meshy-humanoid-v1')
+  const bag = starterBag()
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'seax'))
+  g.sync(bag.equipment)
+  assert.ok(Math.abs(bones['mixamorig:RightHand']!.children[0]!.scale.x - 100) < 1e-9)
+})
+
+test('a model resolver supplies real models, only for fitted rigs', () => {
+  const { root, bones } = skeleton()
+  const custom = new Object3D()
+  custom.name = 'real'
+  const rigs: string[] = []
+  const g = gear(root, 'meshy-humanoid-v1', (_, rig) => (rigs.push(rig), custom))
+  const bag = starterBag()
+  bag.equipment.equip(bag.inventory, slotOf(bag, 'seax'))
+  g.sync(bag.equipment)
+  // Starter items declare no model, so the blockout is used.
+  assert.equal(rigs.length, 0)
+  assert.equal(bones['mixamorig:RightHand']!.children[0]!.userData.temporary, true)
+})
+
+test('blockouts cover the held and worn families and are flagged temporary', () => {
+  for (const id of [
+    'seax', 'sword', 'hand-axe', 'dane-axe', 'spear', 'round-shield', 'iron-helmet',
+  ]) {
+    const shape = blockout(registry.get('northbound:' + id))
+    assert.ok(shape, id)
+    assert.equal(shape.userData.temporary, true)
+  }
+  assert.equal(blockout(registry.get('northbound:dried-fish')), undefined)
+})
+
+test('inventory rows list every slot kind plus extra worn layers', () => {
+  const base = equipmentRows([])
+  assert.ok(base.includes('head/0') && base.includes('mainHand/0') && base.includes('accessory/1'))
+  const rows = equipmentRows(['torso/2'])
+  assert.ok(rows.includes('torso/2'))
+  assert.ok(rows.indexOf('head/0') < rows.indexOf('torso/2'))
+  assert.equal(new Set(rows).size, rows.length)
+  assert.equal(positionLabel('torso/1'), 'Body 2')
+  assert.equal(positionLabel('mainHand/0'), 'Main hand')
+})
