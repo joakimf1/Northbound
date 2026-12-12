@@ -1,0 +1,84 @@
+body {
+  margin: 0;
+  background: #132831;
+  color: #fff5df;
+  font:
+    15px Georgia,
+    serif;
+}
+canvas {
+  display: block;
+  cursor: grab;
+}
+canvas:active {
+  cursor: grabbing;
+}
+header,
+footer,
+output {
+  position: fixed;
+  padding: 28px 3vw;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+header {
+  top: 0;
+  background: linear-gradient(#07182680, transparent);
+  text-shadow: 0 1px 5px #10253166;
+}
+small {
+  font: 600 11px system-ui;
+  letter-spacing: 0.36em;
+}
+h1 {
+  font-weight: 400;
+  font-size: clamp(36px, 4vw, 65px);
+  margin: 6px 0;
+}
+footer,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+footer {
+  bottom: 0;
+  justify-content: space-between;
+  background: linear-gradient(transparent, #091923e8);
+  padding-top: 65px;
+}
+button {
+  pointer-events: auto;
+  cursor: pointer;
+  background: #10212bba;
+  color: inherit;
+  border: 1px solid #e8dcc28c;
+  padding: 9px 14px;
+  font: inherit;
+}
+button:hover,
+button[aria-pressed='true'] {
+  background: #f4e3c6;
+  color: #132831;
+}
+output {
+  left: auto;
+  top: 20px;
+  right: 3vw;
+  background: #081621dc;
+  white-space: pre;
+  font: 14px/1.6 monospace;
+  padding: 14px;
+}
+p {
+  position: fixed;
+  top: 40%;
+  width: 100%;
+  text-align: center;
+}
+@media (max-width: 750px) {
+  nav span {
+    display: none;
+  }
+}
