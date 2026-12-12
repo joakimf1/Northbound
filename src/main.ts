@@ -30,6 +30,9 @@ import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
 import { Standing } from './npc/standing.ts'
+import { starterBag } from './items/kit.ts'
+import { gear } from './character/gear.ts'
+import { inventoryPanel } from './ui/inventory.ts'
 
 async function start() {
   const canvas = document.querySelector('canvas')!
@@ -82,6 +85,13 @@ async function start() {
   ])
   outfit(rig)
   const body = meshy?.root ?? rig.root
+  // Belongings and visible gear; task 6 saves and restores the bag.
+  const bag = starterBag()
+  const worn = meshy ? gear(meshy.model, meshy.rigId) : undefined
+  const belongings = inventoryPanel(bag, {
+    changed: () => worn?.sync(bag.equipment),
+    canOpen: () => !talking?.active,
+  })
   scene.add(body)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
@@ -151,7 +161,7 @@ async function start() {
       cycle.clock.step(step)
       physics.step(step)
       // In a conversation the player stands still.
-      if (talking?.active) input.clear()
+      if (talking?.active || belongings.active) input.clear()
       if (preview !== 'Live') input.clear()
       else if (motor.step(step, input.read(view.yaw))) {
         input.clear()
