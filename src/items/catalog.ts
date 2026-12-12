@@ -35,7 +35,9 @@ export const starterItems: ItemDefinition[] = [
     weight: 0.9,
     stack: 1,
     equip: { slot: 'mainHand', family: 'axe' },
-    rigs: rig,
+    // A rigid model: fits any rig with a main hand.
+    model: 'northbound:hand-axe',
+    rigs: [...rig, 'meshy-humanoid-v1', 'meshy-humanoid-hands-v1'],
     tags: ['forestry'],
   },
   {
@@ -80,7 +82,8 @@ export const starterItems: ItemDefinition[] = [
     weight: 4.5,
     stack: 1,
     equip: { slot: 'offHand', family: 'shield' },
-    rigs: rig,
+    model: 'northbound:round-shield',
+    rigs: [...rig, 'meshy-humanoid-v1', 'meshy-humanoid-hands-v1'],
     variants: ['plain', 'painted'],
   },
   // Clothing and armor, lower layers first

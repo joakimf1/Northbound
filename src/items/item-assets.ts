@@ -12,6 +12,22 @@ const files = new Map([
       attribution: 'Northbound, made in Blender by tools/seax_model.py',
     },
   ],
+  [
+    'northbound:hand-axe',
+    {
+      url: '/assets/items/hand-axe.glb',
+      metersPerUnit: 1,
+      attribution: 'Northbound, made in Blender by tools/axe_shield_model.py',
+    },
+  ],
+  [
+    'northbound:round-shield',
+    {
+      url: '/assets/items/round-shield.glb',
+      metersPerUnit: 1,
+      attribution: 'Northbound, made in Blender by tools/axe_shield_model.py',
+    },
+  ],
 ])
 
 const models = new Models(files)
