@@ -6,6 +6,10 @@
 - Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
 - Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
 
+## Portable export fix (Claude, PR #9)
+
+The portable Northbound.html failed in sandboxed previews such as the Claude app, because their content policy blocks fetch() of the inlined data: URL ("Cannot load traveller"). src/assets/models.ts now decodes base64 data URLs and calls GLTFLoader.parseAsync without fetching; normal URLs are unchanged. Added a unit test (36 pass) and checked the rebuilt file under connect-src 'none' in Chromium. Rapier 0.19.3 still logs a deprecated init-parameters warning; harmless. Waiting for the owner to merge.
+
 ## Simulation systems (Claude, PR #7)
 
 New pure modules, not yet imported by the game: src/simulation/calendar.ts (world clock, seasons, sun direction and daylight), src/items/ (item registry, proposed starter catalog, slot inventory, layered equipment) and src/save/ (versioned saves, migrations, world deltas, IndexedDB store). See docs/SYSTEMS.md. 20 unit tests and an IndexedDB browser test; also verified on top of M1.7. Integration next: drive the clock from the fixed tick and the sun from sunAt, and wire save/load once a menu exists. Proposed numbers need owner approval.
