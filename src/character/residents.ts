@@ -25,12 +25,17 @@ const fade = 0.4
 const hideBeyond = 90
 const awake = 45
 
+// A host that cannot serve .glb files beside the page (a claude.ai artifact)
+// can map file names to other URLs with window.__northboundAssets.
+const hosted = (globalThis as { __northboundAssets?: Record<string, string> })
+  .__northboundAssets
+
 const models = new Models(
   new Map(
     residents.map((r) => [
       r.id,
       {
-        url: base + r.file,
+        url: hosted?.[r.file] ?? base + r.file,
         metersPerUnit: 1,
         rigId,
         attribution:
