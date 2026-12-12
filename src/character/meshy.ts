@@ -21,6 +21,7 @@ import {
   type Floor,
 } from './foot-ik.ts'
 import type { Sheath } from './draw.ts'
+import type { Strike } from './strike.ts'
 
 const id = 'meshy-traveller-male'
 const models = new Models(
@@ -58,6 +59,8 @@ const armedClips = {
   sheathe: 'Seax_Sheathe',
   stance: 'Fight_Idle',
 }
+/** The attack and the flinch when struck (optional; see ASSET_INTAKE.md). */
+const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React' }
 /** Bones an upper-body layer drives; legs and hips keep the locomotion. */
 const upperBody =
   /^mixamorig(Spine2|Neck|Head|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftHand|RightHand)$/
@@ -158,6 +161,19 @@ export async function loadMeshyTraveller() {
   )
   guardStance.setEffectiveWeight(0)
   guardStance.play()
+  // Whole-body actions over everything else, positioned by hand.
+  const whole = (name: string) => {
+    const clip = found(name)
+    if (!clip) return undefined
+    const action = mixer.clipAction(clip.clone())
+    action.setEffectiveWeight(0)
+    action.timeScale = 0
+    action.play()
+    return action
+  }
+  const stab = whole(actionClips.stab)
+  const flinchAction = whole(actionClips.flinch)
+  let flinchTime = Infinity
   const arm = armed
     ? {
         upper: boneNamed(model, 'mixamorig:RightArm'),
@@ -179,7 +195,13 @@ export async function loadMeshyTraveller() {
   let lift = 0
   let landSeen = Infinity
 
-  function update(pose: Pose, dt: number, floor?: Floor, weapon?: Sheath) {
+  function update(
+    pose: Pose,
+    dt: number,
+    floor?: Floor,
+    weapon?: Sheath,
+    strike?: Strike,
+  ) {
     loco.update(pose, dt)
     const at = (clip: Clip, phase: number) => {
       const a = actions[clip]
@@ -224,6 +246,30 @@ export async function loadMeshyTraveller() {
     if (weapon?.state === 'drawing') hold(upper.draw, weapon.time)
     if (weapon?.state === 'sheathing') hold(upper.sheathe, weapon.time)
     upper.stance.time = upper.stanceRest.time = guardStance.time
+    // The stroke and the flinch take a share of the whole pose.
+    const weightSum = () => {
+      let sum = 0
+      for (const clip of clips) sum += actions[clip].getEffectiveWeight()
+      for (const a of [...Object.values(upper), guardStance])
+        sum += a.getEffectiveWeight()
+      return sum
+    }
+    const over = (action: AnimationAction | undefined, share: number, time: number) => {
+      if (!action) return 0
+      const f = Math.min(0.995, Math.max(0, share))
+      action.setEffectiveWeight(f > 0 ? (weightSum() * f) / (1 - f) : 0)
+      hold(action, time)
+      return f
+    }
+    const struck = over(stab, strike?.weight ?? 0, strike?.time ?? 0)
+    flinchTime += dt
+    const flinchLength = flinchAction?.getClip().duration ?? 1
+    const flinchShare =
+      Math.min(1, flinchTime / 0.08) *
+      Math.min(1, Math.max(0, (flinchLength - flinchTime) / 0.3))
+    const flinched = over(flinchAction, flinchShare * 0.85, flinchTime)
+    // Turn the body so the stroke's lunge goes where the player faces.
+    model.rotation.y = Math.PI - (strike?.turn ?? 0) * struck
     // The airborne pose hangs its feet below the root; lift it clear.
     const inAir = loco.weights.air + loco.weights.fall + loco.weights.start
     lift += (0.12 * inAir - lift) * (1 - Math.exp(-14 * dt))
@@ -241,8 +287,10 @@ export async function loadMeshyTraveller() {
         .multiply(tmp.setFromAxisAngle(ahead, loco.roll / spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
-    if (floor && loco.plant > 0.01)
-      planter.plant(floor, root.position.y, right, dt, loco.plant)
+    // During a stroke or a flinch the clip's own footwork shows.
+    const plant = loco.plant * (1 - Math.max(struck, flinched))
+    if (floor && plant > 0.01)
+      planter.plant(floor, root.position.y, right, dt, plant)
   }
 
   const reachTo = new Vector3(),
@@ -273,6 +321,12 @@ export async function loadMeshyTraveller() {
     reach,
     /** True when the weapon clips are present, so drawing can work. */
     armed,
+    /** True when the attack clip is present. */
+    canStrike: !!stab,
+    /** Plays the flinch of being struck. */
+    flinch() {
+      if (flinchAction) flinchTime = 0
+    },
     /** 0–1 through the stride; feet strike near 0 and 0.5. */
     get phase() {
       return loco.phase

@@ -15,6 +15,11 @@ const builders: Readonly<Record<string, () => Object3D>> = {
   'northbound:seax': seaxModel,
 }
 
+/** Where a blade leaves the grip and where its point is, along +Y (m). */
+const blades: Readonly<Record<string, readonly [number, number]>> = {
+  'northbound:seax': [0.075, 0.375],
+}
+
 const assets = new Map<string, Object3D>()
 
 /** Uses the nodes of a loaded file for the model `id` from now on. */
@@ -45,5 +50,7 @@ function fromAsset(source: Object3D) {
 export function itemModel(item: Readonly<ItemDefinition>): Object3D | undefined {
   if (!item.model) return undefined
   const asset = assets.get(item.model)
-  return asset ? fromAsset(asset) : builders[item.model]?.()
+  const node = asset ? fromAsset(asset) : builders[item.model]?.()
+  if (node && blades[item.model]) node.userData.blade = blades[item.model]
+  return node
 }

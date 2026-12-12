@@ -337,6 +337,22 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
         .decompose(position, quaternion, scale)
       return true
     },
+    /**
+     * The held blade in `slot` in world space, from where it leaves the grip
+     * to its point (`userData.blade` on the model). False when the slot has
+     * no blade or it is sheathed.
+     */
+    bladeSegment(slot: SlotKind, base: Vector3, tip: Vector3) {
+      const entry = shown.get(slot)
+      const blade = entry?.node.userData.blade as
+        | readonly [number, number]
+        | undefined
+      if (!entry || !blade || entry.sheathed?.stowed) return false
+      entry.node.updateWorldMatrix(true, false)
+      base.set(0, blade[0], 0).applyMatrix4(entry.node.matrixWorld)
+      tip.set(0, blade[1], 0).applyMatrix4(entry.node.matrixWorld)
+      return true
+    },
     /** Slots currently showing something (for tests and tooling). */
     get slots() {
       return [...shown.keys()]

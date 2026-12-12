@@ -202,8 +202,14 @@ test('a sheathed seax rests on its holster and moves to the hand', async () => {
   assert.ok(held.distanceTo(seat) < 1e-6, 'held knife matches the seat')
   const a = (sheath.userData.seat as Object3D).getWorldQuaternion(new Quaternion())
   assert.ok(knife.getWorldQuaternion(new Quaternion()).angleTo(a) < 1e-6)
+  // The held blade, for hits: from the grip to the point, 30 cm.
+  const base = new Vector3(), tip = new Vector3()
+  knife.userData.blade = [0.075, 0.375]
+  assert.equal(g.bladeSegment('mainHand', base, tip), true)
+  assert.ok(Math.abs(base.distanceTo(tip) - 0.3) < 1e-6)
   g.stow('mainHand', true)
   assert.equal(knife.parent, sheath.userData.seat)
+  assert.equal(g.bladeSegment('mainHand', base, tip), false, 'sheathed')
   bag.equipment.unequip(bag.inventory, 'mainHand/0')
   g.sync(bag.equipment)
   assert.equal(hips.children.length, 1, 'sheath removed with the item')
@@ -228,5 +234,6 @@ test('authored item files supply the model, its sheath and seat', async () => {
   assert.equal(made.userData.sheath.name, 'seax_sheath')
   assert.equal(made.userData.sheath.userData.seat.name, 'seax_seat')
   assert.equal(made.userData.sheathSource, undefined)
+  assert.deepEqual(made.userData.blade, [0.075, 0.375])
   assert.throws(() => useItemAsset('northbound:axe', scene))
 })

@@ -23,7 +23,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View → Graphics | Low, Medium, High (default) or Ultra. Camera and sound settings remain independent. |
 | U / Escape | Toggle interface / restore it |
 | View | Toggle footsteps or enter fullscreen where supported |
-| X | Draw or sheathe the seax when it is equipped (I opens the inventory) |
+| X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice. |
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |

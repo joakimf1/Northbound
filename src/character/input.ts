@@ -5,13 +5,32 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   let auto = false,
     jump = false,
     walk = false,
-    draw = false
+    draw = false,
+    attack = false
   const clear = () => {
     auto = false
     jump = false
     draw = false
+    attack = false
     keys.clear()
   }
+  // A left click on the game view attacks; a drag still turns the camera.
+  let press: { id: number; x: number; y: number; at: number } | undefined
+  window.addEventListener('pointerdown', (e) => {
+    press =
+      e.button === 0 && e.target instanceof HTMLCanvasElement
+        ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
+        : undefined
+  })
+  window.addEventListener('pointerup', (e) => {
+    if (
+      press?.id === e.pointerId &&
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6 &&
+      e.timeStamp - press.at < 400
+    )
+      attack = true
+    press = undefined
+  })
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
   window.addEventListener('keydown', (e) => {
@@ -52,6 +71,12 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     takeDraw() {
       const pressed = draw
       draw = false
+      return pressed
+    },
+    /** True once per click on the game view (attack). */
+    takeAttack() {
+      const pressed = attack
+      attack = false
       return pressed
     },
     read(yaw: number): Command {

@@ -139,3 +139,12 @@ The owner generated these on the 24-joint traveller and the 106-joint NPC rig. A
 - Review of the other uploads: usable later are block, both hit reactions, surrender, `stab3`, `losing` (ends face down) and `go_with_knife` (root drift). Rejected: the stand-alone fight idle, `stab`, `stab_2`, the side dodge and `unnvikelse2` (both dodges spin). The owner dropped the dodge.
 - Limit: the 24-joint traveller has no finger bones, so the hand stays open around the grip. The hands rig (`meshy-humanoid-hands-v1`) would close it.
 
+## Seax stab and flinch (Meshy text-to-motion) — 2026-12-12
+
+Added to `meshy-traveller-male.glb` with `tools/retarget-clips.mjs` from the 106-joint upload (3.78 → 3.84 MB): `Seax_Stab` (from `stab3`) and `Hit_React` (from `Hit_Reaction`, used when the player is struck).
+- `Seax_Stab` is a lunge with a strong body twist: the point travels about a metre between 0.55 and 0.9 s, 47° left of the starting facing, and the hips step 0.6 m forward and come back. The game plays 0.15–2.45 s at 1.7× (about 1.35 s), counts hits from 0.56 to 1.2 s, locks movement until 1.7 s and turns the body 0.82 rad right during the lunge (eased in over 0.3–0.62 s and out over 1.5–2.3 s while the feet move), so the lunge goes where the player aims (src/character/strike.ts `seaxStab`).
+
+## Training dummy (Blender, made from code) — 2026-12-12
+
+`public/assets/props/training-dummy.glb` (187 KB, 2,988 triangles) is built by `tools/dummy_model.py` (same setup as the seax). An oak post with braces on crossed feet, a straw-bundle body bound with rope, a straw-wrapped crossbar and a sackcloth head. Textures: straw, oak and sackcloth (colour and normal maps, made with numpy). Node `dummy_swing` pivots 0.12 m above the ground; the game tilts it on a spring (src/world/dummy.ts). It stands on the course (T) and is inlined in the portable build.
+

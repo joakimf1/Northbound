@@ -40,6 +40,10 @@ import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
 import { Sheath } from './character/draw.ts'
+import { Strike } from './character/strike.ts'
+import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
+import { combatSounds } from './combat/sounds.ts'
+import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
@@ -105,6 +109,42 @@ async function start() {
   // The seax is drawn and sheathed with X; it starts in its sheath.
   const blade = new Sheath()
   const grip = { position: new Vector3(), rotation: new Quaternion() }
+  // Left click stabs with the drawn seax (drawing it first if sheathed).
+  const strike = new Strike()
+  const hitLog = new HitLog()
+  const playCombat = combatSounds()
+  const edge = {
+    base: new Vector3(),
+    tip: new Vector3(),
+    last: [new Vector3(), new Vector3()] as const,
+    valid: false,
+  }
+  /** Things the blade can hit where the player is now. */
+  const targets: {
+    id: string
+    capsule: Capsule
+    active: () => boolean
+    struck: (contact: Contact, dx: number, dz: number) => void
+  }[] = []
+  let strikeFacing = 0
+  let strikeCount = 0
+  function aimAt(at: { x: number; z: number }, yaw: number) {
+    let best = yaw,
+      closest = 2.6
+    for (const target of targets) {
+      if (!target.active()) continue
+      const dx = target.capsule.x - at.x,
+        dz = target.capsule.z - at.z
+      const distance = Math.hypot(dx, dz)
+      const toward = Math.atan2(-dx, -dz)
+      const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
+      if (distance < closest && Math.abs(off) < 1.6) {
+        closest = distance
+        best = toward
+      }
+    }
+    return best
+  }
   const belongings = inventoryPanel(bag, {
     changed: () => worn?.sync(bag.equipment),
     canOpen: () => !talking?.active && !menu.active,
@@ -117,6 +157,24 @@ async function start() {
   })
   const outside = new Motor(vale.land),
     training = new Motor()
+  // The straw dummy on the course: solid, and a target for the blade.
+  training.setResidents([{ id: 'dummy', ...dummyPlace, stature: 1.75 }])
+  let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
+  loadDummy(scene)
+    .then((loaded) => {
+      dummy = loaded
+      loaded.root.visible = motor === training
+      targets.push({
+        id: 'dummy',
+        capsule: dummyTarget,
+        active: () => motor === training,
+        struck(contact, dx, dz) {
+          loaded.sway.push(dx, dz, Math.min(1, contact.travel / 0.12))
+          playCombat('straw', Math.min(1, contact.travel / 0.1))
+        },
+      })
+    })
+    .catch((error) => console.warn('Training dummy unavailable', error))
   let motor = outside
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
   // Ravnhavn's residents load in the background; the game never waits for them.
@@ -150,6 +208,8 @@ async function start() {
       : 'Course (T)'
     motor = course ? training : outside
     residents?.setVisible(!course)
+    if (dummy) dummy.root.visible = course
+    strike.reset()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
@@ -182,6 +242,7 @@ async function start() {
   )
   function refreshBelongings() {
     blade.reset()
+    strike.reset()
     worn?.sync(bag.equipment)
     belongings.refresh()
   }
@@ -241,8 +302,17 @@ async function start() {
         game.playSeconds += step
         saver.tick(step)
       }
+      const command = input.read(view.yaw)
+      // Committed to a stroke: stand and turn to where it was aimed.
+      if (strike.committed) {
+        command.x = command.z = 0
+        command.jump = false
+        command.face = strikeFacing
+        // Not the careful-walk strafe, which only turns past a threshold.
+        command.pace = 'jog'
+      }
       if (preview !== 'Live') input.clear()
-      else if (motor.step(step, input.read(view.yaw))) {
+      else if (motor.step(step, command)) {
         input.clear()
         airborne = false
         view.reset()
@@ -269,6 +339,7 @@ async function start() {
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
+    dummy?.update(frame)
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)
       talking?.update(pose, view.yaw, motor === outside && preview === 'Live')
@@ -276,11 +347,33 @@ async function start() {
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
       if (!sheathable) blade.reset()
       const busy = talking?.active || belongings.active || menu.active
-      if (input.takeDraw() && sheathable && !busy && preview === 'Live')
+      const live = sheathable && !busy && preview === 'Live'
+      if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
+      if (input.takeDraw() && live && !strike.playing && !strike.queued)
         blade.toggle()
       blade.update(frame)
+      const swingBefore = strike.time
+      strike.update(frame, blade)
+      if (strike.count !== strikeCount) {
+        // A new stroke aims where the camera looks, or at a target close
+        // by and roughly ahead.
+        strikeCount = strike.count
+        strikeFacing = aimAt(pose, view.yaw)
+      }
+      if (
+        strike.playing &&
+        swingBefore < strike.stroke.hit[0] &&
+        strike.time >= strike.stroke.hit[0]
+      )
+        playCombat('swing')
       if (meshy) {
-        meshy.update(pose, frame, (x, y, z) => motor.floor(x, y, z), blade)
+        meshy.update(
+          pose,
+          frame,
+          (x, y, z) => motor.floor(x, y, z),
+          blade,
+          strike,
+        )
         worn?.stow('mainHand', !blade.inHand)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
@@ -288,6 +381,28 @@ async function start() {
           worn?.gripTarget('mainHand', grip.position, grip.rotation)
         )
           meshy.reach(grip.position, grip.rotation, blade.reach)
+        // The blade sweeps from last frame's place to this one's.
+        const held = !!worn?.bladeSegment('mainHand', edge.base, edge.tip)
+        if (held && edge.valid && strike.cutting)
+          for (const target of targets) {
+            if (!target.active()) continue
+            const contact = sweepHit(
+              edge.last[0].toArray(),
+              edge.last[1].toArray(),
+              edge.base.toArray(),
+              edge.tip.toArray(),
+              target.capsule,
+            )
+            if (contact && hitLog.first(strike.count, target.id))
+              target.struck(
+                contact,
+                contact.point[0] - pose.x,
+                contact.point[2] - pose.z,
+              )
+          }
+        edge.valid = held
+        edge.last[0].copy(edge.base)
+        edge.last[1].copy(edge.tip)
       } else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
