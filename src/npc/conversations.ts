@@ -1,0 +1,311 @@
+// What Ravnhavn's residents say. Placeholder writing for the first village
+// test: grounded, short, and careful not to promise systems that do not exist
+// yet (trade, jobs, boats). Choices nudge friendship a little; rudeness
+// costs more than kindness earns. Names and places are working names from
+// docs/WORLD_LORE.md and the roster; none of it is approved lore.
+import type { Conversation } from './dialogue.ts'
+
+/** Proposed quest id: the hunter's elk, for when hunting exists. */
+export const elkHunt = 'ravnhavn:quest/elk-hunt'
+
+export const conversations: readonly Conversation[] = [
+  {
+    speaker: 'ravnhavn:npc/chieftain',
+    greeting: [
+      'A new face off the boat. I am Hallvard; Ravnhavn answers to me, when it answers at all.',
+    ],
+    again: ['Still with us? Good. What is it?'],
+    friend: ['Ah, our traveller. Sit with us a while, if you have the time.'],
+    rival: ['You again. Say what you came to say.'],
+    topics: [
+      {
+        id: 'ravnhavn',
+        prompt: 'Tell me about Ravnhavn.',
+        lines: [
+          'Deep water, a sheltered harbour and the only good landing for a day in either direction. That is why we are here.',
+          'Fish, timber and iron pass through. Some of it even stays.',
+        ],
+      },
+      {
+        id: 'law',
+        prompt: 'What are the rules here?',
+        lines: [
+          'Keep your blade sheathed in the village, pay what you owe and settle quarrels at the ting, not in the mud.',
+          'Ulf keeps the peace. He has less patience than I do.',
+        ],
+      },
+      {
+        id: 'ragnhild',
+        prompt: 'Who are you speaking with?',
+        lines: [
+          'Ragnhild. She remembers what everyone else has forgotten, which makes her the most useful and least comfortable person in the fjord.',
+        ],
+      },
+    ],
+    farewell: 'Go well. Mind the tide on the pier steps.',
+  },
+  {
+    speaker: 'ravnhavn:npc/wise-woman',
+    greeting: [
+      'You walk like someone who has been at sea too long. Sit, if you like. The stones do not charge.',
+    ],
+    topics: [
+      {
+        id: 'fjord',
+        prompt: 'What is this fjord called?',
+        lines: [
+          'Hrafnfjord. The ravens were here before us and they will be here after.',
+          'Count them in the morning. My grandmother said three over the hall means visitors. Today there were four.',
+        ],
+      },
+      {
+        id: 'ravens',
+        prompt: 'Tell me more about the ravens.',
+        when: { flag: 'asked:ravnhavn:npc/wise-woman:fjord' },
+        effects: [{ kind: 'friendship', delta: 10 }],
+        once: true,
+        lines: [
+          'You listened. Few do. The ravens are Odin\'s eyes, the old songs say, and they never forget a face.',
+          'Treat them kindly and you will find that the fjord treats you kindly too. Mostly.',
+        ],
+      },
+      {
+        id: 'ruins',
+        prompt: 'Is there anything old around here?',
+        lines: [
+          'Up past the high pastures there are stones set by hands older than ours. Folk call the place the Old Ruins and leave it alone.',
+          'I would not tell you to go. I would not tell you not to, either.',
+        ],
+      },
+    ],
+    farewell: 'Keep your eyes open on the high paths.',
+  },
+  {
+    speaker: 'ravnhavn:npc/guard',
+    greeting: ['Stranger. State your business, or keep walking.'],
+    again: ['You again. Staying out of trouble?'],
+    rival: ['Keep your hands where I can see them.'],
+    topics: [
+      {
+        id: 'business',
+        prompt: 'Just passing through.',
+        lines: [
+          'Everyone is just passing through, until they owe somebody money.',
+          'Stay on the paths and out of the hall unless you are asked in.',
+        ],
+      },
+      {
+        id: 'mind',
+        prompt: 'Mind your own business.',
+        effects: [{ kind: 'friendship', delta: -15 }],
+        lines: [
+          'This village is my business. I will be watching you, stranger.',
+        ],
+      },
+      {
+        id: 'danger',
+        prompt: 'Is it dangerous here?',
+        lines: [
+          'In the village? Only the smith, when his iron goes wrong.',
+          'Beyond the meadow, wolves in a hard winter and worse men in a good summer. I walk this path so you do not meet either.',
+        ],
+      },
+    ],
+    farewell: 'Hm. Behave.',
+  },
+  {
+    speaker: 'ravnhavn:npc/smith',
+    greeting: ['Careful, sparks. What do you want? I have a fire to keep.'],
+    topics: [
+      {
+        id: 'work',
+        prompt: 'What are you making?',
+        lines: [
+          'Nails for Eirik, mostly. A ship eats more iron than you would think.',
+          'Blades when someone can pay for one. Mending everything else.',
+        ],
+      },
+      {
+        id: 'iron',
+        prompt: 'Where does your iron come from?',
+        lines: [
+          'Bog ore from Ironwood, carried down the valley. Good iron, if you burn the bad out of it.',
+        ],
+      },
+    ],
+    farewell: 'Mind the anvil on your way out.',
+  },
+  {
+    speaker: 'ravnhavn:npc/shipwright',
+    greeting: ['Hello there. Do not lean on that strake, it is not pegged yet.'],
+    topics: [
+      {
+        id: 'boat',
+        prompt: 'What are you building?',
+        lines: [
+          'A rowing boat for Ottar. His old one has more tar than wood left in her.',
+          'Oak for the keel, pine for the planks, and patience for everything between.',
+        ],
+      },
+      {
+        id: 'passage',
+        prompt: 'Can I get passage out of here?',
+        lines: [
+          'Not on anything of mine yet. Traders call in when the weather allows; ask on the pier.',
+        ],
+      },
+    ],
+    farewell: 'Fair winds.',
+  },
+  {
+    speaker: 'ravnhavn:npc/fisherman',
+    greeting: [
+      'Shh. No, go on, they are not biting anyway. Ottar. You came in on the morning boat?',
+    ],
+    topics: [
+      {
+        id: 'fish',
+        prompt: 'How is the fishing?',
+        lines: [
+          'Cod in the deep water past the point, herring when it runs, nothing at all when Hallvard is shouting on the shore.',
+        ],
+      },
+      {
+        id: 'weather',
+        prompt: 'Will the weather hold?',
+        lines: [
+          'See the cloud sitting on the western peaks? While it sits, it holds. When it starts to move, so do I.',
+        ],
+      },
+    ],
+    farewell: 'Watch your step. The boards are slick.',
+  },
+  {
+    speaker: 'ravnhavn:npc/merchant',
+    greeting: [
+      'Ah, a traveller! Asmund, at your service, or I would be, if my goods were here.',
+    ],
+    topics: [
+      {
+        id: 'goods',
+        prompt: 'Where are your goods?',
+        lines: [
+          'On a knarr somewhere between Saltvik and here, I hope, and not at the bottom of the fjord.',
+          'Come back when she has docked. Salt, cloth, good knives. Fair prices, mostly.',
+        ],
+      },
+      {
+        id: 'trade',
+        prompt: 'Show me what you have.',
+        effects: [{ kind: 'trade' }],
+        lines: [
+          'A few knives and a bolt of wool I would rather not part with. The real goods come with the knarr.',
+        ],
+      },
+      {
+        id: 'news',
+        prompt: 'Any news from the coast?',
+        lines: [
+          'Vikstrand had a fat herring year. Highhall is arguing about who sits where, as Highhall always is.',
+        ],
+      },
+    ],
+    farewell: 'Remember Asmund when the knarr comes in!',
+  },
+  {
+    speaker: 'ravnhavn:npc/farmer-woman',
+    greeting: ['Good day. You will be wanting the hall, I suppose? Everyone does.'],
+    topics: [
+      {
+        id: 'farm',
+        prompt: 'Do you farm nearby?',
+        lines: [
+          'Up on the slope behind the village. Barley, a few sheep and a goat with opinions.',
+          'The soil is thin and the summer is short, so we make the most of both.',
+        ],
+      },
+      {
+        id: 'asmund',
+        prompt: 'Is the merchant honest?',
+        lines: [
+          'Asmund? He is honest about being a merchant. Count your coins twice.',
+        ],
+      },
+    ],
+    farewell: 'Good day to you.',
+  },
+  {
+    speaker: 'ravnhavn:npc/hunter',
+    greeting: ['Quiet steps, friend. Something came down to the meadow last night.'],
+    topics: [
+      {
+        id: 'tracks',
+        prompt: 'What kind of something?',
+        lines: [
+          'Elk, by the tracks. A big bull, walking slow. He will be up in the western wood by now.',
+        ],
+      },
+      {
+        id: 'hunt',
+        prompt: 'Could I help you track him?',
+        when: {
+          flag: 'asked:ravnhavn:npc/hunter:tracks',
+          quest: { id: elkHunt, state: 'none' },
+        },
+        effects: [
+          { kind: 'quest', id: elkHunt, state: 'offered' },
+          { kind: 'friendship', delta: 5 },
+        ],
+        lines: [
+          'Not with those boots. But I will remember you asked.',
+          'When the first snow comes and the tracks are clear, come and find me.',
+        ],
+      },
+      {
+        id: 'woods',
+        prompt: 'What is in the woods?',
+        lines: [
+          'Elk and deer, hares, grouse in the heather. A lynx on the far ridge, if you are patient and lucky.',
+          'Bears keep to the high valleys. Keep it that way.',
+        ],
+      },
+    ],
+    farewell: 'Keep downwind.',
+  },
+  {
+    speaker: 'ravnhavn:npc/labourer',
+    greeting: [
+      'Gunnar. If you are looking for work, there is always wood to carry. If you are looking for Ulf, he is never where you left him.',
+    ],
+    again: ['Back again? I have not stopped walking since you left.'],
+    topics: [
+      {
+        id: 'work',
+        prompt: 'What do you do here?',
+        lines: [
+          'Whatever needs doing. Wood to the hall, nails to the boat, fish to the smokehouse.',
+          'Everyone here has a trade but me. I have legs.',
+        ],
+      },
+      {
+        id: 'see',
+        prompt: 'Anything worth seeing?',
+        lines: [
+          'The pier at dusk, when the water goes still and the mountains stand in it upside down.',
+          'And Torstein\'s face when Eirik asks for more nails.',
+        ],
+      },
+      {
+        id: 'thanks',
+        prompt: 'You work hard. Thank you.',
+        once: true,
+        effects: [{ kind: 'friendship', delta: 10 }],
+        lines: ['Hm. Nobody has said that in a while. Thank you, traveller.'],
+      },
+    ],
+    farewell: 'Mind the woodpile.',
+  },
+]
+
+export const conversationFor = (speaker: string) =>
+  conversations.find((c) => c.speaker === speaker)

@@ -244,3 +244,81 @@ body.clean canvas {
   float: right;
   font-variant-numeric: tabular-nums;
 }
+/* Talking to residents (src/ui/talk.ts). */
+#talk-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 6px 14px;
+  background: #0a1820a6;
+  border-radius: 3px;
+  font-size: 14px;
+  text-shadow: 0 1px 3px #0008;
+  white-space: nowrap;
+}
+#talk-hint kbd,
+#dialogue .keys {
+  font: 600 11px system-ui;
+  letter-spacing: 0.08em;
+}
+#talk-hint kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border: 1px solid #e8dcc2a0;
+  border-radius: 3px;
+  text-align: center;
+}
+#talk-hint span,
+#dialogue .who small {
+  color: #e5c58f;
+  font-size: 12px;
+  margin-left: 6px;
+}
+#dialogue {
+  position: fixed;
+  left: 50%;
+  bottom: 9%;
+  transform: translateX(-50%);
+  width: min(620px, 90vw);
+  z-index: 2;
+  padding: 16px 22px 12px;
+  background: #0b1a22e0;
+  border: 1px solid #e8dcc244;
+  border-radius: 4px;
+  box-shadow: 0 8px 30px #0006;
+}
+#dialogue .who b {
+  font-weight: 400;
+  font-size: 18px;
+}
+#dialogue p {
+  position: static;
+  width: auto;
+  text-align: left;
+  margin: 10px 0 12px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+#dialogue ol {
+  list-style: none;
+  margin: 10px 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+#dialogue button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 12px;
+}
+#dialogue button.asked {
+  opacity: 0.6;
+}
+#dialogue .keys {
+  opacity: 0.6;
+  text-align: right;
+}
