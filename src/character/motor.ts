@@ -1,3 +1,5 @@
+import { sites } from '../world/sites.ts'
+import { keysAt, limit, span, regionTile } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
@@ -75,7 +77,59 @@ export class Motor {
   current = initial(spawn)
   previous = initial(spawn)
 
+  private regional = false
+  private cell = ''
+  private active = new Map<string, RAPIER.Collider[]>()
+  private stream(x: number, z: number) {
+    if (!this.regional) return
+    const cell = Math.floor(x / span) + ',' + Math.floor(z / span)
+    if (this.cell === cell) return
+    this.cell = cell
+    const wanted = new Set(keysAt(x, z, 1))
+    for (const [key, colliders] of this.active)
+      if (!wanted.has(key)) {
+        for (const collider of colliders)
+          this.world.removeCollider(collider, false)
+        this.active.delete(key)
+      }
+    for (const key of wanted) {
+      if (this.active.has(key)) continue
+      const t = regionTile(key),
+        shape = RAPIER.ColliderDesc
+      const colliders = [
+        this.world.createCollider(
+          shape.trimesh(
+            t.positions,
+            t.indices,
+            RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES,
+          ),
+        ),
+      ]
+      for (const p of t.trees)
+        colliders.push(
+          this.world.createCollider(
+            shape
+              .cylinder(p.size * 0.39, p.size * 0.019)
+              .setTranslation(p.x, p.y + p.size * 0.36, p.z),
+          ),
+        )
+      for (const p of t.rocks)
+        if (p.size > 0.35)
+          colliders.push(
+            this.world.createCollider(
+              shape
+                .ball(p.size * 0.86)
+                .setTranslation(p.x, p.y - 0.12 * p.size, p.z),
+            ),
+          )
+      this.active.set(key, colliders)
+    }
+  }
+  get loadedTiles() {
+    return this.active.size
+  }
   constructor(land?: Land) {
+    this.regional = !!land
     const shape = RAPIER.ColliderDesc
     this.world.createCollider(
       shape.cuboid(1.325, 0.07, 5.115).setTranslation(0, 0.83, -0.965),
@@ -95,6 +149,12 @@ export class Motor {
       this.world.createCollider(
         shape.cuboid(3.13, 2.6, 3.56).setTranslation(hut.x, hut.y + 2.5, hut.z),
       )
+      for (const { x, z, w, d, h } of sites)
+        this.world.createCollider(
+          shape
+            .cuboid(w / 2, h / 2 + 0.3, d / 2)
+            .setTranslation(x, land.height(x, z) + h / 2 - 0.3, z),
+        )
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(
           shape
@@ -128,6 +188,7 @@ export class Motor {
     this.reset(spawn)
   }
   reset(at: typeof spawn, height = deck) {
+    this.stream(at.x, at.z)
     this.vx = this.vz = 0
     this.previous = this.current = { ...initial(at), y: height + 0.015 }
     this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
@@ -195,9 +256,13 @@ export class Motor {
     const turn = (yaw - p.yaw) / dt
     this.current = { x, y, z, yaw, speed, grounded, vy, forward, side, turn }
     this.body.setNextKinematicTranslation({ x, y: y + halfHeight, z })
+    this.stream(x, z)
     this.world.timestep = dt
     this.world.step()
-    if (y < -0.7 || Math.max(Math.abs(x), Math.abs(z)) > 149) {
+    if (
+      y < -0.7 ||
+      Math.max(Math.abs(x), Math.abs(z)) > (this.regional ? limit - 0.5 : 149)
+    ) {
       this.reset(spawn)
       return true
     }

@@ -1,3 +1,4 @@
+import { lamps as lampLevel } from './daylight.ts'
 import { project, surface } from './grain.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -264,9 +265,17 @@ export function lodge() {
     root,
     lamps,
     update(t: number) {
+      glow.opacity = lampLevel.value
+      hot.color.setRGB(
+        0.08 + 2.72 * lampLevel.value,
+        0.052 + 1.21 * lampLevel.value,
+        0.036 + 0.264 * lampLevel.value,
+      )
+      glass.opacity = 0.08 + 0.24 * lampLevel.value
       lamps.forEach((l, i) => {
         l.intensity =
           l.userData.power *
+          lampLevel.value *
           (1 + 0.075 * Math.sin(8 * t + i) + 0.05 * Math.cos(15 * t))
       })
     },
