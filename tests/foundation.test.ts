@@ -61,3 +61,33 @@ test('model loading retries failures and clones each instance at meter scale', a
   assert.equal(b.root.scale.x, 0.01)
   assert.equal(calls, 2)
 })
+
+test('inline data URLs are parsed without fetching', async () => {
+  const loader = new GLTFLoader()
+  let fetched = 0
+  let parsed: ArrayBuffer | undefined
+  loader.loadAsync = async () => {
+    fetched++
+    throw new Error('Blocked by policy')
+  }
+  loader.parseAsync = async (data) => {
+    parsed = data as ArrayBuffer
+    return { scene: new Group(), animations: [] } as unknown as GLTF
+  }
+  const models = new Models(
+    new Map([
+      [
+        'inline',
+        {
+          url: 'data:model/gltf-binary;base64,' + btoa('glTF\u0002'),
+          attribution: 'Test fixture',
+          metersPerUnit: 1,
+        },
+      ],
+    ]),
+    loader,
+  )
+  await models.instantiate('inline')
+  assert.equal(fetched, 0)
+  assert.deepEqual([...new Uint8Array(parsed!)], [103, 108, 84, 70, 2])
+})

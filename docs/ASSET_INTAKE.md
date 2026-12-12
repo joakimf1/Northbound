@@ -1,10 +1,10 @@
 # Asset intake log
 
-Findings from checking generated assets before they enter the game. Assets are not committed until their license is recorded (see ASSET_PIPELINE.md).
+Findings from checking generated assets before they enter the game. Assets are committed only once their license is recorded (see ASSET_PIPELINE.md).
 
 ## Meshy traveller, male — 2026-12-12 (candidate player model)
 
-Source: Meshy Text → AI image → Image to 3D, remeshed to 25,000 triangles, auto-rigged as humanoid, 15 library animations. Prompt in the Claude project doc `meshy-character-prompts.md`. **License: not yet recorded** — the owner must note the Meshy plan and its terms before the model is committed.
+Source: Meshy Text → AI image → Image to 3D, remeshed to 25,000 triangles, auto-rigged as humanoid, 15 library animations. Prompt in the Claude project doc `meshy-character-prompts.md`. **License:** generated on the owner's Meshy Premium plan (2026-12-12). Meshy's paid plans give the user full ownership of generated assets with commercial use, provided they are not published to the Meshy Community and source materials infringe no one's copyright (meshy.ai pricing and help pages, checked 2026-12-12). The source image was generated inside Meshy.
 
 ### Geometry and rig
 - One skinned mesh, 25,000 triangles, 23,877 vertices, one PBR material (base colour, metal/roughness, normal).
@@ -42,7 +42,7 @@ Play rate should be game speed ÷ clip ground speed to avoid foot sliding. Root 
 Left strafe, turn in place, separate jump start / air / land, fall.
 
 ### Integration steps (for Codex, after the license is recorded)
-1. Commit the optimized GLB under public/assets with source, plan, license and date in the manifest.
+1. Commit the optimized GLB under public/assets with source, plan, license and date in the manifest (license now recorded above).
 2. Add a `meshy-humanoid-v1` rig adapter: 180° Y rotation, bone mapping to the motor's needs, sockets above.
 3. Drive Idle / Walking / Running / sprint / backward / strafe from gait and measured speed, with play rate matched to ground speed and root XZ removed.
 4. Keep the procedural traveller as fallback until foot contact is verified at 30, 60 and uncapped fps.

@@ -2,13 +2,17 @@
 
 ## Resume here
 
-- main (301afa7) contains M1 to M1.7 and the simulation systems. On owner request, Claude merged PRs #2, #3, #4 and #5 in stack order, then #7; all are closed. main matched codex/m17-world-polish exactly before #7. GitHub Actions passed on main after the stack merge (c6e51a8) and after #7 (301afa7). The codex/* branches are kept but no longer needed. Start new work from main. Cloudflare is not in use yet; the Pages step only runs if NORTHBOUND_PAGES_PROJECT is set.
+- main contains M1 to M1.7, the simulation systems (#7) and the portable export fix (#9). On owner request, Claude merged PRs #2, #3, #4 and #5 in stack order, then #7; all are closed. main matched codex/m17-world-polish exactly before #7. GitHub Actions passed on main after the stack merge (c6e51a8) and after #7 (301afa7). The codex/* branches are kept but no longer needed. Start new work from main. Cloudflare is not in use yet; the Pages step only runs if NORTHBOUND_PAGES_PROJECT is set.
 - Read AGENTS.md, ROADMAP.md and docs/ARCHITECTURE.md. Reply to the owner in Norwegian. Use English in code, documentation and the game. Update this handoff at milestones with branch, tested state, risks and next action.
 - Current priority is convincing depth and human movement on desktop browsers. Keep the original Nordic character usable without Meshy. Preserve the offline build. No Cloudflare setup is required to test.
 
-## Meshy player candidate (Claude)
+## Meshy player candidate (Claude, PR #10)
 
-The owner generated a Meshy traveller (25k triangles, Mixamo-style 24-joint rig, 15 clips). Findings, clip speeds and integration steps are in docs/ASSET_INTAKE.md. Not committed: the license is not recorded yet and the export is 51 MB; a 6.2 MB version (2048² WebP) loads in three.js. Faces +Z, no finger bones, left strafe missing. Open PR #9 (portable export fix) also awaits the owner's merge.
+The owner generated a Meshy traveller (25k triangles, Mixamo-style 24-joint rig, 15 clips) on the Meshy Premium plan; paid plans give the owner full ownership and commercial use. Findings, clip speeds and integration steps are in docs/ASSET_INTAKE.md. The export is 51 MB; a 6.2 MB version (2048² WebP) loads in three.js. Faces +Z, no finger bones, left strafe missing. Claude is adding a mirrored left strafe and split jump clips next.
+
+## Portable export fix (Claude, PR #9, merged)
+
+The portable Northbound.html failed in sandboxed previews such as the Claude app, because their content policy blocks fetch() of the inlined data: URL ("Cannot load traveller"). src/assets/models.ts now decodes base64 data URLs and calls GLTFLoader.parseAsync without fetching; normal URLs are unchanged. Added a unit test (36 pass) and checked the rebuilt file under connect-src 'none' in Chromium. Rapier 0.19.3 still logs a deprecated init-parameters warning; harmless.
 
 ## Simulation systems (Claude, PR #7)
 
