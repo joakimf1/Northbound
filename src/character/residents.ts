@@ -14,6 +14,7 @@ import {
   Group,
   LoopRepeat,
   Quaternion,
+  SkinnedMesh,
   Vector3,
   type AnimationAction,
   type AnimationClip,
@@ -38,6 +39,8 @@ const awake = 45
 const lookRange = 4.5
 const lookYaw = (70 * Math.PI) / 180
 const lookPitch = (20 * Math.PI) / 180
+/** Bounding sphere growth over the rest pose, for frustum culling. */
+const cullPadding = 1.6
 
 // A host that cannot serve .glb files beside the page (a claude.ai artifact)
 // can map file names to other URLs with window.__northboundAssets.
@@ -82,13 +85,20 @@ async function spawn(resident: Resident) {
   let head: Object3D | undefined
   let neck: Object3D | undefined
   let rightHand: Object3D | undefined
+  model.updateMatrixWorld(true)
   model.traverse((node: Object3D) => {
     node.castShadow = true
     node.receiveShadow = true
-    node.frustumCulled = false
     if (/Head$/.test(node.name)) head = node
     if (/Neck$/.test(node.name)) neck = node
     if (/RightHand$/.test(node.name)) rightHand = node
+    // Cull each pass (view, mirror, shadow) against a padded rest-pose
+    // sphere. The padding covers clips that reach, crouch or sit; root
+    // motion comes from the simulation, so the body stays centred.
+    if (node instanceof SkinnedMesh) {
+      node.computeBoundingSphere()
+      node.boundingSphere!.radius *= cullPadding
+    }
   })
   // Temporary woven-goods prop. It follows the hand in metre-space, outside
   // the imported armature scale. Other residents allocate no basket.

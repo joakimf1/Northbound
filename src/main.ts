@@ -72,9 +72,14 @@ async function start() {
       light.shadow.map = null
       light.shadow.mapSize.setScalar(settings.shadow)
     }
+    const mirror = water.material.uniforms.mirrorSampler!.value.renderTarget
+    mirror?.setSize(
+      Math.round(512 * settings.mirror),
+      Math.round(384 * settings.mirror),
+    )
     renderer.setPixelRatio(Math.min(devicePixelRatio, settings.scale))
     renderer.setSize(innerWidth, innerHeight)
-    post.resize()
+    post.resize(settings.ao)
     camera.aspect = innerWidth / Math.max(1, innerHeight)
     camera.updateProjectionMatrix()
   }
