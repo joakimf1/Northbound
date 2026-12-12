@@ -84,6 +84,13 @@ export class Standing {
     return () => this.listeners.delete(listener)
   }
 
+  /** Replaces this standing's contents with another's (loading a save). */
+  adopt(other: Standing) {
+    this.friendship = new Map(other.friendship)
+    this.flags = new Set(other.flags)
+    this.quests = new Map(other.quests)
+  }
+
   toJSON(): StandingData {
     return {
       friendship: Object.fromEntries(this.friendship),

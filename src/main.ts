@@ -29,8 +29,15 @@ import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
-import { Standing } from './npc/standing.ts'
-import { starterBag } from './items/kit.ts'
+import {
+  Saver,
+  load,
+  newGame,
+  resetGame,
+  snapshot,
+} from './save/session.ts'
+import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
+import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
 import { inventoryPanel } from './ui/inventory.ts'
 
@@ -85,12 +92,14 @@ async function start() {
   ])
   outfit(rig)
   const body = meshy?.root ?? rig.root
-  // Belongings and visible gear; task 6 saves and restores the bag.
-  const bag = starterBag()
+  // Everything a save holds: clock, belongings, standing, world changes.
+  const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
+  const bag = game.bag
+  const standing = game.standing
   const worn = meshy ? gear(meshy.model, meshy.rigId) : undefined
   const belongings = inventoryPanel(bag, {
     changed: () => worn?.sync(bag.equipment),
-    canOpen: () => !talking?.active,
+    canOpen: () => !talking?.active && !menu.active,
   })
   scene.add(body)
   const shadow = contactShadow(scene)
@@ -104,8 +113,6 @@ async function start() {
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
   // Ravnhavn's residents load in the background; the game never waits for them.
   let residents: Residents | undefined
-  // Friendship, flags and quests; the save system (task 6) will store it.
-  const standing = new Standing()
   let talking: ReturnType<typeof talk> | undefined
   if (location.hash !== '#procedural')
     loadResidents(scene, vale.land.height)
@@ -148,6 +155,64 @@ async function start() {
     () => reset(motor === training ? 'trail' : 'course'),
     input.clear,
   )
+  // Saving: IndexedDB where available, autosave every minute of play and
+  // when the page is hidden, a manual slot in the pause menu.
+  const store =
+    typeof indexedDB === 'undefined'
+      ? new MemorySaveStore()
+      : new IndexedDbSaveStore()
+  const saver = new Saver(store, (slot, label) =>
+    snapshot(
+      game,
+      {
+        position: [outside.current.x, outside.current.y, outside.current.z],
+        facing: outside.current.yaw,
+      },
+      slot,
+      label,
+    ),
+  )
+  function refreshBelongings() {
+    worn?.sync(bag.equipment)
+    belongings.refresh()
+  }
+  const menu = menus(
+    {
+      newGame() {
+        resetGame(game)
+        refreshBelongings()
+        reset('trail')
+      },
+      async continueGame(file) {
+        try {
+          const at = load(game, file)
+          refreshBelongings()
+          reset('trail')
+          if (at) {
+            const [x, y, z] = at.position
+            outside.reset({ x, z }, y - 0.015, at.facing)
+          }
+          return true
+        } catch (error) {
+          console.warn('Cannot load save', error)
+          return false
+        }
+      },
+      save: () => saver.manual(),
+      async toMain() {
+        await saver.autosave()
+      },
+      latest: () => saver.latest(),
+    },
+    { canPause: () => !talking?.active && !belongings.active },
+  )
+  const autosaveNow = () => {
+    if (!menu.active) void saver.autosave()
+  }
+  addEventListener('pagehide', autosaveNow)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) autosaveNow()
+  })
   let last = performance.now()
   document.addEventListener('visibilitychange', () => {
     last = performance.now()
@@ -161,7 +226,12 @@ async function start() {
       cycle.clock.step(step)
       physics.step(step)
       // In a conversation the player stands still.
-      if (talking?.active || belongings.active) input.clear()
+      const held = talking?.active || belongings.active || menu.active
+      if (held) input.clear()
+      else {
+        game.playSeconds += step
+        saver.tick(step)
+      }
       if (preview !== 'Live') input.clear()
       else if (motor.step(step, input.read(view.yaw))) {
         input.clear()

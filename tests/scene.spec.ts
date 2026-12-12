@@ -24,6 +24,9 @@ test('renders the fjord and handles desktop controls', async ({
   await expect(page.locator('#motion')).toContainText('Idle', {
     timeout: 30000,
   })
+  // The main menu comes first; start a new game to take control.
+  await page.getByRole('button', { name: 'New Game' }).click()
+  await expect(page.locator('#menu')).toBeHidden()
   await page.keyboard.press('F3')
   await frames(5)
   await expect(page.locator('output')).toContainText(/[1-9]\d* draws/, {

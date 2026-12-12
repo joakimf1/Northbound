@@ -416,3 +416,57 @@ body.clean canvas {
   text-align: right;
   margin-top: 6px;
 }
+/* Main and pause menus (src/ui/menu.ts). */
+#menu {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: radial-gradient(#0b1a22b8, #050d12e6);
+}
+#menu h2 {
+  margin: 0 0 18px;
+  font-weight: 400;
+  font-size: clamp(40px, 6vw, 80px);
+}
+#menu .choices {
+  display: grid;
+  gap: 10px;
+  min-width: min(320px, 80vw);
+}
+#menu button {
+  padding: 12px 20px;
+  font-size: 17px;
+}
+#menu button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#menu .note {
+  font: 13px system-ui;
+  opacity: 0.7;
+  margin: 12px 0 0;
+  position: static;
+  width: auto;
+}
+#toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 16px;
+  background: #0a1820d0;
+  border: 1px solid #e8dcc244;
+  border-radius: 3px;
+  font-size: 14px;
+  z-index: 6;
+  pointer-events: none;
+}
+#menu[hidden],
+#toast[hidden] {
+  display: none;
+}
