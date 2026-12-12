@@ -26,6 +26,8 @@ export interface GameState {
   deltas: WorldDeltas
   playSeconds: number
   character: string
+  /** Whether the weapon is drawn; the game updates it before saving. */
+  drawn: boolean
 }
 
 /** A new game starts at 07:45, like the daylight preview (world/daylight.ts). */
@@ -46,6 +48,7 @@ export function newGame(
     deltas: new WorldDeltas(),
     playSeconds: 0,
     character,
+    drawn: false,
   }
 }
 
@@ -59,6 +62,7 @@ export function resetGame(state: GameState) {
   state.clock.state.seconds = startSeconds
   state.deltas = fresh.deltas
   state.playSeconds = 0
+  state.drawn = false
 }
 
 /** Where the player is, as saved. */
@@ -79,6 +83,7 @@ export function snapshot(
       deltas: state.deltas,
       standing: state.standing,
       character: state.character,
+      drawn: state.drawn,
       ...(transform && { transform }),
     },
     { id: slot, label, playSeconds: state.playSeconds, now },
@@ -99,6 +104,7 @@ export function load(state: GameState, file: SaveFile): Transform | undefined {
   state.deltas = live.deltas
   state.playSeconds = file.playSeconds
   state.character = live.character
+  state.drawn = live.drawn
   return live.transform
 }
 

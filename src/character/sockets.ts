@@ -22,6 +22,39 @@ const mixamo: Sockets = {
   head: { bone: 'Head$', position: [0, 0, 0], rotation: [0, 0, 0] },
 }
 
+/**
+ * Where a weapon family's sheath hangs while worn, per rig. The sheath is
+ * built in the weapon's own frame (grip at the origin, blade along +Y), so
+ * this places the sheathed weapon itself. Mixamo hips: +X is the
+ * character's left, +Y up, +Z forward.
+ */
+export type Holsters = Partial<Record<string, Socket>>
+
+// Seax: level across the small of the back on the belt, edge up, the grip
+// out to the right hip where the draw clip reaches for it.
+const mixamoHolsters: Holsters = {
+  seax: { bone: 'Hips$', position: [-0.205, 0.23, -0.125], rotation: [90, 0, -90] },
+}
+
+/**
+ * Per weapon family, a grip that replaces the main-hand socket. The general
+ * socket suits a hanging hand; a seax in the fighting stance points its
+ * blade forward and slightly up, edge down (solved against Fight_Idle).
+ */
+const mixamoGrips: Holsters = {
+  seax: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [43.7, -21.1, -30.3] },
+}
+
+export const grips: Readonly<Record<string, Holsters>> = {
+  'meshy-humanoid-v1': mixamoGrips,
+  'meshy-humanoid-hands-v1': mixamoGrips,
+}
+
+export const holsters: Readonly<Record<string, Holsters>> = {
+  'meshy-humanoid-v1': mixamoHolsters,
+  'meshy-humanoid-hands-v1': mixamoHolsters,
+}
+
 export const sockets: Readonly<Record<string, Sockets>> = {
   'meshy-humanoid-v1': mixamo,
   'meshy-humanoid-hands-v1': mixamo,

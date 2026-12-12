@@ -2,6 +2,7 @@
 // Blending is decided in locomotion.ts; this module applies it to the clips,
 // leans the spine and plants the feet (foot-ik.ts) on slopes and stairs.
 import {
+  AnimationClip,
   AnimationMixer,
   Group,
   LoopOnce,
@@ -13,7 +14,14 @@ import {
 import { Models } from '../assets/models.ts'
 import type { Pose } from './motor.ts'
 import { clips, Locomotion, type Clip } from './locomotion.ts'
-import { footPlanter, setWorldRotation, type Floor } from './foot-ik.ts'
+import {
+  footPlanter,
+  setWorldRotation,
+  solveTwoBone,
+  type Floor,
+} from './foot-ik.ts'
+import type { Sheath } from './draw.ts'
+import type { Strike } from './strike.ts'
 
 const id = 'meshy-traveller-male'
 const models = new Models(
@@ -43,6 +51,31 @@ const names: Record<Clip, string[]> = {
   // No fall loop yet (requested from Meshy); the airborne pose stands in.
   fall: ['Fall', 'Falling_Idle', 'Jump_Air'],
   land: ['Jump_Land'],
+}
+
+/** Weapon clips (docs/ASSET_INTAKE.md). Without them drawing is disabled. */
+const armedClips = {
+  draw: 'Seax_Draw',
+  sheathe: 'Seax_Sheathe',
+  stance: 'Fight_Idle',
+}
+/** The attack and the flinch when struck (optional; see ASSET_INTAKE.md). */
+const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React' }
+/** Bones an upper-body layer drives; legs and hips keep the locomotion. */
+const upperBody =
+  /^mixamorig(Spine2|Neck|Head|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftHand|RightHand)$/
+/** The weapon arm, which keeps its guard while the rest swings to a run. */
+const weaponArm = /^mixamorigRight(Shoulder|Arm|ForeArm|Hand)$/
+function upperOnly(clip: AnimationClip, part?: 'arm' | 'rest') {
+  return new AnimationClip(
+    clip.name + '_' + (part ?? 'upper'),
+    clip.duration,
+    clip.tracks.filter((t) => {
+      const bone = t.name.split('.')[0]!
+      if (!upperBody.test(bone)) return false
+      return part ? weaponArm.test(bone) === (part === 'arm') : true
+    }),
+  )
 }
 
 /** Mixamo-style bone lookup; GLTFLoader strips the ':' from names. */
@@ -95,6 +128,59 @@ export async function loadMeshyTraveller() {
     actions[clip].timeScale = 0
   actions.land.setLoop(LoopOnce, 1)
   actions.land.clampWhenFinished = true
+  // Weapon layers: the draw and sheathe strokes and the fighting stance on
+  // the upper body over any gait, plus the full stance for standing still.
+  const found = (name: string) => animations.find((a) => a.name === name)
+  const source = {
+    draw: found(armedClips.draw),
+    sheathe: found(armedClips.sheathe),
+    stance: found(armedClips.stance),
+  }
+  const armed = !!(source.draw && source.sheathe && source.stance)
+  const layer = (
+    clip: AnimationClip | undefined,
+    held: boolean,
+    part?: 'arm' | 'rest',
+  ) => {
+    const action = mixer.clipAction(
+      clip ? upperOnly(clip, part) : new AnimationClip('none', 1, []),
+    )
+    action.setEffectiveWeight(0)
+    action.play()
+    if (held) action.timeScale = 0
+    return action
+  }
+  const upper = {
+    draw: layer(source.draw, true),
+    sheathe: layer(source.sheathe, true),
+    stance: layer(source.stance, false, 'arm'),
+    stanceRest: layer(source.stance, false, 'rest'),
+  }
+  const guardStance = mixer.clipAction(
+    source.stance?.clone() ?? new AnimationClip('none', 1, []),
+  )
+  guardStance.setEffectiveWeight(0)
+  guardStance.play()
+  // Whole-body actions over everything else, positioned by hand.
+  const whole = (name: string) => {
+    const clip = found(name)
+    if (!clip) return undefined
+    const action = mixer.clipAction(clip.clone())
+    action.setEffectiveWeight(0)
+    action.timeScale = 0
+    action.play()
+    return action
+  }
+  const stab = whole(actionClips.stab)
+  const flinchAction = whole(actionClips.flinch)
+  let flinchTime = Infinity
+  const arm = armed
+    ? {
+        upper: boneNamed(model, 'mixamorig:RightArm'),
+        lower: boneNamed(model, 'mixamorig:RightForeArm'),
+        hand: boneNamed(model, 'mixamorig:RightHand'),
+      }
+    : undefined
   const spine = [
     boneNamed(model, 'mixamorig:Spine'),
     boneNamed(model, 'mixamorig:Spine1'),
@@ -109,7 +195,13 @@ export async function loadMeshyTraveller() {
   let lift = 0
   let landSeen = Infinity
 
-  function update(pose: Pose, dt: number, floor?: Floor) {
+  function update(
+    pose: Pose,
+    dt: number,
+    floor?: Floor,
+    weapon?: Sheath,
+    strike?: Strike,
+  ) {
     loco.update(pose, dt)
     const at = (clip: Clip, phase: number) => {
       const a = actions[clip]
@@ -128,6 +220,56 @@ export async function loadMeshyTraveller() {
     if (loco.landTime < landSeen) actions.land.reset().play()
     landSeen = loco.landTime
     for (const clip of clips) actions[clip].setEffectiveWeight(loco.weights[clip])
+    // Standing still with a blade out, the whole body takes the stance.
+    const guard = armed && weapon ? weapon.guard : 0
+    actions.idle.setEffectiveWeight(loco.weights.idle * (1 - guard))
+    guardStance.setEffectiveWeight(loco.weights.idle * guard)
+    // Mixer weights are averaged, so a layer meant to supply a share f of
+    // the pose needs f / (1 − f) times the weight beneath it.
+    let base = 0
+    for (const clip of clips) base += loco.weights[clip]
+    const l = weapon?.layers
+    const total = armed && l ? l.draw + l.sheathe + l.stance : 0
+    const share = Math.min(0.995, total)
+    const scale = total > 0 ? (base * share) / (1 - share) / total : 0
+    for (const key of ['draw', 'sheathe', 'stance'] as const)
+      upper[key].setEffectiveWeight((l?.[key] ?? 0) * scale)
+    // Running, the free arm and shoulders mostly follow the gait.
+    const rest = Math.min(0.995, (l?.stance ?? 0) * (1 - 0.75 * loco.weights.run))
+    upper.stanceRest.setEffectiveWeight(
+      armed && rest > 0 ? (base * rest) / (1 - rest) : 0,
+    )
+    // Held strokes stop just short of their end so the clip does not wrap.
+    const hold = (a: AnimationAction, t: number) => {
+      a.time = Math.min(t, a.getClip().duration - 1e-4)
+    }
+    if (weapon?.state === 'drawing') hold(upper.draw, weapon.time)
+    if (weapon?.state === 'sheathing') hold(upper.sheathe, weapon.time)
+    upper.stance.time = upper.stanceRest.time = guardStance.time
+    // The stroke and the flinch take a share of the whole pose.
+    const weightSum = () => {
+      let sum = 0
+      for (const clip of clips) sum += actions[clip].getEffectiveWeight()
+      for (const a of [...Object.values(upper), guardStance])
+        sum += a.getEffectiveWeight()
+      return sum
+    }
+    const over = (action: AnimationAction | undefined, share: number, time: number) => {
+      if (!action) return 0
+      const f = Math.min(0.995, Math.max(0, share))
+      action.setEffectiveWeight(f > 0 ? (weightSum() * f) / (1 - f) : 0)
+      hold(action, time)
+      return f
+    }
+    const struck = over(stab, strike?.weight ?? 0, strike?.time ?? 0)
+    flinchTime += dt
+    const flinchLength = flinchAction?.getClip().duration ?? 1
+    const flinchShare =
+      Math.min(1, flinchTime / 0.08) *
+      Math.min(1, Math.max(0, (flinchLength - flinchTime) / 0.3))
+    const flinched = over(flinchAction, flinchShare * 0.85, flinchTime)
+    // Turn the body so the stroke's lunge goes where the player faces.
+    model.rotation.y = Math.PI - (strike?.turn ?? 0) * struck
     // The airborne pose hangs its feet below the root; lift it clear.
     const inAir = loco.weights.air + loco.weights.fall + loco.weights.start
     lift += (0.12 * inAir - lift) * (1 - Math.exp(-14 * dt))
@@ -145,8 +287,29 @@ export async function loadMeshyTraveller() {
         .multiply(tmp.setFromAxisAngle(ahead, loco.roll / spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
-    if (floor && loco.plant > 0.01)
-      planter.plant(floor, root.position.y, right, dt, loco.plant)
+    // During a stroke or a flinch the clip's own footwork shows.
+    const plant = loco.plant * (1 - Math.max(struck, flinched))
+    if (floor && plant > 0.01)
+      planter.plant(floor, root.position.y, right, dt, plant)
+  }
+
+  const reachTo = new Vector3(),
+    reachHint = new Vector3(),
+    handWorld = new Quaternion()
+  /**
+   * After `update`: bend the right arm so the hand meets `position` with
+   * `rotation` (world space), blended by `weight`. Used to close the hand
+   * on a sheathed grip, which the clips only approximate.
+   */
+  function reach(position: Vector3, rotation: Quaternion, weight: number) {
+    if (!arm || weight <= 0.001) return
+    arm.hand.getWorldPosition(reachTo)
+    reachTo.lerp(position, weight)
+    // Keep the elbow bending down and back when the arm is nearly straight.
+    reachHint.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y))
+    solveTwoBone(arm.upper, arm.lower, arm.hand, reachTo, reachHint)
+    arm.hand.getWorldQuaternion(handWorld)
+    setWorldRotation(arm.hand, handWorld.slerp(rotation, weight))
   }
 
   return {
@@ -155,6 +318,15 @@ export async function loadMeshyTraveller() {
     model,
     rigId,
     update,
+    reach,
+    /** True when the weapon clips are present, so drawing can work. */
+    armed,
+    /** True when the attack clip is present. */
+    canStrike: !!stab,
+    /** Plays the flinch of being struck. */
+    flinch() {
+      if (flinchAction) flinchTime = 0
+    },
     /** 0–1 through the stride; feet strike near 0 and 0.5. */
     get phase() {
       return loco.phase

@@ -47,12 +47,15 @@ const cullPadding = 1.6
 const hosted = (globalThis as { __northboundAssets?: Record<string, string> })
   .__northboundAssets
 
+/** Where a character file is served (the portable build rewrites `base`). */
+export const characterUrl = (file: string) => hosted?.[file] ?? base + file
+
 const models = new Models(
   new Map(
     residents.map((r) => [
       r.id,
       {
-        url: hosted?.[r.file] ?? base + r.file,
+        url: characterUrl(r.file),
         metersPerUnit: 1,
         rigId: r.rig,
         attribution:

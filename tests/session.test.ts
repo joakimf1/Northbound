@@ -48,6 +48,35 @@ test('version 1 saves migrate to 2 with empty standing and the default character
   assert.equal(old.data.player.standing, undefined)
 })
 
+test('version 2 saves migrate to 3 with the weapon sheathed', () => {
+  const old = structuredClone(snapshot(newGame(), at, 'auto', 'Autosave')) as unknown as {
+    version: number
+    data: { player: Record<string, unknown> }
+  }
+  old.version = 2
+  delete old.data.player.stance
+  const migrated = parseSave(old)
+  assert.equal(migrated.version, CURRENT_VERSION)
+  assert.deepEqual(migrated.data.player.stance, { drawn: false })
+  // A current save without it is damaged, not silently fixed.
+  const broken = structuredClone(snapshot(newGame(), at, 'auto', 'Autosave')) as unknown as {
+    data: { player: Record<string, unknown> }
+  }
+  delete broken.data.player.stance
+  assert.throws(() => parseSave(broken), SaveError)
+})
+
+test('a drawn weapon is saved, loaded and cleared by a new game', () => {
+  const source = played()
+  source.drawn = true
+  const file = parseSave(JSON.parse(JSON.stringify(snapshot(source, at, 'manual-1', 'Manual save'))))
+  const target = newGame()
+  load(target, file)
+  assert.equal(target.drawn, true)
+  resetGame(target)
+  assert.equal(target.drawn, false)
+})
+
 test('a save restores everything, in place and through JSON', () => {
   const source = played()
   const file = parseSave(JSON.parse(JSON.stringify(snapshot(source, at, 'manual-1', 'Manual save'))))

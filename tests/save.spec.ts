@@ -74,7 +74,7 @@ test('saves persist in IndexedDB across reloads', async ({ page }) => {
     fish: 6,
     tree: { felled: true },
     remaining: ['manual-1'],
-    refused: 'Save version 99 is newer than this game (2)',
+    refused: 'Save version 99 is newer than this game (3)',
   })
   expect(errors).toEqual([])
 })

@@ -1,0 +1,132 @@
+// Brand, the sparring partner in Ravnhavn's yard: the Frostfang raider model
+// (axe and shield, docs/ASSET_INTAKE.md) driven by src/combat/sparring.ts.
+// This module loads him, picks and blends his clips from the bout state and
+// keeps him on the ground. The bout logic decides everything else.
+import {
+  AnimationMixer,
+  Group,
+  LoopOnce,
+  type AnimationAction,
+  type Object3D,
+} from 'three'
+import { Models } from '../assets/models.ts'
+import { characterUrl } from './residents.ts'
+import type { Capsule } from '../combat/sweep.ts'
+import { Sparring, type SparState } from '../combat/sparring.ts'
+
+/** His spot on open ground west of the trailhead, facing it. */
+export const yard = { x: -9.75, z: 29, yaw: -Math.PI / 2 }
+
+const models = new Models(
+  new Map([
+    [
+      'sparring-partner',
+      {
+        url: characterUrl('npc-frostfang-raider.glb'),
+        metersPerUnit: 1,
+        attribution:
+          'Meshy Community model, rigged and animated by the owner (docs/ASSET_INTAKE.md)',
+      },
+    ],
+  ]),
+)
+
+/** Clip per bout state; `walk` replaces `guard` while he steps. */
+const clipFor: Record<SparState | 'walk' | 'flinch2', string> = {
+  waiting: 'Idle_12',
+  guard: 'Fight_Idle',
+  walk: 'Walking',
+  attack: 'Left_Slash',
+  block: 'Block',
+  flinch: 'Hit_React',
+  flinch2: 'Hit_React_2',
+  yielded: 'Surrender',
+  won: 'Shrug',
+}
+const once = new Set(['attack', 'flinch', 'flinch2', 'yielded', 'won'])
+const fade = 0.2
+
+export async function loadSparringPartner(
+  parent: Object3D,
+  height: (x: number, z: number) => number,
+) {
+  const { root: model, clips } = await models.instantiate('sparring-partner')
+  const root = new Group()
+  root.name = 'sparring-partner'
+  // Meshy characters face +Z; the game's forward is -Z.
+  model.rotation.y = Math.PI
+  root.add(model)
+  model.traverse((node) => {
+    node.castShadow = true
+    node.receiveShadow = true
+    node.frustumCulled = false
+  })
+  parent.add(root)
+  const mixer = new AnimationMixer(model)
+  const actions = new Map<string, AnimationAction>()
+  for (const [key, name] of Object.entries(clipFor)) {
+    const clip = clips.find((c) => c.name === name)
+    if (!clip) throw new Error('Sparring partner lacks clip ' + name)
+    // Attacks and reactions must not carry him off his spot.
+    const action = mixer.clipAction(clip)
+    if (once.has(key)) {
+      action.setLoop(LoopOnce, 1)
+      action.clampWhenFinished = true
+    }
+    actions.set(key, action)
+  }
+  const bout = new Sparring(yard)
+  let showing = ''
+  function show(key: string) {
+    if (key === showing) return
+    const next = actions.get(key)!
+    next.reset().setEffectiveWeight(1).play()
+    const previous = actions.get(showing)
+    if (previous) next.crossFadeFrom(previous, fade, false)
+    showing = key
+  }
+  const target: Capsule = { x: yard.x, z: yard.z, y0: 0, y1: 0, radius: 0.32 }
+
+  return {
+    root,
+    bout,
+    /** His body as a target for the player's blade. */
+    target,
+    /** Call each frame after `bout.update`. */
+    update(dt: number) {
+      const s = bout.state
+      const key =
+        s === 'flinch'
+          ? bout.flinchVariant
+            ? 'flinch2'
+            : 'flinch'
+          : (s === 'guard' || s === 'waiting') && bout.pace > 0.2
+            ? 'walk'
+            : s
+      // The same one-shot clip again (a second attack): play it from the top.
+      const again =
+        key === showing && once.has(key) && bout.time < 0.05 && actions.get(key)!.time > 0.3
+      if (again) actions.get(key)!.reset().play()
+      else show(key)
+      actions.get('walk')!.timeScale = 0.6 + 0.6 * bout.pace
+      mixer.update(dt)
+      const ground = height(bout.x, bout.z)
+      root.position.set(bout.x, ground, bout.z)
+      root.rotation.y = bout.yaw
+      target.x = bout.x
+      target.z = bout.z
+      target.y0 = ground + 0.55
+      target.y1 = ground + 1.55
+    },
+    /** For the player's motor: he is solid. */
+    body() {
+      return {
+        id: 'sparring-partner',
+        x: bout.x,
+        y: height(bout.x, bout.z),
+        z: bout.z,
+        stature: 1.9,
+      }
+    },
+  }
+}
