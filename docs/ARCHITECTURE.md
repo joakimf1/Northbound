@@ -50,3 +50,9 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - ecology.ts shapes the shared height samples. river(z) extends the creek to z=354 with a steep cascade around z=225. wilds.ts batches decorative vegetation per tile, reuses geometry and releases instance buffers on eviction. Existing tree positions drive both canopy types and collision.
 - climate.ts blends seven presets. Auto advances every 85 seconds and uses the local WorldClock season and player elevation. weather.ts controls sky, mist, cloud shade, wet surfaces and nearby precipitation. Wind, rain and delayed thunder start on input. Integrate the clock with a future shared simulation before persisting weather.
 - sites.ts owns waterfront footprints and stable IDs. cove.ts removes intersecting vegetation. motor.ts adds solid boxes only outside the training course. waterfront.ts generates exterior props. No trading or crafting logic yet.
+
+## M2.6 to M2.8 living landscape
+
+- waves.ts shares wind-driven displacement between the near-water mesh and the cove foam. The reflection camera remains planar and the wave normal controls its distortion and viewing-angle response.
+- vegetation-wind.ts applies the weather gust field to foliage and tree shadow materials. Grass is weighted from root to tip. Tree placement and physical collision use the static roots.
+- forest-floor.ts seeds small moss-covered stones, stumps and fallen trunks around trees. The placement checks samples at both ends of a trunk against trail, creek, building and slope constraints. Regional batches follow the existing near-detail streaming distance. These are decorative props.
