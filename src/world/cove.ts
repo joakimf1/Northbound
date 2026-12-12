@@ -30,7 +30,7 @@ export const hutDistance = (x: number, z: number) =>
   Math.max(Math.abs(x - hut.x) - 3.4, Math.abs(z - hut.z) - 3.7)
 export const creekLevel = (z: number) =>
   0.092 * (z - 1) + Math.max(0, z - 33) * 0.107
-function elevation(x: number, z: number) {
+export function elevation(x: number, z: number) {
   const side = Math.abs(x)
   const shore =
     z -

@@ -34,3 +34,8 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - Character speed blends use smoothstep at gait boundaries. Gait phase crossings and grounded landings trigger generated Web Audio impacts after user input. The bank holds at most four variants per surface. Surface selection approximates wood, soil and stone using the pier footprint, shore and creek zones.
 - The cove group owns layered chimney smoke, instanced gulls, flame and ember batches and a waterline grid trimmed by seabed height. Smoke and embers share a wind signal. All pause on the separate course.
 - northbound.view.v1 in localStorage holds framing, FOV, camera motion, post-processing and footstep preferences when storage is permitted. Fullscreen and UI visibility are session-only. U restores the UI. Escape also restores it when the browser forwards the key.
+
+## M2.1 and M2.2 regional prototype
+- The original 300 m square remains resident. region.ts extends the one-metre grid to ±1000 m on X and Z, including the fjord. Region keys name 50 m squares using floor division. Height, diagonal, tree and rock placement are deterministic across physics and visual loads.
+- Motor preloads a 3 by 3 neighbourhood for movement and camera sweeps. region-view.ts builds nearby patches immediately and one queued outer patch per frame, removes remote groups and disposes their instance buffers and terrain geometry. The maximum visual load radius is 165 m. The sea is hidden beyond Z 230. The decorative mountain backdrop follows the player horizontally.
+- Outer terrain has a trail, trees and rocks. Rich ground cover, a continuous upstream channel and settlements outside the cove are future work. Tile generation is synchronous. Profile hitches before increasing density.

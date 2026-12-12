@@ -1,0 +1,81 @@
+import { elevation, n, smooth, random, radius, creek } from './cove.ts'
+export const limit = 1000,
+  span = 50
+export function sample(x: number, z: number) {
+  const d = Math.max(Math.abs(x), Math.abs(z)) - radius
+  if (d <= 0) return elevation(x, z)
+  const coast = z - 1 + 32 * n(x * 0.009, z * 0.008) + 16 * Math.sin(x * 0.019)
+  const ridge =
+    22 +
+    35 * n(x * 0.005, z * 0.005) +
+    9 * n(x * 0.019, z * 0.019) +
+    2 * n(x * 0.06, z * 0.06)
+  const inland = Math.max(2, ridge + Math.abs(x) * 0.036)
+  const outer =
+    coast < 0 ? Math.max(-8, coast * 0.24) : Math.min(coast * 0.23, inland)
+  const blend = smooth(d / 110)
+  // The headwater matches the original channel until it reaches the spring.
+  if (blend === 1) return outer
+  return elevation(x, z) * (1 - blend) + outer * blend
+}
+export function regionHeight(x: number, z: number) {
+  const i = Math.floor(x),
+    j = Math.floor(z),
+    u = x - i,
+    v = z - j
+  const edges = sample(i + 1, j) * u + sample(i, j + 1) * v
+  return u + v <= 1
+    ? sample(i, j) * (1 - u - v) + edges
+    : sample(i + 1, j + 1) * (u + v - 1) +
+        sample(i, j + 1) * (1 - u) +
+        sample(i + 1, j) * (1 - v)
+}
+export function keysAt(x: number, z: number, reach: number) {
+  const keys: string[] = []
+  const cx = Math.floor(x / span),
+    cz = Math.floor(z / span)
+  for (let r = 0; r <= reach; r++)
+    for (let i = cx - r; i <= cx + r; i++)
+      for (let j = cz - r; j <= cz + r; j++) {
+        if (Math.max(Math.abs(i - cx), Math.abs(j - cz)) !== r) continue
+        if (i < -20 || i >= 20 || j < -20 || j >= 20) continue
+        if (i >= -3 && i < 3 && j >= -3 && j < 3) continue
+        keys.push(i + ',' + j)
+      }
+  return keys
+}
+export function regionTile(key: string) {
+  const [i, j] = key.split(',').map(Number) as [number, number]
+  const x0 = i * span,
+    z0 = j * span,
+    w = span + 1
+  const positions = new Float32Array(w * w * 3),
+    indices = new Uint32Array(span * span * 6)
+  let k = 0
+  for (let z = 0; z < w; z++)
+    for (let x = 0; x < w; x++) {
+      const a = z * w + x
+      positions.set([x + x0, sample(x + x0, z + z0), z + z0], 3 * a)
+      if (x < span && z < span) {
+        indices.set([a, a + w, a + 1, a + 1, a + w, a + w + 1], k)
+        k += 6
+      }
+    }
+  const rng = random(7927 * i + 419 * j + 91)
+  const trees: { x: number; y: number; z: number; size: number }[] = [],
+    rocks: typeof trees = []
+  for (let a = 0; a < 110; a++) {
+    const x = x0 + 1 + rng() * 48,
+      z = z0 + 1 + rng() * 48,
+      y = regionHeight(x, z)
+    if (y < 0.6 || Math.abs(x - creek(z)) < 3 || Math.abs(x) < 2) continue
+    if (a < 24) rocks.push({ x, y, z, size: 0.22 + rng() * 0.78 })
+    else if (
+      n(x * 0.041, z * 0.041) > -0.28 &&
+      !trees.some((p) => Math.hypot(x - p.x, z - p.z) < 3.5)
+    )
+      trees.push({ x, y, z, size: 5 + rng() * 8 })
+  }
+  return { positions, indices, trees, rocks }
+}
+export type Tile = ReturnType<typeof regionTile>

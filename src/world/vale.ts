@@ -1,3 +1,4 @@
+import { regionView } from './region-view.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
 import { Group, Vector2, type Scene } from 'three'
@@ -8,6 +9,7 @@ import { lodge } from './lodge.ts'
 import { addCourse } from './training.ts'
 
 export function addVale(scene: Scene, time: { value: number }) {
+  const region = regionView()
   const land = createLand()
   const field = meadow(land, time),
     trees = forest(land, time),
@@ -22,6 +24,7 @@ export function addVale(scene: Scene, time: { value: number }) {
   for (const child of [...details.children, ...field.children])
     child.layers.set(1)
   vale.add(
+    region.root,
     air.root,
     details,
     ground(land),
@@ -40,6 +43,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     },
     update(x: number, z: number, settings: { grass: number; trees: number }) {
       if (!vale.visible) return
+      region.update(x, z)
       position.set(x, z)
       for (const patch of field.children)
         patch.visible =

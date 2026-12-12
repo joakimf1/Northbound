@@ -128,14 +128,17 @@ export function createFjord() {
   // Cool reflected light on the camera-facing side of the traveller.
   const fill = new T.DirectionalLight(0x94bdff, 0.64)
   fill.position.set(-2, 1, 3)
+  // Keep the decorative mountain skyline beyond the walkable terrain.
+  const backdrop = mountains()
+  backdrop.scale.setScalar(3)
   scene.add(fill)
   scene.add(
     atmosphere(time),
     light,
     light.target,
     new T.HemisphereLight(0xb2d3ff, 0x917978, 1.12),
-    mountains(),
+    backdrop,
     water,
   )
-  return { scene, water, time, light, sun }
+  return { scene, water, time, light, sun, backdrop }
 }
