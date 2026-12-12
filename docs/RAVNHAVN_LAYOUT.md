@@ -25,3 +25,9 @@ Compared the same pier, smithy and upper farm views at 1000 × 630 in High and M
 Sigrid lives at the lower farmstead. She uses the yard before 08:00, kneels with a basket near the crop rows from 08:00, heads to the market at 11:00 and returns to the yard at 16:00. The simulation follows authored waypoints along the existing lanes and yields to nearby bodies. Continue and large clock seeks place her at the saved hour's destination. Her passing position and walking phase are derived at runtime. The basket is a temporary prop and the work pose uses the existing kneel clip.
 
 Press F to accept Sigrid's barley delivery, then bring her basket to Asmund. Press M to open the local map. It shows the terrain, lanes, landmarks and the active delivery at the market. A successful delivery trades the basket for four pennies once. Asmund has three portions of barley stew at two pennies each, with no restocking in this pass. Select stew in Belongings and choose Eat to move 8% faster for 90 seconds of play. Delivery progress, items, stock and the expiry time are saved with the existing format.
+
+## The player's smallholding
+
+Hallvard at the gathering place offers the vacant holding early through F dialogue. Accepting marks it on M. Follow the existing inland trail past the farms and take the west fork at z 54. The lane is graded for walking and leads to a furnished walk-in house, outdoor workbench and a damaged shed at the woodland edge.
+
+F opens the 12-slot chest or workbench and interacts with the timber rack and shed. Gather storm-felled pine from the rack, plane each timber into two boards and use six boards on the shed. The missing shingles are replaced in the scene. Ownership, remaining timber, chest contents and the repaired roof use existing flags and world deltas. The first build adds one recipe and one repair. Crop production and livestock are future milestones.

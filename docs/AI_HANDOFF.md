@@ -1,6 +1,7 @@
 # Northbound handoff — 2026-12-12
 
 ## Resume here
+M3.3 player smallholding on codex/m33-player-smallholding, stacked on #41. Hallvard grants the optional holding, the local map marks it, and a graded west fork leads to a walk-in house, saved chest, timber bench and repairable shed. Uses existing v2 flags and world deltas. Typecheck, 112 tests, production and portable builds and two Chromium smoke tests passed. Rapier walked from the cabin trail to each station. Browser walkthrough covered grant, storage, timber, crafting, visibly repaired roof and Continue. Crops and livestock remain future work.
 
 M3.2 market day on codex/m32-ravnhavn-market-day, on top of #40. Sigrid follows a local farm/market routine derived from the game clock. Adds a barley delivery, local map on M, finite stew stock and a saved temporary food benefit. Quest, payout and trade share the existing inventory and standing format. Typecheck, 109 tests, production and portable builds, and both Chromium smoke tests passed. Browser walkthrough checked accepting at the farm, the map marker, save and Continue, one payout, buying and eating. Basket and work pose are temporary. Next tune route interactions and expand market stock only as needed.
 

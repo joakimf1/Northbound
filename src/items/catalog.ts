@@ -183,6 +183,20 @@ export const starterItems: ItemDefinition[] = [
     stack: 1,
     equip: { slot: 'accessory' },
   },
+  {
+    id: 'northbound:pine-timber',
+    name: 'Pine timber',
+    category: 'material',
+    weight: 1.4,
+    stack: 12,
+  },
+  {
+    id: 'northbound:pine-board',
+    name: 'Pine board',
+    category: 'material',
+    weight: 0.6,
+    stack: 24,
+  },
   // Goods
   {
     id: 'northbound:barley-basket',

@@ -1,3 +1,4 @@
+import { holdingLane } from './homestead-layout.ts'
 // Stable building parcels for the first inhabited stretch above the harbour.
 export const dwellings = [
   {
@@ -68,6 +69,7 @@ export const fields = [
 ] as const
 
 export const lanes = [
+  holdingLane,
   [
     [0, 13],
     [-2.8, 16.4],
@@ -96,7 +98,7 @@ export const lanes = [
   ],
 ] as const
 export function laneDistance(x: number, z: number) {
-  if (x < -22 || x > 8 || z < 9 || z > 57) return Infinity
+  if (x < -22 || x > 8 || z < 9 || z > 69) return Infinity
   let distance = Infinity
   for (const lane of lanes)
     for (let i = 1; i < lane.length; i++) {

@@ -41,7 +41,7 @@ export function ground(land: Land) {
     const c = grass.clone().lerp(straw, smooth(0.36 + n(x * 0.12, z * 0.14)))
     c.lerp(stone, smooth((0.95 - normal.getY(i)) * 4))
     c.lerp(soil, 1 - smooth((pathDistance(x, z) - 0.76 + rng() * 0.43) / 0.88))
-    if (x > -26 && x < 11 && z > 1 && z < 64) {
+    if (x > -26 && x < 11 && z > 1 && z < 73) {
       const lane = Math.min(laneDistance(x, z), pathDistance(x, z))
       const grit = smooth(0.55 + n(x * 1.13, z * 1.13) * 0.82)
       track.copy(packed).lerp(gravel, grit * 0.57)

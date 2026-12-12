@@ -1,3 +1,11 @@
+import {
+  house,
+  houseWalls,
+  chest,
+  shed,
+  bench,
+  timberPile,
+} from '../world/homestead-layout.ts'
 import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
 import { sites } from '../world/sites.ts'
 import { keysAt, limit, span, regionTile } from '../world/region.ts'
@@ -169,6 +177,18 @@ export class Motor {
               forge.z + box.z,
             ),
         )
+      const houseFloor = land.height(house.x, house.z)
+      for (const part of [...houseWalls, chest, shed, bench, timberPile]) {
+        const y =
+          part === shed || part === bench || part === timberPile
+            ? land.height(part.x, part.z)
+            : houseFloor
+        this.world.createCollider(
+          shape
+            .cuboid(part.w / 2, part.h / 2 + 0.15, part.d / 2)
+            .setTranslation(part.x, y + part.h / 2 - 0.15, part.z),
+        )
+      }
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(
           shape
