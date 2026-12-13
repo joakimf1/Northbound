@@ -14,7 +14,7 @@ export function followWeight(dt: number, rate: number) {
   return 1 - Math.exp(-Math.max(0, dt) * rate)
 }
 export function createView(canvas: HTMLCanvasElement) {
-  const save = preferences()
+  const { save, lower } = preferences()
   const fov = document.querySelector<HTMLInputElement>('#fov')!
   const framing = document.querySelector<HTMLSelectElement>('#framing')!
   const effects = document.querySelector<HTMLInputElement>('#effects')!
@@ -142,6 +142,8 @@ export function createView(canvas: HTMLCanvasElement) {
     get enhanced() {
       return effects.checked
     },
+    /** Steps the picture down one level unless the player has chosen it. */
+    lower,
     follow(p: Pose, motor: Motor, dt: number) {
       // Ease in and out over about a tenth of a second; 2 rad/s at full turn.
       const wanted = Number(turning.has('KeyQ')) - Number(turning.has('KeyE'))

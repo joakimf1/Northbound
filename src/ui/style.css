@@ -758,3 +758,48 @@ body.touch #dialogue {
     grid-template-columns: 1fr;
   }
 }
+
+/* Small screens: no key hints, fingertip-sized controls, and text of 16 px
+   in fields so a phone does not zoom the page when one is touched. */
+body.touch :is(#dialogue, #inventory) .keys {
+  display: none;
+}
+body.touch :is(select, input, button) {
+  font-size: 16px;
+}
+body.touch :is(#settings, #holding-panel, #local-map, #menu) :is(select, button) {
+  min-height: 40px;
+}
+body.touch #settings {
+  bottom: 12px;
+  max-height: calc(100vh - 72px);
+  overflow: auto;
+}
+body.touch #settings label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 10px;
+}
+body.touch #settings label :is(select, #degrees) {
+  float: none;
+  margin: 0;
+}
+body.touch #settings label:has(> input[type='checkbox']) {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+body.touch #settings #fov {
+  flex-basis: 100%;
+  margin: 0;
+}
+body.touch #settings input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+body.touch #settings input[type='range'] {
+  height: 32px;
+}

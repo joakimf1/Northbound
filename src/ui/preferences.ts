@@ -1,3 +1,5 @@
+import { startingSettings, stepDown, type Start } from '../core/device.ts'
+
 const key = 'northbound.view.v1'
 
 export function preferences() {
@@ -7,14 +9,43 @@ export function preferences() {
   const flags = ['effects', 'sway', 'sound', 'ambience'].map((id) =>
     document.querySelector<HTMLInputElement>('#' + id)!,
   )
+  // Graphics and effects follow the device until the player picks them
+  // themselves (chosen); the governor may lower them from there (tuned).
+  let chosen = false
+  let tuned = false
+  let programmatic = false
+  const effects = flags[0]!
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? '{}')
-    if (Array.from(profile.options).some((o) => o.value === saved?.quality))
+    chosen =
+      typeof saved?.chosen === 'boolean'
+        ? saved.chosen
+        : // A save from before this existed: a changed value was a choice.
+          (saved?.quality !== undefined && saved.quality !== 'High') ||
+          saved?.effects === false
+    tuned = !chosen && saved?.tuned === true
+    if (!chosen) {
+      const start = startingSettings({
+        coarse: matchMedia('(hover: none) and (pointer: coarse)').matches,
+        width: innerWidth,
+        height: innerHeight,
+      })
+      profile.value = start.quality
+      effects.checked = start.effects
+    }
+    if (
+      (chosen || tuned) &&
+      Array.from(profile.options).some((o) => o.value === saved?.quality)
+    )
       profile.value = saved.quality
     if (['0', '1', '-1'].includes(saved?.framing)) framing.value = saved.framing
     if (Number.isFinite(saved?.fov)) fov.valueAsNumber = saved.fov
     for (const flag of flags)
-      if (typeof saved?.[flag.id] === 'boolean') flag.checked = saved[flag.id]
+      if (
+        typeof saved?.[flag.id] === 'boolean' &&
+        (flag !== effects || chosen || tuned)
+      )
+        flag.checked = saved[flag.id]
   } catch {
     /* Storage may be unavailable on file URLs. */
   }
@@ -26,6 +57,8 @@ export function preferences() {
           quality: profile.value,
           framing: framing.value,
           fov: fov.valueAsNumber,
+          chosen,
+          tuned,
           ...Object.fromEntries(flags.map((f) => [f.id, f.checked])),
         }),
       )
@@ -34,7 +67,30 @@ export function preferences() {
     }
   }
   for (const input of [profile, framing, fov, ...flags])
-    input.addEventListener('change', save)
+    input.addEventListener('change', () => {
+      if (!programmatic && (input === profile || input === effects)) {
+        chosen = true
+        tuned = false
+      }
+      save()
+    })
+  /** One step down (effects, then graphics) until the player has chosen. */
+  function lower() {
+    if (chosen) return false
+    const next = stepDown({
+      quality: profile.value as Start['quality'],
+      effects: effects.checked,
+    })
+    if (!next) return false
+    programmatic = true
+    tuned = true
+    profile.value = next.quality
+    effects.checked = next.effects
+    profile.dispatchEvent(new Event('change'))
+    effects.dispatchEvent(new Event('change'))
+    programmatic = false
+    return true
+  }
   const full = document.querySelector<HTMLButtonElement>('#fullscreen')!
   full.hidden = !document.fullscreenEnabled
   full.onclick = async () => {
@@ -69,5 +125,5 @@ export function preferences() {
     )
       toggle()
   })
-  return save
+  return { save, lower }
 }

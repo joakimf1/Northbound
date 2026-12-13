@@ -84,5 +84,17 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   await frames(8)
   await expect(page.locator('#inventory')).toBeHidden()
   await expect(page.locator('#touch .jump')).toBeVisible()
+
+  // A phone starts on low graphics without the glow pass, and Back closes
+  // the View panel instead of opening the pause menu over it.
+  await expect(page.locator('#quality')).toHaveValue('Low')
+  await expect(page.locator('#effects')).not.toBeChecked()
+  await page.locator('#touch .settings').tap()
+  await frames(8)
+  await expect(page.locator('#settings')).toBeVisible()
+  await page.locator('#touch .back').tap()
+  await frames(8)
+  await expect(page.locator('#settings')).toBeHidden()
+  await expect(page.locator('#menu')).toBeHidden()
   expect(errors).toEqual([])
 })
