@@ -84,3 +84,22 @@ The three repeatable views above can now be opened directly: `#view-pier`, `#vie
 | Holding | Medium rain | 116 → 118 | 1,058,044 → 1,069,270 (+1.1%) |
 
 The extra cost is the grass patches at the edge of the range, now drawn while any part of them is in range. Images: docs/review/2026-12-13/.
+
+## Draw-call pass, 2026-12-13 (Claude)
+
+Counted every draw call of one frame at `#view-pier` (High clear): 287, of which 117 were the 512 × 384 water reflection, nearly as many as the main view (123). Three changes, no visual change in the fixed views (five of six identical to the pixel; the pier differs only where residents stood at another moment of their walk):
+
+- Cove trees are one instanced batch per detail level instead of 12 cells × 4 levels (forest.ts). Trees are 54–160 triangles, so drawing the ones outside the view costs less than the draw calls.
+- All dwellings share one mesh per material, and so do the fields (settlement.ts); before, each house was two or three draws in every pass.
+- The holding, barley plot, farm fields and small props are drawn in the main view only (layer 1), like the meadow and understory already were. They still cast shadows (three.js tests shadow casters against the main camera's layers).
+
+| View | Profile | Draws | Triangles |
+| --- | --- | --- | --- |
+| Pier | High clear | 287 → 203 (−29%) | 2.11 M → 2.21 M (+4.7%) |
+| Pier | Medium rain | 286 → 203 | 2.06 M → 2.15 M |
+| Market | High clear | 223 → 161 (−28%) | 1.93 M → 2.06 M (+6.7%) |
+| Market | Medium rain | 223 → 159 | 1.88 M → 1.99 M |
+| Holding | High clear | 122 → 98 (−20%) | 1.16 M → 1.24 M (+7.3%) |
+| Holding | Medium rain | 118 → 94 | 1.07 M → 1.15 M |
+
+Draws are the main cost on the CPU side of WebGL; the extra triangles are off-screen trees. Check both on a physical GPU with F3 before tuning further. The next big group is the region tiles beyond the cove (ground, trunks, crowns, stones and wilds per tile), which stream and are left as they are.

@@ -69,6 +69,8 @@ export function addProps(scene: Scene, height: (x: number, z: number) => number)
     })
     group.add(prop)
   }
+  // Small furniture: drawn in the main view only, not the water reflection.
+  group.traverse((part) => part.layers.set(1))
   scene.add(group)
   return group
 }

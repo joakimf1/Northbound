@@ -289,8 +289,11 @@ export function settlement(land: Land) {
       }
     }
     box(x, floor + 1.83, z - d / 2 - 0.155, door + 0.31, 0.16, 0.21, 0x9a714c)
-    finish('ravnhavn:building/' + house.id)
   }
+  // All dwellings share one mesh per material: they never change after they
+  // are built, and one draw per material replaces two or three per house in
+  // the main view, the water reflection and the shadow map.
+  finish('ravnhavn:buildings')
 
   for (const { x, z, w, d } of fields) {
     const soil = new T.PlaneGeometry(
@@ -343,8 +346,8 @@ export function settlement(land: Land) {
         const px = x + side * (w / 2 + 0.16)
         box(px, land.height(px, pz) + 0.37, pz, 0.12, 0.79, 0.13, 0x68503c)
       }
-    finish('ravnhavn:field')
   }
+  finish('ravnhavn:field')
 
   for (const [x, z, label] of [
     [-2.45, 14.3, 'SMITHY'],

@@ -10,12 +10,17 @@ import { markers } from './wilds.ts'
 import { regionView } from './region-view.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
-import { Group, Vector2, type Scene } from 'three'
+import { Group, Vector2, type Object3D, type Scene } from 'three'
 import { createLand } from './cove.ts'
 import { ground, meadow, stream } from './landscape.ts'
 import { forest } from './forest.ts'
 import { lodge } from './lodge.ts'
 import { addCourse } from './training.ts'
+
+/** Draws an object (and its parts) in the main view only, not the reflection. */
+export function mainViewOnly(object: Object3D) {
+  object.traverse((part) => part.layers.set(1))
+}
 
 export function addVale(scene: Scene, time: { value: number }) {
   const region = regionView()
@@ -37,6 +42,9 @@ export function addVale(scene: Scene, time: { value: number }) {
   const details = understory(land)
   for (const child of [...details.children, ...field.children])
     child.layers.set(1)
+  // The holding, its barley and the farm fields sit far up the valley or flat
+  // on the ground: they never show in the small, rippled reflection either.
+  for (const far of [holding.root, barley.root]) mainViewOnly(far)
   vale.add(
     waterfront(land),
     settlement(land),
@@ -59,6 +67,9 @@ export function addVale(scene: Scene, time: { value: number }) {
     cabin.root,
     stream(time),
   )
+  vale.traverse((part) => {
+    if (part.name === 'ravnhavn:field') part.layers.set(1)
+  })
   scene.add(vale, lab)
   return {
     land,
