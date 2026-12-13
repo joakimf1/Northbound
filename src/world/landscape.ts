@@ -159,9 +159,10 @@ export function meadow(
       s.vertexShader.replace(
         '#include <project_vertex>',
         `
-        vec2 patchCenter = vec2(-98.,1.) +
-          14.*vec2(mod(uv.x,32.),floor(uv.x/32.));
-        float range = length(patchCenter-grassViewer);
+        // Each blade fades by its own distance, so the edge of the near
+        // field is a soft circle rather than 14 m squares dissolving whole.
+        vec2 blade = (modelMatrix * vec4(transformed, 1.)).xz;
+        float range = length(blade-grassViewer);
         grassCoverage = 1. - smoothstep(grassExtent-7.,grassExtent,range);
         #include <project_vertex>`,
       )
@@ -260,8 +261,6 @@ export function meadow(
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
       g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-      const patchId = (px + 105) / 14 + 32 * ((pz + 6) / 14)
-      for (let i = 0; i < uv.length; i += 2) uv[i] = patchId
       g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
       const normals = new Float32Array(points.length)
       for (let i = 1; i < normals.length; i += 3) normals[i] = 1

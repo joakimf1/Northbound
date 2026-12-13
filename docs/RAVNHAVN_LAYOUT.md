@@ -69,3 +69,18 @@ Across all twelve static comparisons, visible-water views at the pier and market
 For a separate High clear run, start at (0.24, 2.9), jog between the residents, follow the main trail from z 26 to 52, take holdingLane and enter the house at (−9, 67). The scripted Chromium run sampled one frame per nine 100 ms simulation advances. Player and camera x/z matched before and after at all 25 samples. The sea was culled at 23 samples. Mean draws fell from 208.44 to 146.44 and triangles from 1.881 million to 1.289 million. These are software WebGL submission counts for the inland direction. Check physical GPU frame times with F3 in both directions before generalising.
 
 A separate movement check held W for 12 stepped frames at each of the pier, market and fork (−3.9, 60.3). Toggle C for the first six frames and return to jog for the next six. Face inland at the first two and use yaw 2.32 at the fork. Across each set of 36 frames the mean draws and triangles dropped by 21.9% and 22.9% on High in clear weather, and 21.7% and 22.9% on Medium in rain.
+
+## Route graphics pass, 2026-12-13 (Claude)
+
+The three repeatable views above can now be opened directly: `#view-pier`, `#view-market` and `#view-holding` place the traveller and aim the camera (yaw and pitch as in the table), and also apply after New Game. Captures: 1000 × 630, pixel ratio 1, noon (time slider 720), clock paused, Clear and Rain on High and Medium, 30 stepped frames before reading the counters. Software WebGL counters, main c64bdac → this branch:
+
+| View | Profile | Draws | Triangles |
+| --- | --- | --- | --- |
+| Pier | High clear | 283 → 287 | 2,097,893 → 2,114,593 (+0.8%) |
+| Pier | Medium rain | 284 → 286 | 2,044,541 → 2,057,475 (+0.6%) |
+| Market | High clear | 219 → 223 | 1,915,347 → 1,934,439 (+1.0%) |
+| Market | Medium rain | 220 → 223 | 1,863,585 → 1,880,457 (+0.9%) |
+| Holding | High clear | 116 → 122 | 1,121,972 → 1,157,192 (+3.1%) |
+| Holding | Medium rain | 116 → 118 | 1,058,044 → 1,069,270 (+1.1%) |
+
+The extra cost is the grass patches at the edge of the range, now drawn while any part of them is in range. Images: docs/review/2026-12-13/.

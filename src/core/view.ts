@@ -104,6 +104,11 @@ export function createView(canvas: HTMLCanvasElement) {
     shake(amount: number) {
       shake = amount
     },
+    /** Points the view at once (review views; radians, as in the stats). */
+    aim(toYaw: number, toPitch: number) {
+      yaw = toYaw
+      pitch = MathUtils.clamp(toPitch, -0.22, 1.24)
+    },
     /** Eases the view toward this yaw (an opponent), or stops with undefined. */
     lock(target: number | undefined) {
       lockYaw = target
@@ -177,10 +182,7 @@ export function createView(canvas: HTMLCanvasElement) {
         Math.sin(angle),
         Math.cos(yaw) * Math.cos(angle),
       )
-      const limit = Math.min(
-        motor.cameraDistance(target, direction, boom),
-        motor.cameraClearance(target, direction, boom),
-      )
+      const limit = motor.cameraDistance(target, direction, boom)
       actual = Math.min(limit, actual + (limit - actual) * followWeight(dt, 12))
       camera.position.copy(target).addScaledVector(direction, actual)
       camera.lookAt(target)

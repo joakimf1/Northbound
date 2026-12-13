@@ -1,4 +1,3 @@
-import { clearDistance } from './camera-clearance.ts'
 import {
   house,
   houseWalls,
@@ -34,8 +33,8 @@ const brake = 15
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const halfHeight = 0.9
 // Residents block the traveller but not the camera or the foot rays: their
-// colliders belong to group 2 only, while those queries look at group 1. The
-// camera keeps clear of them separately (cameraClearance, camera-clearance.ts).
+// colliders belong to group 2 only, while those queries look at group 1. A
+// resident the camera passes through is hidden instead (camera-clearance.ts).
 const residentGroups = 0x0002ffff
 const sceneryOnly = 0xffff0001
 export const residentRadius = 0.28
@@ -83,7 +82,6 @@ export class Motor {
   )
   private cameraShape = new RAPIER.Ball(0.17)
   private residents = new Map<string, RAPIER.RigidBody>()
-  private residentList: readonly ResidentBody[] = []
   private vx = 0
   /** Standing in strafe mode, the body only turns once the view is far off. */
   private aligning = false
@@ -328,7 +326,6 @@ export class Motor {
    * `bodies` are removed.
    */
   setResidents(bodies: readonly ResidentBody[]) {
-    this.residentList = bodies
     const seen = new Set<string>()
     for (const { id, x, y, z, stature } of bodies) {
       seen.add(id)
@@ -406,20 +403,6 @@ export class Motor {
       this.capsule,
     )
     return hit ? Math.max(0, hit.time_of_impact - 0.03) : distance
-  }
-  /** The boom length that keeps the camera out of every resident. */
-  cameraClearance(
-    origin: RAPIER.Vector,
-    direction: RAPIER.Vector,
-    distance: number,
-  ) {
-    return clearDistance(
-      origin,
-      direction,
-      distance,
-      this.residentList,
-      residentRadius,
-    )
   }
   dispose() {
     this.world.free()
