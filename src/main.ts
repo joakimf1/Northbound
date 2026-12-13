@@ -6,6 +6,7 @@ import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
 import { applyFinish, finishFor } from './items/finishes.ts'
 import { propPose, residentProps } from './character/prop-pose.ts'
 import { heldProps } from './items/ravnhavn-set.ts'
+import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
@@ -264,6 +265,7 @@ async function start() {
   }
   let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
+    appearance: meshy && appearanceEditor(meshy.model),
     changed: () => {
       if (mainItem !== bag.equipment.mainHand()?.id) {
         mainItem = bag.equipment.mainHand()?.id
