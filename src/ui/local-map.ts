@@ -3,6 +3,7 @@ import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
 import { ownHolding } from '../world/holding-state.ts'
 import { creek, trail, type Land } from '../world/cove.ts'
 import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
+import { hall, hallLane } from '../world/hall-layout.ts'
 import { farmHome } from '../world/market-day.ts'
 import { deliveryId } from '../npc/market-job.ts'
 import type { Standing } from '../npc/standing.ts'
@@ -85,6 +86,7 @@ export function localMap(
       6,
     )
     for (const lane of lanes) line(lane, '#a67b51', 6)
+    line(hallLane, '#a67b51', 6)
     line(
       [
         [0, -5.7],
@@ -99,6 +101,7 @@ export function localMap(
       ...fields,
       { ...house, style: 'wood' },
       { ...shed, style: 'wood' },
+      { ...hall, style: 'wood' },
     ]) {
       ink.fillStyle = 'style' in parcel ? '#634437' : '#827a4d'
       ink.fillRect(
@@ -117,6 +120,7 @@ export function localMap(
       [fishingGround.x, fishingGround.z, 'Cod grounds'],
       [-14.2, 19.5, 'Smithy'],
       [3.6, 14, 'Market'],
+      [hall.x, hall.z - hall.d / 2 - 1.5, 'Longhouse'],
       [farmHome.x, farmHome.z, 'Sigrid’s farm'],
     ] as const) {
       ink.fillStyle = '#694226'

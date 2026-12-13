@@ -103,3 +103,9 @@ Counted every draw call of one frame at `#view-pier` (High clear): 287, of which
 | Holding | Medium rain | 118 → 94 | 1.07 M → 1.15 M |
 
 Draws are the main cost on the CPU side of WebGL; the extra triangles are off-screen trees. Check both on a physical GPU with F3 before tuning further. The next big group is the region tiles beyond the cove (ground, trunks, crowns, stones and wilds per tile), which stream and are left as they are.
+
+## The longhouse, 2026-12-13 (Claude)
+
+The hall stands on the meadow east of the creek, opposite the market, at x 24, z 15: 20 × 8 m, eaves 2.4 m, ridge 5.4 m, floor at 2.45 m, long axis east–west. The meadow there falls only about 1.7 m across the footprint, and grading eases the pad into the slope over 4 m. A footbridge (deck at 1.74 m) crosses the creek at z 14.6, and a lane runs from the market over it to the west gable door. A side door in the south wall faces the harbour. Inside: raised benches along both long walls (the south one stops at the side door), eight roof posts with tie beams, a 4.2 m long hearth, a high seat on the north bench and painted shields on the walls.
+
+All numbers live in src/world/hall-layout.ts and feed terrain grading (cove.ts), vegetation clearance (sites.ts), the lane (pathDistance, the track mask, now 60 m wide) and the colliders (motor.ts: a floor at exactly floor height, walls with the two doorways, benches, hearth, posts, bridge deck). tools/longhouse_model.py builds the model from the same numbers in Blender and bakes the hearth's light with Cycles into a light map (UV1). The game (src/world/hall.ts) puts its own wood finish on the model, applies the light map, damps sky light under the roof so the fire lights the hall, and adds one flickering point light at the hearth (off beyond 40 m). Review starts: `#view-hall` (from the market) and `#view-hall-inside`.
