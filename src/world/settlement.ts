@@ -1,3 +1,4 @@
+import { wallLog } from './timber.ts'
 import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -163,8 +164,16 @@ export function settlement(land: Land) {
           0x513a27,
         )
       for (let y = 0.12; y < h; y += 0.22) {
-        box(x, floor + y, z + (side * d) / 2, w, 0.224, 0.17, 0x876342)
-        box(x + (side * w) / 2, floor + y, z, 0.17, 0.224, d, 0x806040)
+        add(
+          wallLog(x, floor + y, z + (side * d) / 2, w, 0.232, 0.19),
+          0x876342,
+          wood,
+        )
+        add(
+          wallLog(x + (side * w) / 2, floor + y, z, 0.19, 0.232, d),
+          0x806040,
+          wood,
+        )
       }
       const rise = d * 0.31
       const angle = Math.atan2(rise, d / 2)
