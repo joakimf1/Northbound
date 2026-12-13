@@ -9,6 +9,8 @@ import type { ResidentBody } from '../character/motor.ts'
 export class Village {
   readonly agents: Agent[]
   private worldSeconds: number | undefined
+  /** Residents called to the archery range, by id. */
+  private readonly atRange = new Set<string>()
 
   constructor(
     residents: readonly Resident[],
@@ -32,6 +34,9 @@ export class Village {
       // To bed at home; the guard keeps his post through the night.
       if (night && agent.bed !== undefined) stop = agent.bed
       else if (night && agent.watch !== undefined) stop = agent.watch
+      // Called to the archery range for a contest.
+      else if (this.atRange.has(agent.id) && agent.range !== undefined)
+        stop = agent.range
       // Evenings in the longhouse.
       else if (evening && agent.evening !== undefined) stop = agent.evening
       else if (agent.id === sigrid) stop = dailyFarmStop(seconds)
@@ -39,6 +44,12 @@ export class Village {
       else stop = agent.day > 1 ? undefined : 0
       agent.schedule(stop, seek || jumped)
     }
+  }
+
+  /** Calls a resident to the archery range (or sends them back to their day). */
+  callToRange(id: string, call: boolean) {
+    if (call) this.atRange.add(id)
+    else this.atRange.delete(id)
   }
 
   step(dt: number, player?: Point, seconds?: number) {

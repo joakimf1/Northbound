@@ -47,16 +47,23 @@ interface Stuck {
   node: T.Object3D
   age: number
   inTarget: boolean
+  /** An arrow of the other archer in a contest: not the player's to pick up. */
+  theirs?: boolean
 }
 interface Flying {
   node: T.Object3D
   flight: Flight
+  id: number
 }
 
-export type Shot =
+/** What an arrow struck; `arrow` is the number `loose` gave it. */
+export type Shot = { arrow: number } & (
   | { kind: 'target'; score: number }
   | { kind: 'resident'; id: string }
   | { kind: 'scenery' }
+  /** Flew on without hitting anything. */
+  | { kind: 'lost' }
+)
 
 export async function loadArchery(
   scene: T.Scene,
@@ -108,6 +115,7 @@ export async function loadArchery(
   scene.add(handBow, nocked)
   const flying: Flying[] = []
   const stuck: Stuck[] = []
+  let arrows = 0
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3(),
     side = new T.Vector3(),
@@ -168,7 +176,10 @@ export async function loadArchery(
         orient(nocked, stringHand, dir.normalize())
       }
     },
-    /** Looses an arrow from `from` toward `toward` with a draw of `power`. */
+    /**
+     * Looses an arrow from `from` toward `toward` with a draw of `power`.
+     * Returns its number, which comes back with what it strikes.
+     */
     loose(from: Vec, toward: Vec, power: number) {
       const node = prepare(source.arrow)
       scene.add(node)
@@ -177,7 +188,33 @@ export async function loadArchery(
         { x: toward.x - from.x, y: toward.y - from.y, z: toward.z - from.z },
         power,
       )
-      flying.push({ node, flight })
+      flying.push({ node, flight, id: ++arrows })
+      return arrows
+    },
+    /**
+     * An arrow another archer put in the face, `share` of the radius from the
+     * centre (0 to 1) at a given angle.
+     */
+    stick(share: number, angle: number) {
+      const node = prepare(source.arrow)
+      scene.add(node)
+      const reach = share * face.radius
+      // The face's own axes: right along the plane, up.
+      const rx = normal.z,
+        rz = -normal.x
+      const at = {
+        x: face.centre.x + rx * Math.cos(angle) * reach,
+        y: face.centre.y + Math.sin(angle) * reach,
+        z: face.centre.z + rz * Math.cos(angle) * reach,
+      }
+      dir.set(-normal.x, 0.02, -normal.z).normalize()
+      const tip = arrowLength - sink
+      orient(
+        node,
+        { x: at.x - dir.x * tip, y: at.y - dir.y * tip, z: at.z - dir.z * tip },
+        dir,
+      )
+      stuck.push({ node, age: 0, inTarget: true, theirs: true })
     },
     /**
      * Moves arrows on. `cast` tests scenery and residents; the target face is
@@ -224,19 +261,20 @@ export async function loadArchery(
         flying.splice(i, 1)
         if (!hit) {
           scene.remove(f.node)
+          shots.push({ arrow: f.id, kind: 'lost' })
           continue
         }
         if (hit.kind === 'resident') {
           // It glances off and falls; nobody is hurt.
           scene.remove(f.node)
-          shots.push({ kind: 'resident', id: hit.id! })
+          shots.push({ arrow: f.id, kind: 'resident', id: hit.id! })
           continue
         }
         stuck.push({ node: f.node, age: 0, inTarget: hit.kind === 'target' })
         shots.push(
           hit.kind === 'target'
-            ? { kind: 'target', score: score(off, face.radius) }
-            : { kind: 'scenery' },
+            ? { arrow: f.id, kind: 'target', score: score(off, face.radius) }
+            : { arrow: f.id, kind: 'scenery' },
         )
       }
       for (let i = stuck.length - 1; i >= 0; i--) {
@@ -249,26 +287,34 @@ export async function loadArchery(
       }
       return shots
     },
-    /** Arrows in the target, ready to be pulled out. */
+    /** The player's arrows in the target, ready to be pulled out. */
     get inTarget() {
-      return stuck.filter((s) => s.inTarget).length
+      return stuck.filter((s) => s.inTarget && !s.theirs).length
     },
-    /** Pulls the arrows out of the target; returns how many. */
+    /**
+     * Pulls the arrows out of the target; returns how many were the player's
+     * (the other archer's are cleared too, and not counted).
+     */
     collect() {
       let n = 0
       for (let i = stuck.length - 1; i >= 0; i--)
         if (stuck[i]!.inTarget) {
+          if (!stuck[i]!.theirs) n++
           scene.remove(stuck[i]!.node)
           stuck.splice(i, 1)
-          n++
         }
       return n
     },
     /** Near the target with arrows in it: the F prompt. */
     near(px: number, pz: number) {
-      const close = Math.hypot(px - x, pz - z) < 2.4 && this.inTarget > 0
+      const any = stuck.some((s) => s.inTarget)
+      const close = Math.hypot(px - x, pz - z) < 2.4 && any
       hint.hidden = !close
-      if (close) hint.textContent = `F · Collect arrows (${this.inTarget})`
+      if (close)
+        hint.textContent =
+          this.inTarget > 0
+            ? `F · Collect arrows (${this.inTarget})`
+            : 'F · Clear the target'
       return close
     },
     showMark(visible: boolean) {

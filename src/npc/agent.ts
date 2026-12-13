@@ -71,6 +71,8 @@ export class Agent {
   readonly stature: number
   /** Stop index of the resident's evening seat in the longhouse, if any. */
   readonly evening: number | undefined
+  /** Stop index of their place at the archery range, if any. */
+  readonly range: number | undefined
   /** Stop index of their bed indoors, if they sleep at home. */
   readonly bed: number | undefined
   /** Day stop kept through the night (a guard on watch). */
@@ -119,6 +121,7 @@ export class Agent {
     this.id = resident.id
     this.stature = resident.stature
     this.evening = resident.evening
+    this.range = resident.range
     this.bed = resident.bed
     this.watch = resident.watch
     this.stops = resident.stops
