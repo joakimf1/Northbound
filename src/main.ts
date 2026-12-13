@@ -40,6 +40,7 @@ import { weather, windStrength } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
 import { placesSound } from './world/places-sound.ts'
+import { governor } from './core/device.ts'
 import { contact, footsteps } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
@@ -104,6 +105,7 @@ async function start() {
   renderer.info.autoReset = false // Include the reflection pass.
   const stats = createStats(renderer)
   const places = placesSound()
+  const watchdog = governor()
   const view = createView(canvas)
   touchControls(view, canvas)
   const camera = view.camera
@@ -1126,6 +1128,7 @@ async function start() {
     renderer.info.reset()
     post.draw(scene, view.enhanced)
     stats(dt)
+    if (watchdog.frame(dt) && view.lower()) watchdog.settle()
   })
 }
 
