@@ -66,6 +66,8 @@ export const starterItems: ItemDefinition[] = [
     stack: 1,
     equip: { slot: 'ranged', family: 'bow' },
     rigs: rig,
+    // A rigid model (tools/bow_model.py), worn across the back.
+    model: 'northbound:hunting-bow',
   },
   {
     id: 'northbound:arrow',
@@ -74,6 +76,8 @@ export const starterItems: ItemDefinition[] = [
     weight: 0.03,
     stack: 40,
     equip: { slot: 'quiver' },
+    // Arrows in the quiver show as the quiver on the back.
+    model: 'northbound:quiver',
   },
   {
     id: 'northbound:round-shield',

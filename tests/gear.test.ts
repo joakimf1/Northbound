@@ -32,7 +32,7 @@ test('the starter bag holds valid items and nothing is worn', () => {
 
 test('sockets are data per rig and resolve bones by pattern', () => {
   for (const id of ['meshy-humanoid-v1', 'meshy-humanoid-hands-v1'])
-    assert.deepEqual(visibleSlots(id).sort(), ['head', 'mainHand', 'offHand'])
+    assert.deepEqual(visibleSlots(id).sort(), ['head', 'mainHand', 'offHand', 'quiver', 'ranged'])
   assert.deepEqual(visibleSlots('unknown-rig'), [])
   const names = ['mixamorig:LeftHand', 'mixamorig:RightHand', 'mixamorig:RightHandIndex1']
   assert.equal(findBone(sockets['meshy-humanoid-v1']!.mainHand!, names), 'mixamorig:RightHand')

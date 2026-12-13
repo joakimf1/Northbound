@@ -99,6 +99,16 @@ export class Equipment {
     return { ok: true, displaced }
   }
 
+  /** Uses up `count` of the stack at `position` (arrows from the quiver). */
+  spend(position: Position, count: number) {
+    const stack = this.worn.get(position)
+    if (!stack) return 0
+    const used = Math.min(count, stack.count)
+    if (used >= stack.count) this.worn.delete(position)
+    else this.worn.set(position, { ...stack, count: stack.count - used })
+    return used
+  }
+
   /** Moves the item at `position` back into the inventory if it fits. */
   unequip(inventory: Inventory, position: Position): EquipResult {
     const stack = this.worn.get(position)

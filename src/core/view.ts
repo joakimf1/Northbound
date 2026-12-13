@@ -38,6 +38,8 @@ export function createView(canvas: HTMLCanvasElement) {
     shakeTime = 0,
     lockYaw: number | undefined,
     sinceDrag = Infinity
+  // 0–1 drawing a bow (zoom).
+  let aiming = 0
   let lastY = NaN,
     phase = 0,
     landing = 0,
@@ -111,6 +113,11 @@ export function createView(canvas: HTMLCanvasElement) {
     shake(amount: number) {
       shake = amount
     },
+    /** 0–1 drawing a bow: a closer boom over the right shoulder, narrower view. */
+    zoom(weight: number) {
+      aiming += (weight - aiming) * 0.2
+      if (Math.abs(aiming - weight) < 0.001) aiming = weight
+    },
     /** Points the view at once (review views; radians, as in the stats). */
     aim(toYaw: number, toPitch: number) {
       yaw = toYaw
@@ -159,7 +166,9 @@ export function createView(canvas: HTMLCanvasElement) {
       }
       // Sweep the lateral pivot before the backward boom to prevent peeking
       // around a corner with the camera embedded in the wall.
-      offset += (Number(framing.value) * 0.64 - offset) * followWeight(dt, 10)
+      // Drawing a bow pulls the view over the right shoulder.
+      const wantedOffset = MathUtils.lerp(Number(framing.value) * 0.64, 0.62, aiming)
+      offset += (wantedOffset - offset) * followWeight(dt, 10)
       side
         .set(Math.cos(yaw), 0, -Math.sin(yaw))
         .multiplyScalar(Math.sign(offset))
@@ -185,7 +194,7 @@ export function createView(canvas: HTMLCanvasElement) {
         }
       }
       const roomDistance = MathUtils.lerp(
-        distance,
+        MathUtils.lerp(distance, Math.min(distance, 2.1), aiming),
         Math.min(distance, roomCap),
         interior,
       )
@@ -198,6 +207,11 @@ export function createView(canvas: HTMLCanvasElement) {
         Math.sin(angle),
         Math.cos(yaw) * Math.cos(angle),
       )
+      const wantFov = fov.valueAsNumber - 12 * aiming
+      if (Math.abs(camera.fov - wantFov) > 0.01) {
+        camera.fov = wantFov
+        camera.updateProjectionMatrix()
+      }
       const limit = motor.cameraDistance(target, direction, boom)
       actual = Math.min(limit, actual + (limit - actual) * followWeight(dt, 12))
       camera.position.copy(target).addScaledVector(direction, actual)

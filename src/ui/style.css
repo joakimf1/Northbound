@@ -509,6 +509,7 @@ body.clean canvas {
 .holding-item { display: flex; align-items: center; gap: .35rem; margin: .3rem 0; }
 .holding-item span { margin-right: auto; }
 #holding-hint,
+#range-hint,
 #boat-hint {
   position: fixed;
   left: 50%;
@@ -535,4 +536,18 @@ body.clean canvas {
 }
 #bout[hidden] {
   display: none;
+}
+
+/* The archer's aiming mark: a small ring at the centre of the view. */
+#aim-mark {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #f0e5c9cc;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0008;
+  pointer-events: none;
 }

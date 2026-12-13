@@ -9,6 +9,7 @@ import {
 import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
 import { sites } from '../world/sites.ts'
 import {
+  archeryRange,
   bautaStone,
   cairn,
   fallsLedge,
@@ -246,6 +247,31 @@ export class Motor {
               stone.z,
             ),
         )
+      // The archery target's stand.
+      // The archery target's straw and stand, behind its painted face (the
+      // face itself is tested exactly by the archery code).
+      {
+        const { mark, target } = archeryRange
+        const dx = mark.x - target.x,
+          dz = mark.z - target.z,
+          d = Math.hypot(dx, dz)
+        const back = archeryRange.depth / 2 - 0.4
+        this.world.createCollider(
+          shape
+            .cuboid(0.65, 1, 0.3)
+            .setTranslation(
+              target.x + (dx / d) * back,
+              land.height(target.x, target.z) + 1,
+              target.z + (dz / d) * back,
+            )
+            .setRotation({
+              x: 0,
+              y: Math.sin(Math.atan2(dx, dz) / 2),
+              z: 0,
+              w: Math.cos(Math.atan2(dx, dz) / 2),
+            }),
+        )
+      }
       const ledgeTop = regionHeight(fallsLedge.x, fallsLedge.z) + 0.12
       this.world.createCollider(
         shape
@@ -480,6 +506,38 @@ export class Motor {
       this.capsule,
     )
     return hit ? Math.max(0, hit.time_of_impact - 0.03) : distance
+  }
+  /**
+   * The first thing a straight segment strikes: scenery, the terrain or a
+   * resident (whose id is given). The traveller's own capsule is ignored.
+   */
+  castSegment(
+    from: { x: number; y: number; z: number },
+    to: { x: number; y: number; z: number },
+  ): { fraction: number; resident?: string } | undefined {
+    const dx = to.x - from.x,
+      dy = to.y - from.y,
+      dz = to.z - from.z
+    const length = Math.hypot(dx, dy, dz)
+    if (length < 1e-6) return undefined
+    const ray = new RAPIER.Ray(from, {
+      x: dx / length,
+      y: dy / length,
+      z: dz / length,
+    })
+    const hit = this.world.castRay(
+      ray,
+      length,
+      true,
+      undefined,
+      undefined,
+      this.capsule,
+    )
+    if (!hit) return undefined
+    let resident: string | undefined
+    for (const [id, body] of this.residents)
+      if (body.collider(0).handle === hit.collider.handle) resident = id
+    return { fraction: hit.timeOfImpact / length, resident }
   }
   dispose() {
     this.world.free()
