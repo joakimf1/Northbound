@@ -103,6 +103,8 @@ export function regionView() {
     const trunks = objects(bark, wood, true),
       crowns = objects(branches, needles, true),
       stones = objects(rock, stone, false)
+    // Small stones never show in the rippled water reflection.
+    stones.layers.set(1)
     trunks.customDepthMaterial = woodDepth
     crowns.customDepthMaterial = needleDepth
     root.add(group)
