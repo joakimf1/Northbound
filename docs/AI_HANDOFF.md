@@ -1,6 +1,8 @@
-# Northbound handoff — 2026-12-12
+# Northbound handoff — 2026-12-13
 
 ## Resume here
+
+M6 work in progress on codex/m6-ravnhavn-fishing from main 8bfc507. One skiff, cod ground and Asmund trade are implemented. The fixed-tick trip uses the cove height grid and stores boat position, heading and fishing cooldown in existing world deltas. Four focused unit tests passed. Chromium reached the fishing ground with player controls. Still verifying the seated pose and the complete save, Continue, return and sale route. PR #47 is independent.
 
 M3.4 barley usability on codex/m34-barley-status-market, stacked on #44. The map and field prompt share a live stage and harvest countdown. Asmund shows the current stack count and payout and can buy one measure or all carried barley. Bulk sale commits inventory and payment together. Typecheck, 116 tests, production and portable builds and both Chromium smoke tests passed locally. No save changes.
 M3.4 barley on codex/m34-smallholding-barley, stacked on #43. A single holding plot uses a saved sow time and displays seed rows, green shoots, ripe heads and stubble. Sigrid grants the first seed. Harvest requires room for three barley and reserved seed, clears the standing crop, and supports chest storage and sales to Asmund. Typecheck, 115 tests, portable build and both Chromium smoke tests passed. Browser walkthrough verified the gift, sowing, green shoots through Continue, harvest, chest transfer and sale. Growth and prices are initial tuning.
