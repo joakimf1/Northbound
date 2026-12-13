@@ -6,23 +6,32 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     jump = false,
     walk = false,
     draw = false,
-    attack = false
+    attack = false,
+    block = false
   const clear = () => {
     auto = false
     jump = false
     draw = false
     attack = false
+    block = false
     keys.clear()
   }
   // A left click on the game view attacks; a drag still turns the camera.
   let press: { id: number; x: number; y: number; at: number } | undefined
+  // Holding the right button (or B) raises the guard.
+  const onCanvas = (e: Event) => e.target instanceof HTMLCanvasElement
+  window.addEventListener('contextmenu', (e) => {
+    if (onCanvas(e)) e.preventDefault()
+  })
   window.addEventListener('pointerdown', (e) => {
+    if (e.button === 2 && onCanvas(e)) block = true
     press =
       e.button === 0 && e.target instanceof HTMLCanvasElement
         ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
         : undefined
   })
   window.addEventListener('pointerup', (e) => {
+    if (e.button === 2) block = false
     if (
       press?.id === e.pointerId &&
       Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6 &&
@@ -72,6 +81,10 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       const pressed = draw
       draw = false
       return pressed
+    },
+    /** True while the guard is held (right button or B). */
+    get blocking() {
+      return block || keys.has('KeyB')
     },
     /** True once per click on the game view (attack). */
     takeAttack() {

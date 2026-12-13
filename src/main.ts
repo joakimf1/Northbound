@@ -45,6 +45,7 @@ import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
 import { Sheath } from './character/draw.ts'
 import { Strike } from './character/strike.ts'
+import { Guard } from './combat/guard.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
@@ -121,6 +122,9 @@ async function start() {
   const grip = { position: new Vector3(), rotation: new Quaternion() }
   // Left click stabs with the drawn seax (drawing it first if sheathed).
   const strike = new Strike()
+  // Holding the right button (or B) raises the guard against Brand's blows.
+  const guard = new Guard()
+  let blockFacing = 0
   const hitLog = new HitLog()
   const playCombat = combatSounds()
   const edge = {
@@ -269,6 +273,7 @@ async function start() {
     if (dummy) dummy.root.visible = course
     if (partner) partner.root.visible = !course
     strike.reset()
+    guard.reset()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
@@ -304,6 +309,7 @@ async function start() {
   function refreshBelongings() {
     blade.reset()
     strike.reset()
+    guard.reset()
     worn?.sync(bag.equipment)
     belongings.refresh()
   }
@@ -400,6 +406,13 @@ async function start() {
         // Not the careful-walk strafe, which only turns past a threshold.
         command.pace = 'jog'
       }
+      // Guard up: stand and face where the block was raised.
+      if (guard.raised > 0.05) {
+        command.x = command.z = 0
+        command.jump = false
+        command.face = blockFacing
+        command.pace = 'jog'
+      }
       if (preview !== 'Live') input.clear()
       else if (
         motor.step(step, {
@@ -468,7 +481,20 @@ async function start() {
         map.active ||
         holding.active
       const live = sheathable && !busy && preview === 'Live'
-      if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
+      // The guard comes up only with the blade drawn and no stroke playing; a
+      // raised guard leaves no hand free to strike.
+      const guarding =
+        live &&
+        !!meshy?.canBlock &&
+        blade.state === 'drawn' &&
+        !strike.playing &&
+        !strike.queued &&
+        input.blocking
+      if (guarding && guard.raised < 0.05) blockFacing = aimAt(pose, view.yaw)
+      guard.update(frame, guarding)
+      const attack = input.takeAttack()
+      if (attack && live && meshy?.canStrike && guard.raised < 0.2)
+        strike.press(blade)
       if (input.takeDraw() && live && !strike.playing && !strike.queued)
         blade.toggle()
       blade.update(frame)
@@ -488,23 +514,47 @@ async function start() {
         playCombat('swing')
       // Brand watches the player's blade and fights back.
       if (partner && motor === outside) {
-        const events = partner.bout.update(frame, {
+        const bout = partner.bout
+        const events = bout.update(frame, {
           x: pose.x,
           z: pose.z,
           armed: blade.state === 'drawn' || blade.state === 'drawing',
           strikes: strike.count !== partnerSaw && strike.playing,
           striking: strike.playing && strike.time <= strike.stroke.hit[1],
+          // The guard only meets a blow that comes from the front.
+          defend: () => {
+            const toward = Math.atan2(
+              pose.x - bout.x,
+              pose.z - bout.z,
+            )
+            const off = Math.atan2(Math.sin(toward - pose.yaw), Math.cos(toward - pose.yaw))
+            return Math.abs(off) < 1.2 ? guard.receive() : 'open'
+          },
         })
         partnerSaw = strike.count
         for (const event of events) {
           const { player, partner: his } = partner.bout.score
           if (event.kind === 'challenge')
-            menu.say('Brand: "Three touches wins. Guard yourself!"')
+            menu.say(
+              'Brand: "Three touches wins. Guard yourself!" (hold the right button to block)',
+            )
           if (event.kind === 'swing') playCombat('swing', 0.8)
           if (event.kind === 'touch-player') {
             meshy?.flinch()
             playCombat('hit')
-            menu.say(`Brand touches you, ${player}–${his}.`)
+            menu.say(
+              event.broken
+                ? `Your guard breaks and Brand touches you, ${player}–${his}.`
+                : `Brand touches you, ${player}–${his}.`,
+            )
+          }
+          if (event.kind === 'blocked') {
+            playCombat('block')
+            menu.say('You block his blow.')
+          }
+          if (event.kind === 'parried') {
+            playCombat('block', 1)
+            menu.say('Parried! He is off balance: strike now.')
           }
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
@@ -518,6 +568,7 @@ async function start() {
           (x, y, z) => motor.floor(x, y, z),
           blade,
           strike,
+          guard.raised,
         )
         worn?.stow('mainHand', !blade.inHand)
         // Close the hand on the sheathed grip as it draws or lets go.

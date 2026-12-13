@@ -43,12 +43,21 @@ export interface Opponent extends Spot {
   strikes: boolean
   /** True while the player's stroke can still land. */
   striking: boolean
+  /**
+   * The player's guard meeting his blow, asked once when it would touch.
+   * Without it every blow that reaches the player touches.
+   */
+  defend?: () => Defence
 }
+
+export type Defence = 'open' | 'blocked' | 'parried' | 'broken'
 
 export type SparEvent =
   | { kind: 'challenge' }
   | { kind: 'swing' }
-  | { kind: 'touch-player' }
+  | { kind: 'touch-player'; broken?: boolean }
+  | { kind: 'blocked' }
+  | { kind: 'parried' }
   | { kind: 'won' }
   | { kind: 'reset' }
 
@@ -97,7 +106,11 @@ export class Sparring {
   static readonly touches = 3
 
   get fighting() {
-    return this.state !== 'waiting' && this.state !== 'yielded' && this.state !== 'won'
+    return (
+      this.state !== 'waiting' &&
+      this.state !== 'yielded' &&
+      this.state !== 'won'
+    )
   }
 
   /** True while his swing can touch the player. */
@@ -192,8 +205,25 @@ export class Sparring {
           const off = Math.abs(wrap(toward - this.yaw))
           if (distance < reach && off < cone) {
             this.touchedThisSwing = true
+            const defence = player.defend?.() ?? 'open'
+            if (defence === 'blocked') {
+              events.push({ kind: 'blocked' })
+              break
+            }
+            if (defence === 'parried') {
+              // Thrown off balance: he flinches and the player may strike.
+              this.flinchVariant = 1 - this.flinchVariant
+              this.nextPause()
+              this.enter('flinch')
+              events.push({ kind: 'parried' })
+              break
+            }
             this.score.partner++
-            events.push({ kind: 'touch-player' })
+            events.push(
+              defence === 'broken'
+                ? { kind: 'touch-player', broken: true }
+                : { kind: 'touch-player' },
+            )
             if (this.score.partner >= Sparring.touches) {
               this.enter('won')
               events.push({ kind: 'won' })
@@ -213,14 +243,20 @@ export class Sparring {
         break
       case 'yielded':
       case 'won':
-        if (this.time >= this.timing.rest && (!player.armed || distance > engage)) {
+        if (
+          this.time >= this.timing.rest &&
+          (!player.armed || distance > engage)
+        ) {
           this.enter('waiting')
           events.push({ kind: 'reset' })
         }
         break
     }
     // Turn, then step along the facing (backing off keeps the facing).
-    this.yaw += Math.max(-turnRate * step, Math.min(turnRate * step, wrap(wantYaw - this.yaw)))
+    this.yaw += Math.max(
+      -turnRate * step,
+      Math.min(turnRate * step, wrap(wantYaw - this.yaw)),
+    )
     this.yaw = wrap(this.yaw)
     const along = this.state === 'waiting' ? this.yaw : toward
     this.x += -Math.sin(along) * move * step

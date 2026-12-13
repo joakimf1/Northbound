@@ -60,7 +60,10 @@ const armedClips = {
   stance: 'Fight_Idle',
 }
 /** The attack and the flinch when struck (optional; see ASSET_INTAKE.md). */
-const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React' }
+const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React', block: 'Block' }
+/** The raised guard: Block's clip time at full guard, and the share it takes. */
+const blockHold = 0.95
+const blockShare = 0.9
 /** Bones an upper-body layer drives; legs and hips keep the locomotion. */
 const upperBody =
   /^mixamorig(Spine2|Neck|Head|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftHand|RightHand)$/
@@ -173,6 +176,11 @@ export async function loadMeshyTraveller() {
   }
   const stab = whole(actionClips.stab)
   const flinchAction = whole(actionClips.flinch)
+  // The guard is an upper-body layer, so the legs keep walking or standing.
+  const blockSource = found(actionClips.block)
+  const blockAction = blockSource
+    ? layer(blockSource, true)
+    : undefined
   let flinchTime = Infinity
   const arm = armed
     ? {
@@ -201,6 +209,7 @@ export async function loadMeshyTraveller() {
     floor?: Floor,
     weapon?: Sheath,
     strike?: Strike,
+    guarding = 0,
   ) {
     loco.update(pose, dt)
     const at = (clip: Clip, phase: number) => {
@@ -268,6 +277,9 @@ export async function loadMeshyTraveller() {
       Math.min(1, flinchTime / 0.08) *
       Math.min(1, Math.max(0, (flinchLength - flinchTime) / 0.3))
     const flinched = over(flinchAction, flinchShare * 0.85, flinchTime)
+    // The raised guard rides over the stance on the arms and shoulders.
+    const eased = guarding * guarding * (3 - 2 * guarding)
+    over(blockAction, eased * blockShare, blockHold * guarding)
     // Turn the body so the stroke's lunge goes where the player faces.
     model.rotation.y = Math.PI - (strike?.turn ?? 0) * struck
     // The airborne pose hangs its feet below the root; lift it clear.
@@ -323,6 +335,8 @@ export async function loadMeshyTraveller() {
     armed,
     /** True when the attack clip is present. */
     canStrike: !!stab,
+    /** True when the block clip is present. */
+    canBlock: !!blockAction,
     /** Plays the flinch of being struck. */
     flinch() {
       if (flinchAction) flinchTime = 0
