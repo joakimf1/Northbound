@@ -39,6 +39,12 @@ import { dayControls } from './world/daylight.ts'
 import { weather, windStrength } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
+import { createCompass, type Target } from './ui/compass.ts'
+import { headingOf, readMarkers, writeMarkers, type Spot } from './ui/navigation.ts'
+import { deliveryId } from './npc/market-job.ts'
+import { ownHolding } from './world/holding-state.ts'
+import { house } from './world/homestead-layout.ts'
+import type { WorldDeltas } from './save/world-deltas.ts'
 import { placesSound } from './world/places-sound.ts'
 import { governor } from './core/device.ts'
 import { contact, footsteps } from './character/steps.ts'
@@ -581,6 +587,22 @@ async function start() {
     },
   )
   const holding = holdingPanel(game, input.clear, refreshBelongings)
+  // Markers the player sets on the map are kept with the game's other
+  // changes to the world, so a save carries them.
+  const markersId = 'ravnhavn:map/markers'
+  let kept: { from: WorldDeltas; list: Spot[] } | undefined
+  const markers = {
+    get(): Spot[] {
+      if (kept?.from !== game.deltas)
+        kept = { from: game.deltas, list: readMarkers(game.deltas.get(markersId)) }
+      return kept.list
+    },
+    set(list: Spot[]) {
+      if (list.length) game.deltas.set(markersId, writeMarkers(list))
+      else game.deltas.revert(markersId)
+      kept = { from: game.deltas, list }
+    },
+  }
   const map = localMap(
     vale.land,
     standing,
@@ -592,7 +614,9 @@ async function start() {
       motor === outside,
     input.clear,
     () => barleyStatus(game),
+    markers,
   )
+  const compass = createCompass()
   addCrossingMapOverlay()
   const boatInteraction = boatControls(
     [trip, sailing, ferry],
@@ -733,6 +757,22 @@ async function start() {
     const onBoat = aboard() || boarding.active
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
+    {
+      camera.getWorldDirection(listenDir)
+      const targets: Target[] = markers
+        .get()
+        .map((m, i) => ({ ...m, kind: 'marker' as const, label: 'Marker ' + (i + 1) }))
+      if (standing.quest(deliveryId) === 'active')
+        targets.push({ x: 3.6, z: 14, kind: 'quest', label: 'Delivery' })
+      if (standing.has(ownHolding))
+        targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Your smallholding' })
+      compass.update(
+        headingOf(Math.atan2(-listenDir.x, -listenDir.z)),
+        pose,
+        targets,
+        motor === outside && !menu.active,
+      )
+    }
     holding.update(
       pose,
       motor === outside &&
