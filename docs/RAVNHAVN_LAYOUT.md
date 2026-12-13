@@ -47,3 +47,25 @@ After claiming the holding, ask Sigrid once for seed barley. Press F at the till
 A harvest moves three measures of barley and one seed into the bag, then replaces the plants with stubble. If both items cannot fit, the crop remains ripe. The retained seed can sow the next crop. Barley can be stored in the existing chest or sold by F dialogue with Asmund for two silver pennies per measure. Payment and inventory are exchanged together. Growth, the gift and the harvested state use existing version 2 save data. The time, yield and price are proposals for playtesting.
 
 The local map shows a field marker and the current crop status for the owner. The nearby field prompt repeats the status and the remaining game time. Asmund's dialogue shows the live amount of harvested barley in the bag, with options to sell one measure or the whole amount at the same unit price.
+
+## Pier to holding rendering check, 2026-12-13
+
+The cove now uses smooth ground normals. A 128 × 320 single-channel mask samples the existing trail and lanes every 25 cm, with irregular grass margins, gravel and stronger pooling on compacted soil. The height grid, colliders, vegetation seed sequence and routes are unchanged. Capped eight-sided timbers replace rectangular wall courses in the existing material batches. The holding has a shutter, stone footing and a continuous lintel. The verge limits plant size against the house.
+
+The renderer checks the current camera after the boom sweep. Ten-metre strips bound the highest inland reach of the sea on the cove grid, including the neighbouring triangle at each low vertex. The test also checks sightlines over the cove boundary. Possible visibility keeps the ordinary water and reflection pass. Training bypasses the terrain test. Keep the 0.23 m crest bound above the largest displacement in waves.ts. Rebuild the bounds if the cove ever supports terrain edits.
+
+### Repeatable views
+
+Compare against 8bfc507 at 1000 × 630, pixel ratio 1, centred camera, default zoom, paused noon, Clear and Rain on High and Medium. Reset the camera and traveller for each view. Angles are radians. Count all passes with renderer.info after drawing. The following High clear frames use a cold route start, so tile warm-up can affect the totals.
+
+| View | Player x, z | Yaw, pitch | Draws before → after | Triangles before → after |
+| --- | --- | --- | --- | --- |
+| Pier | 0, 3 | π, 0.21 | 274 → 274 | 2,049,090 → 2,066,274 |
+| Market | 0, 9 | −2.53, 0.25 | 208 → 208 | 1,863,000 → 1,874,344 |
+| Holding | −5.9, 63.85 | 2.76, 0.25 | 150 → 105 | 1,559,219 → 1,009,836 |
+
+Across all twelve static comparisons, visible-water views at the pier and market added at most 0.86% triangles with unchanged draw counts. Holding views dropped 30–33% in draws and 35–39% in triangles. Looking directly inland at the market can also skip the sea. Turn back to verify the fjord reappears immediately.
+
+For a separate High clear run, start at (0.24, 2.9), jog between the residents, follow the main trail from z 26 to 52, take holdingLane and enter the house at (−9, 67). The scripted Chromium run sampled one frame per nine 100 ms simulation advances. Player and camera x/z matched before and after at all 25 samples. The sea was culled at 23 samples. Mean draws fell from 208.44 to 146.44 and triangles from 1.881 million to 1.289 million. These are software WebGL submission counts for the inland direction. Check physical GPU frame times with F3 in both directions before generalising.
+
+A separate movement check held W for 12 stepped frames at each of the pier, market and fork (−3.9, 60.3). Toggle C for the first six frames and return to jog for the next six. Face inland at the first two and use yaw 2.32 at the fork. Across each set of 36 frames the mean draws and triangles dropped by 21.9% and 22.9% on High in clear weather, and 21.7% and 22.9% on Medium in rain.
