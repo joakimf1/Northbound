@@ -8,6 +8,7 @@ import {
   landing,
   skiffId,
 } from './seafaring/fishing.ts'
+import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
@@ -136,6 +137,7 @@ async function start() {
   const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
   const trip = fishingTrip(game, vale.land.height)
   const skiff = skiffView(scene)
+  const sailingBoat = sailingBoatView(scene)
   const boarding = boardingMotion()
   const sit = rowingPose(body, rig, meshy?.model)
   const bag = game.bag
@@ -291,8 +293,9 @@ async function start() {
   // Test starts by URL hash; New Game keeps them.
   const reviewViews: Record<
     string,
-    { x: number; z: number; yaw: number; pitch: number }
+    { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
+    'view-sailboat': { x: 0, y: deck, z: -0.5, yaw: -0.2, pitch: 0.08 },
     'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
     'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
     'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
@@ -314,7 +317,7 @@ async function start() {
     // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
     const review = reviewViews[location.hash.slice(1)]
     if (review) {
-      motor.reset(review, vale.land.height(review.x, review.z), review.yaw)
+      motor.reset(review, review.y ?? vale.land.height(review.x, review.z), review.yaw)
       view.aim(review.yaw, review.pitch)
     }
   }
@@ -566,6 +569,7 @@ async function start() {
     vale.barley.update(barleyStage(game))
     cycle.sync()
     changeWeather(frame, pose, motor === training)
+    sailingBoat.update(time.value, windStrength.value, motor === outside)
     backdrop.position.set(pose.x, 0, pose.z)
     vale.update(pose.x, pose.z, settings)
     // The shadow box follows the traveller in whole shadow-map texels, so
