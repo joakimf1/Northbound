@@ -1,0 +1,96 @@
+import { Color, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
+
+export const hair = {
+  Flax: 0, Chestnut: 0x60402d, Copper: 0xb35930, Raven: 0x302a2b, Silver: 0xbab7af,
+}
+export const cloth = {
+  Indigo: 0, Madder: 0x752a2a, Spruce: 0x254c3e, Heather: 0x583853,
+  Ochre: 0x906127, Charcoal: 0x292a2d, Linen: 0x97876b,
+}
+export const beard = { Trimmed: -.024, Natural: 0, Full: .033, Long: .065 }
+export const build = { Lean: -.11, Regular: 0, Broad: .12, Stout: .21 }
+export interface Appearance {
+  hair: keyof typeof hair
+  beard: keyof typeof beard
+  cloth: keyof typeof cloth
+  build: keyof typeof build
+}
+
+export const original: Appearance = { hair: 'Flax', beard: 'Natural', cloth: 'Indigo', build: 'Regular' }
+export const appearanceKey = 'northbound.traveller.v1'
+
+export function readAppearance(raw: string | null): Appearance {
+  try {
+    const data = JSON.parse(raw ?? 'null')
+    const result = { ...original }
+    for (const [key, options] of Object.entries({ hair, beard, cloth, build })) {
+      if (typeof data?.[key] === 'string' && Object.hasOwn(options, data[key]))
+        Object.assign(result, { [key]: data[key] })
+    }
+    return result
+  } catch { return { ...original } }
+}
+
+// Bind-space regions for the owner-supplied 1.8 m traveller. Leave other rigs alone.
+// Use the albedo to distinguish the dyed wool from leather, fur and embroidery.
+export function travellerAppearance(model: Object3D) {
+  const node = model.getObjectByName('char1')
+  if (!(node instanceof SkinnedMesh) || !(node.material instanceof MeshStandardMaterial)
+    || node.geometry.getAttribute('position').count !== 23877) return
+  if (!node.userData.ownGeometry) {
+    node.geometry = node.geometry.clone()
+    node.userData.ownGeometry = true
+  }
+  const pos = node.geometry.getAttribute('position')
+  const rest = pos.clone()
+  const material = node.material.clone()
+  node.material = material
+  const hairTint = { value: new Color() }
+  const clothTint = { value: new Color() }
+  material.onBeforeCompile = shader => {
+    shader.uniforms.hairTint = hairTint
+    shader.uniforms.clothTint = clothTint
+    shader.vertexShader = 'varying vec3 bindPoint;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nbindPoint = position;')
+    shader.fragmentShader = `
+      varying vec3 bindPoint;
+      uniform vec3 hairTint, clothTint;
+    ` + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      vec3 c = diffuseColor.rgb;
+      float luma = dot(c, vec3(.25,.65,.10));
+      float side = abs(bindPoint.x);
+      float h = bindPoint.y;
+      float front = bindPoint.z;
+      float wool = smoothstep(.002,.014,c.b - c.r) * (1.-smoothstep(1.43,1.52,h));
+      if (clothTint.r > 0.) diffuseColor.rgb = mix(c,clothTint*min(luma/.019,2.4),wool);
+      float crown = smoothstep(1.71,1.75,h) + (1.-smoothstep(.01,.055,front))*smoothstep(1.57,1.65,h);
+      float chin = (1.-smoothstep(1.59,1.625,h))*smoothstep(.042,.075,front)
+                 * (1.-smoothstep(.07,.092,side))*smoothstep(1.43,1.5,h);
+      float strands = min(1.,crown+chin) * (1.-smoothstep(.25,.52,c.r));
+      if (hairTint.r > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,hairTint*min(luma/.10,1.32),strands);
+    `)
+  }
+  const smooth = MathUtils.smoothstep
+  const indices: number[] = []
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i)
+    if (y > .43 && y < 1.596) indices.push(i)
+  }
+  return (style: Appearance) => {
+    hairTint.value.setHex(hair[style.hair])
+    clothTint.value.setHex(cloth[style.cloth])
+    for (const i of indices) {
+      const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i)
+      const side = Math.abs(x)
+      const jaw = smooth(y,1.51,1.54) * (1-smooth(y,1.537,1.596))
+        * smooth(z,.04,.085) * (1-smooth(side,.035,.075))
+      // Fade towards shoulders, wrists and knees so the sockets stay on the rig.
+      const torso = smooth(y,.43,.78) * (1-smooth(y,1.27,1.51)) * (1-smooth(side,.19,.34))
+      const width = build[style.build] * torso
+      const length = beard[style.beard] * jaw
+      pos.setXYZ(i, x*(1+width), y-length, z*(1+width*.78)+length*.35)
+    }
+    pos.needsUpdate = true
+  }
+}

@@ -31,6 +31,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View → Graphics | Low, Medium, High (default) or Ultra. Camera and sound settings remain independent. |
 | U / Escape | Toggle interface / restore it |
 | View | Toggle footsteps or enter fullscreen where supported |
+| I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |

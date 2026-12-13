@@ -58,6 +58,7 @@ type Selection =
 export function inventoryPanel(
   bag: Bag,
   options: {
+    appearance?: (panel: HTMLElement, back: () => void) => void
     changed: () => void
     canOpen: () => boolean
     use?: (slot: number) => boolean
@@ -160,6 +161,11 @@ export function inventoryPanel(
     const { inventory, equipment } = bag
     const head = make('div', '', 'head')
     head.append(make('b', 'Belongings'))
+    if (options.appearance) {
+      const edit = make('button', 'Appearance')
+      edit.onclick = () => options.appearance?.(panel, render)
+      head.append(edit)
+    }
     const kg = inventory.weight() + equipment.weight()
     head.append(make('span', `Carrying ${kg.toFixed(1)} kg`, 'facts'))
     panel.append(head)
@@ -253,6 +259,11 @@ export function inventoryPanel(
           e.preventDefault()
           open()
         }
+        return
+      }
+      if (e.target instanceof HTMLButtonElement && panel.contains(e.target) &&
+          (e.code === 'Space' || e.code === 'Enter')) {
+        e.stopImmediatePropagation()
         return
       }
       if (e.code === 'KeyI' || e.code === 'Escape') {

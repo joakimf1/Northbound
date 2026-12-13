@@ -1,3 +1,4 @@
+import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
@@ -196,6 +197,7 @@ async function start() {
     return best
   }
   const belongings = inventoryPanel(bag, {
+    appearance: meshy && appearanceEditor(meshy.model),
     changed: () => worn?.sync(bag.equipment),
     canOpen: () =>
       !talking?.active && !menu.active && !map.active && !holding.active,
