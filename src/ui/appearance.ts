@@ -1,3 +1,4 @@
+import { cloaks } from '../character/cloaks.ts'
 import { DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { appearanceKey, beard, build, cloth, hair, original, readAppearance,
@@ -40,6 +41,8 @@ export function appearanceEditor(model: Object3D) {
       for (const choice of Object.keys(values) as Appearance[K][]) {
         const b = button(choice, () => {
           draft[key] = choice
+          if (key === 'cloak') angle = Math.PI + .34
+          else if (key === 'hair' || key === 'beard') angle = -.32
           closeUp = key === 'hair' || key === 'beard'
           refresh()
         })
@@ -52,6 +55,7 @@ export function appearanceEditor(model: Object3D) {
     row('Beard', 'beard', beard)
     row('Tunic dye', 'cloth', cloth)
     row('Build', 'build', build)
+    row('Shoulders and cloak', 'cloak', cloaks)
     const actions = document.createElement('div')
     actions.className = 'actions'
     actions.append(button('Reset', () => { Object.assign(draft, original); refresh() }),

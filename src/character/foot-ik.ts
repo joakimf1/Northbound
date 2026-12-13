@@ -100,7 +100,6 @@ export interface Leg {
 export type Floor = (x: number, y: number, z: number) => number
 
 const foot = new Vector3(),
-  target = new Vector3(),
   hint = new Vector3(),
   normal = new Vector3(),
   up = new Vector3(0, 1, 0),
@@ -115,7 +114,17 @@ export function footPlanter(model: Object3D, legs: readonly Leg[]) {
   let hips = 0
   const lifts = legs.map(() => 0)
   const tilts = legs.map(() => new Quaternion())
+  const contacts = legs.map(() => ({ anchor: new Vector3(), target: new Vector3(), locked: false }))
+  const heights = legs.map(() => 0)
+  const offsets = legs.map(() => 0)
+  const support = legs.map(() => 0)
   return {
+    reset() {
+      hips = 0
+      lifts.fill(0)
+      tilts.forEach(tilt => tilt.identity())
+      contacts.forEach(contact => { contact.locked = false })
+    },
     /** The current hip drop in metres (negative is down). */
     get drop() {
       return hips
@@ -134,12 +143,34 @@ export function footPlanter(model: Object3D, legs: readonly Leg[]) {
     ) {
       const k = 1 - Math.exp(-18 * dt)
       model.updateMatrixWorld(true)
-      // How far the ground under each foot sits above or below the root.
-      const offsets = legs.map(({ foot: f }) => {
-        f.getWorldPosition(foot)
-        return clamp(floor(foot.x, ground, foot.z) - ground, -0.35, 0.35)
+      // A swinging foot can clear a step without dragging the pelvis down.
+      let lowest = 0
+      legs.forEach(({ foot: bone }, i) => {
+        bone.getWorldPosition(foot)
+        const height = foot.y - ground
+        support[i] = clamp((.22 - height) / .095, 0, 1)
+        // Hold a low foot against small horizontal drift. Release promptly at
+        // toe-off, on teleports and when the animated stride outruns the hold.
+        const contact = contacts[i]!
+        const { anchor, target } = contact
+        target.copy(foot)
+        const drift = Math.hypot(anchor.x - foot.x, anchor.z - foot.z)
+        if (support[i]! < .65 || weight < .8 || drift > .095) contact.locked = false
+        if (!contact.locked && support[i]! > .94 && weight > .95) {
+          anchor.copy(foot)
+          contact.locked = true
+        }
+        if (contact.locked) {
+          const pin = support[i]! * weight * clamp((.095 - drift) / .055, 0, 1)
+          target.x += (anchor.x - foot.x) * pin
+          target.z += (anchor.z - foot.z) * pin
+        }
+        // A planted sole samples its own step even if the source clip
+        // would take the ankle just past the edge of the tread.
+        heights[i] = floor(target.x, ground, target.z)
+        offsets[i] = clamp(heights[i]! - ground, -.35, .35)
+        lowest = Math.min(lowest, offsets[i]! * support[i]!)
       })
-      const lowest = Math.min(0, ...offsets)
       hips += (lowest * weight - hips) * k
       model.position.y += hips
       model.updateMatrixWorld(true)
@@ -147,23 +178,24 @@ export function footPlanter(model: Object3D, legs: readonly Leg[]) {
       legs.forEach((leg, i) => {
         lifts[i]! += ((offsets[i]! - hips) * weight - lifts[i]!) * k
         leg.foot.getWorldPosition(foot)
-        // Only plant a foot near the bottom of its swing; a raised foot
-        // keeps clearing the ground by the animated amount plus the lift.
-        target.copy(foot)
-        target.y += lifts[i]!
-        if (Math.abs(lifts[i]!) > 0.002)
+        const { target } = contacts[i]!
+        target.y = foot.y + lifts[i]!
+        if (target.distanceToSquared(foot) > .000004)
           solveTwoBone(leg.upper, leg.lower, leg.foot, target, hint)
         // Tilt the foot toward the slope under it while it is low.
-        const planted = clamp(1 - (foot.y - ground - hips - 0.12) / 0.12, 0, 1)
+        const planted = support[i]!
         const d = 0.12
-        normal
-          .set(
-            floor(foot.x - d, ground, foot.z) - floor(foot.x + d, ground, foot.z),
-            2 * d,
-            floor(foot.x, ground, foot.z - d) - floor(foot.x, ground, foot.z + d),
-          )
-          .normalize()
-        if (normal.y < Math.cos(0.45)) normal.lerp(up, 0.5).normalize()
+        // Reject discontinuous samples across risers instead of tilting
+        // the sole into the gap. Smooth slopes have a small second difference.
+        const centre = heights[i]!
+        const west = floor(target.x - d, ground, target.z)
+        const east = floor(target.x + d, ground, target.z)
+        const north = floor(target.x, ground, target.z - d)
+        const south = floor(target.x, ground, target.z + d)
+        const dx = Math.abs(west + east - 2 * centre) < .045 ? west - east : 0
+        const dz = Math.abs(north + south - 2 * centre) < .045 ? north - south : 0
+        normal.set(dx, 2 * d, dz).normalize()
+        if (normal.y < Math.cos(.45)) normal.lerp(up, .65).normalize()
         tmp.setFromUnitVectors(up, normal)
         tmp.slerp(identity, 1 - planted * weight)
         tilts[i]!.slerp(tmp, k)

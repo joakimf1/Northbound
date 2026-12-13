@@ -34,21 +34,14 @@ export function propPose(root: Object3D) {
     joints.forEach((joint, i) => joint.quaternion.copy(saved[i]!))
     applied = false
   }
-  function update(strike?: Strike, guard = 0) {
+  function update(strike?: Strike, guard = 0, ready = 0) {
     const right = arms[0]!
     const left = arms[1]!
     if (joints.some((joint) => !joint)) return
     const prop = right.hand.children.find((node) =>
       node.visible && node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))
     const shield = left.hand.children.find((node) => node.visible && node.name === 'gear:' + shieldId)
-    if (!prop) {
-      // The existing seax and empty-hand clips use the stock socket.
-      if (shield) {
-        shield.position.set(0, .09, .02).divideScalar(left.hand.getWorldScale(axis).x)
-        shield.quaternion.identity()
-      }
-      return
-    }
+    if (!prop && !shield) return
     joints.forEach((joint, i) => saved[i]!.copy(joint.quaternion))
     applied = true
     root.getWorldQuaternion(basis)
@@ -61,28 +54,35 @@ export function propPose(root: Object3D) {
       target.add(axis)
       // Keep a share of the clip's arm swing, including the guard's shield push.
       hand.getWorldPosition(animated)
-      target.lerp(animated, strike ? .06 : side === 1 ? .55 : .18)
+      const swing = side === 1 ? .36 : .2
+      target.lerp(animated, MathUtils.lerp(swing, .06, strike?.weight ?? 0))
       axis.set(side === 0 ? 1 : -1, 0, 0).applyQuaternion(basis)
       solveTwoBone(arm, fore, hand, target, axis)
       setWorldRotation(hand, orientation.premultiply(basis))
     }
 
-    const id = prop.name.slice(5)
-    const spear = id === 'northbound:spear'
-    const axe = id === 'northbound:broad-axe'
-    const scale = right.hand.getWorldScale(axis).x
-    prop.position.set(0, .102, -.035).divideScalar(scale)
-    // Hand local X spans the curled fingers. Local Y runs down the palm.
-    prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
-    prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
-    const t = strike?.playing ? strike.time : 0
-    const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
-    const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
-    const tilt = (spear ? -.14 : -.52) - (axe ? 1.27 : 1.05) * reach + lift * .64
-    rotation.setFromEuler(angles.set(tilt, -.18 + .2 * reach, 0, 'YXZ'))
-    rotation.multiply(palm)
-    poseArm(0, .17 - reach * .13, -.37 + .32 * reach + lift * .2,
-      -.24 - .35 * reach, rotation)
+    if (prop) {
+      const id = prop.name.slice(5)
+      const spear = id === 'northbound:spear'
+      const axe = id === 'northbound:broad-axe' || id === 'northbound:hand-axe'
+      const scale = right.hand.getWorldScale(axis).x
+      prop.position.set(0, .102, -.035).divideScalar(scale)
+      // Hand local X spans the curled fingers. Local Y runs down the palm.
+      prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
+      prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
+      const t = strike?.playing ? strike.time : 0
+      const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
+      const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
+      // The shared body clip gets a separate silhouette for each prop.
+      const arc = axe ? .28 : spear ? .08 : .2
+      const tilt = (spear ? -.14 : -.52) - (axe ? 1.27 : spear ? 1.38 : 1.05) * reach
+        + lift * (spear ? .22 : .64)
+      rotation.setFromEuler(angles.set(tilt, -.18 + .2 * reach, 0, 'YXZ'))
+      rotation.multiply(palm)
+      poseArm(0, .17 - reach * .13 + (axe ? .09 * lift : 0),
+        -.37 + .075 * ready + .32 * reach + lift * arc,
+        -.24 - .06 * ready - .35 * reach, rotation)
+    }
     if (shield) {
       const scale = left.hand.getWorldScale(axis).x
       shield.position.set(0, -.018, -.012).divideScalar(scale)

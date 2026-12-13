@@ -49,7 +49,7 @@ const names: Record<Clip, string[]> = {
   right: ['Strafe_Right'],
   start: ['Jump_Start'],
   air: ['Jump_Air'],
-  // No fall loop yet (requested from Meshy); the airborne pose stands in.
+  // When the asset only supplies Jump_Air, extend the legs on descent below.
   fall: ['Fall', 'Falling_Idle', 'Jump_Air'],
   land: ['Jump_Land'],
 }
@@ -205,6 +205,9 @@ export async function loadMeshyTraveller() {
     foot: boneNamed(model, `mixamorig:${side}Foot`),
   }))
   const planter = footPlanter(model, legs)
+  const sharedAirPose = actions.air.getClip().name === actions.fall.getClip().name
+  const fallingFoot = new Vector3()
+  const belowHip = new Vector3()
   const loco = new Locomotion()
   let lift = 0
   let landSeen = Infinity
@@ -304,10 +307,23 @@ export async function loadMeshyTraveller() {
         .multiply(tmp.setFromAxisAngle(ahead, loco.roll / spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
+    // Jump_Air holds a tucked pose. Ease the feet under the pelvis on the
+    // descent before the landing clip absorbs the impact.
+    if (sharedAirPose && loco.weights.fall > .001) {
+      const extend = loco.weights.fall * (1 - Math.max(struck, flinched))
+      for (const leg of legs) {
+        leg.upper.getWorldPosition(belowHip)
+        leg.foot.getWorldPosition(fallingFoot)
+        belowHip.y -= .76
+        fallingFoot.lerp(belowHip, .72 * extend)
+        solveTwoBone(leg.upper, leg.lower, leg.foot, fallingFoot, right)
+      }
+    }
     // During a stroke or a flinch the clip's own footwork shows.
     const plant = loco.plant * (1 - Math.max(struck, flinched))
     if (floor && plant > 0.01)
       planter.plant(floor, root.position.y, right, dt, plant)
+    else planter.reset()
   }
 
   const reachTo = new Vector3(),

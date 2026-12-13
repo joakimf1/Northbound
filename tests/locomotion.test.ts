@@ -139,3 +139,12 @@ test('from a standstill the traveller turns before pushing off', () => {
   assert.ok(p.speed < 1.5, 'speed ' + p.speed)
   m.dispose()
 })
+
+test('a sidestep takes over on the current supporting foot', () => {
+  const l = new Locomotion()
+  run(l, { forward: 1.2, speed: 1.2 }, .63)
+  const phase = l.phase
+  l.update({ ...still, side: 1.2, speed: 1.2 }, STEP)
+  const next = (2 * l.strafe - .22 + 1) % 1
+  assert.ok(near(next, (phase + 2 * 1.2 * STEP / cycles.strafe) % 1, 1e-6))
+})
