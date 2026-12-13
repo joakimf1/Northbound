@@ -153,3 +153,13 @@ Later added the same way (3.84 → 3.88 MB): `Block` (retargeted from the owner'
 
 Added to `characters/npc-frostfang-raider.glb` with `tools/retarget-clips.mjs` from the owner's 106-joint upload (2.76 → 3.11 MB): `Block` (from `block_with_shield_or_underarm`), `Hit_React`, `Hit_React_2` (from `Hit_Reaction_1`), `Surrender` and `Fight_Idle` (from `Kampstilling`). Checked in three.js on the raider: the shield comes up in Block, he crouches behind it in Fight_Idle, both reactions recoil in place, and in Surrender he raises his arms (with the axe and shield, which are part of the mesh). He plays Brand, the sparring partner (src/character/sparring-partner.ts). His own `Left_Slash` is the attack: the axe crosses in front of him between about 0.66 and 0.9 s, so a touch counts in that window when the player is within 2.05 m and 66° of his facing (src/combat/sparring.ts `raiderTiming`). `Double_Combo_Attack` travels too far to use in place. After a bout he plays `Shrug` if he won.
 
+
+## Traveller oar grip, 2026-12-13
+
+The existing 24-joint traveller uses a Blender-baked shape while holding the oars. `tools/row-grip.py` imports the original GLB, adjusts the distal hand vertices and writes the offset and wrist calibration sidecar. The Blender script checks every source vertex against the GLB accessor before exporting. This branch leaves the GLB and its existing animation clips intact. The browser attaches the shape only if the loaded mesh matches the sidecar.
+
+```sh
+blender -b --python tools/row-grip.py -- public/assets/characters/meshy-traveller-male.glb src/character/oar-grip.json
+```
+
+The runtime aligns the wrists to the oars, closes the hands during the grasp and releases them when putting the oars away. The shape is specific to this traveller and this oar diameter. Recheck the hands after any model or oar change. This pass uses no new finger bones. The procedural fallback keeps its original hand shape.

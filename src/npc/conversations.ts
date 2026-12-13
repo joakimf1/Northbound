@@ -177,6 +177,11 @@ export const conversations: readonly Conversation[] = [
     ],
     topics: [
       {
+        id: 'borrow-line',
+        prompt: 'Can I take the skiff out?',
+        lines: ['Keep an eye on the cork buoy.'],
+      },
+      {
         id: 'fish',
         prompt: 'How is the fishing?',
         lines: [
@@ -212,6 +217,11 @@ export const conversations: readonly Conversation[] = [
         prompt: 'Here is Sigrid’s barley.',
         when: { quest: { id: deliveryId, state: 'active' } },
         lines: ['Let’s see the basket.'],
+      },
+      {
+        id: 'sell-cod',
+        prompt: 'Do you buy fresh cod?',
+        lines: ['A fair price for fish landed today.'],
       },
       {
         id: 'sell-barley',
