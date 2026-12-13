@@ -43,14 +43,23 @@ test('touch controls move, act and give way to panels', async ({ page, context }
     await touch('touchMove', [[90, 280 - i * 10]])
     await frames(1)
   }
-  await frames(10)
-  expect(await motion()).toMatch(/Jog/)
+  // The gait follows the stick over a second or so (slower on a slow
+  // runner), so give each state a few frames at a time to arrive.
+  const settles = (pattern: RegExp) =>
+    expect
+      .poll(
+        async () => {
+          await frames(5)
+          return motion()
+        },
+        { timeout: 60000, intervals: [50] },
+      )
+      .toMatch(pattern)
+  await settles(/Jog/)
   await touch('touchMove', [[90, 260]])
-  await frames(10)
-  expect(await motion()).toMatch(/Walk/)
+  await settles(/Walk/)
   await touch('touchEnd', [])
-  await frames(10)
-  expect(await motion()).toMatch(/Idle/)
+  await settles(/Idle/)
 
   // A drag on the view turns it (the traveller stays put).
   const before = await page.screenshot()
@@ -79,6 +88,34 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   await frames(8)
   await expect(page.locator('#inventory')).toBeHidden()
   await expect(page.locator('#touch .jump')).toBeVisible()
+
+  // The compass is up, and a tap on the map sets a marker that a second tap
+  // on the same spot takes away; Back closes the map.
+  await expect(page.locator('#compass')).toBeVisible()
+  await page.locator('#touch .map').tap()
+  await frames(8)
+  await expect(page.locator('#local-map')).toBeVisible()
+  const sheet = (await page.locator('#local-map canvas').first().boundingBox())!
+  const spot = { x: sheet.x + sheet.width * 0.5, y: sheet.y + sheet.height * 0.4 }
+  const flags = async () =>
+    page.locator('#local-map canvas').first().evaluate((c) => {
+      // Gold diamonds are the only #e8b84c on the sheet.
+      const { data } = (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 630, 570)
+      let n = 0
+      for (let i = 0; i < data.length; i += 4)
+        if (data[i] === 0xe8 && data[i + 1] === 0xb8 && data[i + 2] === 0x4c) n++
+      return n
+    })
+  expect(await flags()).toBe(0)
+  await page.touchscreen.tap(spot.x, spot.y)
+  await frames(4)
+  expect(await flags()).toBeGreaterThan(40)
+  await page.touchscreen.tap(spot.x, spot.y)
+  await frames(4)
+  expect(await flags()).toBe(0)
+  await page.locator('#touch .back').tap()
+  await frames(8)
+  await expect(page.locator('#local-map')).toBeHidden()
 
   // A phone starts on low graphics without the glow pass, and Back closes
   // the View panel instead of opening the pause menu over it.
