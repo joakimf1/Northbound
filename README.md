@@ -35,6 +35,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View → Graphics | Low, Medium, High (default) or Ultra. Camera and sound settings remain independent. |
 | U / Escape | Toggle interface / restore it |
 | View | Toggle footsteps or enter fullscreen where supported |
+| Create character | Open the preview from the main menu before starting a new game. Choose the original fur, a leather shoulder piece or one of three cloth cloaks. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
 | X / Z or click / B | Toggle readiness for the three new weapons / play the attack / guard. They stay in hand when lowered. |
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |

@@ -266,9 +266,10 @@ async function start() {
     }
     return best
   }
+  const appearance = meshy && appearanceEditor(meshy.model)
   let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
-    appearance: meshy && appearanceEditor(meshy.model),
+    appearance,
     changed: () => {
       if (bag.equipment.at('ranged/0')?.item !== bowItem) bow.reset()
       if (mainItem !== bag.equipment.mainHand()?.id) {
@@ -532,6 +533,7 @@ async function start() {
   }
   const menu = menus(
     {
+      appearance,
       newGame() {
         resetGame(game)
         refreshBelongings()
