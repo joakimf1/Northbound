@@ -163,3 +163,51 @@ export function insideHall(x: number, z: number) {
   const t = Math.min(1, Math.max(0, (-edge + 1.28) / 1.5))
   return t * t * (3 - 2 * t)
 }
+
+/**
+ * Seats at the front edge of the benches, where a resident's root stands on
+ * the floor and the sitting clip puts the hips on the bench (as on the
+ * gathering bench). Sitters face across the hearth.
+ */
+export const hallSeats = (() => {
+  // The sitting clip holds the hips 0.23 m behind the root: a root 5 cm in
+  // front of the bench's edge puts the hips about 0.18 m onto the bench.
+  const front = hall.d / 2 - hall.wall - 1.2 - 0.05
+  const seat = (id: string, dx: number, side: 1 | -1) => ({
+    id: 'ravnhavn:hall/' + id,
+    x: hall.x + dx,
+    z: hall.z + side * front,
+    facing: { x: hall.x + dx, z: hall.z },
+  })
+  // Between the roof posts (at ±2.5 and ±7.5 m from the middle).
+  return {
+    high: seat('high-seat', 0, 1),
+    north: seat('bench-north', -5, 1),
+    south: seat('bench-south', -1, -1),
+  }
+})()
+
+/** The aisle north of the hearth that walkers follow to the seats. */
+export const hallAisle = hall.z + 1.4
+
+/**
+ * Height under a walker's feet: the footbridge deck over the creek and the
+ * hall's floor, otherwise the terrain.
+ */
+export function walkingHeight(x: number, z: number, ground: number) {
+  const b = hallBridge
+  if (Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2)
+    return Math.max(ground, b.y)
+  if (Math.abs(x - hall.x) < hall.w / 2 && Math.abs(z - hall.z) < hall.d / 2)
+    return hall.floor
+  return ground
+}
+
+/** On the footbridge or inside the hall (not on open ground). */
+export function onHallFloor(x: number, z: number) {
+  const b = hallBridge
+  return (
+    (Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2) ||
+    (Math.abs(x - hall.x) < hall.w / 2 && Math.abs(z - hall.z) < hall.d / 2)
+  )
+}

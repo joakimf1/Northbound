@@ -304,7 +304,7 @@ async function start() {
     'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
     // Over the footbridge toward the longhouse, and inside by the hearth.
     'view-hall': { x: 5.2, z: 14.2, yaw: -1.35, pitch: 0.12 },
-    'view-hall-inside': { x: 18.6, z: 13.6, yaw: -1.25, pitch: 0.42 },
+    'view-hall-inside': { x: 17.6, z: 15.9, yaw: -1.62, pitch: 0.46 },
     // The burial mound and ship setting, and the ledge above the falls.
     'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
     'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },

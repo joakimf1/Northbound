@@ -1,4 +1,5 @@
 import { farmRoute, marketStop } from './market-day.ts'
+import { hall, hallDoors, hallSeats } from './hall-layout.ts'
 // Who lives in Ravnhavn, where they go and what stands at their posts. Pure
 // data: no rendering, so the layout can be tested against the terrain.
 // Positions are metres in world space; heights come from the land unless `y`
@@ -24,8 +25,13 @@ export interface Stop {
   y?: number
   facing: { x: number; z: number }
   routine: readonly RoutineStep[]
-  /** Seated on this furniture id; the routine must use sitting clips. */
+  /**
+   * Seated on this furniture id or hall seat (hall-layout.ts `hallSeats`);
+   * the routine must use sitting clips.
+   */
   seat?: string
+  /** A point walked through on the way somewhere, not a post. */
+  pass?: boolean
 }
 
 export interface Resident {
@@ -49,7 +55,15 @@ export interface Resident {
    * routine once at each stop and then walk straight to the next, looping.
    */
   stops: readonly Stop[]
+  /**
+   * Goes to the longhouse in the evening: the stop index of their seat there.
+   * By day they keep to stop 0. Hours in `eveningHours`.
+   */
+  evening?: number
 }
+
+/** When the hall fills: from 18:00 until midnight. */
+export const eveningHours = { from: 18, to: 24 } as const
 
 /** Temporary furniture and work props (labelled as such where drawn). */
 export interface Furniture {
@@ -66,6 +80,48 @@ export interface Furniture {
 const toward = (x: number, z: number) => ({ x, z })
 const meshy = 'meshy-humanoid-v1' as const
 
+/**
+ * A day post plus the walk to a seat in the longhouse and back: over the
+ * footbridge, in at the west door and along the aisle on the seat's side of
+ * the hearth. Returns the stops and the seat's index for `evening`.
+ */
+function hallRoute(
+  day: Stop,
+  seat: (typeof hallSeats)[keyof typeof hallSeats],
+  via: readonly (readonly [number, number])[] = [],
+) {
+  const pass = (x: number, z: number): Stop => ({
+    x,
+    z,
+    pass: true,
+    facing: toward(x + 1, z),
+    routine: [{ clip: 'Idle', seconds: 1 }],
+  })
+  const aisle = seat.z > hall.z ? hall.z + 1.4 : hall.z - 1.4
+  const door = hallDoors.west
+  const out = [
+    ...via.map(([x, z]) => pass(x, z)),
+    pass(5, 14.6),
+    pass(10.6, 14.6),
+    pass(door.x - 0.6, door.z),
+    pass(door.x + 1.6, door.z),
+    pass(door.x + 3.2, aisle),
+    pass(seat.x, aisle),
+  ]
+  const sit: Stop = {
+    x: seat.x,
+    z: seat.z,
+    y: hall.floor,
+    facing: seat.facing,
+    seat: seat.id,
+    routine: [{ clip: 'Sitting_Talk', seconds: 24 }],
+  }
+  return {
+    stops: [day, ...out, sit, ...out.toReversed()],
+    evening: out.length + 1,
+  }
+}
+
 export const residents: readonly Resident[] = [
   {
     id: 'ravnhavn:npc/chieftain',
@@ -75,7 +131,8 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.9,
     walkCycle: 1.18,
-    stops: [
+    // In the evening he takes the high seat in the longhouse.
+    ...hallRoute(
       {
         x: -1.6,
         z: 20.2,
@@ -85,7 +142,9 @@ export const residents: readonly Resident[] = [
           { clip: 'Idle', seconds: 5 },
         ],
       },
-    ],
+      hallSeats.high,
+      [[0.8, 17.6]],
+    ),
   },
   {
     // Sits on the bench by the gathering place, talking with the chieftain.
@@ -96,7 +155,7 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.6,
     walkCycle: 0.96,
-    stops: [
+    ...hallRoute(
       {
         x: -4.2,
         z: 19,
@@ -104,7 +163,12 @@ export const residents: readonly Resident[] = [
         seat: 'ravnhavn:prop/bench-gathering',
         routine: [{ clip: 'Sitting_Talk', seconds: 20 }],
       },
-    ],
+      hallSeats.north,
+      [
+        [-3.2, 17.4],
+        [0.6, 16.4],
+      ],
+    ),
   },
   {
     // Walks the path between the shore and the meadow above the village.
@@ -208,7 +272,8 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.83,
     walkCycle: 1.16,
-    stops: [
+    // Closes the stall at dusk and sits by the hearth.
+    ...hallRoute(
       {
         x: 3.6,
         z: 14,
@@ -218,7 +283,8 @@ export const residents: readonly Resident[] = [
           { clip: 'Idle', seconds: 5 },
         ],
       },
-    ],
+      hallSeats.south,
+    ),
   },
   {
     id: 'ravnhavn:npc/farmer-woman',

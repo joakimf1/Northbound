@@ -1,3 +1,4 @@
+import { walkingHeight } from '../world/hall-layout.ts'
 import { sigrid } from '../world/market-day.ts'
 // Ravnhavn's residents on screen. The Village (src/npc/village.ts) decides
 // where each one is and what they do on the fixed tick; this module loads the
@@ -251,7 +252,8 @@ export async function loadResidents(
   const byId = new Map(loaded.map((npc) => [npc.id, npc]))
   const village = new Village(
     residents.filter((r) => byId.has(r.id)),
-    height,
+    // Walkers keep to the footbridge deck and the longhouse floor.
+    (x, z) => walkingHeight(x, z, height(x, z)),
     (id) => byId.get(id)!.durations,
   )
   const group = new Group()
