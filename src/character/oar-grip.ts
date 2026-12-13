@@ -6,7 +6,7 @@ import {
   Vector3,
   type Object3D,
 } from 'three'
-import grip from './oar-grip.json'
+import grip from './oar-grip.json' with { type: 'json' }
 
 /** Installs the Blender shape on this traveller only. Other rigs keep their hand pose. */
 export function oarGrip(model?: Object3D) {
@@ -58,8 +58,20 @@ export function oarGrip(model?: Object3D) {
       i! * 3,
     )
   posed.dispose()
-  geometry.morphAttributes.position = [new BufferAttribute(offsets, 3)]
-  geometry.morphAttributes.normal = [new BufferAttribute(normalOffsets, 3)]
+  // The authored curl contains both hands. Split it in bind space so a free
+  // hand can swing naturally when only one slot is occupied.
+  function splitHands(data: Float32Array) {
+    const left = new Float32Array(data.length)
+    for (const [i] of grip.deltas) {
+      if (rest.getX(i!) <= 0) continue
+      const start = i! * 3
+      left.set(data.subarray(start, start + 3), start)
+      data.fill(0, start, start + 3)
+    }
+    return [new BufferAttribute(data, 3), new BufferAttribute(left, 3)]
+  }
+  geometry.morphAttributes.position = splitHands(offsets)
+  geometry.morphAttributes.normal = splitHands(normalOffsets)
   geometry.morphTargetsRelative = true
   mesh.geometry = geometry
   mesh.updateMorphTargets()
@@ -70,8 +82,9 @@ export function oarGrip(model?: Object3D) {
   const frame = new Matrix4()
   const flip = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI)
   return {
-    weight(value: number) {
-      mesh.morphTargetInfluences![0] = value
+    weight(right: number, left = right) {
+      mesh.morphTargetInfluences![0] = right
+      mesh.morphTargetInfluences![1] = left
     },
     boneFrame(index: number, hand: Object3D) {
       const axes = grip.frames[index]!
