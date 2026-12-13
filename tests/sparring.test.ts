@@ -100,3 +100,45 @@ test('he closes in, backs off when crowded and gives up on a player who leaves',
   run(s, 30, player({ z: -30, armed: false }))
   assert.ok(Math.hypot(s.x, s.z) < 0.2, 'back at his spot')
 })
+
+/** Runs one swing at the player and returns its events. */
+const swingAt = (who: Opponent) => {
+  const s = new Sparring(home, raiderTiming, () => 0)
+  run(s, 0.04, player())
+  s.state = 'attack'
+  s.time = 0
+  s.yaw = 0
+  return { s, events: run(s, raiderTiming.attack.length, who) }
+}
+
+test('a guard facing him takes the blow without a touch', () => {
+  const { s, events } = swingAt(player({ yaw: Math.PI, guard: 'up' }))
+  assert.deepEqual(events.filter((e) => e !== 'swing'), ['guarded'])
+  assert.equal(s.score.partner, 0)
+})
+
+test('a guard turned away from him does not cover', () => {
+  const { s, events } = swingAt(player({ yaw: 0, guard: 'up' }))
+  assert.ok(events.includes('touch-player'))
+  assert.equal(s.score.partner, 1)
+})
+
+test('a parry staggers him, and a stroke then always lands', () => {
+  const { s, events } = swingAt(player({ yaw: Math.PI, guard: 'parry' }))
+  assert.ok(events.includes('parried'))
+  assert.equal(s.state, 'stagger')
+  assert.equal(s.score.partner, 0)
+  assert.equal(s.struck(), 'touched')
+  assert.equal(s.score.player, 1)
+})
+
+test('he recovers from a stagger into his guard', () => {
+  const s = new Sparring(home, raiderTiming, () => 0.99)
+  run(s, 0.04, player())
+  s.state = 'stagger'
+  s.time = 0
+  run(s, raiderTiming.stagger - 0.1, player())
+  assert.equal(s.state, 'stagger')
+  run(s, 0.2, player())
+  assert.equal(s.state, 'guard')
+})

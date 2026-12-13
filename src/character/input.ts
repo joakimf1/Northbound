@@ -6,8 +6,10 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     jump = false,
     walk = false,
     draw = false,
-    attack = false
+    attack = false,
+    guard = false
   const clear = () => {
+    guard = false
     auto = false
     jump = false
     draw = false
@@ -15,14 +17,24 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     keys.clear()
   }
   // A left click on the game view attacks; a drag still turns the camera.
+  // Holding the right button on the game view guards.
   let press: { id: number; x: number; y: number; at: number } | undefined
+  window.addEventListener('contextmenu', (e) => {
+    if (e.target instanceof HTMLCanvasElement) e.preventDefault()
+  })
   window.addEventListener('pointerdown', (e) => {
+    if (e.button === 2 && e.target instanceof HTMLCanvasElement) guard = true
     press =
       e.button === 0 && e.target instanceof HTMLCanvasElement
         ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
         : undefined
   })
+  // A second button pressed while another is down arrives as a move.
+  window.addEventListener('pointermove', (e) => {
+    if (e.button === 2) guard = (e.buttons & 2) !== 0
+  })
   window.addEventListener('pointerup', (e) => {
+    if (e.button === 2) guard = false
     if (
       press?.id === e.pointerId &&
       Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6 &&
@@ -72,6 +84,10 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       const pressed = draw
       draw = false
       return pressed
+    },
+    /** True while the right button (or B) is held: guard. */
+    get guarding() {
+      return guard || keys.has('KeyB')
     },
     /** True once per click on the game view (attack). */
     takeAttack() {

@@ -22,6 +22,7 @@ import {
 } from './foot-ik.ts'
 import type { Sheath } from './draw.ts'
 import type { Strike } from './strike.ts'
+import type { Guard } from './guard.ts'
 
 const id = 'meshy-traveller-male'
 const models = new Models(
@@ -60,7 +61,7 @@ const armedClips = {
   stance: 'Fight_Idle',
 }
 /** The attack and the flinch when struck (optional; see ASSET_INTAKE.md). */
-const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React' }
+const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React', block: 'Block' }
 /** Bones an upper-body layer drives; legs and hips keep the locomotion. */
 const upperBody =
   /^mixamorig(Spine2|Neck|Head|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftHand|RightHand)$/
@@ -156,6 +157,9 @@ export async function loadMeshyTraveller() {
     stance: layer(source.stance, false, 'arm'),
     stanceRest: layer(source.stance, false, 'rest'),
   }
+  // The guard raises the free arm; the weapon arm keeps its stance.
+  const blockClip = found(actionClips.block)
+  const block = blockClip ? layer(blockClip, true, 'rest') : undefined
   const guardStance = mixer.clipAction(
     source.stance?.clone() ?? new AnimationClip('none', 1, []),
   )
@@ -201,6 +205,7 @@ export async function loadMeshyTraveller() {
     floor?: Floor,
     weapon?: Sheath,
     strike?: Strike,
+    shield?: Guard,
   ) {
     loco.update(pose, dt)
     const at = (clip: Clip, phase: number) => {
@@ -250,8 +255,8 @@ export async function loadMeshyTraveller() {
     const weightSum = () => {
       let sum = 0
       for (const clip of clips) sum += actions[clip].getEffectiveWeight()
-      for (const a of [...Object.values(upper), guardStance])
-        sum += a.getEffectiveWeight()
+      for (const a of [...Object.values(upper), guardStance, block])
+        sum += a?.getEffectiveWeight() ?? 0
       return sum
     }
     const over = (action: AnimationAction | undefined, share: number, time: number) => {
@@ -261,6 +266,8 @@ export async function loadMeshyTraveller() {
       hold(action, time)
       return f
     }
+    block?.setEffectiveWeight(0)
+    over(block, (shield?.weight ?? 0) * 0.97, shield?.time ?? 0)
     const struck = over(stab, strike?.weight ?? 0, strike?.time ?? 0)
     flinchTime += dt
     const flinchLength = flinchAction?.getClip().duration ?? 1
@@ -323,6 +330,8 @@ export async function loadMeshyTraveller() {
     armed,
     /** True when the attack clip is present. */
     canStrike: !!stab,
+    /** True when the guard clip is present. */
+    canGuard: !!block,
     /** Plays the flinch of being struck. */
     flinch() {
       if (flinchAction) flinchTime = 0
