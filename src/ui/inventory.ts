@@ -1,3 +1,5 @@
+import { finishNames } from '../items/palettes.ts'
+import { finishFor } from '../items/finishes.ts'
 import { meal } from '../npc/market-job.ts'
 // The inventory panel. I opens and closes it; click a stack or a worn item to
 // select it, then Equip / Unequip (double-click does the same). Escape closes.
@@ -111,6 +113,20 @@ export function inventoryPanel(
       b.type = 'button'
       b.addEventListener('click', () => unequip())
       box.append(b)
+      const finish = finishFor(item.id, stack.variant)
+      if (finish && selected?.kind === 'worn') {
+        const position = selected.position
+        const label = make('label', 'Finish ')
+        const select = make('select')
+        for (const name of finishNames) select.append(new Option(name, name))
+        select.value = finish
+        select.addEventListener('change', () => {
+          if (equipment.setVariant(position, select.value)) options.changed()
+          select.blur()
+        })
+        label.append(select)
+        box.append(label)
+      }
     } else if (item.equip) {
       const b = make('button', 'Equip')
       b.type = 'button'
@@ -209,6 +225,8 @@ export function inventoryPanel(
         const item = inventory.registry.get(stack.item)
         b.append(make('span', item.name))
         if (stack.count > 1) b.append(make('small', '×' + stack.count))
+        const finish = finishFor(item.id, stack.variant)
+        if (finish && finish !== 'Original') b.append(make('small', finish))
         b.title = item.name
         if (selected?.kind === 'slot' && selected.index === i)
           b.classList.add('selected')

@@ -1,3 +1,5 @@
+import { finishNames } from '../src/items/palettes.ts'
+import { finishFor } from '../src/items/finishes.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Bone, Group, Object3D } from 'three'
@@ -32,7 +34,7 @@ test('the starter bag holds valid items and nothing is worn', () => {
 
 test('sockets are data per rig and resolve bones by pattern', () => {
   for (const id of ['meshy-humanoid-v1', 'meshy-humanoid-hands-v1'])
-    assert.deepEqual(visibleSlots(id).sort(), ['head', 'mainHand', 'offHand'])
+    assert.deepEqual(visibleSlots(id).sort(), ['head', 'mainHand', 'offHand', 'quiver', 'ranged'])
   assert.deepEqual(visibleSlots('unknown-rig'), [])
   const names = ['mixamorig:LeftHand', 'mixamorig:RightHand', 'mixamorig:RightHandIndex1']
   assert.equal(findBone(sockets['meshy-humanoid-v1']!.mainHand!, names), 'mixamorig:RightHand')
@@ -238,10 +240,13 @@ test('authored item files supply the model, its sheath and seat', async () => {
   assert.throws(() => useItemAsset('northbound:axe', scene))
 })
 
-test('the hand axe and round shield have authored files fitted to the Meshy rigs', async () => {
+test('authored equipment files fit the Meshy rigs', async () => {
   const { readFileSync } = await import('node:fs')
   const { itemModel } = await import('../src/items/item-models.ts')
   for (const [id, file] of [
+    ['northbound:sword', 'sword'],
+    ['northbound:spear', 'spear'],
+    ['northbound:broad-axe', 'broad-axe'],
     ['northbound:hand-axe', 'hand-axe'],
     ['northbound:round-shield', 'round-shield'],
   ] as const) {
@@ -258,4 +263,22 @@ test('the hand axe and round shield have authored files fitted to the Meshy rigs
       `${file}.glb has a node named ${file}`,
     )
   }
+})
+
+test('two copies keep separate finishes through swaps and save/load', () => {
+  const { inventory, equipment } = starterBag()
+  const item = 'northbound:sword'
+  inventory.add({ item, count: 1 })
+  const copies = inventory.entries().filter(e => e.stack.item === item)
+  for (const [i, copy] of copies.entries()) {
+    assert.ok(equipment.equip(inventory, copy.index).ok)
+    assert.ok(equipment.setVariant('mainHand/0', i ? 'Midnight' : 'Ember'))
+  }
+  assert.throws(() => equipment.setVariant('mainHand/0', 'missing'))
+  const loaded = bagFrom(inventory.toData(), equipment.toData())
+  assert.equal(loaded.equipment.at('mainHand/0')?.variant, 'Midnight')
+  assert.equal(loaded.inventory.entries().find(e => e.stack.item === item)?.stack.variant, 'Ember')
+  assert.equal(finishFor('northbound:dried-fish'), undefined)
+  assert.equal(finishFor('northbound:round-shield', 'painted'), 'Original')
+  assert.equal(new Set(finishNames).size, 15)
 })

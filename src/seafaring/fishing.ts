@@ -2,6 +2,8 @@ import { silver } from '../npc/market-job.ts'
 import type { GameState } from '../save/session.ts'
 import { asmund } from '../world/market-day.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
+import { landing, mooring } from './berths.ts'
+export { landing, mooring } from './berths.ts'
 
 export const skiffId = 'ravnhavn:boat/ottar-skiff'
 const nextCastId = 'ravnhavn:fishing/inner-fjord'
@@ -9,8 +11,6 @@ export const freshCod = 'northbound:fresh-cod'
 const line = 'northbound:fishing-line'
 const price = 3
 
-export const mooring = { x: -2.19, z: -3.65, yaw: 0 }
-export const landing = { x: -0.62, z: mooring.z }
 export const fishingGround = { x: -7, z: -16, radius: 4.2 }
 interface BoatPose {
   x: number
@@ -144,6 +144,7 @@ export function fishingTrip(game: GameState, height: Height) {
     return 'F · Cast fishing line'
   }
   return {
+    landing,
     get aboard() {
       return aboard
     },

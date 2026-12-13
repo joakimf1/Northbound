@@ -1,0 +1,117 @@
+import type { GameState } from '../save/session.ts'
+import { silver } from '../npc/market-job.ts'
+import { beside, ferryStops, type FerryPort, type Landing } from './crossing-layout.ts'
+
+export const fare = 1
+export const freightId = 'ravnhavn:quest/east-landing-freight'
+export const passengerId = 'ravnhavn:ferry/passenger'
+const captain = 'ravnhavn:npc/ferryman'
+const stopTime = 12
+const crossingTime = 14
+const duration = 2 * (stopTime + crossingTime)
+const departureBuffer = 1.5
+type ShorePose = Landing & { grounded: boolean }
+
+export function crossingSchedule(seconds: number) {
+  const t = ((seconds % duration) + duration) % duration
+  if (t < stopTime) return { port: 0 as const, ratio: 0, waiting: stopTime - t }
+  if (t < stopTime + crossingTime)
+    return { port: undefined, ratio: (t - stopTime) / crossingTime, waiting: 0 }
+  if (t < 2 * stopTime + crossingTime)
+    return { port: 1 as const, ratio: 1, waiting: 2 * stopTime + crossingTime - t }
+  return { port: undefined, ratio: (duration - t) / crossingTime, waiting: 0 }
+}
+
+export function ferryPose(t: number) {
+  const a = ferryStops[0].boat
+  const b = { x: 8, z: -8.12 }
+  const c = { x: 12, z: -25.92 }
+  const d = ferryStops[1].boat
+  const s = 1 - t
+  const coordinate = (p: number, q: number, r: number, v: number) =>
+    s ** 3 * p + 3 * s * s * t * q + 3 * s * t * t * r + t ** 3 * v
+  const tangent = (p: number, q: number, r: number, v: number) =>
+    s * s * (q - p) + 2 * s * t * (r - q) + t * t * (v - r)
+  return {
+    x: coordinate(a.x, b.x, c.x, d.x),
+    z: coordinate(a.z, b.z, c.z, d.z),
+    yaw: Math.atan2(-tangent(a.x, b.x, c.x, d.x), -tangent(a.z, b.z, c.z, d.z)),
+  }
+}
+
+export function fjordCrossing(game: GameState) {
+  let from: FerryPort | undefined
+  const schedule = () => crossingSchedule(game.playSeconds)
+  const terminal = (at: ShorePose) => {
+    if (beside(at, ferryStops[0].landing, 0.88)) return 0
+    if (beside(at, ferryStops[1].landing, 0.9)) return 1
+    return undefined
+  }
+
+  return {
+    get aboard() { return from !== undefined },
+    get landing() { return ferryStops[schedule().port ?? from ?? 0].landing },
+    canApproach(at: ShorePose) { return terminal(at) !== undefined },
+    sample(_alpha: number) {
+      const { ratio } = schedule()
+      // Ease in and out at each berth before moving at cruising speed.
+      const t = ratio * ratio * (3 - 2 * ratio)
+      return ferryPose(t)
+    },
+    reset() { from = undefined },
+    restore() {
+      const saved = game.deltas.get(passengerId)
+      from = saved === 0 || saved === 1 ? saved : undefined
+    },
+    save() {
+      if (from === undefined) game.deltas.revert(passengerId)
+      else game.deltas.set(passengerId, from)
+    },
+    interact(at: ShorePose) {
+      const stop = schedule()
+      if (from !== undefined) {
+        if (stop.port === undefined || stop.waiting < departureBuffer) return
+        // Leave at either port, including an early exit if plans change.
+        from = undefined
+        return 'You stepped ashore at ' + ferryStops[stop.port].name + '.'
+      }
+      const port = terminal(at)
+      if (port === undefined || port !== stop.port || stop.waiting < departureBuffer) return
+      if (!game.bag.inventory.take(silver, fare)) return 'The crossing costs one silver penny.'
+      from = port
+      return 'Fare paid. The ferry leaves for ' + ferryStops[port === 0 ? 1 : 0].name + '.'
+    },
+    prompt(at: ShorePose) {
+      const stop = schedule()
+      if (from !== undefined) {
+        if (stop.port !== undefined && stop.waiting >= departureBuffer) return 'F · Step ashore'
+        return 'Ferry · To ' + ferryStops[from === 0 ? 1 : 0].name
+      }
+      const port = terminal(at)
+      const service = port === stop.port && stop.waiting >= departureBuffer
+        ? 'F · Board ferry (1 silver)'
+        : 'Wait for the ferry'
+      const job = game.standing.quest(freightId)
+      if (port === 0 && job === 'none') return service + '   K · Accept freight job'
+      if (port === 1 && job === 'active') return service + '   K · Deliver freight'
+      return service
+    },
+    work(at: ShorePose) {
+      if (from !== undefined) return
+      const port = terminal(at)
+      const job = game.standing.quest(freightId)
+      if (port === 0 && job === 'none') {
+        if (!game.bag.inventory.addAll({ item: silver, count: 2 }))
+          return 'Make room for the fare advance.'
+        game.standing.apply(captain, { kind: 'quest', id: freightId, state: 'active' })
+        return 'Take the sealed freight to East Landing. Two silver for the ferry, or sail yourself.'
+      }
+      if (port === 1 && job === 'active') {
+        if (!game.bag.inventory.addAll({ item: silver, count: 6 }))
+          return 'Make room for your payment.'
+        game.standing.apply(captain, { kind: 'quest', id: freightId, state: 'done' })
+        return 'Freight accepted at East Landing. Earned six silver pennies.'
+      }
+    },
+  }
+}

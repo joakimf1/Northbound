@@ -1,3 +1,11 @@
+import { eastLandingView, withEastDeck } from './seafaring/east-landing-view.ts'
+import { fjordCrossing } from './seafaring/fjord-crossing.ts'
+import { ferryView } from './seafaring/ferry-view.ts'
+import { ferryStops } from './seafaring/crossing-layout.ts'
+import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
+import { applyFinish, finishFor } from './items/finishes.ts'
+import { propPose, residentProps } from './character/prop-pose.ts'
+import { heldProps } from './items/ravnhavn-set.ts'
 import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
@@ -9,6 +17,12 @@ import {
   landing,
   skiffId,
 } from './seafaring/fishing.ts'
+import {
+  sailingBoatId,
+  sailingLanding,
+  sailingTrip,
+} from './seafaring/sailing-trip.ts'
+import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
@@ -44,6 +58,9 @@ import { Motor, residentRadius } from './character/motor.ts'
 import { blocksCamera } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import { loadHall } from './world/hall.ts'
+import { Bow } from './combat/archery.ts'
+import { loadArchery } from './combat/archery-view.ts'
+import { Vector3 as V3 } from 'three'
 import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
 import { loadMeshyTraveller } from './character/meshy.ts'
@@ -138,17 +155,67 @@ async function start() {
   const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
   const trip = fishingTrip(game, vale.land.height)
   const skiff = skiffView(scene)
+  const sailing = sailingTrip(game, vale.land.height)
+  const sailingBoat = sailingBoatView(scene)
+  const ferry = fjordCrossing(game)
+  const ferryBoat = ferryView(scene)
+  const landingPier = eastLandingView(scene, vale.land.height)
+  const aboard = () => sailing.aboard || trip.aboard || ferry.aboard
+  let boardingType: 'ferry' | 'sailboat' | 'skiff' = 'skiff'
   const boarding = boardingMotion()
   const sit = rowingPose(body, rig, meshy?.model)
   const bag = game.bag
   const standing = game.standing
+  const heldPose = meshy && propPose(body)
+  let villageGear: ReturnType<typeof residentProps> | undefined
   const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
+  function syncGear() {
+    worn?.sync(bag.equipment)
+    for (const { stack } of bag.equipment.entries()) {
+      const finish = finishFor(stack.item, stack.variant)
+      if (!finish) continue
+      const model = meshy?.model.getObjectByName('gear:' + stack.item)
+      if (model) applyFinish(model, finish)
+    }
+  }
   // The seax is drawn and sheathed with X; it starts in its sheath.
   const blade = new Sheath()
   const grip = { position: new Vector3(), rotation: new Quaternion() }
   // Left click stabs with the drawn seax (drawing it first if sheathed).
   const strike = new Strike()
   const guard = new Guard()
+  // Press 2 for the bow: hold the right button to draw, click to loose.
+  const bow = new Bow()
+  const bowItem = 'northbound:hunting-bow',
+    arrowItem = 'northbound:arrow'
+  const arrowsLeft = () =>
+    (bag.equipment.at('quiver/0')?.count ?? 0) + bag.inventory.count(arrowItem)
+  /** Puts the bow (and arrows) on if they are only carried. */
+  function readyBow() {
+    if (bag.equipment.at('ranged/0')?.item !== bowItem) {
+      const at = bag.inventory.entries().find((e) => e.stack.item === bowItem)
+      if (!at) return false
+      bag.equipment.equip(bag.inventory, at.index)
+    }
+    if (!bag.equipment.at('quiver/0')) {
+      const at = bag.inventory.entries().find((e) => e.stack.item === arrowItem)
+      if (at) bag.equipment.equip(bag.inventory, at.index)
+    }
+    worn?.sync(bag.equipment)
+    belongings.refresh()
+    return bag.equipment.at('ranged/0')?.item === bowItem
+  }
+  function spendArrow() {
+    if (bag.equipment.spend('quiver/0', 1)) return
+    bag.inventory.take(arrowItem, 1)
+  }
+  const aimFrom = new V3(),
+    aimDir = new V3(),
+    shoulder = new V3(),
+    bowHand = new V3(),
+    stringHand = new V3(),
+    cheek = new V3(),
+    bodyRight = new V3()
   // Hits stop the fighters for a moment and shake the view.
   const impact = new Impact()
   const straw = strawPuff(scene)
@@ -197,9 +264,18 @@ async function start() {
     return best
   }
   const appearance = meshy && appearanceEditor(meshy.model)
+  let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
     appearance,
-    changed: () => worn?.sync(bag.equipment),
+    changed: () => {
+      if (mainItem !== bag.equipment.mainHand()?.id) {
+        mainItem = bag.equipment.mainHand()?.id
+        blade.reset()
+        strike.reset()
+        guard.reset()
+      }
+      syncGear()
+    },
     canOpen: () =>
       !talking?.active && !menu.active && !map.active && !holding.active,
     use: (slot) => eatStew(game, slot),
@@ -210,10 +286,21 @@ async function start() {
     node.castShadow = true
     node.receiveShadow = true
   })
-  const outside = new Motor(vale.land),
+  const outside = new Motor(withEastDeck(vale.land)),
     training = new Motor()
   // The straw dummy on the course: solid, and a target for the blade.
   training.setResidents([{ id: 'dummy', ...dummyPlace, stature: 1.75 }])
+  // The archery range and the bow's models load in the background too.
+  let archery: Awaited<ReturnType<typeof loadArchery>> | undefined
+  loadArchery(scene, vale.land.height, () => {
+    const n = archery?.collect() ?? 0
+    if (!n) return
+    bag.inventory.add({ item: arrowItem, count: n })
+    belongings.refresh()
+    menu.say(`You pull ${n} arrow${n === 1 ? '' : 's'} from the straw.`)
+  })
+    .then((loaded) => (archery = loaded))
+    .catch((error) => console.warn('Archery unavailable', error))
   // The longhouse loads in the background, like the residents.
   let hallView: Awaited<ReturnType<typeof loadHall>> | undefined
   loadHall(scene)
@@ -248,6 +335,7 @@ async function start() {
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
         residents = loaded
+        villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         talking = talk(
           loaded.village,
@@ -300,8 +388,12 @@ async function start() {
   // Test starts by URL hash; New Game keeps them.
   const reviewViews: Record<
     string,
-    { x: number; z: number; yaw: number; pitch: number }
+    { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
+    ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
+    'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
+    sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
+    'view-sailboat': { x: 0, y: deck, z: -0.5, yaw: -0.2, pitch: 0.08 },
     'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
     'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
     'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
@@ -310,6 +402,8 @@ async function start() {
     'view-hall-inside': { x: 17.6, z: 15.9, yaw: -1.62, pitch: 0.46 },
     // The burial mound and ship setting, and the ledge above the falls.
     'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
+    // At the shooting mark, facing the straw target 15 m east.
+    'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
     'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
   }
   function hashStart() {
@@ -329,11 +423,13 @@ async function start() {
     // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
     const review = reviewViews[location.hash.slice(1)]
     if (review) {
-      // Beyond the cove (the falls) the ground is the region's; stand on the ledge.
+      // A set height, else the region's ground beyond the cove (the falls
+      // ledge), else the cove's.
       const ground =
-        review.z > 140
+        review.y ??
+        (review.z > 140
           ? regionHeight(review.x, review.z) + 0.2
-          : vale.land.height(review.x, review.z)
+          : vale.land.height(review.x, review.z))
       motor.reset(review, ground, review.yaw)
       view.aim(review.yaw, review.pitch)
     }
@@ -343,8 +439,11 @@ async function start() {
   let airborne = false
   const animation = new Animator()
   const cloth = mantle(rig)
-  function reset(place: 'course' | 'pier' | 'trail') {
+  function reset(place: 'course' | 'pier' | 'trail', preserveBerth = false) {
     trip.reset()
+    if (!preserveBerth) sailing.reset()
+    ferry.reset()
+    sailingBoat.reset()
     boarding.reset()
     skiff.reset()
     const course = place === 'course'
@@ -357,6 +456,8 @@ async function start() {
     if (dummy) dummy.root.visible = course
     if (partner) partner.root.visible = !course
     if (hallView) hallView.root.visible = !course
+    archery?.setVisible(!course)
+    bow.reset()
     strike.reset()
     guard.reset()
     if (place === 'trail')
@@ -368,11 +469,11 @@ async function start() {
     panel.live()
   }
   function travel(place: 'course' | 'pier' | 'trail') {
-    if (trip.aboard || boarding.active) {
+    if (aboard() || boarding.active) {
       menu.say('Tie up at the pier before going ashore.')
       return
     }
-    reset(place)
+    reset(place, true)
   }
   const input = keyboard(travel)
   const panel = labPanel(
@@ -389,21 +490,28 @@ async function start() {
     // A stroke or a draw in progress saves as drawn.
     game.drawn = blade.state === 'drawn' || blade.state === 'drawing'
     trip.save()
+    sailing.save()
+    ferry.save()
+    const shore = ferry.aboard
+      ? ferry.landing
+      : sailing.aboard ? sailing.landing : { ...landing, y: deck }
     const { x, y, z, yaw } = outside.current
     return snapshot(
       game,
-      trip.aboard
-        ? { position: [landing.x, deck + 0.015, landing.z], facing: 0 }
+      aboard()
+        ? { position: [shore.x, shore.y + 0.015, shore.z], facing: 0 }
         : { position: [x, y, z], facing: yaw },
       slot,
       label,
     )
   })
   function refreshBelongings() {
+    bow.reset()
+    mainItem = bag.equipment.mainHand()?.id
     blade.reset()
     strike.reset()
     guard.reset()
-    worn?.sync(bag.equipment)
+    syncGear()
     belongings.refresh()
   }
   const menu = menus(
@@ -421,9 +529,13 @@ async function start() {
           const at = load(game, file)
           refreshBelongings()
           reset('trail')
-          trip.restore(game.deltas.get(skiffId))
+          sailing.restore(game.deltas.get(sailingBoatId))
+          if (!sailing.aboard) ferry.restore()
+          if (!aboard()) trip.restore(game.deltas.get(skiffId))
+          sailingBoat.reset(!sailing.aboard || sailing.sail)
           skiff.reset(trip.aboard)
-          if (!trip.aboard && game.drawn && worn?.canSheathe('mainHand'))
+          if (!aboard() && game.drawn &&
+              (worn?.canSheathe('mainHand') || heldProps.has(bag.equipment.mainHand()?.id ?? '')))
             blade.setDrawn()
           if (at) {
             const [x, y, z] = at.position
@@ -463,8 +575,9 @@ async function start() {
     input.clear,
     () => barleyStatus(game),
   )
-  const skiffControls = boatControls(
-    trip,
+  addCrossingMapOverlay()
+  const boatInteraction = boatControls(
+    [trip, sailing, ferry],
     () => outside.current,
     () =>
       motor === outside &&
@@ -475,13 +588,14 @@ async function start() {
       !talking?.active &&
       !holding.active &&
       !map.active,
-    (aboard, previous) => {
+    (boat, previous) => {
+      boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
       input.clear()
       blade.reset()
       strike.reset()
       airborne = false
-      if (!aboard) outside.reset(landing, deck)
-      boarding.start(outside.current, previous, aboard)
+      if (!boat.aboard) outside.reset(boat.landing, boat.landing.y ?? deck)
+      boarding.start(outside.current, previous, boat.aboard)
     },
     menu.say,
   )
@@ -516,7 +630,7 @@ async function start() {
         game.playSeconds += step
         saver.tick(step)
       }
-      const command = input.read(trip.aboard ? 0 : view.yaw)
+      const command = input.read(aboard() ? 0 : view.yaw)
       // Committed to a stroke: stand and turn to where it was aimed.
       if (strike.committed) {
         command.x = command.z = 0
@@ -524,6 +638,11 @@ async function start() {
         command.face = strikeFacing
         // Not the careful-walk strafe, which only turns past a threshold.
         command.pace = 'jog'
+      } else if (bow.aiming) {
+        // Drawing: walk slowly, facing where the view looks.
+        command.jump = false
+        command.face = view.yaw
+        command.pace = 'walk'
       } else if (guard.held) {
         // Guarding: face the opponent (or the view) and step carefully.
         command.jump = false
@@ -533,8 +652,11 @@ async function start() {
         command.pace = command.x || command.z ? 'walk' : 'jog'
       }
       if (preview !== 'Live') input.clear()
-      else if (boarding.active || trip.aboard) {
-        if (!held && !boarding.active) trip.step(step, -command.z, command.x)
+      else if (boarding.active || aboard()) {
+        if (!held && !boarding.active) {
+          if (sailing.aboard) sailing.step(step, -command.z, command.x, windStrength.value)
+          else if (trip.aboard) trip.step(step, -command.z, command.x)
+        }
       } else if (
         motor.step(step, {
           ...command,
@@ -548,7 +670,8 @@ async function start() {
       if (motor === outside) {
         residents?.step(
           step,
-          trip.aboard ? trip.sample(1) : motor.current,
+          ferry.aboard ? ferry.sample(1) :
+            sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
         if (residents || partner) outside.setResidents(solidBodies())
@@ -560,7 +683,9 @@ async function start() {
     const frame = Math.min(dt, 0.1)
     time.value += frame
     if (!menu.active) boarding.advance(frame)
-    const hands = boarding.hands(trip.aboard)
+    const atFerry = ferry.aboard || (boarding.active && boardingType === 'ferry')
+    const atSailboat = sailing.aboard || (boarding.active && boardingType === 'sailboat')
+    const hands = boarding.hands(aboard())
     skiff.update(
       trip,
       alpha,
@@ -568,12 +693,27 @@ async function start() {
       windStrength.value,
       motor === outside,
       frame,
-      boarding,
-      hands,
+      atSailboat || atFerry ? undefined : boarding,
+      atSailboat || atFerry ? 0 : hands,
     )
-    const { pose, seat } = boarding.pose(ashore, skiff.rider, trip.aboard)
-    const onSkiff = trip.aboard || boarding.active
-    const boatPrompt = skiffControls.update(ashore)
+    const sailingPose = sailing.sample(alpha)
+    sailingBoat.update(
+      atSailboat ? boarding.moor(sailingPose) : sailingPose,
+      sailing,
+      time.value,
+      windStrength.value,
+      motor === outside,
+      frame,
+      atSailboat ? hands : 0,
+      !atSailboat,
+    )
+    const outsideVisible = motor === outside
+    landingPier.visible = outsideVisible
+    ferryBoat.update(ferry.sample(alpha), time.value, windStrength.value, outsideVisible, frame)
+    const boatView = atSailboat ? sailingBoat : skiff
+    const { pose, seat } = boarding.pose(ashore, atFerry ? ferryBoat.rider : boatView.rider, aboard())
+    const onBoat = aboard() || boarding.active
+    const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
     holding.update(
       pose,
@@ -607,15 +747,21 @@ async function start() {
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
     water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
+    water.userData.distant = pose.z > 100 && motor !== training
     dummy?.update(frame)
     hallView?.update(frame, pose.x, pose.z)
     straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
-      if (motor === outside) residents?.update(alpha, pose, frame)
+      heldPose?.restore()
+      if (motor === outside) {
+        villageGear?.restore()
+        residents?.update(alpha, pose, frame)
+        villageGear?.update()
+      }
       talking?.update(
         pose,
         view.yaw,
-        !onSkiff &&
+        !onBoat &&
           !boatPrompt &&
           motor === outside &&
           preview === 'Live' &&
@@ -626,24 +772,80 @@ async function start() {
       )
       const phase = meshy ? meshy.phase : animation.phase
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
-      if (!sheathable) blade.reset()
+      const carried = !!meshy?.armed && !onBoat &&
+        heldProps.has(bag.equipment.mainHand()?.id ?? '')
+      if (!carried && !sheathable) blade.reset()
       const busy =
         talking?.active ||
         belongings.active ||
         menu.active ||
         map.active ||
         holding.active
-      const live = sheathable && !onSkiff && !busy && preview === 'Live'
-      if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
-      if (input.takeDraw() && live && !strike.playing && !strike.queued)
-        blade.toggle()
+      const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
+      const bowOut = bow.state !== 'away'
+      const attack = input.takeAttack()
+      const draw = input.takeDraw()
+      if (input.takeBow() && !onBoat && !busy && preview === 'Live') {
+        if (bowOut) bow.toggle()
+        else if (blade.state !== 'sheathed' && blade.inHand)
+          menu.say(sheathable ? 'Sheathe the seax first (X).' : 'Put down what you hold first (X).')
+        else if (!readyBow()) menu.say('You carry no bow.')
+        else bow.toggle()
+      }
+      if (carried && live && !bowOut && (attack || input.guarding) && blade.state !== 'drawn')
+        blade.setDrawn()
+      if (attack && live && !bowOut && meshy?.canStrike) strike.press(blade)
+      if (draw && live && !bowOut && !strike.playing && !strike.queued) {
+        if (sheathable) blade.toggle()
+        else if (blade.inHand) blade.reset()
+        else blade.setDrawn()
+      }
       // Hit-stop: the fighters' clocks slow for a moment after a blow.
       const fight = frame * impact.update(frame)
       view.shake(impact.shake)
       blade.update(fight)
       const swingBefore = strike.time
       strike.update(fight, blade)
-      guard.update(fight, live && !!meshy?.canGuard && input.guarding, blade, strike)
+      guard.update(
+        fight,
+        live && !bowOut && !!meshy?.canGuard && input.guarding,
+        blade,
+        strike,
+      )
+      for (const event of bow.update(fight, {
+        aim: bowOut && !busy && !onBoat && input.guarding,
+        loose: bowOut && attack && !busy,
+        arrows: arrowsLeft(),
+      })) {
+        if (event.kind === 'empty') menu.say('No arrows left.')
+        if (event.kind === 'loose' && archery) {
+          // Aim where the view's centre falls, from the bow hand.
+          camera.getWorldDirection(aimDir)
+          aimFrom.copy(camera.position).addScaledVector(aimDir, 200)
+          const seen = motor.castSegment(camera.position, aimFrom)
+          if (seen) aimFrom.lerpVectors(camera.position, aimFrom, seen.fraction)
+          spendArrow()
+          belongings.refresh()
+          archery.loose(bowHand, aimFrom, event.power)
+          playCombat('swing', 0.45)
+        }
+      }
+      view.zoom(bow.aiming ? Math.min(1, bow.draw * 3) : 0)
+      archery?.showMark(bow.aiming)
+      // Arrows in flight, and what they strike.
+      for (const shot of archery?.update(fight, (a, b) =>
+        motor === outside ? motor.castSegment(a, b) : undefined,
+      ) ?? []) {
+        if (shot.kind === 'target')
+          menu.say(
+            shot.score === 10
+              ? 'Bullseye! 10 points.'
+              : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
+          )
+        else if (shot.kind === 'resident')
+          menu.say('The arrow glances off. "Watch where you shoot!"')
+      }
+      archery?.near(pose.x, pose.z)
       if (strike.count !== strikeCount) {
         // A new stroke aims where the camera looks, or at a target close
         // by and roughly ahead.
@@ -731,13 +933,48 @@ async function start() {
         meshy.update(
           pose,
           fight,
-          onSkiff ? undefined : (x, y, z) => motor.floor(x, y, z),
+          onBoat ? undefined : (x, y, z) => motor.floor(x, y, z),
           blade,
           strike,
           guard,
         )
         worn?.stow('mainHand', !blade.inHand)
-        worn?.showHeld(!onSkiff)
+        worn?.showHeld(!onBoat)
+        // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
+        const back = worn?.node('ranged')
+        if (back) back.visible = bow.inHand < 0.5
+        const shield = worn?.node('offHand')
+        if (shield) shield.visible = bow.inHand < 0.5 && !onBoat
+        if (bow.inHand > 0 && archery) {
+          const { leftShoulder, head } = meshy.bones
+          const raise = Math.min(1, bow.draw * 3)
+          bodyRight.set(Math.cos(pose.yaw), 0, -Math.sin(pose.yaw))
+          // At rest the bow is held low and forward; drawn, along the view.
+          aimDir.set(-Math.sin(pose.yaw), -0.75, -Math.cos(pose.yaw)).normalize()
+          if (raise > 0) {
+            camera.getWorldDirection(aimFrom)
+            aimDir.lerp(aimFrom, raise).normalize()
+          }
+          leftShoulder.getWorldPosition(shoulder)
+          bowHand.copy(shoulder).addScaledVector(aimDir, 0.6)
+          head.getWorldPosition(cheek)
+          cheek.addScaledVector(bodyRight, 0.07).add(new V3(0, -0.06, 0))
+          stringHand
+            .copy(bowHand)
+            .addScaledVector(aimDir, -0.12)
+            .lerp(cheek, bow.draw)
+          meshy.aim(bowHand, stringHand, bow.inHand)
+          meshy.bones.leftHand.getWorldPosition(bowHand)
+          meshy.bones.rightHand.getWorldPosition(stringHand)
+        }
+        archery?.pose(
+          bow.inHand,
+          bowHand,
+          stringHand,
+          aimDir,
+          bow.nocking === 0 && arrowsLeft() > 0,
+        )
+        if (!onBoat && bow.inHand < 0.5) heldPose?.update(strike, guard.weight)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
           blade.reach > 0 &&
@@ -770,7 +1007,7 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      sit(skiff, seat, hands)
+      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands, carried)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
@@ -788,7 +1025,7 @@ async function start() {
           preview === 'Live' ? pose.vy : 0,
         )
     }
-    shadow.visible = pose.grounded && !onSkiff
+    shadow.visible = pose.grounded && !onBoat
     if (shadow.visible) {
       const { x, y, z } = pose
       const floor = motor.floor(x, y, z)
@@ -802,17 +1039,22 @@ async function start() {
         'ZXY',
       )
     }
-    const status = trip.aboard
-      ? 'Aboard skiff'
-      : !pose.grounded
-        ? 'Airborne'
-        : pose.speed < 0.07
-          ? 'Idle'
-          : pose.speed < 2
-            ? 'Walk'
-            : pose.speed < 4
-              ? 'Jog'
-              : 'Sprint'
+    const displayedSpeed = sailing.aboard
+      ? sailing.speed
+      : trip.aboard ? trip.speed : pose.speed
+    const status = ferry.aboard ? 'Aboard ferry' : sailing.aboard
+      ? 'Aboard sailboat'
+      : trip.aboard
+        ? 'Aboard skiff'
+        : !pose.grounded
+          ? 'Airborne'
+          : pose.speed < 0.07
+            ? 'Idle'
+            : pose.speed < 2
+              ? 'Walk'
+              : pose.speed < 4
+                ? 'Jog'
+                : 'Sprint'
     const hint =
       motor === training && pose.z > 16 ? ' · 22° / stairs / 50°' : ''
     panel.show(
@@ -820,7 +1062,7 @@ async function start() {
         ? (input.auto ? 'Auto · ' : '') +
             status +
             ' · ' +
-            Math.abs(trip.aboard ? trip.speed : pose.speed).toFixed(1) +
+            Math.abs(displayedSpeed).toFixed(1) +
             ' m/s' +
             hint
         : 'Inspect · ' + preview,
@@ -837,7 +1079,9 @@ async function start() {
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false
-        else if (body.id === 'sparring-partner') root.visible = true
+        // Brand, like the residents, is not drawn far away (90 m).
+        else if (body.id === 'sparring-partner')
+          root.visible = Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
     renderer.info.reset()
     post.draw(scene, view.enhanced)

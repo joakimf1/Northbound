@@ -22,7 +22,16 @@ test('saves persist in IndexedDB across reloads', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   const script = await bundle()
-  await page.goto('/')
+  // A blank page on the game's origin: IndexedDB is per origin, and loading
+  // the whole game here only made the reload race its asset downloads on
+  // slow CI runners (ERR_ABORTED, timeouts).
+  await page.route('**/save-test', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>save test</title>',
+    }),
+  )
+  await page.goto('/save-test')
   await page.addScriptTag({ content: script })
   const written = await page.evaluate(async () => {
     const api = (
