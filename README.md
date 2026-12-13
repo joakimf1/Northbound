@@ -9,6 +9,8 @@ Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod gr
 
 Take the sailboat from the east side of the pier with F. Row with W/S, steer with A/D, and raise or lower the square sail with J. Wind drives the boat while the sail is raised. Lower it to row back to the east berth, line up with the bow facing the fjord, slow down and press F to tie up. Saves preserve your position and sail setting aboard. Use `#sailboat` to start beside the east berth in a new game.
 
+At the seaward end of Ravnhavn’s pier, press K to accept the East Landing freight job and collect a two-silver fare advance. Press F when the ferry is alongside to pay one silver for the crossing, then F to step ashore. You can also take your own sailboat. Approach the west side of the East Landing pier with the sail down and the bow facing the fjord, then press F to tie up. Walk to the seaward end and press K to deliver the freight. M shows the ferry route and the East Landing marker. For a new game beside the ferry, open `#ferry`.
+
 After claiming the smallholding, ask Sigrid for seed barley. Use F by the plot to sow and harvest, then sell the crop to Asmund at the market.
 Speak to Hallvard to claim the smallholding above the farms. Follow the mark on M. Its chest, workbench and repairable shed use F.
 

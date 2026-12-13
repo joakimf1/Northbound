@@ -1,3 +1,8 @@
+import { eastLandingView, withEastDeck } from './seafaring/east-landing-view.ts'
+import { fjordCrossing } from './seafaring/fjord-crossing.ts'
+import { ferryView } from './seafaring/ferry-view.ts'
+import { ferryStops } from './seafaring/crossing-layout.ts'
+import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
@@ -145,8 +150,11 @@ async function start() {
   const skiff = skiffView(scene)
   const sailing = sailingTrip(game, vale.land.height)
   const sailingBoat = sailingBoatView(scene)
-  const aboard = () => sailing.aboard || trip.aboard
-  let boardingSailboat = false
+  const ferry = fjordCrossing(game)
+  const ferryBoat = ferryView(scene)
+  const landingPier = eastLandingView(scene, vale.land.height)
+  const aboard = () => sailing.aboard || trip.aboard || ferry.aboard
+  let boardingType: 'ferry' | 'sailboat' | 'skiff' = 'skiff'
   const boarding = boardingMotion()
   const sit = rowingPose(body, rig, meshy?.model)
   const bag = game.bag
@@ -217,7 +225,7 @@ async function start() {
     node.castShadow = true
     node.receiveShadow = true
   })
-  const outside = new Motor(vale.land),
+  const outside = new Motor(withEastDeck(vale.land)),
     training = new Motor()
   // The straw dummy on the course: solid, and a target for the blade.
   training.setResidents([{ id: 'dummy', ...dummyPlace, stature: 1.75 }])
@@ -309,6 +317,8 @@ async function start() {
     string,
     { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
+    ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
+    'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
     sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
     'view-sailboat': { x: 0, y: deck, z: -0.5, yaw: -0.2, pitch: 0.08 },
     'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
@@ -344,9 +354,10 @@ async function start() {
   let airborne = false
   const animation = new Animator()
   const cloth = mantle(rig)
-  function reset(place: 'course' | 'pier' | 'trail') {
+  function reset(place: 'course' | 'pier' | 'trail', preserveBerth = false) {
     trip.reset()
-    sailing.reset()
+    if (!preserveBerth) sailing.reset()
+    ferry.reset()
     sailingBoat.reset()
     boarding.reset()
     skiff.reset()
@@ -375,7 +386,7 @@ async function start() {
       menu.say('Tie up at the pier before going ashore.')
       return
     }
-    reset(place)
+    reset(place, true)
   }
   const input = keyboard(travel)
   const panel = labPanel(
@@ -393,12 +404,15 @@ async function start() {
     game.drawn = blade.state === 'drawn' || blade.state === 'drawing'
     trip.save()
     sailing.save()
-    const shore = sailing.aboard ? sailingLanding : landing
+    ferry.save()
+    const shore = ferry.aboard
+      ? ferry.landing
+      : sailing.aboard ? sailing.landing : { ...landing, y: deck }
     const { x, y, z, yaw } = outside.current
     return snapshot(
       game,
       aboard()
-        ? { position: [shore.x, deck + 0.015, shore.z], facing: 0 }
+        ? { position: [shore.x, shore.y + 0.015, shore.z], facing: 0 }
         : { position: [x, y, z], facing: yaw },
       slot,
       label,
@@ -426,7 +440,8 @@ async function start() {
           refreshBelongings()
           reset('trail')
           sailing.restore(game.deltas.get(sailingBoatId))
-          if (!sailing.aboard) trip.restore(game.deltas.get(skiffId))
+          if (!sailing.aboard) ferry.restore()
+          if (!aboard()) trip.restore(game.deltas.get(skiffId))
           sailingBoat.reset(!sailing.aboard || sailing.sail)
           skiff.reset(trip.aboard)
           if (!aboard() && game.drawn && worn?.canSheathe('mainHand'))
@@ -469,8 +484,9 @@ async function start() {
     input.clear,
     () => barleyStatus(game),
   )
+  addCrossingMapOverlay()
   const boatInteraction = boatControls(
-    [trip, sailing],
+    [trip, sailing, ferry],
     () => outside.current,
     () =>
       motor === outside &&
@@ -482,12 +498,12 @@ async function start() {
       !holding.active &&
       !map.active,
     (boat, previous) => {
-      boardingSailboat = boat === sailing
+      boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
       input.clear()
       blade.reset()
       strike.reset()
       airborne = false
-      if (!boat.aboard) outside.reset(boat.landing, deck)
+      if (!boat.aboard) outside.reset(boat.landing, boat.landing.y ?? deck)
       boarding.start(outside.current, previous, boat.aboard)
     },
     menu.say,
@@ -543,7 +559,7 @@ async function start() {
       else if (boarding.active || aboard()) {
         if (!held && !boarding.active) {
           if (sailing.aboard) sailing.step(step, -command.z, command.x, windStrength.value)
-          else trip.step(step, -command.z, command.x)
+          else if (trip.aboard) trip.step(step, -command.z, command.x)
         }
       } else if (
         motor.step(step, {
@@ -558,7 +574,8 @@ async function start() {
       if (motor === outside) {
         residents?.step(
           step,
-          sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
+          ferry.aboard ? ferry.sample(1) :
+            sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
         if (residents || partner) outside.setResidents(solidBodies())
@@ -570,7 +587,8 @@ async function start() {
     const frame = Math.min(dt, 0.1)
     time.value += frame
     if (!menu.active) boarding.advance(frame)
-    const atSailboat = sailing.aboard || (boarding.active && boardingSailboat)
+    const atFerry = ferry.aboard || (boarding.active && boardingType === 'ferry')
+    const atSailboat = sailing.aboard || (boarding.active && boardingType === 'sailboat')
     const hands = boarding.hands(aboard())
     skiff.update(
       trip,
@@ -579,8 +597,8 @@ async function start() {
       windStrength.value,
       motor === outside,
       frame,
-      atSailboat ? undefined : boarding,
-      atSailboat ? 0 : hands,
+      atSailboat || atFerry ? undefined : boarding,
+      atSailboat || atFerry ? 0 : hands,
     )
     const sailingPose = sailing.sample(alpha)
     sailingBoat.update(
@@ -593,8 +611,11 @@ async function start() {
       atSailboat ? hands : 0,
       !atSailboat,
     )
+    const outsideVisible = motor === outside
+    landingPier.visible = outsideVisible
+    ferryBoat.update(ferry.sample(alpha), time.value, windStrength.value, outsideVisible, frame)
     const boatView = atSailboat ? sailingBoat : skiff
-    const { pose, seat } = boarding.pose(ashore, boatView.rider, aboard())
+    const { pose, seat } = boarding.pose(ashore, atFerry ? ferryBoat.rider : boatView.rider, aboard())
     const onBoat = aboard() || boarding.active
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
@@ -793,7 +814,7 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      sit(boatView, seat, hands)
+      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
@@ -828,7 +849,7 @@ async function start() {
     const displayedSpeed = sailing.aboard
       ? sailing.speed
       : trip.aboard ? trip.speed : pose.speed
-    const status = sailing.aboard
+    const status = ferry.aboard ? 'Aboard ferry' : sailing.aboard
       ? 'Aboard sailboat'
       : trip.aboard
         ? 'Aboard skiff'

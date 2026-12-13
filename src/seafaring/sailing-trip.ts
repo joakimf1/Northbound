@@ -1,6 +1,8 @@
 import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { mooring as skiffBerth, sailingBerth, sailingLanding } from './berths.ts'
+import { deck } from '../world/course.ts'
+import { beside, eastSailingBerth, eastSailingLanding, hitsEastPier, type Landing } from './crossing-layout.ts'
 export { sailingBerth, sailingLanding } from './berths.ts'
 
 export const sailingBoatId = 'ravnhavn:boat/coastal-sailboat'
@@ -27,6 +29,7 @@ export function sailingWater(height: Height, { x, z, yaw }: BoatPose) {
       const pz = z - across * sin + along * cos
       if (
         height(px, pz) > -0.42 ||
+        hitsEastPier(px, pz) ||
         (Math.abs(px) < 1.47 && pz > -6.42 && pz < 4.3) ||
         (Math.abs(px - skiffBerth.x) < 0.79 && Math.abs(pz - skiffBerth.z) < 1.88)
       ) return false
@@ -41,7 +44,11 @@ export function sailDrive(yaw: number, wind: number) {
   return Math.min(2.9, Math.max(0.6, wind)) * Math.max(0, (following + 0.4) / 1.4) * 2.35
 }
 
+const berths = [sailingBerth, eastSailingBerth] as const
+const landings = [{ ...sailingLanding, y: deck }, eastSailingLanding] as const
+
 export function sailingTrip(game: GameState, height: Height) {
+  let station: 0 | 1 = 0
   let at: BoatPose = sailingBerth
   let previous = at
   let aboard = false
@@ -51,8 +58,9 @@ export function sailingTrip(game: GameState, height: Height) {
   let effort = 0
   let drive = 0
 
-  function reset() {
-    at = previous = sailingBerth
+  function reset(port: 0 | 1 = 0) {
+    station = port
+    at = previous = berths[station]
     aboard = sail = false
     speed = stroke = effort = drive = 0
   }
@@ -61,19 +69,21 @@ export function sailingTrip(game: GameState, height: Height) {
     return blend(previous, at, alpha)
   }
 
-  function canDock() {
-    if (
-      sail || Math.abs(speed) >= 0.65 ||
-      Math.hypot(at.x - sailingBerth.x, at.z - sailingBerth.z) > 1.85 ||
-      Math.cos(at.yaw) < 0.82
-    ) return false
-    return [0.25, 0.5, 0.75, 1].every((t) =>
-      sailingWater(height, blend(at, sailingBerth, t)),
-    )
+  function dockingPort() {
+    if (sail || Math.abs(speed) >= 0.65 || Math.cos(at.yaw) < 0.82) return
+    for (const port of [0, 1] as const) {
+      const berth = berths[port]
+      if (Math.hypot(at.x - berth.x, at.z - berth.z) <= 1.85 &&
+        [0.25, 0.5, 0.75, 1].every((t) => sailingWater(height, blend(at, berth, t))))
+        return port
+    }
   }
 
   return {
-    landing: sailingLanding,
+    get landing() { return landings[station] },
+    canApproach(at: Landing & { grounded: boolean }) {
+      return beside(at, landings[station], 1.05)
+    },
     get aboard() { return aboard },
     get sail() { return sail },
     get speed() { return speed },
@@ -110,8 +120,9 @@ export function sailingTrip(game: GameState, height: Height) {
         aboard = true
         return 'Sailboat untied. W/S row, A/D steer, J sets the sail.'
       }
-      if (!canDock()) return
-      reset()
+      const port = dockingPort()
+      if (port === undefined) return
+      reset(port)
       return 'Sailboat tied up.'
     },
     toggleSail() {
@@ -120,28 +131,35 @@ export function sailingTrip(game: GameState, height: Height) {
     },
     prompt() {
       if (!aboard) return 'F · Board the sailboat'
-      if (canDock()) return 'F · Tie up   W/S · Row   A/D · Steer   J · Raise sail'
+      if (dockingPort() !== undefined) return 'F · Tie up   W/S · Row   A/D · Steer   J · Raise sail'
       if (!sail) return 'W/S · Row   A/D · Steer   J · Raise sail'
       return drive < 0.1
         ? 'Sail luffing · Turn away from the wind or lower sail with J'
         : 'A/D · Steer   J · Lower sail'
     },
     save() {
-      if (aboard) game.deltas.set(sailingBoatId, [at.x, at.z, at.yaw, sail ? 1 : 0])
+      if (aboard) game.deltas.set(sailingBoatId, [at.x, at.z, at.yaw, sail ? 1 : 0, station])
+      else if (station === 1) game.deltas.set(sailingBoatId, 1)
       else game.deltas.revert(sailingBoatId)
     },
     restore(data: DeltaValue | undefined) {
       reset()
-      if (!Array.isArray(data) || data.length !== 4) return
-      const [x, z, yaw, raised] = data
+      if (data === 1) {
+        reset(1)
+        return
+      }
+      if (!Array.isArray(data) || (data.length !== 4 && data.length !== 5)) return
+      const [x, z, yaw, raised, port = 0] = data
       if (
         typeof x !== 'number' || !Number.isFinite(x) ||
         typeof z !== 'number' || !Number.isFinite(z) ||
         typeof yaw !== 'number' || !Number.isFinite(yaw) ||
         (raised !== 0 && raised !== 1) ||
+        (port !== 0 && port !== 1) ||
         !sailingWater(height, { x, z, yaw })
       ) return
       at = previous = { x, z, yaw: angle(yaw) }
+      station = port
       aboard = true
       sail = raised === 1
     },
