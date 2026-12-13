@@ -73,10 +73,12 @@ export function addVale(scene: Scene, time: { value: number }) {
       region.update(x, z)
       position.set(x, z)
       grassExtent.value = settings.grass
+      // A 14 m patch is drawn while any part of it (half-diagonal 9.9 m)
+      // is inside the grass range; its blades fade on their own.
+      const reach = settings.grass + 9.9
       for (const patch of field.children)
         patch.visible =
-          position.distanceToSquared(patch.userData.center) <
-          settings.grass ** 2
+          position.distanceToSquared(patch.userData.center) < reach ** 2
       trees.update(x, z, settings.trees)
       fauna.update(x, z)
       air.update(time.value, windStrength.value)

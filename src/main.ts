@@ -39,7 +39,9 @@ import { createStats } from './ui/stats.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { mantle } from './character/mantle.ts'
 import { Animator } from './character/animation.ts'
-import { Motor } from './character/motor.ts'
+import { Motor, residentRadius } from './character/motor.ts'
+import { blocksCamera } from './character/camera-clearance.ts'
+import { snapToTexels } from './core/shadow-snap.ts'
 import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
 import { loadMeshyTraveller } from './character/meshy.ts'
@@ -287,6 +289,14 @@ async function start() {
     ...(partner ? [partner.body()] : []),
   ]
   // Test starts by URL hash; New Game keeps them.
+  const reviewViews: Record<
+    string,
+    { x: number; z: number; yaw: number; pitch: number }
+  > = {
+    'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
+    'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
+    'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
+  }
   function hashStart() {
     if (location.hash === '#uplands')
       motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
@@ -300,6 +310,13 @@ async function start() {
       )
     if (location.hash === '#forge')
       motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+    // Fixed review views along the pier → market → holding route
+    // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
+    const review = reviewViews[location.hash.slice(1)]
+    if (review) {
+      motor.reset(review, vale.land.height(review.x, review.z), review.yaw)
+      view.aim(review.yaw, review.pitch)
+    }
   }
   hashStart()
   const playStep = footsteps()
@@ -551,7 +568,16 @@ async function start() {
     changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
     vale.update(pose.x, pose.z, settings)
-    light.target.position.set(pose.x, pose.y, pose.z)
+    // The shadow box follows the traveller in whole shadow-map texels, so
+    // the shadows of houses and trees stay still while walking.
+    const shadowBox = light.shadow.camera
+    snapToTexels(
+      pose,
+      light.userData.direction,
+      shadowBox.right - shadowBox.left,
+      light.shadow.mapSize.x,
+      light.target.position,
+    )
     light.position
       .copy(light.target.position)
       .addScaledVector(light.userData.direction, 60)
@@ -777,6 +803,19 @@ async function start() {
         : 'Inspect · ' + preview,
     )
 
+    // The camera keeps its distance from residents; one it is inside is
+    // hidden for this frame instead (camera-clearance.ts).
+    if (motor === outside)
+      for (const body of solidBodies()) {
+        const root =
+          body.id === 'sparring-partner'
+            ? partner?.root
+            : residents?.group.getObjectByName(body.id)
+        if (!root) continue
+        const hidden = blocksCamera(camera.position, body, residentRadius)
+        if (hidden) root.visible = false
+        else if (body.id === 'sparring-partner') root.visible = true
+      }
     renderer.info.reset()
     post.draw(scene, view.enhanced)
     stats(dt)
