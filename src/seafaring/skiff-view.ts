@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { oarGeometry } from './oar.ts'
 import type { boardingMotion } from './boarding-motion.ts'
 import { fishingGround, type fishingTrip } from './fishing.ts'
 import { swellAt } from '../world/waves.ts'
@@ -18,13 +18,10 @@ export function skiffView(scene: T.Scene) {
     ...surface('wood'),
     roughness: 0.8,
   })
-  const blade = new T.BoxGeometry(0.164, 0.043, 0.39).translate(0, 0, 1.59)
-  const shaft = new T.CylinderGeometry(0.017, 0.024, 1.57, 8)
-    .rotateX(Math.PI / 2)
-    .translate(0, 0, 0.685)
+  const oarShape = oarGeometry()
   const oars = [-1, 1].map((side) => {
     const oar = new T.Group()
-    const timber = new T.Mesh(mergeGeometries([shaft, blade])!, oarWood)
+    const timber = new T.Mesh(oarShape, oarWood)
     timber.castShadow = true
     oar.add(timber)
     root.add(oar)
@@ -120,10 +117,11 @@ export function skiffView(scene: T.Scene) {
       wind: number,
       visible: boolean,
       dt: number,
-      motion: ReturnType<typeof boardingMotion>,
+      motion: ReturnType<typeof boardingMotion> | undefined,
       handWeight: number,
     ) {
-      const pose = motion.moor(trip.sample(alpha))
+      const at = trip.sample(alpha)
+      const pose = motion?.moor(at) ?? at
       const wet = (x: number, z: number) => swellAt(x, z, time, wind)
       const roll =
         (wet(pose.x + 0.58, pose.z) - wet(pose.x - 0.58, pose.z)) * 0.46

@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { clinkerHull } from './clinker-hull.ts'
+import { clinkerHull, seatHeight } from './clinker-hull.ts'
 import { swellAt } from '../world/waves.ts'
 import { surface } from '../world/grain.ts'
 import { exposed } from '../world/weather.ts'
 
-// East berth. The fishing skiff uses the west side of the same pier.
-const berth = { x: 2.63, z: -3.73 }
+import { oarGeometry } from './oar.ts'
+import type { BoatPose, sailingTrip } from './sailing-trip.ts'
+
 const yardHeight = 3.8
 const sailWidth = 2.32
 const sailDrop = 1.88
@@ -36,6 +37,7 @@ export function sailingBoatView(scene: T.Scene) {
     span(mesh, from, to)
     mesh.castShadow = material === timber
     boat.add(mesh)
+    return mesh
   }
 
   const point = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
@@ -43,11 +45,12 @@ export function sailingBoatView(scene: T.Scene) {
   member(point(0, 0.08, 0), masthead, 0.076, timber, 0.042)
   member(point(-1.28, yardHeight, 0.09), point(1.28, yardHeight, 0.09), 0.035, timber)
   member(masthead, point(0, 0.77, -2.32), 0.013, hemp)
-  for (const side of [-1, 1]) {
+  const sides = [-1, 1] as const
+  const sheets = sides.map((side) => {
     member(masthead, point(side * 0.78, 0.49, 0.64), 0.012, hemp)
-    member(point(side * 1.16, yardHeight - sailDrop + 0.14, 0.2),
-      point(side * 0.67, 0.49, 1.24), 0.009, hemp)
-  }
+    const cleat = point(side * 0.67, 0.49, 1.24)
+    return { cleat, rope: member(cleat, point(side * 1.16, 2.06, 0.2), 0.009, hemp) }
+  })
   // The side-mounted steering oar rests against the aft rail.
   member(point(0.19, 1.02, 1.58), point(0.91, 0.12, 2.16), 0.027, timber)
   const blade = new T.Mesh(new T.BoxGeometry(0.085, 0.55, 0.21), timber)
@@ -85,36 +88,123 @@ export function sailingBoatView(scene: T.Scene) {
   const pierPost = point(1.36, 1.25, -5.6)
   const bow = point(0, 0.78, -2.38)
   const end = new T.Vector3()
+  const oarShape = oarGeometry()
+  const oars = sides.map(() => {
+    const oar = new T.Mesh(oarShape, timber)
+    oar.castShadow = true
+    boat.add(oar)
+    return oar
+  })
+  const rider = { x: 0, y: 0, z: 0, yaw: 0 }
+  const feet = [point(0, 0, 0), point(0, 0, 0)] as const
+  const handTargets = [point(0, 0, 0), point(0, 0, 0)] as const
+  const shaftAxes = [point(0, 0, 0), point(0, 0, 0)] as const
+  const aft = new T.Quaternion().setFromAxisAngle(up, Math.PI)
+  const right = point(0, 0, 0)
+  const footRotation = new T.Quaternion()
+  const fore = point(0, 0, 1)
+  const lock = point(0, 0, 0)
+  const corner = point(0, 0, 0)
+  let hoist = 1
+  let onOars = 0
+  let deployed = 0
+  let pull = 0
   return {
-    update(time: number, wind: number, visible: boolean) {
-      boat.visible = tie.visible = visible
+    rider,
+    feet,
+    handTargets,
+    shaftAxes,
+    right,
+    footRotation,
+    get onOars() { return onOars },
+    get pull() { return pull },
+    reset(raised = true) {
+      hoist = raised ? 1 : 0
+      onOars = deployed = 0
+    },
+    update(
+      at: BoatPose,
+      trip: ReturnType<typeof sailingTrip>,
+      time: number,
+      wind: number,
+      visible: boolean,
+      dt: number,
+      gripWeight: number,
+      docked: boolean,
+    ) {
+      boat.visible = visible
+      tie.visible = visible && docked
       if (!visible) return
       const wet = (x: number, z: number) => swellAt(x, z, time, wind)
-      const { x, z } = berth
+      const { x, z, yaw } = at
+      const sin = Math.sin(yaw), cos = Math.cos(yaw)
+      const along = (d: number) => wet(x + d * sin, z + d * cos)
+      const across = (d: number) => wet(x + d * cos, z - d * sin)
       boat.position.set(x, wet(x, z) + 0.025, z)
       boat.rotation.set(
-        Math.atan2(wet(x, z - 1.8) - wet(x, z + 1.8), 3.6),
-        0,
-        Math.atan2(wet(x + 0.7, z) - wet(x - 0.7, z), 1.4),
+        Math.atan2(along(-1.8) - along(1.8), 3.6),
+        yaw,
+        Math.atan2(across(0.7) - across(-0.7), 1.4),
+        'YXZ',
       )
-      end.copy(bow)
-      boat.localToWorld(end)
-      span(tie, pierPost, end)
+      boat.updateMatrixWorld(true)
+      if (tie.visible) {
+        boat.localToWorld(end.copy(bow))
+        span(tie, pierPost, end)
+      }
 
-      const stride = 37
+      const wanted = docked || trip.sail ? 1 : 0
+      hoist += T.MathUtils.clamp(wanted - hoist, -dt / 0.75, dt / 0.75)
+      const drop = T.MathUtils.lerp(0.15, sailDrop, hoist)
       for (let i = 0; i < positions.count; i++) {
-        const u = ((i % stride) / (stride - 1)) * 2 - 1
-        const v = Math.floor(i / stride) / 20
-        const belly = Math.max(0, 1 - u * u) * Math.sin(Math.PI * v * 0.8)
+        const u = ((i % 37) / 36) * 2 - 1
+        const v = Math.floor(i / 37) / 20
+        const belly = (1 - u * u) * Math.sin(Math.PI * v * 0.8)
         positions.setXYZ(
           i,
           u * sailWidth / 2,
-          yardHeight - v * (sailDrop - 0.14 * u * u),
-          0.09 + v * 0.11 + belly * (0.22 + wind * 0.09 + 0.05 * Math.sin(v * 6 - time * 4)),
+          yardHeight - v * (drop - 0.14 * hoist * u * u),
+          0.09 + v * 0.11 * hoist +
+            belly * hoist * (0.22 + wind * 0.09 + 0.05 * Math.sin(v * 6 - time * 4)),
         )
       }
       positions.needsUpdate = true
       cloth.computeVertexNormals()
+      // Keep animated sail bounds valid across furling and raising.
+      cloth.computeBoundingSphere()
+      for (const [i, { cleat, rope }] of sheets.entries()) {
+        corner.fromBufferAttribute(positions, i === 0 ? positions.count - 37 : positions.count - 1)
+        span(rope, cleat, corner)
+      }
+
+      boat.localToWorld(end.set(0, seatHeight * (1.38 - 1), -0.21 * 1.45))
+      Object.assign(rider, { x: end.x, y: end.y, z: end.z, yaw: yaw + Math.PI })
+      footRotation.copy(boat.quaternion).multiply(aft)
+      right.set(-1, 0, 0).applyQuaternion(boat.quaternion)
+      const rowing = trip.sail ? 0 : gripWeight
+      deployed += T.MathUtils.clamp(rowing - deployed, -dt / 0.35, dt / 0.35)
+      onOars = trip.sail ? 0 : T.MathUtils.smoothstep(deployed, 0.65, 1)
+      pull = Math.sin(trip.stroke) * trip.effort
+      const rise = Math.cos(trip.stroke) * trip.effort
+      for (const [i, side] of sides.entries()) {
+        const oar = oars[i]!
+        const hand = handTargets[i]!
+        hand.set(side * 0.36, 0.79 + 0.06 * rise, 0.06 + pull * 0.17)
+        lock.set(side * 0.87, 0.55, 0.28).sub(hand).normalize()
+        // Keep the inboard blade clear of the pier during the first strokes.
+        const nearPier = (1 - T.MathUtils.smoothstep(x, 2.85, 4.05)) *
+          T.MathUtils.smoothstep(z, -8.3, -6.4)
+        if (side * cos < -0.15) {
+          lock.lerp(end.set(side * 0.08, 0.1, -1).normalize(), nearPier)
+        }
+        lock.lerp(end.set(0, 0, -1), 1 - deployed).normalize()
+        oar.position.copy(hand).lerp(end.set(side * 0.56, 0.53, 0.6), 1 - deployed)
+        oar.quaternion.setFromUnitVectors(fore, lock)
+        shaftAxes[i]!.copy(lock).multiplyScalar(i === 1 ? -1 : 1).applyQuaternion(boat.quaternion)
+        hand.lerp(end.set(side * 0.29, 0.6, 0.03), 1 - deployed)
+        boat.localToWorld(hand)
+        boat.localToWorld(feet[i]!.set(side * 0.22, 0.15, 0.49))
+      }
     },
   }
 }
