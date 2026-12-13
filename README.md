@@ -5,6 +5,8 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
+Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Asmund buys fresh cod at the market. A save made aboard resumes aboard.
+
 After claiming the smallholding, ask Sigrid for seed barley. Use F by the plot to sow and harvest, then sell the crop to Asmund at the market.
 Speak to Hallvard to claim the smallholding above the farms. Follow the mark on M. Its chest, workbench and repairable shed use F.
 

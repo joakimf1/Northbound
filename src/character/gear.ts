@@ -298,6 +298,13 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
         shown.set(slot, entry)
       }
     },
+    /** Keep equipment equipped while the traveller's hands are on the oars. */
+    showHeld(visible: boolean) {
+      for (const slot of ['mainHand', 'offHand'] as const) {
+        const entry = shown.get(slot)
+        if (entry) entry.node.visible = visible || entry.sheathed?.stowed === true
+      }
+    },
     /** Whether the item in `slot` can be sheathed on this rig. */
     canSheathe(slot: SlotKind) {
       return !!shown.get(slot)?.sheathed
