@@ -14,7 +14,7 @@ export interface Bag {
   equipment: Equipment
 }
 
-/** A traveller off the boat: a blade, an axe, a shield, a helmet and food. */
+/** A traveller off the boat: a blade, an axe, a shield, a bow, a helmet and food. */
 export function starterBag(): Bag {
   const inventory = new Inventory(registry, inventoryCapacity)
   for (const [item, count] of [
@@ -26,6 +26,8 @@ export function starterBag(): Bag {
     ['northbound:dried-fish', 4],
     ['northbound:iron-bar', 2],
     ['northbound:fishing-line', 1],
+    ['northbound:hunting-bow', 1],
+    ['northbound:arrow', 20],
   ] as const)
     inventory.add({ item, count })
   return { inventory, equipment: new Equipment(registry) }

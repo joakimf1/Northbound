@@ -28,6 +28,22 @@ const files = new Map([
       attribution: 'Northbound, made in Blender by tools/axe_shield_model.py',
     },
   ],
+  [
+    'northbound:hunting-bow',
+    {
+      url: '/assets/items/bow.glb',
+      metersPerUnit: 1,
+      attribution: 'Northbound, made in Blender by tools/bow_model.py',
+    },
+  ],
+  [
+    'northbound:quiver',
+    {
+      url: '/assets/items/bow.glb',
+      metersPerUnit: 1,
+      attribution: 'Northbound, made in Blender by tools/bow_model.py',
+    },
+  ],
 ])
 
 const models = new Models(files)

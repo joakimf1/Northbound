@@ -60,11 +60,33 @@ function lineDistance(line: Line, x: number, z: number) {
   return best
 }
 
+/**
+ * The archery range on the meadow north of the hall: a shooting mark and a
+ * straw target 15 m east, its face toward the mark. A short path leads up
+ * from the hall's west door.
+ */
+export const archeryRange = {
+  mark: { x: 18, z: 22 },
+  target: { x: 33, z: 22 },
+  /** Centre of the painted face above the ground, its radius, straw depth. */
+  centre: 1.25,
+  radius: 0.6,
+  depth: 0.3,
+} as const
+export const rangePath: Line = [
+  [13.6, 16.4],
+  [16.2, 20.4],
+  [archeryRange.mark.x, archeryRange.mark.z],
+  [archeryRange.target.x - 1.2, archeryRange.target.z],
+]
+
 /** Distance to the nearest of the newer routes (metres). */
 export function routeDistance(x: number, z: number) {
   let best = hallLaneDistance(x, z)
   if (x > 20 && x < 85 && z > -6 && z < 14)
     best = Math.min(best, lineDistance(coastPath, x, z))
+  if (x > 11 && x < 36 && z > 14 && z < 25)
+    best = Math.min(best, lineDistance(rangePath, x, z))
   if (z > 224 && z < 236 && x > -3 && x < 12)
     best = Math.min(best, lineDistance(fallsSpur, x, z))
   return best

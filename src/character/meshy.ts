@@ -185,6 +185,16 @@ export async function loadMeshyTraveller() {
         hand: boneNamed(model, 'mixamorig:RightHand'),
       }
     : undefined
+  const leftArm = {
+    upper: boneNamed(model, 'mixamorig:LeftArm'),
+    lower: boneNamed(model, 'mixamorig:LeftForeArm'),
+    hand: boneNamed(model, 'mixamorig:LeftHand'),
+  }
+  const rightArm = arm ?? {
+    upper: boneNamed(model, 'mixamorig:RightArm'),
+    lower: boneNamed(model, 'mixamorig:RightForeArm'),
+    hand: boneNamed(model, 'mixamorig:RightHand'),
+  }
   const spine = [
     boneNamed(model, 'mixamorig:Spine'),
     boneNamed(model, 'mixamorig:Spine1'),
@@ -319,8 +329,40 @@ export async function loadMeshyTraveller() {
     setWorldRotation(arm.hand, handWorld.slerp(rotation, weight))
   }
 
+  const aimTo = new Vector3(),
+    aimHint = new Vector3()
+  /**
+   * After `update`: the archer's pose, blended by `weight`. The left hand
+   * goes to `bowHand` and the right to `stringHand` (world space), elbows
+   * out to the sides and down.
+   */
+  function aim(bowHand: Vector3, stringHand: Vector3, weight: number) {
+    if (weight <= 0.001) return
+    const yaw = root.rotation.y
+    for (const [limb, target, side] of [
+      [leftArm, bowHand, -1],
+      [rightArm, stringHand, 1],
+    ] as const) {
+      limb.hand.getWorldPosition(aimTo)
+      aimTo.lerp(target, weight)
+      // The bow arm's elbow turns out and down; the drawing elbow out and up.
+      aimHint.set(side * Math.cos(yaw), side > 0 ? 0.3 : -0.6, -side * Math.sin(yaw))
+      solveTwoBone(limb.upper, limb.lower, limb.hand, aimTo, aimHint)
+    }
+  }
+
+  /** Bones the archery view reads: the hands and the head. */
+  const bones = {
+    leftHand: leftArm.hand,
+    rightHand: rightArm.hand,
+    head: boneNamed(model, 'mixamorig:Head'),
+    leftShoulder: leftArm.upper,
+  }
+
   return {
     root,
+    aim,
+    bones,
     /** The skinned model and its rig id, for attaching worn items. */
     model,
     rigId,

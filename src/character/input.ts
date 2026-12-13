@@ -7,9 +7,11 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     walk = false,
     draw = false,
     attack = false,
-    guard = false
+    guard = false,
+    bow = false
   const clear = () => {
     guard = false
+    bow = false
     auto = false
     jump = false
     draw = false
@@ -29,12 +31,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
         ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
         : undefined
   })
-  // A second button pressed while another is down arrives as a move.
-  window.addEventListener('pointermove', (e) => {
-    if (e.button === 2) guard = (e.buttons & 2) !== 0
-  })
-  window.addEventListener('pointerup', (e) => {
-    if (e.button === 2) guard = false
+  const release = (e: PointerEvent) => {
     if (
       press?.id === e.pointerId &&
       Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6 &&
@@ -42,6 +39,23 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     )
       attack = true
     press = undefined
+  }
+  // A second button pressed while another is down arrives as a move: the
+  // guard (or a bow's draw) held with the right button, then a left click.
+  window.addEventListener('pointermove', (e) => {
+    if (e.button === 2) guard = (e.buttons & 2) !== 0
+    if (e.button === 0) {
+      if (e.buttons & 1)
+        press =
+          e.target instanceof HTMLCanvasElement
+            ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
+            : undefined
+      else release(e)
+    }
+  })
+  window.addEventListener('pointerup', (e) => {
+    if (e.button === 2) guard = false
+    release(e)
   })
   window.addEventListener('blur', clear)
   document.addEventListener('visibilitychange', clear)
@@ -68,6 +82,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'KeyC') walk = !walk
     if (e.code === 'Space') jump = true
     if (e.code === 'KeyX') draw = true
+    if (e.code === 'Digit2') bow = true
     // Z stabs, for players without a mouse button to spare.
     if (e.code === 'KeyZ') attack = true
     keys.add(e.code)
@@ -90,6 +105,12 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     /** True while the right button (or B) is held: guard. */
     get guarding() {
       return guard || keys.has('KeyB')
+    },
+    /** True once per press of 2 (take the bow in hand or put it away). */
+    takeBow() {
+      const pressed = bow
+      bow = false
+      return pressed
     },
     /** True once per click on the game view or press of Z (attack). */
     takeAttack() {
