@@ -86,13 +86,12 @@ export function forest(land: Land) {
   })
   rocks.castShadow = rocks.receiveShadow = true
   root.add(rocks)
-  const cells = new Map<string, number[]>()
-  land.trees.forEach(({ x, z }, i) => {
-    const key = Math.floor(x / 75) + ',' + Math.floor(z / 75)
-    if (!cells.has(key)) cells.set(key, [])
-    cells.get(key)!.push(i)
-  })
-  const patches = Array.from(cells.values(), (ids) => {
+  // One batch per detail level for the whole cove. A tree is a few hundred
+  // triangles, so drawing the ones outside the view costs far less than the
+  // 12 cells × 4 levels of draw calls it replaces in each of the main, water
+  // reflection and shadow passes.
+  const all = land.trees.map((_, i) => i)
+  const patches = [all].map((ids) => {
     function batch(geo: T.BufferGeometry, mat: T.Material, shadow: boolean) {
       const mesh = new T.InstancedMesh(geo, mat, ids.length)
       mesh.castShadow = mesh.receiveShadow = shadow
