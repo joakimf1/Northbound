@@ -1,8 +1,9 @@
 import { dailyFarmStop, sigrid } from '../world/market-day.ts'
+import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 // The simulated residents of Ravnhavn, stepped on the fixed tick. Pure: the
 // game passes in heights and clip lengths, and reads samples and bodies.
 import { Agent, type Obstacle, type Point } from './agent.ts'
-import type { Resident } from '../world/roster.ts'
+import { eveningHours, type Resident } from '../world/roster.ts'
 import type { ResidentBody } from '../character/motor.ts'
 
 export class Village {
@@ -24,6 +25,12 @@ export class Village {
     const jumped =
       previous === undefined || seconds < previous || seconds - previous > 45
     this.get(sigrid)?.schedule(dailyFarmStop(seconds), seek || jumped)
+    // Evenings in the longhouse.
+    const hour = (seconds % SECONDS_PER_DAY) / 3600
+    const evening = hour >= eveningHours.from && hour < eveningHours.to
+    for (const agent of this.agents)
+      if (agent.evening !== undefined)
+        agent.schedule(evening ? agent.evening : 0, seek || jumped)
   }
 
   step(dt: number, player?: Point, seconds?: number) {

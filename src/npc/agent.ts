@@ -66,6 +66,8 @@ export interface Obstacle extends Point {
 export class Agent {
   readonly id: string
   readonly stature: number
+  /** Stop index of the resident's evening seat in the longhouse, if any. */
+  readonly evening: number | undefined
   private stops: Resident['stops']
   private routine: RoutineStep[] = []
   private stopIndex = 0
@@ -105,6 +107,7 @@ export class Agent {
     this.durations = durations
     this.id = resident.id
     this.stature = resident.stature
+    this.evening = resident.evening
     this.stops = resident.stops
     this.cycle = resident.walkCycle
     // Stroll at the walk clip's own pace, a touch slower.

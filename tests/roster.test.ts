@@ -1,3 +1,4 @@
+import { hallSeats, onHallFloor } from '../src/world/hall-layout.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
@@ -65,8 +66,11 @@ test('resident ids, files, rigs and routines are well formed', () => {
       for (const step of stop.routine) assert.ok(step.seconds > 0)
       if (stop.seat) {
         const bench = furniture.find((f) => f.id === stop.seat)
-        assert.ok(bench?.kind === 'bench', r.id + ' sits on a missing bench')
-        assert.equal(r.stops.length, 1, 'seated residents stay seated')
+        const hallSeat = Object.values(hallSeats).some((h) => h.id === stop.seat)
+        assert.ok(bench?.kind === 'bench' || hallSeat, r.id + ' sits on a missing bench')
+        // Only residents with an evening in the hall move between seats.
+        if (r.evening === undefined)
+          assert.equal(r.stops.length, 1, 'seated residents stay seated')
         for (const step of stop.routine) assert.match(step.clip, /^Sitting/)
       }
     }
@@ -76,12 +80,15 @@ test('resident ids, files, rigs and routines are well formed', () => {
 test('posts are on clear ground, apart from each other and from props', () => {
   for (const r of residents)
     for (const stop of r.stops) {
+      if (stop.pass) continue
       assertClear(r.id, stop.x, stop.z, stop.y !== undefined)
       for (const f of furniture)
         if (f.id !== stop.seat)
           assert.ok(gap(f, stop.x, stop.z) > 0.3, r.id + ' stands in ' + f.id)
     }
-  const posts = residents.flatMap((r) => r.stops.map((s) => ({ r, s })))
+  const posts = residents.flatMap((r) =>
+    r.stops.filter((s) => !s.pass).map((s) => ({ r, s })),
+  )
   for (const a of posts)
     for (const b of posts)
       if (a.r !== b.r)
@@ -101,9 +108,13 @@ test('walking routes stay on land and clear of props and obstacles', () => {
         const x = from.x + ((to.x - from.x) * d) / length
         const z = from.z + ((to.z - from.z) * d) / length
         const label = `${r.id} route ${i} at (${x.toFixed(1)}, ${z.toFixed(1)})`
-        assertClear(label, x, z, onPier(x, z))
-        for (const f of furniture)
+        assertClear(label, x, z, onPier(x, z) || onHallFloor(x, z))
+        for (const f of furniture) {
+          // Getting up from (or sitting down on) a bench starts at its edge.
+          const seat = [from, to].find((s) => s.seat === f.id)
+          if (seat && Math.hypot(x - seat.x, z - seat.z) < 0.9) continue
           assert.ok(gap(f, x, z) > 0.3, label + ' crosses ' + f.id)
+        }
       }
     })
   }
@@ -195,7 +206,9 @@ test('market, workshop and boat frames clear residents, pier and trees', () => {
   assert.equal(new Set(sites.map((s) => s.id)).size, 3)
   for (const r of residents)
     for (const [i, s] of r.stops.entries())
-      assert.equal(cleared(s.x, s.z, 0.36), false, r.name + ' stop ' + i)
+      // Waypoints may cross the hall's eaves margin at its door.
+      if (!onHallFloor(s.x, s.z) && !s.pass)
+        assert.equal(cleared(s.x, s.z, 0.36), false, r.name + ' stop ' + i)
   for (const f of furniture) {
     const { w, d } = furnitureSize[f.kind]
     // Footprint corners after the prop's yaw.
