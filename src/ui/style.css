@@ -402,7 +402,15 @@ body.clean canvas {
   border-color: #e5c58f;
   background: #2b3d44;
 }
+#inventory .detail select {
+  background: #18292f;
+  color: #efd7ac;
+  border: 1px solid #827357;
+  padding: 5px;
+  font: inherit;
+}
 #inventory .detail {
+  flex-wrap: wrap;
   margin-top: 12px;
   min-height: 34px;
   display: flex;
@@ -509,6 +517,7 @@ body.clean canvas {
 .holding-item { display: flex; align-items: center; gap: .35rem; margin: .3rem 0; }
 .holding-item span { margin-right: auto; }
 #holding-hint,
+#range-hint,
 #boat-hint {
   position: fixed;
   left: 50%;
@@ -536,3 +545,30 @@ body.clean canvas {
 #bout[hidden] {
   display: none;
 }
+
+/* The archer's aiming mark: a small ring at the centre of the view. */
+#aim-mark {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid #f0e5c9cc;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #0008;
+  pointer-events: none;
+}
+
+#inventory:has(.appearance) { max-height: 88vh; overflow: auto; }
+.appearance { display: grid; grid-template-columns: 42% 1fr; gap: 22px; }
+.appearance canvas { z-index: auto; width: 100%; margin-bottom: 10px; cursor: default; }
+.appearance h2 { font: 24px Georgia, serif; margin: 0 0 14px; }
+.appearance fieldset { border: 0; margin: 0 0 14px; padding: 0; }
+.appearance legend { color: #c7b28d; padding: 0 0 5px; }
+#inventory .appearance button { margin: 2px 4px 2px 0; padding: 5px 8px; }
+.appearance button[aria-pressed=true], .appearance .actions button:last-child {
+  color: #fff3d4; border-color: #dbbe80; background: #3d514f;
+}
+.appearance .actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+#inventory .appearance .actions button:first-child { margin-right: auto; }

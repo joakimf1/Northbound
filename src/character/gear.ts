@@ -298,6 +298,10 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
         shown.set(slot, entry)
       }
     },
+    /** The model shown for `slot`, if any (to hide a bow taken in hand). */
+    node(slot: SlotKind) {
+      return shown.get(slot)?.node
+    },
     /** Keep equipment equipped while the traveller's hands are on the oars. */
     showHeld(visible: boolean) {
       for (const slot of ['mainHand', 'offHand'] as const) {

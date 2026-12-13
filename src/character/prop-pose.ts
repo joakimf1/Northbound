@@ -1,0 +1,124 @@
+import { applyFinish } from '../items/finishes.ts'
+import { residentGrip } from './resident-grip.ts'
+import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
+import { heldProps } from '../items/ravnhavn-set.ts'
+import { registry } from '../items/kit.ts'
+import { Equipment } from '../items/equipment.ts'
+import { itemModel } from '../items/item-models.ts'
+import { gear } from './gear.ts'
+import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
+import type { Strike } from './strike.ts'
+
+const shieldId = 'northbound:round-shield'
+
+// A layer over the clip. Preserve the mixer's rotations even on frames where
+// a stationary clip does not rewrite them.
+export function propPose(root: Object3D) {
+  const rotation = new Quaternion()
+  const target = new Vector3()
+  const axis = new Vector3()
+  const basis = new Quaternion()
+  const animated = new Vector3()
+  const angles = new Euler()
+  const shieldFrame = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)
+  const palm = new Quaternion().setFromEuler(new Euler(0, Math.PI / 2, -Math.PI / 2, 'YXZ'))
+  const arms = ['Right', 'Left'].map((side) => {
+    const joint = (part: string) => root.getObjectByName('mixamorig' + side + part)!
+    return { arm: joint('Arm'), fore: joint('ForeArm'), hand: joint('Hand') }
+  })
+  const joints = arms.flatMap(({ arm, fore, hand }) => [arm, fore, hand])
+  const saved = joints.map(() => new Quaternion())
+  let applied = false
+  const restore = () => {
+    if (!applied) return
+    joints.forEach((joint, i) => joint.quaternion.copy(saved[i]!))
+    applied = false
+  }
+  function update(strike?: Strike, guard = 0) {
+    const right = arms[0]!
+    const left = arms[1]!
+    if (joints.some((joint) => !joint)) return
+    const prop = right.hand.children.find((node) =>
+      node.visible && node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))
+    const shield = left.hand.children.find((node) => node.visible && node.name === 'gear:' + shieldId)
+    if (!prop) {
+      // The existing seax and empty-hand clips use the stock socket.
+      if (shield) {
+        shield.position.set(0, .09, .02).divideScalar(left.hand.getWorldScale(axis).x)
+        shield.quaternion.identity()
+      }
+      return
+    }
+    joints.forEach((joint, i) => saved[i]!.copy(joint.quaternion))
+    applied = true
+    root.getWorldQuaternion(basis)
+    function poseArm(
+      side: number, x: number, y: number, z: number, orientation: Quaternion,
+    ) {
+      const { arm, fore, hand } = arms[side]!
+      arm.getWorldPosition(target)
+      axis.set(x, y, z).applyQuaternion(basis)
+      target.add(axis)
+      // Keep a share of the clip's arm swing, including the guard's shield push.
+      hand.getWorldPosition(animated)
+      target.lerp(animated, strike ? .06 : side === 1 ? .55 : .18)
+      axis.set(side === 0 ? 1 : -1, 0, 0).applyQuaternion(basis)
+      solveTwoBone(arm, fore, hand, target, axis)
+      setWorldRotation(hand, orientation.premultiply(basis))
+    }
+
+    const id = prop.name.slice(5)
+    const spear = id === 'northbound:spear'
+    const axe = id === 'northbound:broad-axe'
+    const scale = right.hand.getWorldScale(axis).x
+    prop.position.set(0, .102, -.035).divideScalar(scale)
+    // Hand local X spans the curled fingers. Local Y runs down the palm.
+    prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
+    prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
+    const t = strike?.playing ? strike.time : 0
+    const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
+    const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
+    const tilt = (spear ? -.14 : -.52) - (axe ? 1.27 : 1.05) * reach + lift * .64
+    rotation.setFromEuler(angles.set(tilt, -.18 + .2 * reach, 0, 'YXZ'))
+    rotation.multiply(palm)
+    poseArm(0, .17 - reach * .13, -.37 + .32 * reach + lift * .2,
+      -.24 - .35 * reach, rotation)
+    if (shield) {
+      const scale = left.hand.getWorldScale(axis).x
+      shield.position.set(0, -.018, -.012).divideScalar(scale)
+      shield.rotation.set(0, -Math.PI / 2, 0)
+      rotation.setFromEuler(angles.set(-1.1, -.24 - guard * .95, .04, 'YXZ'))
+      rotation.multiply(shieldFrame)
+      poseArm(1, -.21 + guard * .13, -.34 + .21 * guard, -.19 - .31 * guard, rotation)
+    }
+  }
+  return { restore, update }
+}
+
+const outfits = [
+  ['guard', 'sword', true],
+  ['hunter', 'spear', false],
+  ['chieftain', 'broad-axe', false],
+] as const
+
+export function residentProps(group: Object3D) {
+  const actors = outfits.flatMap(([role, item, shield]) => {
+    const root = group.getObjectByName('ravnhavn:npc/' + role)
+    if (!root) return []
+    residentGrip(root, shield)
+    const equipment = Equipment.from(registry, {
+      'mainHand/0': { item: 'northbound:' + item, count: 1 },
+      ...(shield && { 'offHand/0': { item: shieldId, count: 1 } }),
+    })
+    gear(root, 'meshy-humanoid-v1', definition => {
+      const model = itemModel(definition)
+      if (model) applyFinish(model, role === 'guard' ? 'Fjord' : 'Pine')
+      return model
+    }).sync(equipment)
+    return [{ root, pose: propPose(root) }]
+  })
+  return {
+    restore() { for (const actor of actors) actor.pose.restore() },
+    update() { for (const actor of actors) if (actor.root.visible) actor.pose.update() },
+  }
+}

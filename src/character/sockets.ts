@@ -20,6 +20,17 @@ const mixamo: Sockets = {
   mainHand: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [75, 0, 0] },
   offHand: { bone: 'LeftHand$', position: [0, 0.09, 0.02], rotation: [0, 0, 0] },
   head: { bone: 'Head$', position: [0, 0, 0], rotation: [0, 0, 0] },
+  // Across the back, string outward, from the left hip to the right shoulder.
+  ranged: { bone: 'Spine2$', position: [0, 0.02, -0.16], rotation: [0, 180, -38] },
+  // The quiver on the back, its mouth by the right shoulder.
+  quiver: { bone: 'Spine2$', position: [-0.1, -0.2, -0.13], rotation: [0, 0, 18] },
+}
+
+/** The bow in the left hand while it is out (long axis up, string toward the archer). */
+export const bowGrip: Socket = {
+  bone: 'LeftHand$',
+  position: [0, 0.08, 0.02],
+  rotation: [0, 90, 0],
 }
 
 /**

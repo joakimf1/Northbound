@@ -196,11 +196,13 @@ function sea() {
   water.onBeforeRender = function (...args) {
     const camera = args[2],
       now = performance.now()
-    if (
+    const still =
       view.equals(camera.matrixWorld) &&
-      projection.equals(camera.projectionMatrix) &&
-      now - previous < 1000 / water.userData.hz
-    )
+      projection.equals(camera.projectionMatrix)
+    // Far inland the fjord is a thin band in the distance: refresh its
+    // reflection a few times a second even while the camera moves.
+    const distant = water.userData.distant === true
+    if ((still || distant) && now - previous < 1000 / (distant ? 8 : water.userData.hz))
       return
     view.copy(camera.matrixWorld)
     projection.copy(camera.projectionMatrix)

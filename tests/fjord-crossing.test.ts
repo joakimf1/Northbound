@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { Motor } from '../src/character/motor.ts'
+import { STEP } from '../src/core/clock.ts'
+import { silver } from '../src/npc/market-job.ts'
+import { load, newGame, snapshot } from '../src/save/session.ts'
+import {
+  crossingSchedule, fare, ferryPose, fjordCrossing, freightId,
+} from '../src/seafaring/fjord-crossing.ts'
+import { withEastDeck } from '../src/seafaring/east-landing-view.ts'
+import {
+  eastPier, eastSailingBerth, eastSailingLanding, ferryStops, hitsEastPier,
+} from '../src/seafaring/crossing-layout.ts'
+import { sailingBoatId, sailingTrip } from '../src/seafaring/sailing-trip.ts'
+import { createLand, landGrid } from '../src/world/cove.ts'
+
+const home = { ...ferryStops[0].landing, grounded: true }
+const east = { ...ferryStops[1].landing, grounded: true }
+
+test('charges once for a ferry trip and reloads the passenger before delivery', () => {
+  const game = newGame()
+  const ferry = fjordCrossing(game)
+  assert.match(ferry.interact(home)!, /costs/)
+  assert.match(ferry.work(home)!, /freight/)
+  assert.equal(ferry.work(home), undefined)
+  assert.equal(game.bag.inventory.count(silver), 2)
+  assert.match(ferry.interact(home)!, /Fare paid/)
+  assert.equal(game.bag.inventory.count(silver), 2 - fare)
+  game.playSeconds = 20
+  assert.equal(ferry.interact(home), undefined)
+  ferry.save()
+
+  const resumed = newGame()
+  load(resumed, snapshot(game, undefined, 'manual-1', 'Crossing'))
+  const inbound = fjordCrossing(resumed)
+  inbound.restore()
+  assert.equal(inbound.aboard, true)
+  assert.deepEqual(inbound.sample(1), ferry.sample(1))
+  assert.equal(resumed.bag.inventory.count(silver), 1)
+  resumed.playSeconds = 26
+  assert.match(inbound.prompt(home), /Step ashore/)
+  assert.match(inbound.interact(home)!, /East Landing/)
+  assert.equal(inbound.aboard, false)
+  assert.match(inbound.work(east)!, /six silver/)
+  assert.equal(inbound.work(east), undefined)
+  assert.equal(resumed.standing.quest(freightId), 'done')
+  assert.equal(resumed.bag.inventory.count(silver), 7)
+  assert.match(inbound.interact(east)!, /Ravnhavn/)
+  resumed.playSeconds = 52
+  assert.match(inbound.interact(east)!, /ashore at Ravnhavn/)
+})
+
+test('the ferry runs continuously and its hull clears the shoreline and piers', () => {
+  const { height } = landGrid()
+  assert.equal(crossingSchedule(0).port, 0)
+  assert.equal(crossingSchedule(15).port, undefined)
+  assert.equal(crossingSchedule(26).port, 1)
+  assert.equal(crossingSchedule(41).port, undefined)
+  assert.equal(crossingSchedule(52).port, 0)
+  for (let i = 0; i <= 200; i++) {
+    const { x, z, yaw } = ferryPose(i / 200)
+    for (const [along, width] of [[-2.56, 0], [-1.65, 0.6], [0, 0.97], [1.65, 0.6], [2.56, 0]] as const) {
+      for (const across of [-width, 0, width]) {
+        const px = x + across * Math.cos(yaw) + along * Math.sin(yaw)
+        const pz = z - across * Math.sin(yaw) + along * Math.cos(yaw)
+        assert.ok(height(px, pz) < -0.42)
+        assert.equal(hitsEastPier(px, pz), false)
+        assert.ok(Math.abs(px) > 1.47 || pz < -6.42)
+      }
+    }
+  }
+})
+
+test('self-sailed freight pays at the same pier and the moored boat stays there after a save', () => {
+  const { height } = landGrid()
+  const game = newGame()
+  fjordCrossing(game).work(home)
+  const sailing = sailingTrip(game, height)
+  const run = (ticks: number, pull = 0, steer = 0) => {
+    for (let i = 0; i < ticks; i++) sailing.step(STEP, pull, steer, 1.25)
+  }
+  const reach = (pred: (at: ReturnType<typeof sailing.sample>) => boolean, pull = 0, steer = 0) => {
+    for (let i = 0; i < 2400 && !pred(sailing.sample(1)); i++) run(1, pull, steer)
+    assert.ok(pred(sailing.sample(1)), JSON.stringify(sailing.sample(1)))
+  }
+
+  sailing.interact()
+  sailing.toggleSail()
+  reach((at) => at.z < -28.3)
+  sailing.toggleSail()
+  run(180)
+  reach((at) => at.yaw <= -Math.PI / 2, 0, 1)
+  reach((at) => at.x >= 18.2, 1)
+  run(180)
+  reach((at) => at.yaw >= 0, 0, -1)
+  reach((at) => at.z >= eastSailingBerth.z - 0.8, -1)
+  run(180)
+  assert.match(sailing.interact()!, /tied up/)
+  assert.deepEqual(sailing.landing, eastSailingLanding)
+  assert.equal(sailing.aboard, false)
+  sailing.save()
+  const reloaded = newGame()
+  load(reloaded, snapshot(game, undefined, 'manual-1', 'East Landing'))
+  const moored = sailingTrip(reloaded, height)
+  moored.restore(reloaded.deltas.get(sailingBoatId))
+  assert.deepEqual(moored.sample(1), eastSailingBerth)
+  assert.equal(moored.canApproach({ ...eastSailingLanding, grounded: true }), true)
+  assert.match(fjordCrossing(reloaded).work(east)!, /six silver/)
+  assert.equal(reloaded.bag.inventory.count(silver), 8)
+})
+
+test('a player can walk from the disembark point to the shore along the east deck', async () => {
+  await RAPIER.init()
+  const motor = new Motor(withEastDeck(createLand()))
+  try {
+    motor.reset(east, eastPier.y)
+    for (let i = 0; i < 260; i++) motor.step(STEP, { x: 0, z: 1, jump: false, pace: 'jog' })
+    assert.ok(motor.current.z > eastPier.north, JSON.stringify(motor.current))
+    assert.ok(motor.current.y > 0.3)
+    assert.equal(motor.current.grounded, true)
+  } finally {
+    motor.dispose()
+  }
+})
