@@ -237,8 +237,8 @@ export function skiffView(scene: T.Scene) {
         const rise = Math.cos(trip.stroke) * trip.effort
         grip.set(
           side * (0.31 - 0.052 * pull),
-          0.62 + 0.052 * rise,
-          0.35 + 0.24 * pull,
+          0.67 + 0.047 * rise,
+          0.13 + 0.135 * pull,
         )
         lock.set(side * 0.66, 0.48, 0.28)
         if (fishing || !trip.aboard) {
@@ -249,7 +249,7 @@ export function skiffView(scene: T.Scene) {
           oar.quaternion.setFromUnitVectors(axis, lock.sub(grip).normalize())
         }
         handTargets[i]!.copy(grip)
-        if (fishing) handTargets[i]!.set(side * 0.26, 0.68, 0.45)
+        if (fishing) handTargets[i]!.set(side * 0.24, 0.71, 0.18)
         root.localToWorld(handTargets[i]!)
         root.localToWorld(feet[i]!.set(side * 0.19, 0.148, 0.46))
       }

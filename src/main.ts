@@ -462,7 +462,11 @@ async function start() {
         view.reset()
       }
       if (motor === outside) {
-        residents?.step(step, motor.current, cycle.clock.state.seconds)
+        residents?.step(
+          step,
+          trip.aboard ? trip.sample(1) : motor.current,
+          cycle.clock.state.seconds,
+        )
         if (residents || partner) outside.setResidents(solidBodies())
       }
     })
@@ -586,6 +590,7 @@ async function start() {
           strike,
         )
         worn?.stow('mainHand', !blade.inHand)
+        worn?.showHeld(!trip.aboard)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
           blade.reach > 0 &&
