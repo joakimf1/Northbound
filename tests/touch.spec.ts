@@ -43,13 +43,13 @@ test('touch controls move, act and give way to panels', async ({ page, context }
     await touch('touchMove', [[90, 280 - i * 10]])
     await frames(1)
   }
-  await frames(16)
+  await frames(10)
   expect(await motion()).toMatch(/Jog/)
   await touch('touchMove', [[90, 260]])
-  await frames(16)
+  await frames(10)
   expect(await motion()).toMatch(/Walk/)
   await touch('touchEnd', [])
-  await frames(16)
+  await frames(10)
   expect(await motion()).toMatch(/Idle/)
 
   // A drag on the view turns it (the traveller stays put).
@@ -68,7 +68,7 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   await page.locator('#touch .jump').tap()
   await frames(3)
   expect(await motion()).toMatch(/Airborne|Jump|Land/)
-  await frames(20)
+  await frames(12)
 
   // The bag: the stick and buttons step aside, Back closes it.
   await page.locator('#touch .bag').tap()
