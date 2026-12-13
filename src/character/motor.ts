@@ -9,6 +9,12 @@ import {
 import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
 import { sites } from '../world/sites.ts'
 import {
+  bautaStone,
+  cairn,
+  fallsLedge,
+  shipStones,
+} from '../world/routes.ts'
+import {
   hall,
   hallBenches,
   hallBridge,
@@ -16,7 +22,13 @@ import {
   hallPosts,
   hallWalls,
 } from '../world/hall-layout.ts'
-import { keysAt, limit, span, regionTile } from '../world/region.ts'
+import {
+  keysAt,
+  limit,
+  span,
+  regionHeight,
+  regionTile,
+} from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
@@ -221,6 +233,39 @@ export class Motor {
         shape
           .cuboid(hallBridge.w / 2, 0.1, hallBridge.d / 2)
           .setTranslation(hallBridge.x, hallBridge.y - 0.1, hallBridge.z),
+      )
+      // Landmarks: the ship setting and memorial stone, the falls ledge
+      // (a slab the traveller can stand on) and the cairn.
+      for (const stone of [...shipStones(), bautaStone])
+        this.world.createCollider(
+          shape
+            .cylinder(stone.h / 2, stone.r)
+            .setTranslation(
+              stone.x,
+              land.height(stone.x, stone.z) + stone.h / 2 - 0.15,
+              stone.z,
+            ),
+        )
+      const ledgeTop = regionHeight(fallsLedge.x, fallsLedge.z) + 0.12
+      this.world.createCollider(
+        shape
+          .cuboid(fallsLedge.w / 2, 0.2, fallsLedge.d / 2)
+          .setTranslation(fallsLedge.x, ledgeTop - 0.2, fallsLedge.z)
+          .setRotation({
+            x: 0,
+            y: Math.sin(fallsLedge.yaw / 2),
+            z: 0,
+            w: Math.cos(fallsLedge.yaw / 2),
+          }),
+      )
+      this.world.createCollider(
+        shape
+          .cylinder(cairn.h / 2, cairn.r)
+          .setTranslation(
+            cairn.x,
+            regionHeight(cairn.x, cairn.z) + cairn.h / 2,
+            cairn.z,
+          ),
       )
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(

@@ -1,3 +1,4 @@
+import { routeDistance } from './routes.ts'
 import { sculpt, habitat } from './ecology.ts'
 import { elevation, n, smooth, random, radius, creek } from './cove.ts'
 export const limit = 1000,
@@ -105,6 +106,13 @@ function buildTile(key: string) {
         size: (5 + rng() * 8) * (habitat(x, z, y) === 'marsh' ? 0.75 : 1),
       })
   }
-  return { positions, indices, trees, rocks }
+  // Newer routes (routes.ts) clear what lies on them without changing the
+  // tile's random sequence.
+  return {
+    positions,
+    indices,
+    trees: trees.filter((t) => routeDistance(t.x, t.z) >= 2),
+    rocks: rocks.filter((r) => routeDistance(r.x, r.z) >= 1.4),
+  }
 }
 export type Tile = ReturnType<typeof buildTile>

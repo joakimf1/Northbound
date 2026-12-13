@@ -1,3 +1,4 @@
+import { coastPath } from '../src/world/routes.ts'
 import { Box3, InstancedMesh, Matrix4, Raycaster, Vector3 } from 'three'
 import { holdingVerge } from '../src/world/holding-verge.ts'
 import { homestead } from '../src/world/homestead.ts'
@@ -12,9 +13,11 @@ test('the worn surface follows the market lane and holding fork, fading at the t
   const mask = trackMask()
   const { width, height, data } = mask.image
   const sample = (x: number, z: number) =>
-    data[Math.floor(z * 4) * width + Math.floor((x + 24) * 4)]!
+    data[Math.floor((z + 8) * 4) * width + Math.floor((x + 24) * 4)]!
   for (const [x, z] of [[0, 13], ...holdingLane] as const)
     assert.ok(sample(x, z) > 190)
+  // The coast path to the burial mound is worn too.
+  for (const [x, z] of coastPath.slice(1, -1)) assert.ok(sample(x, z) > 150, `${x},${z}`)
   assert.equal(sample(-3, 10), 0)
   for (let x = 0; x < width; x++) {
     assert.equal(data[x], 0)

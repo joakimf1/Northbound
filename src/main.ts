@@ -305,6 +305,9 @@ async function start() {
     // Over the footbridge toward the longhouse, and inside by the hearth.
     'view-hall': { x: 5.2, z: 14.2, yaw: -1.35, pitch: 0.12 },
     'view-hall-inside': { x: 18.6, z: 13.6, yaw: -1.25, pitch: 0.42 },
+    // The burial mound and ship setting, and the ledge above the falls.
+    'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
+    'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
   }
   function hashStart() {
     if (location.hash === '#uplands')
@@ -323,7 +326,12 @@ async function start() {
     // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
     const review = reviewViews[location.hash.slice(1)]
     if (review) {
-      motor.reset(review, vale.land.height(review.x, review.z), review.yaw)
+      // Beyond the cove (the falls) the ground is the region's; stand on the ledge.
+      const ground =
+        review.z > 140
+          ? regionHeight(review.x, review.z) + 0.2
+          : vale.land.height(review.x, review.z)
+      motor.reset(review, ground, review.yaw)
       view.aim(review.yaw, review.pitch)
     }
   }
