@@ -1,6 +1,7 @@
 import { farmRoute, marketStop } from './market-day.ts'
 import { hall, hallDoors, hallSeats } from './hall-layout.ts'
 import { dwellings } from './ravnhavn-layout.ts'
+import { archeryRange } from './routes.ts'
 // Who lives in Ravnhavn, where they go and what stands at their posts. Pure
 // data: no rendering, so the layout can be tested against the terrain.
 // Positions are metres in world space; heights come from the land unless `y`
@@ -81,6 +82,8 @@ export interface Resident {
    * By day they keep to stop 0. Hours in `eveningHours`.
    */
   evening?: number
+  /** The stop index of their place at the archery range, for a contest. */
+  range?: number
   /** Sleeps at home: the stop index inside the house, and the house's id. */
   bed?: number
   home?: (typeof dwellings)[number]['id']
@@ -157,6 +160,24 @@ function toHall(
   return { out, at: sit }
 }
 
+/**
+ * The walk to the archery range: via `via`, over the footbridge and up the
+ * range path to a place beside the shooting mark.
+ */
+function toRange(
+  stand: Stop,
+  via: readonly (readonly [number, number])[] = [],
+) {
+  const out = [
+    ...via.map(([x, z]) => pass(x, z)),
+    pass(5, 14.6),
+    pass(10.6, 14.6),
+    pass(13.6, 16.4),
+    pass(16.2, 20.4),
+  ]
+  return { out, at: stand }
+}
+
 /** The walk home along `way`, to the door and in. */
 function toBed(
   house: (typeof dwellings)[number]['id'],
@@ -196,6 +217,8 @@ function life(
       from?: number
     }
     watch?: number
+    /** Goes to the archery range when there is a contest. */
+    range?: { stand: Stop; via?: readonly (readonly [number, number])[] }
     /** A standing idle clip the resident's file has (for waypoints). */
     idle?: string
   },
@@ -209,6 +232,7 @@ function life(
     return start + leg.out.length
   }
   const evening = plan.hall && add(0, toHall(plan.hall.seat, plan.hall.via))
+  const range = plan.range && add(0, toRange(plan.range.stand, plan.range.via))
   const bed =
     plan.home &&
     add(
@@ -220,6 +244,7 @@ function life(
     day: day.length,
     routes,
     ...(evening !== undefined && { evening }),
+    ...(range !== undefined && { range }),
     ...(bed !== undefined && { bed, home: plan.home!.house }),
     ...(plan.watch !== undefined && { watch: plan.watch }),
   }
@@ -544,6 +569,21 @@ export const residents: readonly Resident[] = [
         },
       ],
       {
+        // Meets anyone who takes up his challenge at the archery range, a
+        // little to the side of the shooting mark.
+        range: {
+          via: [
+            [-7.2, 18.8],
+            [-3.2, 17.4],
+            [0.6, 16.4],
+          ],
+          stand: {
+            x: 17.4,
+            z: 24.4,
+            facing: toward(archeryRange.target.x, archeryRange.target.z),
+            routine: [{ clip: 'Idle', seconds: 30 }],
+          },
+        },
         home: {
           house: 'upper-farmhouse',
           way: [[-7.0, 24.4], [-2.6, 24.6], ...toUpperFarm],

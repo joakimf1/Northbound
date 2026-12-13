@@ -60,6 +60,7 @@ import { blocksCamera } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import { loadHall } from './world/hall.ts'
 import { Bow } from './combat/archery.ts'
+import { archeryContest } from './combat/contest-session.ts'
 import { loadArchery } from './combat/archery-view.ts'
 import { Vector3 as V3 } from 'three'
 import { keyboard } from './character/input.ts'
@@ -341,6 +342,28 @@ async function start() {
   // Ravnhavn's residents load in the background; the game never waits for them.
   let residents: Residents | undefined
   let talking: ReturnType<typeof talk> | undefined
+  // Ketil's challenge at the archery range.
+  const contestBoard = document.createElement('div')
+  contestBoard.id = 'contest'
+  contestBoard.hidden = true
+  contestBoard.setAttribute('aria-live', 'polite')
+  document.body.append(contestBoard)
+  const contest = archeryContest({
+    game,
+    village: () => residents?.village,
+    stick: (share, angle) => archery?.stick(share, angle),
+    say: (text) => menu.say(text),
+    hasBow: () =>
+      bag.equipment.at('ranged/0')?.item === bowItem ||
+      bag.inventory.count(bowItem) > 0,
+    arrows: () => arrowsLeft(),
+    hour: () => (cycle.clock.state.seconds % 86400) / 3600,
+    twang: () => playCombat('swing', 0.3),
+    display: (text) => {
+      contestBoard.hidden = text === undefined
+      contestBoard.textContent = text ?? ''
+    },
+  })
   if (location.hash !== '#procedural')
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
@@ -351,11 +374,13 @@ async function start() {
           loaded.village,
           standing,
           (speaker, topic) =>
+            contest.reply(speaker, topic) ??
             claimReply(game, speaker, topic) ??
             barleyReply(game, speaker, topic) ??
             marketReply(game, speaker, topic) ??
             fishingReply(game, speaker, topic),
           (speaker, topic) =>
+            contest.prompt(speaker, topic) ??
             barleyPrompt(game, speaker, topic) ??
             fishingPrompt(game, speaker, topic),
         )
@@ -535,6 +560,7 @@ async function start() {
     {
       newGame() {
         resetGame(game)
+        contest.reset()
         refreshBelongings()
         reset('trail')
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
@@ -543,6 +569,7 @@ async function start() {
       async continueGame(file) {
         try {
           const at = load(game, file)
+          contest.reset()
           refreshBelongings()
           reset('trail')
           sailing.restore(game.deltas.get(sailingBoatId))
@@ -861,7 +888,7 @@ async function start() {
           if (seen) aimFrom.lerpVectors(camera.position, aimFrom, seen.fraction)
           spendArrow()
           belongings.refresh()
-          archery.loose(bowHand, aimFrom, event.power)
+          contest.loose(archery.loose(bowHand, aimFrom, event.power), pose)
           playCombat('swing', 0.45)
         }
       }
@@ -871,6 +898,7 @@ async function start() {
       for (const shot of archery?.update(fight, (a, b) =>
         motor === outside ? motor.castSegment(a, b) : undefined,
       ) ?? []) {
+        contest.shot(shot)
         if (shot.kind === 'target')
           menu.say(
             shot.score === 10
@@ -881,6 +909,7 @@ async function start() {
           menu.say('The arrow glances off. "Watch where you shoot!"')
       }
       archery?.near(pose.x, pose.z)
+      contest.update(frame, pose)
       if (strike.count !== strikeCount) {
         // A new stroke aims where the camera looks, or at a target close
         // by and roughly ahead.

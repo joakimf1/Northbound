@@ -796,3 +796,28 @@ body.touch #settings input[type='checkbox'] {
 body.touch #settings input[type='range'] {
   height: 32px;
 }
+
+/* The score of the archery contest, under the compass. */
+#contest {
+  position: fixed;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  background: #0a1820d0;
+  border: 1px solid #e8dcc244;
+  border-radius: 3px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  z-index: 6;
+  pointer-events: none;
+}
+#contest[hidden] {
+  display: none;
+}
+@media (max-aspect-ratio: 1/1) {
+  body.touch #contest {
+    top: 106px;
+  }
+}

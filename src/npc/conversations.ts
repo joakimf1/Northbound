@@ -317,6 +317,13 @@ export const conversations: readonly Conversation[] = [
         ],
       },
       {
+        id: 'contest',
+        prompt: 'Care to test your aim against mine?',
+        lines: [
+          'Six arrows each at the straw on the meadow beyond the hall. Bring a bow and six arrows.',
+        ],
+      },
+      {
         id: 'woods',
         prompt: 'What is in the woods?',
         lines: [
