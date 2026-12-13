@@ -86,6 +86,7 @@ export function sailingBoatView(scene: T.Scene) {
   const tie = new T.Mesh(new T.CylinderGeometry(0.019, 0.019, 1, 8), hemp)
   scene.add(tie)
   const pierPost = point(1.36, 1.25, -5.6)
+  const eastPost = point(20.92, 1.02, -21)
   const bow = point(0, 0.78, -2.38)
   const end = new T.Vector3()
   const oarShape = oarGeometry()
@@ -150,7 +151,7 @@ export function sailingBoatView(scene: T.Scene) {
       boat.updateMatrixWorld(true)
       if (tie.visible) {
         boat.localToWorld(end.copy(bow))
-        span(tie, pierPost, end)
+        span(tie, x > 10 ? eastPost : pierPost, end)
       }
 
       const wanted = docked || trip.sail ? 1 : 0

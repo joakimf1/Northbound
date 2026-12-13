@@ -3,11 +3,13 @@ import type { Pose } from '../character/motor.ts'
 import type { BoatPose } from '../seafaring/sailing-trip.ts'
 
 interface BoatControl {
-  landing: Pick<Pose, 'x' | 'z'>
+  landing: Pick<Pose, 'x' | 'z'> & { y?: number }
   readonly aboard: boolean
   sample(alpha: number): BoatPose
-  interact(): string | undefined
-  prompt(): string
+  canApproach?(pose: Pose): boolean
+  interact(pose: Pose): string | undefined
+  prompt(pose: Pose): string
+  work?(pose: Pose): string | undefined
   toggleSail?(): string
 }
 
@@ -25,8 +27,8 @@ export function boatControls(
 
   const available = (pose: Pose) =>
     boats.find((boat) => boat.aboard) ??
-    boats.find(({ landing }) =>
-      pose.grounded &&
+    boats.find(({ landing, canApproach }) =>
+      canApproach ? canApproach(pose) : pose.grounded &&
       Math.abs(pose.y - deck) < 0.08 &&
       Math.sign(landing.x) * pose.x > 0.18 &&
       Math.hypot(pose.x - landing.x, pose.z - landing.z) < 1.18,
@@ -45,7 +47,8 @@ export function boatControls(
         !enabled()
       )
         return
-      const boat = available(ashore())
+      const pose = ashore()
+      const boat = available(pose)
       if (!boat) return
       if (boat.aboard && event.code === 'KeyG') {
         event.stopImmediatePropagation()
@@ -57,12 +60,21 @@ export function boatControls(
         say(boat.toggleSail())
         return
       }
+      if (event.code === 'KeyK' && boat.work) {
+        const message = boat.work(pose)
+        if (message) {
+          event.preventDefault()
+          event.stopImmediatePropagation()
+          say(message)
+        }
+        return
+      }
       if (event.code !== 'KeyF') return
       event.preventDefault()
       event.stopImmediatePropagation()
       const wasAboard = boat.aboard
       const previous = boat.sample(1)
-      const message = boat.interact()
+      const message = boat.interact(pose)
       if (message) say(message)
       if (wasAboard !== boat.aboard) changeSeat(boat, previous)
     },
@@ -72,7 +84,7 @@ export function boatControls(
   return {
     update(pose: Pose) {
       const boat = enabled() ? available(pose) : undefined
-      const prompt = boat?.prompt() ?? ''
+      const prompt = boat?.prompt(pose) ?? ''
       if (hint.textContent !== prompt) hint.textContent = prompt
       hint.hidden = !boat
       return !!boat
