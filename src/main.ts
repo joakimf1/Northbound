@@ -717,6 +717,7 @@ async function start() {
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
     water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
+    water.userData.distant = pose.z > 100 && motor !== training
     dummy?.update(frame)
     hallView?.update(frame, pose.x, pose.z)
     straw.update(frame, () => dummyPlace.y)
@@ -1033,7 +1034,9 @@ async function start() {
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false
-        else if (body.id === 'sparring-partner') root.visible = true
+        // Brand, like the residents, is not drawn far away (90 m).
+        else if (body.id === 'sparring-partner')
+          root.visible = Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
     renderer.info.reset()
     post.draw(scene, view.enhanced)
