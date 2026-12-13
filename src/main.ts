@@ -62,6 +62,7 @@ import { Bow } from './combat/archery.ts'
 import { loadArchery } from './combat/archery-view.ts'
 import { Vector3 as V3 } from 'three'
 import { keyboard } from './character/input.ts'
+import { touchControls } from './ui/touch.ts'
 import { loadRig } from './character/rig.ts'
 import { loadMeshyTraveller } from './character/meshy.ts'
 import { loadResidents, type Residents } from './character/residents.ts'
@@ -102,6 +103,7 @@ async function start() {
   renderer.info.autoReset = false // Include the reflection pass.
   const stats = createStats(renderer)
   const view = createView(canvas)
+  touchControls(view, canvas)
   const camera = view.camera
   camera.layers.enable(1)
   const { scene, water, time, light, sun, backdrop } = createFjord()
