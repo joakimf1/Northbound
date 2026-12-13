@@ -33,5 +33,6 @@ export function supportsFinish(id: string) {
 export const heldProps = new Map([
   ['northbound:sword', 0.88],
   ['northbound:spear', 1.38],
+  ['northbound:hand-axe', 0.5],
   ['northbound:broad-axe', 0.56],
 ])

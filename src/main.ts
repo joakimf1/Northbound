@@ -1,3 +1,6 @@
+import { styleVillage } from './character/village-style.ts'
+import { animateFace } from './character/appearance.ts'
+import { moveCloth } from './character/cloth-motion.ts'
 import { eastLandingView, withEastDeck } from './seafaring/east-landing-view.ts'
 import { fjordCrossing } from './seafaring/fjord-crossing.ts'
 import { ferryView } from './seafaring/ferry-view.ts'
@@ -181,6 +184,8 @@ async function start() {
   const bag = game.bag
   const standing = game.standing
   const heldPose = meshy && propPose(body)
+  let villageStyles: ReturnType<typeof styleVillage> | undefined
+  let expressionTime = 0
   let villageGear: ReturnType<typeof residentProps> | undefined
   const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
   function syncGear() {
@@ -277,10 +282,12 @@ async function start() {
     }
     return best
   }
+  const appearance = meshy && appearanceEditor(meshy.model)
   let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
-    appearance: meshy && appearanceEditor(meshy.model),
+    appearance,
     changed: () => {
+      if (bag.equipment.at('ranged/0')?.item !== bowItem) bow.reset()
       if (mainItem !== bag.equipment.mainHand()?.id) {
         mainItem = bag.equipment.mainHand()?.id
         blade.reset()
@@ -376,6 +383,7 @@ async function start() {
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
         residents = loaded
+        villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         talking = talk(
@@ -566,6 +574,7 @@ async function start() {
   }
   const menu = menus(
     {
+      appearance,
       newGame() {
         resetGame(game)
         contest.reset()
@@ -660,6 +669,8 @@ async function start() {
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
       input.clear()
+      bow.reset()
+      guard.reset()
       blade.reset()
       strike.reset()
       airborne = false
@@ -847,11 +858,14 @@ async function start() {
     hallView?.update(frame, pose.x, pose.z)
     straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
+      expressionTime += frame
+      if (meshy) animateFace(meshy.model, expressionTime)
       heldPose?.restore()
       if (motor === outside) {
         villageGear?.restore()
         residents?.update(alpha, pose, frame)
         villageGear?.update()
+        villageStyles?.update(expressionTime, talking?.speaking)
       }
       if (animals) {
         animals.group.visible = motor === outside
@@ -891,23 +905,22 @@ async function start() {
         map.active ||
         holding.active
       const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
-      const bowOut = bow.state !== 'away'
       const attack = input.takeAttack()
       const draw = input.takeDraw()
       if (input.takeBow() && !onBoat && !busy && preview === 'Live') {
-        if (bowOut) bow.toggle()
-        else if (blade.state !== 'sheathed' && blade.inHand)
+        if (bow.state !== 'away') bow.toggle()
+        else if (blade.state !== 'sheathed')
           menu.say(sheathable ? 'Sheathe the seax first (X).' : 'Put down what you hold first (X).')
         else if (!readyBow()) menu.say('You carry no bow.')
         else bow.toggle()
       }
+      const bowOut = bow.state !== 'away'
       if (carried && live && !bowOut && (attack || input.guarding) && blade.state !== 'drawn')
-        blade.setDrawn()
+        blade.ready(true)
       if (attack && live && !bowOut && meshy?.canStrike) strike.press(blade)
       if (draw && live && !bowOut && !strike.playing && !strike.queued) {
         if (sheathable) blade.toggle()
-        else if (blade.inHand) blade.reset()
-        else blade.setDrawn()
+        else blade.ready(!blade.inHand)
       }
       // Hit-stop: the fighters' clocks slow for a moment after a blow.
       const fight = frame * impact.update(frame)
@@ -1050,12 +1063,11 @@ async function start() {
           guard,
         )
         worn?.stow('mainHand', !blade.inHand)
-        worn?.showHeld(!onBoat)
+        const handsFree = !onBoat && bow.inHand <= .5
+        worn?.showHeld(handsFree)
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
         const back = worn?.node('ranged')
-        if (back) back.visible = bow.inHand < 0.5
-        const shield = worn?.node('offHand')
-        if (shield) shield.visible = bow.inHand < 0.5 && !onBoat
+        if (back) back.visible = bow.inHand <= .5
         if (bow.inHand > 0 && archery) {
           const { leftShoulder, head } = meshy.bones
           const raise = Math.min(1, bow.draw * 3)
@@ -1085,7 +1097,7 @@ async function start() {
           aimDir,
           bow.nocking === 0 && arrowsLeft() > 0,
         )
-        if (!onBoat && bow.inHand < 0.5) heldPose?.update(strike, guard.weight)
+        if (handsFree) heldPose?.update(strike, guard.weight, blade.guard)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
           blade.reach > 0 &&
@@ -1118,7 +1130,11 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands, carried)
+      const rightGrip = carried ? 1 : sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : 0
+      const leftGrip = worn?.node('offHand')?.visible ? 1 : bow.inHand
+      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
+        onBoat ? 0 : rightGrip * (1 - bow.inHand), onBoat ? 0 : leftGrip)
+      if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&

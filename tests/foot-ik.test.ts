@@ -77,3 +77,43 @@ test('planter drops the hips to the lower foot and lifts the other', () => {
   assert.ok(Math.abs(at(right.foot).y - (restLeft - 0.15)) < 0.01)
   assert.ok(Math.abs(at(left.foot).y - restLeft) < 0.01)
 })
+
+test('a sole tilts on a ramp and stays level beside a stair riser', () => {
+  const tilt = (floor: (x: number) => number) => {
+    const l = leg()
+    const initial = l.foot.getWorldQuaternion(new Quaternion())
+    footPlanter(l.root, [l]).plant(floor, 0, new Vector3(1, 0, 0), .2, 1)
+    return initial.angleTo(l.foot.getWorldQuaternion(new Quaternion()))
+  }
+  assert.ok(tilt(x => x * .3) > .25)
+  assert.ok(tilt(x => x > .06 ? .16 : 0) < .001)
+})
+
+test('a low foot holds through small drift and releases after leaving IK', () => {
+  const l = leg()
+  const planter = footPlanter(l.root, [l])
+  const bones = [l.upper, l.lower, l.foot]
+  const pose = bones.map(b => b.quaternion.clone())
+  function step(x: number) {
+    l.root.position.x = x
+    bones.forEach((b, i) => b.quaternion.copy(pose[i]!))
+    planter.plant(() => 0, 0, new Vector3(1, 0, 0), 1 / 60, 1)
+    return at(l.foot).x
+  }
+  step(0)
+  assert.ok(Math.abs(step(.02)) < .001)
+  planter.reset()
+  assert.ok(Math.abs(step(.02) - .02) < .001)
+  assert.ok(Math.abs(step(2) - 2) < .001)
+})
+
+test('small animation drift across a step keeps the planted foot on its tread', () => {
+  const l = leg()
+  const planter = footPlanter(l.root, [l])
+  const floor = (x: number) => x > .01 ? -.16 : 0
+  planter.plant(floor, 0, new Vector3(1, 0, 0), 1 / 60, 1)
+  l.root.position.x = .02
+  planter.plant(floor, 0, new Vector3(1, 0, 0), 1 / 60, 1)
+  assert.equal(planter.drop, 0)
+  assert.ok(Math.abs(at(l.foot).x) < .001)
+})

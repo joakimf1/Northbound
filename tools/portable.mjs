@@ -7,7 +7,7 @@ const meshyUrl = '/assets/characters/meshy-traveller-male.glb'
 const meshy = readFileSync('dist' + meshyUrl).toString('base64')
 const seaxUrl = '/assets/items/seax.glb'
 const seax = readFileSync('dist' + seaxUrl).toString('base64')
-const armsUrls = ['/assets/items/hand-axe.glb', '/assets/items/round-shield.glb',
+const armsUrls = ['/assets/items/village-goods.glb', '/assets/items/hand-axe.glb', '/assets/items/round-shield.glb',
   '/assets/items/spear.glb', '/assets/items/sword.glb', '/assets/items/broad-axe.glb']
 const arms = armsUrls.map((url) => readFileSync('dist' + url).toString('base64'))
 const dummyUrl = '/assets/props/training-dummy.glb'

@@ -74,6 +74,12 @@ export class Sheath {
     this.guard = 0
   }
 
+  /** Keep the current blend when changing stance with an already held prop. */
+  ready(raised: boolean) {
+    this.state = raised ? 'drawn' : 'sheathed'
+    this.time = 0
+  }
+
   /** Drawn at once, already in guard (a loaded save). */
   setDrawn() {
     this.state = 'drawn'

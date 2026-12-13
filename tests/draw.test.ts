@@ -92,3 +92,18 @@ test('a loaded save can start with the weapon drawn and in guard', () => {
   assert.equal(s.toggle(), true)
   assert.equal(s.state, 'sheathing')
 })
+
+test('held props ease into stance and reverse without restarting a draw', () => {
+  const state = new Sheath()
+  state.ready(true)
+  assert.equal(state.guard, 0)
+  run(state, .1)
+  const midway = state.guard
+  assert.ok(midway > 0 && midway < 1)
+  state.ready(false)
+  assert.equal(state.guard, midway)
+  assert.equal(state.reach, 0)
+  run(state, .5)
+  assert.equal(state.guard, 0)
+  assert.equal(state.layers.stance, 0)
+})

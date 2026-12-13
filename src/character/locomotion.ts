@@ -92,7 +92,7 @@ export class Locomotion {
       if (shown) {
         const impact = -this.lastVy
         this.landStrength = smooth(2.5, 9, impact)
-        this.landing = 0.16 + 0.3 * this.landStrength
+        this.landing = 0.21 + 0.3 * this.landStrength
         this.landTime = 0
       }
       this.jumped = false
@@ -117,6 +117,17 @@ export class Locomotion {
     // Turning on the spot: shuffle with the sidestep toward the turn.
     const turning = smooth(0.8, 2.5, Math.abs(pose.turn)) * (1 - moving)
 
+    // Enter each new gait on the same supporting foot as the outgoing one.
+    // Strafe clips contain two cycles, so keep the nearest half of the loop.
+    const phase = this.phase
+    const w = this.weights
+    if (wf * moving > .1 && w.walk + w.run < .02)
+      this.forward = (phase + strikes.forward) % 1
+    if (wb * moving > .1 && w.back < .02)
+      this.back = (phase + strikes.back) % 1
+    if ((turning + (wl + wr) * moving) > .1 && w.left + w.right < .02)
+      this.strafe = ((phase + strikes.strafe) % 1) / 2 + (this.strafe >= .5 ? .5 : 0)
+
     const cycle = cycles.walk + (cycles.run - cycles.walk) * running
     this.forward = (this.forward + (speed * dt) / cycle) % 1
     this.back = (this.back + (speed * dt) / cycles.back) % 1
@@ -131,7 +142,7 @@ export class Locomotion {
         (this.forward + Math.min(next - this.forward, (dt * 1.1) / cycles.walk)) % 1
     }
 
-    const landed = this.landing > 0 ? 1 : 0
+    const landed = smooth(0, .095, this.landing)
     const landWeight = landed * (0.35 + 0.65 * this.landStrength) * (1 - 0.5 * running)
     const ground = (1 - inAir) * (1 - landWeight)
     const targets: Record<Clip, number> = {
