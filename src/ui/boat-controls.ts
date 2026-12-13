@@ -6,7 +6,10 @@ export function boatControls(
   trip: ReturnType<typeof fishingTrip>,
   ashore: () => Pose,
   enabled: () => boolean,
-  changeSeat: (aboard: boolean) => void,
+  changeSeat: (
+    aboard: boolean,
+    previous: ReturnType<typeof trip.sample>,
+  ) => void,
   say: (message: string) => void,
 ) {
   const hint = document.createElement('div')
@@ -42,9 +45,10 @@ export function boatControls(
       event.preventDefault()
       event.stopImmediatePropagation()
       const wasAboard = trip.aboard
+      const previous = trip.sample(1)
       const message = trip.interact()
       if (message) say(message)
-      if (wasAboard !== trip.aboard) changeSeat(trip.aboard)
+      if (wasAboard !== trip.aboard) changeSeat(trip.aboard, previous)
     },
     { capture: true },
   )

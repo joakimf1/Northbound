@@ -1,3 +1,4 @@
+import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import {
@@ -125,6 +126,7 @@ async function start() {
   const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
   const trip = fishingTrip(game, vale.land.height)
   const skiff = skiffView(scene)
+  const boarding = boardingMotion()
   const sit = rowingPose(body, rig, meshy?.model)
   const bag = game.bag
   const standing = game.standing
@@ -276,6 +278,8 @@ async function start() {
   const cloth = mantle(rig)
   function reset(place: 'course' | 'pier' | 'trail') {
     trip.reset()
+    boarding.reset()
+    skiff.reset()
     const course = place === 'course'
     vale.showLab(course)
     document.querySelector('#lab')!.textContent = course
@@ -295,7 +299,7 @@ async function start() {
     panel.live()
   }
   function travel(place: 'course' | 'pier' | 'trail') {
-    if (trip.aboard) {
+    if (trip.aboard || boarding.active) {
       menu.say('Tie up at the pier before going ashore.')
       return
     }
@@ -347,6 +351,7 @@ async function start() {
           refreshBelongings()
           reset('trail')
           trip.restore(game.deltas.get(skiffId))
+          skiff.reset(trip.aboard)
           if (!trip.aboard && game.drawn && worn?.canSheathe('mainHand'))
             blade.setDrawn()
           if (at) {
@@ -392,19 +397,20 @@ async function start() {
     () => outside.current,
     () =>
       motor === outside &&
+      !boarding.active &&
       panel.preview === 'Live' &&
       !menu.active &&
       !belongings.active &&
       !talking?.active &&
       !holding.active &&
       !map.active,
-    (aboard) => {
+    (aboard, previous) => {
       input.clear()
       blade.reset()
       strike.reset()
       airborne = false
-      view.reset()
       if (!aboard) outside.reset(landing, deck)
+      boarding.start(outside.current, previous, aboard)
     },
     menu.say,
   )
@@ -449,8 +455,8 @@ async function start() {
         command.pace = 'jog'
       }
       if (preview !== 'Live') input.clear()
-      else if (trip.aboard) {
-        if (!held) trip.step(step, -command.z, command.x)
+      else if (boarding.active || trip.aboard) {
+        if (!held && !boarding.active) trip.step(step, -command.z, command.x)
       } else if (
         motor.step(step, {
           ...command,
@@ -475,19 +481,20 @@ async function start() {
     const ashore = motor.sample(preview === 'Live' ? alpha : 1)
     const frame = Math.min(dt, 0.1)
     time.value += frame
-    skiff.update(trip, alpha, time.value, windStrength.value, motor === outside)
-    const pose = trip.aboard
-      ? {
-          ...ashore,
-          ...skiff.rider,
-          speed: 0,
-          grounded: true,
-          vy: 0,
-          forward: 0,
-          side: 0,
-          turn: 0,
-        }
-      : ashore
+    if (!menu.active) boarding.advance(frame)
+    const hands = boarding.hands(trip.aboard)
+    skiff.update(
+      trip,
+      alpha,
+      time.value,
+      windStrength.value,
+      motor === outside,
+      frame,
+      boarding,
+      hands,
+    )
+    const { pose, seat } = boarding.pose(ashore, skiff.rider, trip.aboard)
+    const onSkiff = trip.aboard || boarding.active
     const boatPrompt = skiffControls.update(ashore)
     map.update(pose)
     holding.update(
@@ -519,7 +526,7 @@ async function start() {
       talking?.update(
         pose,
         view.yaw,
-        !trip.aboard &&
+        !onSkiff &&
           !boatPrompt &&
           motor === outside &&
           preview === 'Live' &&
@@ -537,7 +544,7 @@ async function start() {
         menu.active ||
         map.active ||
         holding.active
-      const live = sheathable && !trip.aboard && !busy && preview === 'Live'
+      const live = sheathable && !onSkiff && !busy && preview === 'Live'
       if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
       if (input.takeDraw() && live && !strike.playing && !strike.queued)
         blade.toggle()
@@ -585,12 +592,12 @@ async function start() {
         meshy.update(
           pose,
           frame,
-          trip.aboard ? undefined : (x, y, z) => motor.floor(x, y, z),
+          onSkiff ? undefined : (x, y, z) => motor.floor(x, y, z),
           blade,
           strike,
         )
         worn?.stow('mainHand', !blade.inHand)
-        worn?.showHeld(!trip.aboard)
+        worn?.showHeld(!onSkiff)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
           blade.reach > 0 &&
@@ -623,7 +630,7 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      if (trip.aboard) sit(skiff)
+      sit(skiff, seat, hands)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
@@ -641,7 +648,7 @@ async function start() {
           preview === 'Live' ? pose.vy : 0,
         )
     }
-    shadow.visible = pose.grounded && !trip.aboard
+    shadow.visible = pose.grounded && !onSkiff
     if (shadow.visible) {
       const { x, y, z } = pose
       const floor = motor.floor(x, y, z)

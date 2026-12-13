@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { boardingMotion } from '../src/seafaring/boarding-motion.ts'
 import { test } from 'node:test'
 import { STEP } from '../src/core/clock.ts'
 import { silver } from '../src/npc/market-job.ts'
@@ -123,4 +124,43 @@ test('Ottar replaces a missing line without granting duplicates', () => {
   assert.match(fishingReply(game, ottar, 'borrow-line')!, /spare line/)
   assert.match(fishingReply(game, ottar, 'borrow-line')!, /already/)
   assert.equal(game.bag.inventory.count(line), 1)
+})
+
+test('boarding waits for the seat before taking the oars and disembarking starts with mooring', () => {
+  const motion = boardingMotion()
+  const land = {
+    ...landing,
+    y: deck,
+    yaw: 0,
+    speed: 0,
+    grounded: true,
+    vy: 0,
+    forward: 0,
+    side: 0,
+    turn: 0,
+  }
+  const boat = { ...mooring, y: 0, yaw: Math.PI }
+  motion.start(land, mooring, true)
+  assert.equal(motion.pose(land, boat, true).pose.x, land.x)
+  assert.equal(motion.hands(true), 0)
+  motion.advance(0.52)
+  const middle = motion.pose(land, boat, true)
+  assert.ok(middle.pose.x < land.x && middle.pose.x > boat.x)
+  assert.ok(middle.seat > 0 && middle.seat < 1)
+  assert.equal(motion.hands(true), 0)
+  motion.advance(0.5)
+  assert.equal(motion.active, false)
+  assert.equal(motion.pose(land, boat, true).seat, 1)
+  assert.equal(motion.hands(true), 1)
+  const approaching = { ...mooring, z: mooring.z - 2 }
+  motion.start(land, approaching, false)
+  assert.deepEqual(motion.moor(mooring), approaching)
+  motion.advance(0.58)
+  assert.deepEqual(motion.moor(mooring), mooring)
+  assert.equal(motion.hands(false), 0)
+  assert.equal(motion.pose(land, boat, false).pose.x, boat.x)
+  motion.advance(0.84)
+  assert.deepEqual(motion.pose(land, boat, false), { pose: land, seat: 0 })
+  motion.reset()
+  assert.equal(motion.active, false)
 })

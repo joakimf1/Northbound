@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { boardingMotion } from './boarding-motion.ts'
 import { fishingGround, type fishingTrip } from './fishing.ts'
 import { swellAt } from '../world/waves.ts'
 import { project, surface } from '../world/grain.ts'
@@ -188,6 +189,15 @@ export function skiffView(scene: T.Scene) {
   const rider = { x: 0, y: 0, z: 0, yaw: 0 }
   const origin = new T.Vector3()
   const handTargets = [new T.Vector3(), new T.Vector3()] as const
+  const shaftAxes = [new T.Vector3(), new T.Vector3()] as const
+  const laidDown = new T.Vector3(),
+    laidRotation = new T.Quaternion()
+  const shoreSide = new T.Vector3()
+  const rowRotation = new T.Quaternion(),
+    laidAxis = new T.Vector3(0, 0, -1)
+  const lineHand = new T.Vector3()
+  let letGo = 1,
+    lineOut = 0
   const feet = [new T.Vector3(), new T.Vector3()] as const
   const right = new T.Vector3()
   const footRotation = new T.Quaternion()
@@ -199,10 +209,18 @@ export function skiffView(scene: T.Scene) {
   let pull = 0
   return {
     rider,
+    reset(aboard = false) {
+      letGo = aboard ? 0 : 1
+      lineOut = 0
+    },
     get pull() {
       return pull
     },
     handTargets,
+    shaftAxes,
+    get onOars() {
+      return 1 - T.MathUtils.smoothstep(letGo, 0.72, 1)
+    },
     feet,
     right,
     footRotation,
@@ -212,8 +230,11 @@ export function skiffView(scene: T.Scene) {
       time: number,
       wind: number,
       visible: boolean,
+      dt: number,
+      motion: ReturnType<typeof boardingMotion>,
+      handWeight: number,
     ) {
-      const pose = trip.sample(alpha)
+      const pose = motion.moor(trip.sample(alpha))
       const wet = (x: number, z: number) => swellAt(x, z, time, wind)
       const roll =
         (wet(pose.x + 0.58, pose.z) - wet(pose.x - 0.58, pose.z)) * 0.46
@@ -232,24 +253,55 @@ export function skiffView(scene: T.Scene) {
       right.set(1, 0, 0).applyQuaternion(root.quaternion).negate()
       footRotation.copy(root.quaternion).multiply(aft)
       const fishing = trip.stage !== 'idle'
+      const approach = (value: number, goal: number, duration: number) =>
+        value + T.MathUtils.clamp(goal - value, -dt / duration, dt / duration)
+      letGo = approach(letGo, 1 - (fishing ? 0 : handWeight), 0.34)
+      const parked = T.MathUtils.smoothstep(letGo, 0, 0.93)
+      lineOut = approach(
+        lineOut,
+        visible && trip.aboard && fishing && letGo > 0.61 ? 1 : 0,
+        0.27,
+      )
       pull = Math.sin(trip.stroke) * trip.effort
       for (const [i, { side, oar }] of oars.entries()) {
         const rise = Math.cos(trip.stroke) * trip.effort
         grip.set(
-          side * (0.31 - 0.052 * pull),
-          0.67 + 0.047 * rise,
-          0.13 + 0.135 * pull,
+          side * (0.32 - 0.052 * pull),
+          0.66 + 0.047 * rise,
+          0.1 + 0.135 * pull,
         )
         lock.set(side * 0.66, 0.48, 0.28)
-        if (fishing || !trip.aboard) {
-          oar.position.set(side * 0.43, 0.43, -0.99)
-          oar.rotation.set(0, 0, 0)
-        } else {
-          oar.position.copy(grip)
-          oar.quaternion.setFromUnitVectors(axis, lock.sub(grip).normalize())
+        lock.sub(grip).normalize()
+        // Feather the inside oar along the hull until its blade clears the pier.
+        const closeToPier =
+          (1 - T.MathUtils.smoothstep(Math.abs(pose.x), 2.45, 3.45)) *
+          T.MathUtils.smoothstep(pose.z, -7.8, -6.1)
+        if (closeToPier > 0) {
+          const towardPier = T.MathUtils.smoothstep(
+            side * Math.cos(pose.yaw),
+            0.06,
+            0.45,
+          )
+          shoreSide.set(side * 0.075, 0.018, -1).normalize()
+          lock.lerp(shoreSide, closeToPier * towardPier).normalize()
         }
-        handTargets[i]!.copy(grip)
-        if (fishing) handTargets[i]!.set(side * 0.24, 0.71, 0.18)
+        rowRotation.setFromUnitVectors(axis, lock)
+        laidDown.set(side * 0.46, 0.48, 0.32)
+        laidRotation.setFromUnitVectors(axis, laidAxis)
+        oar.position.copy(grip).lerp(laidDown, parked)
+        oar.position.y += 0.08 * Math.sin(Math.PI * parked)
+        oar.quaternion.copy(rowRotation.slerp(laidRotation, parked))
+        shaftAxes[i]!.set(0, 0, i === 1 ? -1 : 1)
+          .applyQuaternion(oar.quaternion)
+          .transformDirection(root.matrixWorld)
+        handTargets[i]!.copy(oar.position)
+        const released = T.MathUtils.smoothstep(letGo, 0.67, 1)
+        lineHand.set(
+          side * 0.24,
+          0.61 + 0.16 * lineOut,
+          i === 0 ? 0.09 : 0.13 + 0.1 * lineOut,
+        )
+        handTargets[i]!.lerp(lineHand, released)
         root.localToWorld(handTargets[i]!)
         root.localToWorld(feet[i]!.set(side * 0.19, 0.148, 0.46))
       }
@@ -259,13 +311,24 @@ export function skiffView(scene: T.Scene) {
         fishingGround.z,
       )
       buoy.rotation.z = 0.16 * Math.sin(time * 2.1)
-      const cast = visible && trip.aboard && fishing
+      const cast = visible && lineOut > 0.035
       float.visible = cord.visible = cast
-      ripple.visible = cast && trip.stage === 'bite'
+      ripple.visible = cast && lineOut > 0.9 && trip.stage === 'bite'
       if (cast) {
-        floatPoint.set(1.23, 0, 2.05)
+        const castDistance = T.MathUtils.smoothstep(lineOut, 0, 1)
+        floatPoint.set(
+          0.27 + 0.96 * castDistance,
+          0,
+          0.26 + 1.79 * castDistance,
+        )
         root.localToWorld(floatPoint)
-        floatPoint.y = wet(floatPoint.x, floatPoint.z) + 0.035
+        floatPoint.y =
+          T.MathUtils.lerp(
+            handTargets[1].y,
+            wet(floatPoint.x, floatPoint.z) + 0.035,
+            castDistance,
+          ) +
+          0.24 * Math.sin(Math.PI * castDistance)
         if (ripple.visible)
           floatPoint.y -= 0.065 * (0.5 + 0.5 * Math.sin(time * 15))
         float.position.copy(floatPoint)

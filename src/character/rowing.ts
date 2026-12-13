@@ -1,6 +1,7 @@
-import { Quaternion, Vector3, type Object3D } from 'three'
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
 import type { Rig } from './rig.ts'
+import { oarGrip } from './oar-grip.ts'
 import { seatHeight, type skiffView } from '../seafaring/skiff-view.ts'
 
 /** Temporary seated pose for both traveller rigs. The oars supply the grips. */
@@ -29,6 +30,16 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
         }
       : fallback,
   )
+  const closed = oarGrip(model)
+  const frames = limbs.map(({ hand }, index) => closed?.boneFrame(index, hand))
+  const joints = [chest, ...limbs.flatMap((limb) => Object.values(limb))]
+  const original = joints.map(() => new Quaternion())
+  const anatomy = new Matrix4()
+  const breadth = new Vector3(),
+    fingers = new Vector3(),
+    palm = new Vector3()
+  const palmWorld = new Quaternion(),
+    wrist = new Vector3()
   const hip = new Vector3()
   const bend = new Vector3()
   const up = new Vector3(0, 1, 0)
@@ -93,10 +104,20 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
       desired.subVectors(end, kneeAt),
     )
   }
-  return (view: ReturnType<typeof skiffView>) => {
+  return (
+    view: ReturnType<typeof skiffView>,
+    seated: number,
+    gripWeight: number,
+  ) => {
+    const grasp = gripWeight * view.onOars
+    closed?.weight(grasp)
+    if (seated <= 0) return
+    if (seated < 1)
+      joints.forEach((joint, i) => original[i]!.copy(joint.quaternion))
+
     body.updateMatrixWorld(true)
     hips.getWorldPosition(hip)
-    body.position.y += view.rider.y + seatHeight + 0.065 - hip.y
+    body.position.y += seated * (view.rider.y + seatHeight + 0.065 - hip.y)
     body.updateMatrixWorld(true)
     forward.set(0, 0, -1).applyQuaternion(view.footRotation)
     chest.getWorldQuaternion(torso)
@@ -112,7 +133,29 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
         foot.copy(view.footRotation).multiply(footOffset[i]!),
       )
       bend.crossVectors(up, view.right).multiplyScalar(i === 0 ? 1 : -1)
-      solveTwoBone(arm, fore, hand, view.handTargets[1 - i]!, bend)
+      const frame = frames[i]
+      const grip = view.handTargets[1 - i]!
+      if (frame && grasp > 0.001) {
+        breadth.copy(view.shaftAxes[1 - i]!)
+        fingers.copy(forward).multiplyScalar(0.72).addScaledVector(up, -0.6)
+        fingers.addScaledVector(breadth, -fingers.dot(breadth)).normalize()
+        palm.crossVectors(breadth, fingers).normalize()
+        anatomy.makeBasis(breadth, fingers, palm)
+        wrist
+          .copy(grip)
+          .addScaledVector(fingers, -0.123 * grasp)
+          .addScaledVector(palm, 0.04 * grasp)
+        solveTwoBone(arm, fore, hand, wrist, bend)
+        hand.getWorldQuaternion(foot)
+        palmWorld.setFromRotationMatrix(anatomy).multiply(frame)
+        setWorldRotation(hand, foot.slerp(palmWorld, grasp))
+      } else solveTwoBone(arm, fore, hand, grip, bend)
+    }
+    if (seated < 1) {
+      joints.forEach((joint, i) =>
+        joint.quaternion.slerp(original[i]!, 1 - seated),
+      )
+      body.updateMatrixWorld(true)
     }
   }
 }
