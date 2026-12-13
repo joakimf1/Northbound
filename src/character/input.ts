@@ -1,5 +1,11 @@
 import type { Command } from './motor.ts'
 
+/**
+ * The on-screen stick (src/ui/touch.ts): x right, y forward, each −1…1.
+ * While active it replaces W/A/S/D; how far it is pushed sets the pace.
+ */
+export const stick = { x: 0, y: 0, active: false }
+
 export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   const keys = new Set<string>()
   let auto = false,
@@ -24,10 +30,14 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   window.addEventListener('contextmenu', (e) => {
     if (e.target instanceof HTMLCanvasElement) e.preventDefault()
   })
+  // On a touch screen a drag turns the view and the buttons attack, so a
+  // tap on the view does nothing.
   window.addEventListener('pointerdown', (e) => {
     if (e.button === 2 && e.target instanceof HTMLCanvasElement) guard = true
     press =
-      e.button === 0 && e.target instanceof HTMLCanvasElement
+      e.button === 0 &&
+      e.pointerType !== 'touch' &&
+      e.target instanceof HTMLCanvasElement
         ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
         : undefined
   })
@@ -119,24 +129,29 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       return pressed
     },
     read(yaw: number): Command {
-      const forward =
+      let forward =
         Number(auto || keys.has('KeyW')) - Number(keys.has('KeyS'))
-      const side = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
+      let side = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
       const pressed = jump
       jump = false
-      const pace =
-        keys.has('ShiftLeft') || keys.has('ShiftRight')
-          ? 'sprint'
-          : walk
-            ? 'walk'
-            : 'jog'
+      const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight')
+      let pace: Command['pace'] = sprinting ? 'sprint' : walk ? 'walk' : 'jog'
+      const thumb = stick.active && Math.hypot(stick.x, stick.y) > 0.12
+      if (thumb) {
+        // A light push walks, further jogs; Run (Shift) sprints.
+        const push = Math.min(1, Math.hypot(stick.x, stick.y))
+        forward = stick.y / push
+        side = stick.x / push
+        pace = push < 0.55 ? 'walk' : sprinting ? 'sprint' : 'jog'
+      }
       return {
         x: side * Math.cos(yaw) - forward * Math.sin(yaw),
         z: -forward * Math.cos(yaw) - side * Math.sin(yaw),
         jump: pressed,
         pace,
         // Careful walking (C) keeps facing the view: A/D sidestep, S backs up.
-        face: pace === 'walk' ? yaw : undefined,
+        // A walk on the stick turns toward where it points.
+        face: pace === 'walk' && !thumb ? yaw : undefined,
       }
     },
   }

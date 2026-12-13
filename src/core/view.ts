@@ -75,6 +75,8 @@ export function createView(canvas: HTMLCanvasElement) {
     canvas.setPointerCapture(e.pointerId),
   )
   canvas.addEventListener('pointermove', (e) => {
+    // Fingers are handled by src/ui/touch.ts (turn() and dolly()).
+    if (e.pointerType === 'touch') return
     if (!canvas.hasPointerCapture(e.pointerId) || !e.buttons) return
     yaw -= e.movementX * 0.006
     if (e.movementX) sinceDrag = 0
@@ -119,6 +121,16 @@ export function createView(canvas: HTMLCanvasElement) {
       if (Math.abs(aiming - weight) < 0.001) aiming = weight
     },
     /** Points the view at once (review views; radians, as in the stats). */
+    /** Turns the view by a drag of (dx, dy) pixels (a finger on the screen). */
+    turn(dx: number, dy: number) {
+      yaw -= dx * 0.008
+      if (dx) sinceDrag = 0
+      pitch = MathUtils.clamp(pitch + dy * 0.0065, -0.22, 1.24)
+    },
+    /** Moves the camera in (< 1) or out (> 1), as a pinch does. */
+    dolly(scale: number) {
+      distance = MathUtils.clamp(distance * scale, 1.35, 7)
+    },
     aim(toYaw: number, toPitch: number) {
       yaw = toYaw
       pitch = MathUtils.clamp(toPitch, -0.22, 1.24)
