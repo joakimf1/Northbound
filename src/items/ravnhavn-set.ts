@@ -1,3 +1,4 @@
+import { finishNames } from './palettes.ts'
 import type { ItemDefinition } from './definitions.ts'
 
 const rigs = ['meshy-humanoid-v1', 'meshy-humanoid-hands-v1']
@@ -10,7 +11,7 @@ export function ravnhavnSet(items: ItemDefinition[]): ItemDefinition[] {
       ? { ...item, model: item.id, rigs: [...item.rigs ?? [], ...rigs] }
       : item,
   )
-  return [...fitted, {
+  const all: ItemDefinition[] = [...fitted, {
     id: 'northbound:broad-axe',
     name: 'Broad axe',
     category: 'weapon',
@@ -20,6 +21,13 @@ export function ravnhavnSet(items: ItemDefinition[]): ItemDefinition[] {
     model: 'northbound:broad-axe',
     rigs,
   }]
+  return all.map(item => supportsFinish(item.id)
+    ? { ...item, variants: [...item.variants ?? [], ...finishNames] }
+    : item)
+}
+
+export function supportsFinish(id: string) {
+  return heldProps.has(id) || ['northbound:round-shield', 'northbound:hand-axe', 'northbound:seax'].includes(id)
 }
 
 export const heldProps = new Map([

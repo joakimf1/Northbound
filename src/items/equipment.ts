@@ -43,6 +43,14 @@ export class Equipment {
     return this.worn.get(position)
   }
 
+  setVariant(position: Position, variant: string) {
+    const stack = this.worn.get(position)
+    if (!stack) return false
+    checkStack(this.registry, { ...stack, variant })
+    stack.variant = variant
+    return true
+  }
+
   entries() {
     return [...this.worn.entries()].map(([position, stack]) => ({
       position,
