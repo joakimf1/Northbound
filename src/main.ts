@@ -9,6 +9,7 @@ import {
   skiffId,
 } from './seafaring/fishing.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
+import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
   barleyPrompt,
   barleyReply,
@@ -107,6 +108,7 @@ async function start() {
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
   const vale = addVale(scene, time)
+  const canSeeFjord = fjordVisibility(vale.land)
   addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
   const [rig, meshy] = await Promise.all([
@@ -511,7 +513,6 @@ async function start() {
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
-    water.visible = pose.z < 230
     vale.update(pose.x, pose.z, settings)
     light.target.position.set(pose.x, pose.y, pose.z)
     light.position
@@ -520,6 +521,7 @@ async function start() {
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
+    water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
     dummy?.update(frame)
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)

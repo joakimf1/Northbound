@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { fern } from './understory.ts'
 import { random, pathDistance, type Land } from './cove.ts'
 import { cleared } from './sites.ts'
-import { holdingTargets } from './homestead-layout.ts'
+import { holdingTargets, house } from './homestead-layout.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 
 export function holdingVerge(land: Land) {
@@ -113,7 +113,16 @@ export function holdingVerge(land: Land) {
       const size = 0.46 + rng() * 0.73
       dummy.position.set(x, land.height(x, z) - 0.018, z)
       dummy.rotation.set(0, rng() * Math.PI * 2, 0, 'YXZ')
-      dummy.scale.setScalar(size)
+      // Bound the swept tips, not only the stem. Keep the seeded positions.
+      const clearance = Math.max(
+        Math.abs(x - house.x) - house.w / 2,
+        Math.abs(z - house.z) - house.d / 2,
+      )
+      dummy.scale.setScalar(
+        mesh === ferns || mesh === heather
+          ? Math.min(size, (clearance - 0.12) / (mesh === ferns ? 0.95 : 0.3))
+          : size,
+      )
       if (mesh === stone) {
         dummy.scale.set(size * 0.29, size * 0.115, size * 0.2)
         stone.setColorAt(stone.count, new T.Color(i % 2 ? 0x777568 : 0x6b7454))
