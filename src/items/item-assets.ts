@@ -30,6 +30,16 @@ const files = new Map([
   ],
 ])
 
+for (const [name, url] of [
+  ['spear', '/assets/items/spear.glb'],
+  ['sword', '/assets/items/sword.glb'],
+  ['broad-axe', '/assets/items/broad-axe.glb'],
+] as const) {
+  files.set('northbound:' + name, {
+    url, metersPerUnit: 1, attribution: 'Northbound, tools/ravnhavn_props.py',
+  })
+}
+
 const models = new Models(files)
 
 export async function loadItemAssets() {

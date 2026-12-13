@@ -108,9 +108,10 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
     view: ReturnType<typeof skiffView>,
     seated: number,
     gripWeight: number,
+    carrying = false,
   ) => {
     const grasp = gripWeight * view.onOars
-    closed?.weight(grasp)
+    closed?.weight(carrying ? 1 : grasp)
     if (seated <= 0) return
     if (seated < 1)
       joints.forEach((joint, i) => original[i]!.copy(joint.quaternion))
