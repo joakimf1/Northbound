@@ -43,14 +43,23 @@ test('touch controls move, act and give way to panels', async ({ page, context }
     await touch('touchMove', [[90, 280 - i * 10]])
     await frames(1)
   }
-  await frames(10)
-  expect(await motion()).toMatch(/Jog/)
+  // The gait follows the stick over a second or so (slower on a slow
+  // runner), so give each state a few frames at a time to arrive.
+  const settles = (pattern: RegExp) =>
+    expect
+      .poll(
+        async () => {
+          await frames(5)
+          return motion()
+        },
+        { timeout: 60000, intervals: [50] },
+      )
+      .toMatch(pattern)
+  await settles(/Jog/)
   await touch('touchMove', [[90, 260]])
-  await frames(10)
-  expect(await motion()).toMatch(/Walk/)
+  await settles(/Walk/)
   await touch('touchEnd', [])
-  await frames(10)
-  expect(await motion()).toMatch(/Idle/)
+  await settles(/Idle/)
 
   // A drag on the view turns it (the traveller stays put).
   const before = await page.screenshot()
