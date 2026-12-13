@@ -1,3 +1,6 @@
+import { styleVillage } from './character/village-style.ts'
+import { animateFace } from './character/appearance.ts'
+import { moveCloth } from './character/cloth-motion.ts'
 import { eastLandingView, withEastDeck } from './seafaring/east-landing-view.ts'
 import { fjordCrossing } from './seafaring/fjord-crossing.ts'
 import { ferryView } from './seafaring/ferry-view.ts'
@@ -170,6 +173,8 @@ async function start() {
   const bag = game.bag
   const standing = game.standing
   const heldPose = meshy && propPose(body)
+  let villageStyles: ReturnType<typeof styleVillage> | undefined
+  let expressionTime = 0
   let villageGear: ReturnType<typeof residentProps> | undefined
   const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
   function syncGear() {
@@ -345,6 +350,7 @@ async function start() {
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
         residents = loaded
+        villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         talking = talk(
@@ -776,11 +782,14 @@ async function start() {
     hallView?.update(frame, pose.x, pose.z)
     straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
+      expressionTime += frame
+      if (meshy) animateFace(meshy.model, expressionTime)
       heldPose?.restore()
       if (motor === outside) {
         villageGear?.restore()
         residents?.update(alpha, pose, frame)
         villageGear?.update()
+        villageStyles?.update(expressionTime, talking?.speaking)
       }
       if (animals) {
         animals.group.visible = motor === outside
@@ -1047,6 +1056,7 @@ async function start() {
       const leftGrip = worn?.node('offHand')?.visible ? 1 : bow.inHand
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
         onBoat ? 0 : rightGrip * (1 - bow.inHand), onBoat ? 0 : leftGrip)
+      if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&

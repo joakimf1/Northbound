@@ -45,8 +45,13 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   }
   await frames(10)
   expect(await motion()).toMatch(/Jog/)
-  await touch('touchMove', [[90, 260]])
-  await frames(10)
+  // Ease the thumb back into the walking range. Chromium can coalesce
+  // a single reversal into the preceding drag under software rendering.
+  for (const y of [240, 252, 256, 260, 264]) {
+    await touch('touchMove', [[90, y]])
+    await frames(1)
+  }
+  await frames(5)
   expect(await motion()).toMatch(/Walk/)
   await touch('touchEnd', [])
   await frames(10)

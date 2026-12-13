@@ -1,5 +1,6 @@
+import { expression } from './expression.ts'
 import { cloaks, drape, shoulderShape, type Cloak } from './cloaks.ts'
-import { Float32BufferAttribute, Color, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
+import { Float32BufferAttribute, Color, Vector4, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
 
 export const hair = {
   Flax: 0, Chestnut: 0x60402d, Copper: 0xb35930, Raven: 0x302a2b, Silver: 0xbab7af,
@@ -33,6 +34,12 @@ export function readAppearance(raw: string | null): Appearance {
   } catch { return { ...original } }
 }
 
+const expressions = new WeakMap<Object3D, ReturnType<typeof expression>>()
+
+export function animateFace(model: Object3D, time: number) {
+  expressions.get(model)?.update(time, false)
+}
+
 // Bind-space regions for the owner-supplied 1.8 m traveller. Leave other rigs alone.
 // Use the albedo to distinguish the dyed wool from leather, fur and embroidery.
 export function travellerAppearance(model: Object3D) {
@@ -54,6 +61,8 @@ export function travellerAppearance(model: Object3D) {
   node.material = material
   const hairTint = { value: new Color() }
   const clothTint = { value: new Color() }
+  const face = expression(new Vector4(-.0015,1.672,.0335,1),0)
+  expressions.set(model, face)
   material.onBeforeCompile = shader => {
     shader.uniforms.mantle = mantle
     shader.uniforms.hairTint = hairTint
@@ -92,6 +101,7 @@ export function travellerAppearance(model: Object3D) {
       #include <normal_fragment_maps>
       if (mantle.r > 0.) normal = normalize(mix(normal,normalize(vNormal),smoothstep(.04,.35,shoulder)));
     `)
+    face.shader(shader, 'position')
   }
   const smooth = MathUtils.smoothstep
   const indices: number[] = []

@@ -323,6 +323,7 @@ export async function loadMeshyTraveller() {
     const plant = loco.plant * (1 - Math.max(struck, flinched))
     if (floor && plant > 0.01)
       planter.plant(floor, root.position.y, right, dt, plant)
+    else planter.reset()
   }
 
   const reachTo = new Vector3(),

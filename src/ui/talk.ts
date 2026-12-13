@@ -182,6 +182,9 @@ export function talk(
     get active() {
       return dialogue !== undefined
     },
+    get speaking() {
+      return dialogue?.speaking ? speaker : undefined
+    },
     get speaker() {
       return speaker
     },

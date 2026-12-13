@@ -1,3 +1,4 @@
+import { rigCloth } from './cloth-motion.ts'
 import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MeshStandardMaterial,
   SkinnedMesh, Uint16BufferAttribute, MathUtils,
@@ -110,6 +111,7 @@ export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
   panel.bind(mesh.skeleton,mesh.bindMatrix)
   panel.castShadow = panel.receiveShadow = true
   panel.name = 'traveller:cloak'
+  rigCloth(panel, rows, cols)
   mesh.add(panel)
   return panel
 }
