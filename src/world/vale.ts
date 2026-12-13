@@ -77,6 +77,8 @@ export function addVale(scene: Scene, time: { value: number }) {
     land,
     holding,
     barley,
+    /** Fish splashes since the last update (for sounds). */
+    splashes: fauna.splashes,
     showLab(active: boolean) {
       lab.visible = active
       vale.visible = !active

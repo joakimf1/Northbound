@@ -5,6 +5,7 @@ import { creek, hutDistance, random } from './cove.ts'
 import { cleared } from './sites.ts'
 import { swellAt, swellShader } from './waves.ts'
 import { wildlifeActivity, windStrength } from './weather.ts'
+import { FishJumps, channels, ringTime } from './fish-jumps.ts'
 
 function fishGeometry() {
   // Model the body along +Z, with a tapered tail and folded dorsal fin.
@@ -54,9 +55,21 @@ function fishGeometry() {
   return fish
 }
 
+/** Where a leap would hit the pier, the boats' berths or East Landing. */
+function nearMoorings(x: number, z: number) {
+  return (Math.abs(x) < 4.6 && z > -11) || (x > 16 && x < 26 && z > -29 && z < -16)
+}
+
+export interface Splash {
+  x: number
+  z: number
+  /** 0–1 loudness; the fish leaving the water is softer than its fall back. */
+  size: number
+}
+
 export function wildlife(time: T.IUniform<number>) {
   const root = new T.Group()
-  const fish = new T.Mesh(
+  const fish = new T.InstancedMesh(
     fishGeometry(),
     new T.MeshStandardMaterial({
       color: 0x65807c,
@@ -64,36 +77,57 @@ export function wildlife(time: T.IUniform<number>) {
       roughness: 0.33,
       side: T.DoubleSide,
     }),
+    channels,
   )
+  // Rings on the water: one instance per leap, its age in an attribute.
+  const ringGeometry = new T.PlaneGeometry(2, 2, 6, 6).rotateX(-Math.PI / 2)
+  const ringAge = new T.InstancedBufferAttribute(new Float32Array(channels), 1)
+  ringAge.setUsage(T.DynamicDrawUsage)
+  ringGeometry.setAttribute('age', ringAge)
   const rippleMaterial = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { age: { value: 0 }, swellTime: time, windStrength, day },
+    uniforms: { swellTime: time, windStrength, day },
     vertexShader:
       swellShader +
       `
+      attribute float age;
       varying vec2 q;
+      varying float fade;
       void main() {
         q = uv*2.-1.;
-        vec4 point = modelMatrix * vec4(position,1.);
+        fade = 1.-age;
+        vec4 point = modelMatrix * instanceMatrix * vec4(position,1.);
         point.y = swell(point.xz) + .064;
         gl_Position = projectionMatrix * viewMatrix * point;
       }`,
     fragmentShader: `
       varying vec2 q;
-      uniform float age,day;
+      varying float fade;
+      uniform float day;
       void main() {
         float d = length(q);
         float edge = 1.-smoothstep(.014,.056,abs(d-.74));
         float inner = 1.-smoothstep(.012,.04,abs(d-.49));
-        gl_FragColor = vec4(.68,.82,.84,(edge+inner*.46)*.62*(1.-age)*day);
+        gl_FragColor = vec4(.68,.82,.84,(edge+inner*.46)*.62*fade*(.25+.75*day));
         #include <colorspace_fragment>
       }`,
   })
-  const ripple = new T.Mesh(
-    new T.PlaneGeometry(2, 2, 6, 6).rotateX(-Math.PI / 2),
-    rippleMaterial,
+  const ripple = new T.InstancedMesh(ringGeometry, rippleMaterial, channels)
+  // Spray thrown up as the fish leaves the water and as it falls back.
+  const dropsPer = 12
+  const drops = new T.InstancedMesh(
+    new T.IcosahedronGeometry(1, 0),
+    new T.MeshBasicMaterial({ color: 0xd4e4e6, transparent: true, opacity: 0.8 }),
+    channels * dropsPer * 2,
   )
+  const leaps = new FishJumps(
+    (x, z) => -regionHeight(x, z),
+    nearMoorings,
+  )
+  const seen = new Map<number, { out: boolean; back: boolean; start: number }>()
+  const splashes: Splash[] = []
+  const place = new T.Object3D()
   const wing = new T.CircleGeometry(1, 7).rotateX(-Math.PI / 2)
   const insects = new T.InstancedMesh(
     wing,
@@ -103,8 +137,8 @@ export function wildlife(time: T.IUniform<number>) {
     }),
     50,
   )
-  fish.visible = ripple.visible = insects.visible = false
-  for (const mesh of [fish, ripple, insects]) {
+  insects.visible = false
+  for (const mesh of [fish, ripple, drops, insects]) {
     mesh.layers.set(1)
     mesh.frustumCulled = false
     root.add(mesh)
@@ -146,43 +180,82 @@ export function wildlife(time: T.IUniform<number>) {
 
   return {
     root,
+    /** Splashes since the last update, for sounds. */
+    splashes,
     update(x: number, z: number) {
       const t = time.value
-      // Alternate feeding spots either side of the pier, in sampled deep water.
-      const cycle = Math.floor(t / 6.7)
-      const side = cycle % 2 ? 1 : -1
-      const spotX = side * (3.35 + 0.45 * Math.sin(cycle * 2.7))
-      const spotZ = -8.1 - 1.1 * Math.cos(cycle * 1.8)
-      const age = t % 6.7
-      const nearby =
-        day.value > 0.25 &&
-        windStrength.value < 1.95 &&
-        Math.hypot(x - spotX, z - spotZ) < 31
-      fish.visible = nearby && age < 0.66
-      ripple.visible = nearby && age >= 0.53 && age < 2.35
-      if (fish.visible) {
-        const jump = age / 0.66
-        const px = spotX + side * (jump - 1) * 1.12
-        const pz = spotZ + (jump - 1) * 0.52
-        fish.position.set(
+      splashes.length = 0
+      const calm = day.value > 0.12 && windStrength.value < 1.95
+      const now = leaps.update(t, x, z, calm)
+      fish.count = ripple.count = now.length
+      let d = 0
+      now.forEach((leap, i) => {
+        const { age, air, size, height, reach, yaw } = leap
+        const key = leap.channel
+        const start = t - age
+        let state = seen.get(key)
+        if (!state || Math.abs(state.start - start) > 0.05) {
+          state = { out: false, back: false, start }
+          seen.set(key, state)
+        }
+        if (!state.out) {
+          state.out = true
+          splashes.push({ x: leap.x, z: leap.z, size: 0.35 * size })
+        }
+        if (!state.back && age >= air) {
+          state.back = true
+          splashes.push({ x: leap.x + Math.sin(yaw) * reach, z: leap.z + Math.cos(yaw) * reach, size: size })
+        }
+        // The fish: up out of the water and over in an arc, nose first.
+        const k = Math.min(1, age / air)
+        const along = (k - 0.5) * reach
+        const px = leap.x + Math.sin(yaw) * (along + reach / 2),
+          pz = leap.z + Math.cos(yaw) * (along + reach / 2)
+        const shown = age < air
+        place.position.set(
           px,
-          swellAt(px, pz, t, windStrength.value) +
-            0.38 * Math.sin(Math.PI * jump) -
-            0.08,
+          swellAt(px, pz, t, windStrength.value) + height * Math.sin(Math.PI * k) - 0.08 * size,
           pz,
         )
-        fish.rotation.set(
-          -0.83 * Math.cos(Math.PI * jump),
-          Math.atan2(side * 1.12, 0.52),
-          0.15,
-        )
-      }
-      if (ripple.visible) {
-        const spread = (age - 0.53) / 1.82
-        rippleMaterial.uniforms.age!.value = spread
-        ripple.position.set(spotX, 0, spotZ)
-        ripple.scale.setScalar(0.19 + spread * 1.28)
-      }
+        place.rotation.set(-0.95 * Math.cos(Math.PI * k), yaw, 0.15, 'YXZ')
+        place.scale.setScalar(shown ? size : 0)
+        place.updateMatrix()
+        fish.setMatrixAt(i, place.matrix)
+        // Rings where it went back in, spreading and fading.
+        const ringAge = Math.max(0, age - air * 0.8) / ringTime
+        place.position.set(leap.x + Math.sin(yaw) * reach, 0, leap.z + Math.cos(yaw) * reach)
+        place.rotation.set(0, 0, 0)
+        place.scale.setScalar((0.19 + ringAge * 1.28) * (0.6 + 0.4 * size) * (age > air * 0.8 ? 1 : 0))
+        place.updateMatrix()
+        ripple.setMatrixAt(i, place.matrix)
+        ;(ripple.geometry.getAttribute('age') as T.InstancedBufferAttribute).setX(i, Math.min(1, ringAge))
+        // Spray: a short burst at each end of the arc.
+        for (const [x0, z0, since, strength] of [
+          [leap.x, leap.z, age, 0.6],
+          [leap.x + Math.sin(yaw) * reach, leap.z + Math.cos(yaw) * reach, age - air, 1],
+        ] as const) {
+          if (since < 0 || since > 0.7) continue
+          for (let j = 0; j < dropsPer; j++, d++) {
+            const a = j * 2.39996 + leap.channel,
+              out = (0.35 + ((j * 7) % 5) * 0.12) * size * strength
+            const up = (1.3 + ((j * 3) % 4) * 0.35) * strength * Math.sqrt(size)
+            place.position.set(
+              x0 + Math.cos(a) * out * since * 1.6,
+              swellAt(x0, z0, t, windStrength.value) + up * since - 4.9 * since * since,
+              z0 + Math.sin(a) * out * since * 1.6,
+            )
+            const r = 0.022 * size * (1 - since / 0.7)
+            place.scale.setScalar(place.position.y < -0.05 ? 0 : r)
+            place.updateMatrix()
+            drops.setMatrixAt(d, place.matrix)
+          }
+        }
+      })
+      drops.count = d
+      fish.visible = ripple.visible = now.length > 0
+      drops.visible = d > 0
+      fish.instanceMatrix.needsUpdate = ripple.instanceMatrix.needsUpdate = drops.instanceMatrix.needsUpdate = true
+      ;(ripple.geometry.getAttribute('age') as T.InstancedBufferAttribute).needsUpdate = true
 
       insects.visible = wildlifeActivity.value > 0.17 && z > 6
       if (!insects.visible) return
