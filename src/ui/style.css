@@ -508,7 +508,8 @@ body.clean canvas {
 .holding-columns { display: grid; grid-template-columns: 1fr 1fr; gap: .85rem; }
 .holding-item { display: flex; align-items: center; gap: .35rem; margin: .3rem 0; }
 .holding-item span { margin-right: auto; }
-#holding-hint {
+#holding-hint,
+#boat-hint {
   position: fixed;
   left: 50%;
   bottom: 18%;

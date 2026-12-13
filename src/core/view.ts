@@ -177,7 +177,10 @@ export function createView(canvas: HTMLCanvasElement) {
         Math.sin(angle),
         Math.cos(yaw) * Math.cos(angle),
       )
-      const limit = motor.cameraDistance(target, direction, boom)
+      const limit = Math.min(
+        motor.cameraDistance(target, direction, boom),
+        motor.cameraClearance(target, direction, boom),
+      )
       actual = Math.min(limit, actual + (limit - actual) * followWeight(dt, 12))
       camera.position.copy(target).addScaledVector(direction, actual)
       camera.lookAt(target)

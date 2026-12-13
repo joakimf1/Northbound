@@ -1,11 +1,11 @@
 import { house, shed } from './homestead-layout.ts'
-import { laneDistance, dwellings } from './ravnhavn-layout.ts'
+import { dwellings } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 import { day } from './daylight.ts'
-import { exposed } from './weather.ts'
+import { coveSurface } from './route-surface.ts'
 import { river, spring } from './ecology.ts'
-import { project, surface } from './grain.ts'
+import { project } from './grain.ts'
 import * as T from 'three'
 import {
   creek,
@@ -30,9 +30,6 @@ export function ground(land: Land) {
     straw = new T.Color(0x99a154),
     soil = new T.Color(0x825838),
     stone = new T.Color(0x665755),
-    track = new T.Color(),
-    packed = new T.Color(0x735943),
-    gravel = new T.Color(0x9c8d77),
     yard = new T.Color(0x686047),
     tidal = new T.Color(0x6e6a5b),
     skirting = new T.Color(0x463b2b)
@@ -42,12 +39,10 @@ export function ground(land: Land) {
       y = p.getY(i)
     const c = grass.clone().lerp(straw, smooth(0.36 + n(x * 0.12, z * 0.14)))
     c.lerp(stone, smooth((0.95 - normal.getY(i)) * 4))
-    c.lerp(soil, 1 - smooth((pathDistance(x, z) - 0.76 + rng() * 0.43) / 0.88))
+    const lane = pathDistance(x, z)
+    const width = 0.76 - rng() * 0.43
+    c.lerp(soil, 1 - smooth((lane - width) / 0.88))
     if (x > -26 && x < 11 && z > 1 && z < 73) {
-      const lane = Math.min(laneDistance(x, z), pathDistance(x, z))
-      const grit = smooth(0.55 + n(x * 1.13, z * 1.13) * 0.82)
-      track.copy(packed).lerp(gravel, grit * 0.57)
-      c.lerp(track, 1 - smooth((lane - 0.64) / 1.12))
       let outside = Infinity
       for (const house of dwellings) {
         const dx = Math.max(0, Math.abs(x - house.x) - house.w / 2)
@@ -72,12 +67,7 @@ export function ground(land: Land) {
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   project(geometry, false)
-  const material = new T.MeshStandardMaterial({
-    ...surface('earth'),
-    vertexColors: true,
-    flatShading: true,
-  })
-  exposed(material)
+  const material = coveSurface()
   const group = new T.Group()
   const side = Math.sqrt(p.count) - 1
   const span = 75
@@ -210,7 +200,7 @@ export function meadow(
         )
           continue
         const mix = smooth(0.4 + n(x * 0.22, z * 0.22) + rng() * 0.4)
-        const c = new T.Color(0x64812f).lerp(new T.Color(0xcaaa54), mix)
+        const c = new T.Color(0x5a7736).lerp(new T.Color(0xa2a452), mix)
         const flower = rng() < 0.023
         for (let j = 0; j < 6; j++) {
           const angle = rng() * 6.28,

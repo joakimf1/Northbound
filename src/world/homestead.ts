@@ -1,3 +1,4 @@
+import { wallLog } from './timber.ts'
 import { day } from './daylight.ts'
 import { exposed } from './weather.ts'
 import * as T from 'three'
@@ -19,10 +20,14 @@ export function homestead(land: Land) {
   const rng = random(72019)
   const wood = new T.MeshStandardMaterial({
     ...surface('wood'),
+    roughnessMap: null,
+    roughness: 0.85,
     vertexColors: true,
   })
   const rubble = new T.MeshStandardMaterial({
     ...surface('rock'),
+    roughnessMap: null,
+    roughness: 0.96,
     vertexColors: true,
   })
   const exposedStone = new T.MeshStandardMaterial({
@@ -97,32 +102,58 @@ export function homestead(land: Land) {
   }
   const floor = land.height(house.x, house.z)
   for (const wall of houseWalls) {
-    // Continuous dark backing closes gaps under the bevelled-looking timber courses.
-    board(wall.x, floor + wall.h / 2, wall.z, wall.w, wall.h, wall.d, 0x433224)
-    for (let y = 0.11; y < wall.h; y += 0.195)
-      board(
-        wall.x,
-        floor + y,
-        wall.z,
-        wall.w + 0.032,
-        0.198,
-        wall.d + 0.066,
-        0x846448,
+    const across = wall.w > wall.d
+    board(
+      wall.x,
+      floor + wall.h / 2,
+      wall.z,
+      across ? wall.w : 0.13,
+      wall.h,
+      across ? 0.13 : wall.d,
+      0x37271d,
+    )
+    const rows = Math.ceil(wall.h / 0.195)
+    const pitch = wall.h / rows
+    for (let row = 0; row < rows; row++) {
+      const extension = row % 2 === 0 ? 0.39 : 0.28
+      add(
+        wallLog(
+          wall.x,
+          floor + 0.125 + row * pitch,
+          wall.z,
+          across ? wall.w + (wall.z < house.z ? 0.05 : extension) : 0.239,
+          pitch * 1.04,
+          across ? 0.24 : wall.d + extension,
+        ),
+        row < 2 ? 0x674a32 : 0x916c48,
+        wood,
       )
+    }
     board(
       wall.x,
       floor - 0.18,
       wall.z,
-      wall.w + 0.095,
+      wall.w + 0.045,
       0.44,
-      wall.d + 0.11,
+      wall.d + 0.045,
       0x615d51,
       rubble,
     )
   }
   for (const x of [house.x - 0.76, house.x + 0.76])
-    board(x, floor + 1.15, house.z - house.d / 2, 0.19, 2.3, 0.23, 0x573b25)
-  board(house.x, floor + 2.2, house.z - house.d / 2, 1.7, 0.22, 0.25, 0x8c633e)
+    board(x, floor + 1.15, house.z - house.d / 2, 0.22, 2.3, 0.36, 0x634027)
+  // Close the span to the eaves without lowering the door clearance.
+  const lintelBottom = 2.075
+  const lintelTop = house.h + 0.085
+  board(
+    house.x,
+    floor + (lintelBottom + lintelTop) / 2,
+    house.z - house.d / 2,
+    1.91,
+    lintelTop - lintelBottom,
+    0.42,
+    0x8c633e,
+  )
   board(
     house.x,
     floor + 0.02,
@@ -178,7 +209,7 @@ export function homestead(land: Land) {
       board(
         x,
         floor + 0.74 + i * 0.245,
-        house.z - house.d / 2 - 0.128,
+        house.z - house.d / 2 - 0.188,
         0.091,
         0.028,
         0.027,
@@ -191,7 +222,7 @@ export function homestead(land: Land) {
     board(
       house.x + (i - 5.5) * 0.115,
       floor + 2.2,
-      house.z - house.d / 2 - 0.132,
+      house.z - house.d / 2 - 0.219,
       0.072,
       0.065,
       0.022,
@@ -358,19 +389,36 @@ export function homestead(land: Land) {
   }
   board(bench.x, benchY + 0.79, bench.z, bench.w, 0.13, bench.d, 0x8a603d)
   const shedY = land.height(shed.x, shed.z)
-  for (const side of [-1, 1])
-    for (let y = 0.095; y < shed.h; y += 0.185)
-      board(
-        shed.x + (side * shed.w) / 2,
-        shedY + y,
-        shed.z,
-        0.18,
-        0.19,
-        shed.d,
+  const courses = Math.ceil(shed.h / 0.185)
+  const course = shed.h / courses
+  for (let row = 0; row < courses; row++) {
+    const y = shedY + (row + 0.5) * course
+    for (const side of [-1, 1])
+      add(
+        wallLog(
+          shed.x + (side * shed.w) / 2,
+          y,
+          shed.z,
+          0.18,
+          course * 1.04,
+          shed.d + 0.18,
+        ),
         0x79563b,
+        wood,
       )
-  for (let y = 0.095; y < shed.h; y += 0.185)
-    board(shed.x, shedY + y, shed.z + shed.d / 2, shed.w, 0.19, 0.18, 0x75543b)
+    add(
+      wallLog(
+        shed.x,
+        y,
+        shed.z + shed.d / 2,
+        shed.w + 0.27,
+        course * 1.04,
+        0.18,
+      ),
+      0x75543b,
+      wood,
+    )
+  }
   for (const side of [-1, 1])
     board(
       shed.x + side * shed.w * 0.43,
@@ -409,6 +457,76 @@ export function homestead(land: Land) {
   }
   board(house.x - 1.92, floor + 1.2, house.z + 0.72, 0.15, 0.13, 0.14, 0x44372b)
   board(house.x - 2.36, floor + 1.14, house.z + 0.72, 1.08, 0.08, 0.1, 0x5d422d)
+  // A recessed shutter and pegged rails on the blank wall by the bench.
+  const front = house.z - house.d / 2
+  const centre = house.x + 1.81
+  board(centre, floor + 1.45, front - 0.125, 1.01, 0.96, 0.05, 0x2d2119)
+  for (let i = -3; i <= 3; i++)
+    board(
+      centre + 0.129 * i,
+      floor + 1.45,
+      front - 0.169,
+      0.119,
+      0.78,
+      0.06,
+      0x715138,
+    )
+  for (const side of [-1, 1]) {
+    board(
+      centre + side * 0.5,
+      floor + 1.45,
+      front - 0.174,
+      0.095,
+      0.93,
+      0.13,
+      0x493326,
+    )
+    board(
+      centre,
+      floor + 1.45 + side * 0.45,
+      front - 0.192,
+      1.21,
+      0.106,
+      0.21,
+      0x865d38,
+    )
+    board(
+      centre,
+      floor + 1.45 + side * 0.245,
+      front - 0.219,
+      0.858,
+      0.071,
+      0.048,
+      0x44301f,
+    )
+    for (const end of [-1, 1])
+      add(
+        new T.CylinderGeometry(0.023, 0.023, 0.04, 8)
+          .rotateX(Math.PI / 2)
+          .translate(
+            centre + end * 0.338,
+            floor + 1.45 + side * 0.245,
+            front - 0.245,
+          ),
+        0x342a20,
+        wood,
+      )
+    for (let i = 0; i < 5; i++) {
+      const x = house.x + side * (1.08 + i * 0.413)
+      const bottom = Math.min(floor - 0.15, land.height(x, front - 0.2) - 0.08)
+      const cap = floor + 0.067 + rng() * 0.06
+      board(
+        x,
+        (cap + bottom) / 2,
+        front - 0.09,
+        0.41,
+        cap - bottom,
+        0.245 + rng() * 0.055,
+        0x665f52,
+        rubble,
+      )
+    }
+  }
   bake(root)
 
   const damaged = new T.Group(),

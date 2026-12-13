@@ -1,3 +1,15 @@
+import { boardingMotion } from './seafaring/boarding-motion.ts'
+import { boatControls } from './ui/boat-controls.ts'
+import { rowingPose } from './character/rowing.ts'
+import {
+  fishingPrompt,
+  fishingReply,
+  fishingTrip,
+  landing,
+  skiffId,
+} from './seafaring/fishing.ts'
+import { skiffView } from './seafaring/skiff-view.ts'
+import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
   barleyPrompt,
   barleyReply,
@@ -9,7 +21,7 @@ import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
-import { weather } from './world/weather.ts'
+import { weather, windStrength } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
 import { contact, footsteps } from './character/steps.ts'
@@ -32,7 +44,7 @@ import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
 import { loadMeshyTraveller } from './character/meshy.ts'
 import { loadResidents, type Residents } from './character/residents.ts'
-import { lab, spawn } from './world/course.ts'
+import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { addProps } from './world/props.ts'
 import { start as trailhead } from './world/cove.ts'
@@ -102,6 +114,7 @@ async function start() {
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
   const vale = addVale(scene, time)
+  const canSeeFjord = fjordVisibility(vale.land)
   addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
   const [rig, meshy] = await Promise.all([
@@ -119,6 +132,10 @@ async function start() {
   const body = meshy?.root ?? rig.root
   // Everything a save holds: clock, belongings, standing, world changes.
   const game = newGame(meshy ? undefined : 'procedural', cycle.clock)
+  const trip = fishingTrip(game, vale.land.height)
+  const skiff = skiffView(scene)
+  const boarding = boardingMotion()
+  const sit = rowingPose(body, rig, meshy?.model)
   const bag = game.bag
   const standing = game.standing
   const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
@@ -227,8 +244,11 @@ async function start() {
           (speaker, topic) =>
             claimReply(game, speaker, topic) ??
             barleyReply(game, speaker, topic) ??
-            marketReply(game, speaker, topic),
-          (speaker, topic) => barleyPrompt(game, speaker, topic),
+            marketReply(game, speaker, topic) ??
+            fishingReply(game, speaker, topic),
+          (speaker, topic) =>
+            barleyPrompt(game, speaker, topic) ??
+            fishingPrompt(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })
@@ -287,6 +307,9 @@ async function start() {
   const animation = new Animator()
   const cloth = mantle(rig)
   function reset(place: 'course' | 'pier' | 'trail') {
+    trip.reset()
+    boarding.reset()
+    skiff.reset()
     const course = place === 'course'
     vale.showLab(course)
     document.querySelector('#lab')!.textContent = course
@@ -306,9 +329,16 @@ async function start() {
     input.clear()
     panel.live()
   }
-  const input = keyboard(reset)
+  function travel(place: 'course' | 'pier' | 'trail') {
+    if (trip.aboard || boarding.active) {
+      menu.say('Tie up at the pier before going ashore.')
+      return
+    }
+    reset(place)
+  }
+  const input = keyboard(travel)
   const panel = labPanel(
-    () => reset(motor === training ? 'trail' : 'course'),
+    () => travel(motor === training ? 'trail' : 'course'),
     input.clear,
   )
   // Saving: IndexedDB where available, autosave every minute of play and
@@ -320,12 +350,13 @@ async function start() {
   const saver = new Saver(store, (slot, label) => {
     // A stroke or a draw in progress saves as drawn.
     game.drawn = blade.state === 'drawn' || blade.state === 'drawing'
+    trip.save()
+    const { x, y, z, yaw } = outside.current
     return snapshot(
       game,
-      {
-        position: [outside.current.x, outside.current.y, outside.current.z],
-        facing: outside.current.yaw,
-      },
+      trip.aboard
+        ? { position: [landing.x, deck + 0.015, landing.z], facing: 0 }
+        : { position: [x, y, z], facing: yaw },
       slot,
       label,
     )
@@ -350,8 +381,11 @@ async function start() {
         try {
           const at = load(game, file)
           refreshBelongings()
-          if (game.drawn && worn?.canSheathe('mainHand')) blade.setDrawn()
           reset('trail')
+          trip.restore(game.deltas.get(skiffId))
+          skiff.reset(trip.aboard)
+          if (!trip.aboard && game.drawn && worn?.canSheathe('mainHand'))
+            blade.setDrawn()
           if (at) {
             const [x, y, z] = at.position
             outside.reset({ x, z }, y - 0.015, at.facing)
@@ -390,6 +424,28 @@ async function start() {
     input.clear,
     () => barleyStatus(game),
   )
+  const skiffControls = boatControls(
+    trip,
+    () => outside.current,
+    () =>
+      motor === outside &&
+      !boarding.active &&
+      panel.preview === 'Live' &&
+      !menu.active &&
+      !belongings.active &&
+      !talking?.active &&
+      !holding.active &&
+      !map.active,
+    (aboard, previous) => {
+      input.clear()
+      blade.reset()
+      strike.reset()
+      airborne = false
+      if (!aboard) outside.reset(landing, deck)
+      boarding.start(outside.current, previous, aboard)
+    },
+    menu.say,
+  )
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -421,7 +477,7 @@ async function start() {
         game.playSeconds += step
         saver.tick(step)
       }
-      const command = input.read(view.yaw)
+      const command = input.read(trip.aboard ? 0 : view.yaw)
       // Committed to a stroke: stand and turn to where it was aimed.
       if (strike.committed) {
         command.x = command.z = 0
@@ -438,7 +494,9 @@ async function start() {
         command.pace = command.x || command.z ? 'walk' : 'jog'
       }
       if (preview !== 'Live') input.clear()
-      else if (
+      else if (boarding.active || trip.aboard) {
+        if (!held && !boarding.active) trip.step(step, -command.z, command.x)
+      } else if (
         motor.step(step, {
           ...command,
           speedScale: motor === outside && wellFed(game) ? 1.08 : 1,
@@ -449,13 +507,34 @@ async function start() {
         view.reset()
       }
       if (motor === outside) {
-        residents?.step(step, motor.current, cycle.clock.state.seconds)
+        residents?.step(
+          step,
+          trip.aboard ? trip.sample(1) : motor.current,
+          cycle.clock.state.seconds,
+        )
         if (residents || partner) outside.setResidents(solidBodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
     water.material.uniforms.time!.value += Math.min(dt, 0.1)
-    const pose = motor.sample(preview === 'Live' ? alpha : 1)
+    const ashore = motor.sample(preview === 'Live' ? alpha : 1)
+    const frame = Math.min(dt, 0.1)
+    time.value += frame
+    if (!menu.active) boarding.advance(frame)
+    const hands = boarding.hands(trip.aboard)
+    skiff.update(
+      trip,
+      alpha,
+      time.value,
+      windStrength.value,
+      motor === outside,
+      frame,
+      boarding,
+      hands,
+    )
+    const { pose, seat } = boarding.pose(ashore, skiff.rider, trip.aboard)
+    const onSkiff = trip.aboard || boarding.active
+    const boatPrompt = skiffControls.update(ashore)
     map.update(pose)
     holding.update(
       pose,
@@ -468,12 +547,9 @@ async function start() {
     )
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
     vale.barley.update(barleyStage(game))
-    const frame = Math.min(dt, 0.1)
-    time.value += frame
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
-    water.visible = pose.z < 230
     vale.update(pose.x, pose.z, settings)
     light.target.position.set(pose.x, pose.y, pose.z)
     light.position
@@ -482,6 +558,7 @@ async function start() {
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
+    water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
     dummy?.update(frame)
     straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
@@ -489,7 +566,9 @@ async function start() {
       talking?.update(
         pose,
         view.yaw,
-        motor === outside &&
+        !onSkiff &&
+          !boatPrompt &&
+          motor === outside &&
           preview === 'Live' &&
           !map.active &&
           !holding.active &&
@@ -505,7 +584,7 @@ async function start() {
         menu.active ||
         map.active ||
         holding.active
-      const live = sheathable && !busy && preview === 'Live'
+      const live = sheathable && !onSkiff && !busy && preview === 'Live'
       if (input.takeAttack() && live && meshy?.canStrike) strike.press(blade)
       if (input.takeDraw() && live && !strike.playing && !strike.queued)
         blade.toggle()
@@ -603,12 +682,13 @@ async function start() {
         meshy.update(
           pose,
           fight,
-          (x, y, z) => motor.floor(x, y, z),
+          onSkiff ? undefined : (x, y, z) => motor.floor(x, y, z),
           blade,
           strike,
           guard,
         )
         worn?.stow('mainHand', !blade.inHand)
+        worn?.showHeld(!onSkiff)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
           blade.reach > 0 &&
@@ -641,6 +721,7 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
+      sit(skiff, seat, hands)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
@@ -658,7 +739,7 @@ async function start() {
           preview === 'Live' ? pose.vy : 0,
         )
     }
-    shadow.visible = pose.grounded
+    shadow.visible = pose.grounded && !onSkiff
     if (shadow.visible) {
       const { x, y, z } = pose
       const floor = motor.floor(x, y, z)
@@ -672,15 +753,17 @@ async function start() {
         'ZXY',
       )
     }
-    const status = !pose.grounded
-      ? 'Airborne'
-      : pose.speed < 0.07
-        ? 'Idle'
-        : pose.speed < 2
-          ? 'Walk'
-          : pose.speed < 4
-            ? 'Jog'
-            : 'Sprint'
+    const status = trip.aboard
+      ? 'Aboard skiff'
+      : !pose.grounded
+        ? 'Airborne'
+        : pose.speed < 0.07
+          ? 'Idle'
+          : pose.speed < 2
+            ? 'Walk'
+            : pose.speed < 4
+              ? 'Jog'
+              : 'Sprint'
     const hint =
       motor === training && pose.z > 16 ? ' · 22° / stairs / 50°' : ''
     panel.show(
@@ -688,7 +771,7 @@ async function start() {
         ? (input.auto ? 'Auto · ' : '') +
             status +
             ' · ' +
-            pose.speed.toFixed(1) +
+            Math.abs(trip.aboard ? trip.speed : pose.speed).toFixed(1) +
             ' m/s' +
             hint
         : 'Inspect · ' + preview,

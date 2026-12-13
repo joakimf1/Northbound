@@ -239,6 +239,13 @@ export const starterItems: ItemDefinition[] = [
     stack: 5,
   },
   {
+    id: 'northbound:fresh-cod',
+    name: 'Fresh cod',
+    category: 'food',
+    weight: 0.7,
+    stack: 12,
+  },
+  {
     id: 'northbound:dried-fish',
     name: 'Dried fish',
     category: 'food',
