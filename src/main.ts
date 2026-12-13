@@ -43,6 +43,7 @@ import { Animator } from './character/animation.ts'
 import { Motor, residentRadius } from './character/motor.ts'
 import { blocksCamera } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
+import { loadHall } from './world/hall.ts'
 import { keyboard } from './character/input.ts'
 import { loadRig } from './character/rig.ts'
 import { loadMeshyTraveller } from './character/meshy.ts'
@@ -212,6 +213,11 @@ async function start() {
     training = new Motor()
   // The straw dummy on the course: solid, and a target for the blade.
   training.setResidents([{ id: 'dummy', ...dummyPlace, stature: 1.75 }])
+  // The longhouse loads in the background, like the residents.
+  let hallView: Awaited<ReturnType<typeof loadHall>> | undefined
+  loadHall(scene)
+    .then((loaded) => (hallView = loaded))
+    .catch((error) => console.warn('Longhouse unavailable', error))
   let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
   loadDummy(scene)
     .then((loaded) => {
@@ -299,6 +305,9 @@ async function start() {
     'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
     'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
     'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
+    // Over the footbridge toward the longhouse, and inside by the hearth.
+    'view-hall': { x: 5.2, z: 14.2, yaw: -1.35, pitch: 0.12 },
+    'view-hall-inside': { x: 18.6, z: 13.6, yaw: -1.25, pitch: 0.42 },
   }
   function hashStart() {
     if (location.hash === '#uplands')
@@ -339,6 +348,7 @@ async function start() {
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
     if (partner) partner.root.visible = !course
+    if (hallView) hallView.root.visible = !course
     strike.reset()
     guard.reset()
     if (place === 'trail')
@@ -590,6 +600,7 @@ async function start() {
     body.visible = view.follow(pose, motor, frame) > 0.48
     water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
     dummy?.update(frame)
+    hallView?.update(frame, pose.x, pose.z)
     straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       if (motor === outside) residents?.update(alpha, pose, frame)

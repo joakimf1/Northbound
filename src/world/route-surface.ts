@@ -5,7 +5,7 @@ import { exposed } from './weather.ts'
 
 // Sample the actual lanes more finely than the one-metre collision grid.
 // The outer texels fade to zero so the clamped mask ends without a seam.
-const width = 128,
+const width = 240,
   depth = 320
 export function trackMask() {
   const data = new Uint8Array(width * depth)
@@ -16,7 +16,7 @@ export function trackMask() {
       const d = pathDistance(x, z)
       if (d > 2) continue
       const wear = d + 0.39 * n(x * 1.4, z * 1.4) + 0.18 * n(x * 3.2, z * 3.2)
-      const fade = smooth(Math.min(z - 2, 79 - z, x + 23, 7 - x) / 4)
+      const fade = smooth(Math.min(z - 2, 79 - z, x + 23, 35 - x) / 4)
       data[row * width + col] = Math.round(
         255 * fade * (1 - smooth((wear - 0.52) / 0.94)),
       )
@@ -54,7 +54,7 @@ export function coveSurface() {
           `
         float grit = diffuseColor.r;
         #include <color_fragment>
-        float wear = texture2D(tracks, (place.xz + vec2(24.,0.)) / vec2(32.,80.)).r;
+        float wear = texture2D(tracks, (place.xz + vec2(24.,0.)) / vec2(60.,80.)).r;
         float path = smoothstep(.17,.85, wear + (grit-.7)*.86) * smoothstep(0.,.17,wear);
         vec3 gravel = mix(vec3(.139,.086,.052),vec3(.36,.295,.218),smoothstep(.70,.97,grit));
         diffuseColor.rgb = mix(diffuseColor.rgb,gravel*grit,path*.72);

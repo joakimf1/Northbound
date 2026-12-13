@@ -1,4 +1,11 @@
 import { house } from '../world/homestead-layout.ts'
+import { hall } from '../world/hall-layout.ts'
+
+/** Walk-in rooms where the camera boom shortens and levels. */
+const rooms = [
+  { x: house.x, z: house.z, w: house.w, d: house.d, boom: 2.45 },
+  { x: hall.x, z: hall.z, w: hall.w, d: hall.d, boom: 3.3 },
+]
 import { preferences } from '../ui/preferences.ts'
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
 import type { Motor, Pose } from '../character/motor.ts'
@@ -163,14 +170,23 @@ export function createView(canvas: HTMLCanvasElement) {
       target.copy(pivot).addScaledVector(side, shift)
       // Shorten and level the boom on the approach to the smallholding's
       // doorway, then retain the swept-sphere limit inside the room.
-      const edge = Math.max(
-        Math.abs(p.x - house.x) - house.w / 2,
-        Math.abs(p.z - house.z) - house.d / 2,
-      )
-      const interior = 1 - MathUtils.smoothstep(edge, -0.22, 1.28)
+      // The longhouse is larger and taller, so its boom stays longer.
+      let interior = 0,
+        roomCap = distance
+      for (const room of rooms) {
+        const edge = Math.max(
+          Math.abs(p.x - room.x) - room.w / 2,
+          Math.abs(p.z - room.z) - room.d / 2,
+        )
+        const inside = 1 - MathUtils.smoothstep(edge, -0.22, 1.28)
+        if (inside > interior) {
+          interior = inside
+          roomCap = room.boom
+        }
+      }
       const roomDistance = MathUtils.lerp(
         distance,
-        Math.min(distance, 2.45),
+        Math.min(distance, roomCap),
         interior,
       )
       boom = first

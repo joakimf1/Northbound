@@ -6,6 +6,7 @@ import {
   barleyPlot,
 } from './homestead-layout.ts'
 import { dwellings, fields, forge } from './ravnhavn-layout.ts'
+import { hall, hallBridge } from './hall-layout.ts'
 // Static footprints shared by vegetation and Rapier. Positions are in metres.
 export const sites = [
   forge,
@@ -14,6 +15,9 @@ export const sites = [
 ] as const
 const parcels = [
   ...sites,
+  // The hall plus a margin for its roof overhang and eaves drip.
+  { x: hall.x, z: hall.z, w: hall.w + 1.6, d: hall.d + 1.6 },
+  hallBridge,
   ...dwellings,
   ...fields,
   house,

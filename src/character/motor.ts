@@ -8,6 +8,14 @@ import {
 } from '../world/homestead-layout.ts'
 import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
 import { sites } from '../world/sites.ts'
+import {
+  hall,
+  hallBenches,
+  hallBridge,
+  hallHearth,
+  hallPosts,
+  hallWalls,
+} from '../world/hall-layout.ts'
 import { keysAt, limit, span, regionTile } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
@@ -190,6 +198,30 @@ export class Motor {
             .setTranslation(part.x, y + part.h / 2 - 0.15, part.z),
         )
       }
+      // The longhouse: a floor at exactly its level, walls with the two
+      // doorways, the benches, the hearth and the roof posts; and the bridge.
+      this.world.createCollider(
+        shape
+          .cuboid(hall.w / 2, 0.2, hall.d / 2)
+          .setTranslation(hall.x, hall.floor - 0.2, hall.z),
+      )
+      for (const part of [...hallWalls(), ...hallBenches, hallHearth])
+        this.world.createCollider(
+          shape
+            .cuboid(part.w / 2, part.h / 2 + 0.15, part.d / 2)
+            .setTranslation(part.x, hall.floor + part.h / 2 - 0.15, part.z),
+        )
+      for (const post of hallPosts)
+        this.world.createCollider(
+          shape
+            .cylinder(1.6, post.radius)
+            .setTranslation(post.x, hall.floor + 1.6, post.z),
+        )
+      this.world.createCollider(
+        shape
+          .cuboid(hallBridge.w / 2, 0.1, hallBridge.d / 2)
+          .setTranslation(hallBridge.x, hallBridge.y - 0.1, hallBridge.z),
+      )
       for (const { x, y, z, size } of land.trees)
         this.world.createCollider(
           shape

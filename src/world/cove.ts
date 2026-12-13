@@ -10,6 +10,7 @@ import {
   dwellings,
 } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
+import { hall, hallLaneDistance } from './hall-layout.ts'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 const noise = new ImprovedNoise()
 export const n = (x: number, z: number) => noise.noise(x, 2.31, z)
@@ -36,6 +37,7 @@ export function pathDistance(x: number, z: number) {
     Math.hypot(x - trail(z), Math.max(0, 4 - z)),
     door,
     laneDistance(x, z),
+    hallLaneDistance(x, z),
     Math.hypot(Math.max(0, x, -7 - x), z - 16.6 - 0.24 * (x + 7)),
   )
 }
@@ -98,6 +100,15 @@ export function elevation(x: number, z: number) {
     )
     const apron = 1 - smooth((forgeApproach(x, z) - 0.55) / 2.3)
     h += (2.16 - h) * Math.max(1 - smooth(edge / 1.35), apron)
+  }
+  // The longhouse pad on the east meadow, eased into the slope on every side
+  // so the lane from the footbridge climbs gently to the west door.
+  if (x > 9 && x < 39 && z > 6 && z < 24) {
+    const edge = Math.max(
+      Math.abs(x - hall.x) - hall.w / 2,
+      Math.abs(z - hall.z) - hall.d / 2,
+    )
+    if (edge < 4) h += (hall.floor - 0.04 - h) * (1 - smooth(edge / 4))
   }
   if (x > -18 && x < 2 && z > 58 && z < 74) {
     for (const plot of [playerHouse, playerShed]) {
