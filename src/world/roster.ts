@@ -1,5 +1,6 @@
 import { farmRoute, marketStop } from './market-day.ts'
 import { hall, hallDoors, hallSeats } from './hall-layout.ts'
+import { dwellings } from './ravnhavn-layout.ts'
 // Who lives in Ravnhavn, where they go and what stands at their posts. Pure
 // data: no rendering, so the layout can be tested against the terrain.
 // Positions are metres in world space; heights come from the land unless `y`
@@ -32,6 +33,19 @@ export interface Stop {
   seat?: string
   /** A point walked through on the way somewhere, not a post. */
   pass?: boolean
+  /** Inside a house: the resident is not drawn and has no collider. */
+  indoors?: boolean
+}
+
+/**
+ * A walk out from a day post to somewhere and back: stops `start`…`end`
+ * (the way out, the place, the way back). It leaves from and returns to the
+ * day stop `from`.
+ */
+export interface Route {
+  from: number
+  start: number
+  end: number
 }
 
 export interface Resident {
@@ -56,10 +70,35 @@ export interface Resident {
    */
   stops: readonly Stop[]
   /**
+   * The first `day` stops are the day: one post, or a loop walked in order.
+   * The rest are routes (`routes`) to the evening seat and to bed. Without
+   * routes every stop is part of the day.
+   */
+  day?: number
+  routes?: readonly Route[]
+  /**
    * Goes to the longhouse in the evening: the stop index of their seat there.
    * By day they keep to stop 0. Hours in `eveningHours`.
    */
   evening?: number
+  /** Sleeps at home: the stop index inside the house, and the house's id. */
+  bed?: number
+  home?: (typeof dwellings)[number]['id']
+  /** Stays at this day stop through the night (the watch). */
+  watch?: number
+}
+
+/** When a resident goes to bed and gets up (hours, past midnight < 24). */
+export function bedtime(id: string) {
+  return {
+    from: 22.5 + 0.9 * offsetFor(id),
+    to: 5.75 + 0.75 * offsetFor(id + '#dawn'),
+  }
+}
+
+export function asleep(id: string, hour: number) {
+  const { from, to } = bedtime(id)
+  return hour >= from || hour < to
 }
 
 /** When the hall fills: from 18:00 until midnight. */
@@ -80,23 +119,22 @@ export interface Furniture {
 const toward = (x: number, z: number) => ({ x, z })
 const meshy = 'meshy-humanoid-v1' as const
 
+const pass = (x: number, z: number, idle = 'Idle'): Stop => ({
+  x,
+  z,
+  pass: true,
+  facing: toward(x + 1, z),
+  routine: [{ clip: idle, seconds: 1 }],
+})
+
 /**
- * A day post plus the walk to a seat in the longhouse and back: over the
- * footbridge, in at the west door and along the aisle on the seat's side of
- * the hearth. Returns the stops and the seat's index for `evening`.
+ * The walk to a seat in the longhouse: over the footbridge, in at the west
+ * door and along the aisle on the seat's side of the hearth.
  */
-function hallRoute(
-  day: Stop,
+function toHall(
   seat: (typeof hallSeats)[keyof typeof hallSeats],
   via: readonly (readonly [number, number])[] = [],
 ) {
-  const pass = (x: number, z: number): Stop => ({
-    x,
-    z,
-    pass: true,
-    facing: toward(x + 1, z),
-    routine: [{ clip: 'Idle', seconds: 1 }],
-  })
   const aisle = seat.z > hall.z ? hall.z + 1.4 : hall.z - 1.4
   const door = hallDoors.west
   const out = [
@@ -116,11 +154,119 @@ function hallRoute(
     seat: seat.id,
     routine: [{ clip: 'Sitting_Talk', seconds: 24 }],
   }
+  return { out, at: sit }
+}
+
+/** The walk home along `way`, to the door and in. */
+function toBed(
+  house: (typeof dwellings)[number]['id'],
+  way: readonly (readonly [number, number])[],
+  idle: string,
+) {
+  const home = dwellings.find((d) => d.id === house)!
+  const door = home.z - home.d / 2
+  const out = [
+    ...way.map(([x, z]) => pass(x, z, idle)),
+    pass(home.x, door - 0.7, idle),
+  ]
+  const bed: Stop = {
+    x: home.x,
+    z: door + 1.1,
+    indoors: true,
+    facing: toward(home.x, door),
+    routine: [{ clip: idle, seconds: 30 }],
+  }
+  return { out, at: bed }
+}
+
+/**
+ * A resident's stops: the day's posts, then the walk to the longhouse for
+ * the evening and the walk home to bed, each there and back.
+ */
+function life(
+  day: readonly Stop[],
+  plan: {
+    hall?: {
+      seat: (typeof hallSeats)[keyof typeof hallSeats]
+      via?: readonly (readonly [number, number])[]
+    }
+    home?: {
+      house: (typeof dwellings)[number]['id']
+      way: readonly (readonly [number, number])[]
+      from?: number
+    }
+    watch?: number
+    /** A standing idle clip the resident's file has (for waypoints). */
+    idle?: string
+  },
+) {
+  const stops: Stop[] = [...day]
+  const routes: Route[] = []
+  const add = (from: number, leg: { out: Stop[]; at: Stop }) => {
+    const start = stops.length
+    stops.push(...leg.out, leg.at, ...leg.out.toReversed())
+    routes.push({ from, start, end: stops.length - 1 })
+    return start + leg.out.length
+  }
+  const evening = plan.hall && add(0, toHall(plan.hall.seat, plan.hall.via))
+  const bed =
+    plan.home &&
+    add(
+      plan.home.from ?? 0,
+      toBed(plan.home.house, plan.home.way, plan.idle ?? 'Idle'),
+    )
   return {
-    stops: [day, ...out, sit, ...out.toReversed()],
-    evening: out.length + 1,
+    stops,
+    day: day.length,
+    routes,
+    ...(evening !== undefined && { evening }),
+    ...(bed !== undefined && { bed, home: plan.home!.house }),
+    ...(plan.watch !== undefined && { watch: plan.watch }),
   }
 }
+
+/**
+ * Every straight walk a resident can make: around the day loop, out along
+ * each route and back to its day stop.
+ */
+export function legs(r: Resident): [Stop, Stop][] {
+  const day = r.day ?? r.stops.length
+  const out: [Stop, Stop][] = []
+  if (day > 1)
+    for (let i = 0; i < day; i++)
+      out.push([r.stops[i]!, r.stops[(i + 1) % day]!])
+  for (const route of r.routes ?? []) {
+    out.push([r.stops[route.from]!, r.stops[route.start]!])
+    for (let i = route.start; i < route.end; i++)
+      out.push([r.stops[i]!, r.stops[i + 1]!])
+    out.push([r.stops[route.end]!, r.stops[route.from]!])
+  }
+  return out
+}
+
+/** Hearth-house, by the forge lane: the chieftain's household. */
+const toHearthHouse = [
+  [-10.3, 18.2],
+  [-10.2, 21.8],
+  [-11.6, 26.0],
+] as const
+/** Up the farm lane past the lower farm to the upper farmhouse. */
+const toUpperFarm = [
+  [-2.2, 28.4],
+  [-4.7, 34.5],
+  [-7.4, 39.8],
+  [-13.9, 42.2],
+  [-15.1, 49],
+  [-15.6, 52.7],
+] as const
+/** Up the trail from the market to the netmaker's cottage. */
+const toNetmakers = [
+  [1.2, 11.6],
+  [0.4, 16.5],
+  [-0.6, 21.0],
+  [-0.4, 24.5],
+  [1.6, 27.4],
+] as const
 
 export const residents: readonly Resident[] = [
   {
@@ -131,19 +277,27 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.9,
     walkCycle: 1.18,
-    // In the evening he takes the high seat in the longhouse.
-    ...hallRoute(
+    // In the evening he takes the high seat in the longhouse, and sleeps at
+    // the hearth-house.
+    ...life(
+      [
+        {
+          x: -1.6,
+          z: 20.2,
+          facing: toward(-4.2, 19),
+          routine: [
+            { clip: 'Talk', seconds: 9 },
+            { clip: 'Idle', seconds: 5 },
+          ],
+        },
+      ],
       {
-        x: -1.6,
-        z: 20.2,
-        facing: toward(-4.2, 19),
-        routine: [
-          { clip: 'Talk', seconds: 9 },
-          { clip: 'Idle', seconds: 5 },
-        ],
+        hall: { seat: hallSeats.high, via: [[0.8, 17.6]] },
+        home: {
+          house: 'hearth-house',
+          way: [[-4.6, 17.0], [-7, 17.1], ...toHearthHouse],
+        },
       },
-      hallSeats.high,
-      [[0.8, 17.6]],
     ),
   },
   {
@@ -155,19 +309,33 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.6,
     walkCycle: 0.96,
-    ...hallRoute(
-      {
-        x: -4.2,
-        z: 19,
-        facing: toward(-1.6, 20.2),
-        seat: 'ravnhavn:prop/bench-gathering',
-        routine: [{ clip: 'Sitting_Talk', seconds: 20 }],
-      },
-      hallSeats.north,
+    ...life(
       [
-        [-3.2, 17.4],
-        [0.6, 16.4],
+        {
+          x: -4.2,
+          z: 19,
+          facing: toward(-1.6, 20.2),
+          seat: 'ravnhavn:prop/bench-gathering',
+          routine: [{ clip: 'Sitting_Talk', seconds: 20 }],
+        },
       ],
+      {
+        hall: {
+          seat: hallSeats.north,
+          via: [
+            [-3.2, 17.4],
+            [0.6, 16.4],
+          ],
+        },
+        // She lives alone in the cottage at the edge of the wood.
+        home: {
+          house: 'wood-edge-cottage',
+          way: [
+            [-2.9, 20.6],
+            [-2.6, 24.2],
+          ],
+        },
+      },
     ),
   },
   {
@@ -179,24 +347,27 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.83,
     walkCycle: 1.17,
-    stops: [
-      {
-        x: 0.9,
-        z: 9.5,
-        facing: toward(0.9, 0),
-        routine: [
-          { clip: 'Idle', seconds: 9 },
-          { clip: 'Shield_Push', seconds: 2 },
-          { clip: 'Idle', seconds: 4 },
-        ],
-      },
-      {
-        x: 1.6,
-        z: 23.5,
-        facing: toward(0.3, 40),
-        routine: [{ clip: 'Idle', seconds: 12 }],
-      },
-    ],
+    ...life(
+      [
+        {
+          x: 0.9,
+          z: 9.5,
+          facing: toward(0.9, 0),
+          routine: [
+            { clip: 'Idle', seconds: 9 },
+            { clip: 'Shield_Push', seconds: 2 },
+            { clip: 'Idle', seconds: 4 },
+          ],
+        },
+        {
+          x: 1.6,
+          z: 23.5,
+          facing: toward(0.3, 40),
+          routine: [{ clip: 'Idle', seconds: 12 }],
+        },
+      ],
+      { watch: 0 },
+    ),
   },
   {
     id: 'ravnhavn:npc/smith',
@@ -206,19 +377,22 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.8,
     walkCycle: 1.25,
-    stops: [
-      {
-        // At the anvil in front of the forge (waterfront.ts, x -12.28).
-        x: -11.45,
-        z: 19.5,
-        facing: toward(-14, 19.5),
-        routine: [
-          { clip: 'Hammer', seconds: 10 },
-          { clip: 'Wipe_Brow', seconds: 4 },
-          { clip: 'Idle_Alt', seconds: 5 },
-        ],
-      },
-    ],
+    ...life(
+      [
+        {
+          // At the anvil in front of the forge (waterfront.ts, x -12.28).
+          x: -11.45,
+          z: 19.5,
+          facing: toward(-14, 19.5),
+          routine: [
+            { clip: 'Hammer', seconds: 10 },
+            { clip: 'Wipe_Brow', seconds: 4 },
+            { clip: 'Idle_Alt', seconds: 5 },
+          ],
+        },
+      ],
+      { home: { house: 'hearth-house', way: toHearthHouse.slice(1) } },
+    ),
   },
   {
     id: 'ravnhavn:npc/shipwright',
@@ -228,18 +402,23 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.75,
     walkCycle: 1.16,
-    stops: [
+    ...life(
+      [
+        {
+          // Beside the keel on its trestles in the boatyard (sites.ts).
+          x: 3.45,
+          z: 5.5,
+          facing: toward(6, 5.5),
+          routine: [
+            { clip: 'Hammer', seconds: 12 },
+            { clip: 'Wipe_Brow', seconds: 4 },
+          ],
+        },
+      ],
       {
-        // Beside the keel on its trestles in the boatyard (sites.ts).
-        x: 3.45,
-        z: 5.5,
-        facing: toward(6, 5.5),
-        routine: [
-          { clip: 'Hammer', seconds: 12 },
-          { clip: 'Wipe_Brow', seconds: 4 },
-        ],
+        home: { house: 'netmakers-cottage', way: [[1.6, 7.6], ...toNetmakers] },
       },
-    ],
+    ),
   },
   {
     id: 'ravnhavn:npc/fisherman',
@@ -249,20 +428,28 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.75,
     walkCycle: 1.17,
-    stops: [
+    ...life(
+      [
+        {
+          // At the east edge between two bollards, looking over the side, so
+          // the walkway past him stays two metres wide.
+          x: 0.95,
+          z: -3.7,
+          y: 0.9,
+          facing: toward(8, -3.7),
+          routine: [
+            { clip: 'Idle', seconds: 12 },
+            { clip: 'Wipe_Brow', seconds: 4 },
+          ],
+        },
+      ],
       {
-        // At the east edge between two bollards, looking over the side, so
-        // the walkway past him stays two metres wide.
-        x: 0.95,
-        z: -3.7,
-        y: 0.9,
-        facing: toward(8, -3.7),
-        routine: [
-          { clip: 'Idle', seconds: 12 },
-          { clip: 'Wipe_Brow', seconds: 4 },
-        ],
+        home: {
+          house: 'netmakers-cottage',
+          way: [[0.2, 2.0], [0.3, 7.0], ...toNetmakers],
+        },
       },
-    ],
+    ),
   },
   {
     id: 'ravnhavn:npc/merchant',
@@ -273,17 +460,31 @@ export const residents: readonly Resident[] = [
     stature: 1.83,
     walkCycle: 1.16,
     // Closes the stall at dusk and sits by the hearth.
-    ...hallRoute(
+    ...life(
+      [
+        {
+          x: 3.6,
+          z: 14,
+          facing: toward(2.4, 16.4),
+          routine: [
+            { clip: 'Talk', seconds: 8 },
+            { clip: 'Idle', seconds: 5 },
+          ],
+        },
+      ],
       {
-        x: 3.6,
-        z: 14,
-        facing: toward(2.4, 16.4),
-        routine: [
-          { clip: 'Talk', seconds: 8 },
-          { clip: 'Idle', seconds: 5 },
-        ],
+        hall: { seat: hallSeats.south },
+        home: {
+          house: 'hearth-house',
+          way: [
+            [0.6, 13.4],
+            [-2, 17.6],
+            [-4.6, 17.0],
+            [-7, 17.1],
+            ...toHearthHouse,
+          ],
+        },
       },
-      hallSeats.south,
     ),
   },
   {
@@ -294,22 +495,25 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.63,
     walkCycle: 0.99,
-    stops: farmRoute.map((at, i) => ({
-      ...at,
-      facing:
-        i === 1
-          ? toward(-6.55, 47)
-          : i === marketStop
-            ? toward(3.6, 14)
-            : toward(at.x, at.z - 1),
-      routine:
-        i === 1
-          ? [
-              { clip: 'Kneel', seconds: 12 },
-              { clip: 'Wipe_Brow', seconds: 3 },
-            ]
-          : [{ clip: 'Idle', seconds: 12 }],
-    })),
+    ...life(
+      farmRoute.map((at, i) => ({
+        ...at,
+        facing:
+          i === 1
+            ? toward(-6.55, 47)
+            : i === marketStop
+              ? toward(3.6, 14)
+              : toward(at.x, at.z - 1),
+        routine:
+          i === 1
+            ? [
+                { clip: 'Kneel', seconds: 12 },
+                { clip: 'Wipe_Brow', seconds: 3 },
+              ]
+            : [{ clip: 'Idle', seconds: 12 }],
+      })),
+      { home: { house: 'lower-farmhouse', way: [] } },
+    ),
   },
   {
     // Goes to the edge of the western wood to look for tracks, then back.
@@ -320,24 +524,32 @@ export const residents: readonly Resident[] = [
     rig: meshy,
     stature: 1.87,
     walkCycle: 1.17,
-    stops: [
+    ...life(
+      [
+        {
+          x: -9,
+          z: 22,
+          facing: toward(0, 26),
+          routine: [{ clip: 'Idle', seconds: 10 }],
+        },
+        {
+          x: -15.5,
+          z: 25,
+          facing: toward(-22, 26),
+          routine: [
+            { clip: 'Idle', seconds: 3 },
+            { clip: 'Kneel', seconds: 5 },
+            { clip: 'Idle', seconds: 3 },
+          ],
+        },
+      ],
       {
-        x: -9,
-        z: 22,
-        facing: toward(0, 26),
-        routine: [{ clip: 'Idle', seconds: 10 }],
+        home: {
+          house: 'upper-farmhouse',
+          way: [[-7.0, 24.4], [-2.6, 24.6], ...toUpperFarm],
+        },
       },
-      {
-        x: -15.5,
-        z: 25,
-        facing: toward(-22, 26),
-        routine: [
-          { clip: 'Idle', seconds: 3 },
-          { clip: 'Kneel', seconds: 5 },
-          { clip: 'Idle', seconds: 3 },
-        ],
-      },
-    ],
+    ),
   },
   {
     // Does the rounds: the pier head, a word with the guard by the cabin,
@@ -349,26 +561,36 @@ export const residents: readonly Resident[] = [
     rig: 'meshy-humanoid-hands-v1',
     stature: 1.73,
     walkCycle: 1.44,
-    stops: [
+    ...life(
+      [
+        {
+          x: -0.5,
+          z: 4.4,
+          facing: toward(-0.5, -10),
+          routine: [{ clip: 'Idle_02', seconds: 8 }],
+        },
+        {
+          x: -2,
+          z: 11.2,
+          facing: toward(0.9, 9.5),
+          routine: [{ clip: 'Idle_02', seconds: 6 }],
+        },
+        {
+          x: -3,
+          z: 21.6,
+          facing: toward(-1.6, 20.2),
+          routine: [{ clip: 'Idle_02', seconds: 12 }],
+        },
+      ],
       {
-        x: -0.5,
-        z: 4.4,
-        facing: toward(-0.5, -10),
-        routine: [{ clip: 'Idle_02', seconds: 8 }],
+        home: {
+          house: 'upper-farmhouse',
+          way: [[-2.2, 24.6], ...toUpperFarm],
+          from: 2,
+        },
+        idle: 'Idle_02',
       },
-      {
-        x: -2,
-        z: 11.2,
-        facing: toward(0.9, 9.5),
-        routine: [{ clip: 'Idle_02', seconds: 6 }],
-      },
-      {
-        x: -3,
-        z: 21.6,
-        facing: toward(-1.6, 20.2),
-        routine: [{ clip: 'Idle_02', seconds: 12 }],
-      },
-    ],
+    ),
   },
 ]
 

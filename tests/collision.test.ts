@@ -11,7 +11,7 @@ import {
 import { STEP } from '../src/core/clock.ts'
 import { deck, spawn } from '../src/world/course.ts'
 import { createLand } from '../src/world/cove.ts'
-import { residents } from '../src/world/roster.ts'
+import { legs, residents } from '../src/world/roster.ts'
 
 await RAPIER.init()
 const capsule = 0.305
@@ -128,8 +128,9 @@ test('forge entrance is walkable and the hearth still blocks passage', () => {
 test('new dwellings leave room for resident stops and established routes', () => {
   for (const house of dwellings)
     for (const resident of residents)
-      for (const [i, a] of resident.stops.entries()) {
-        const b = resident.stops[(i + 1) % resident.stops.length]!
+      for (const [a, b] of legs(resident)) {
+        // Through the door of their own house.
+        if (a.indoors || b.indoors) continue
         const count = Math.max(
           1,
           Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.25),

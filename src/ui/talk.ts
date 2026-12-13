@@ -199,7 +199,7 @@ export function talk(
       }
       const candidates =
         enabled && !dialogue
-          ? village.sample(1).filter((s) => conversationFor(s.id))
+          ? village.sample(1).filter((s) => !s.hidden && conversationFor(s.id))
           : []
       const next = talkTarget(player, lookYaw, candidates)?.id
       if (next !== target) {

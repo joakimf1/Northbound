@@ -3,7 +3,7 @@ import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 // The simulated residents of Ravnhavn, stepped on the fixed tick. Pure: the
 // game passes in heights and clip lengths, and reads samples and bodies.
 import { Agent, type Obstacle, type Point } from './agent.ts'
-import { eveningHours, type Resident } from '../world/roster.ts'
+import { asleep, eveningHours, type Resident } from '../world/roster.ts'
 import type { ResidentBody } from '../character/motor.ts'
 
 export class Village {
@@ -24,18 +24,26 @@ export class Village {
     this.worldSeconds = seconds
     const jumped =
       previous === undefined || seconds < previous || seconds - previous > 45
-    this.get(sigrid)?.schedule(dailyFarmStop(seconds), seek || jumped)
-    // Evenings in the longhouse.
     const hour = (seconds % SECONDS_PER_DAY) / 3600
     const evening = hour >= eveningHours.from && hour < eveningHours.to
-    for (const agent of this.agents)
-      if (agent.evening !== undefined)
-        agent.schedule(evening ? agent.evening : 0, seek || jumped)
+    for (const agent of this.agents) {
+      const night = asleep(agent.id, hour)
+      let stop: number | undefined
+      // To bed at home; the guard keeps his post through the night.
+      if (night && agent.bed !== undefined) stop = agent.bed
+      else if (night && agent.watch !== undefined) stop = agent.watch
+      // Evenings in the longhouse.
+      else if (evening && agent.evening !== undefined) stop = agent.evening
+      else if (agent.id === sigrid) stop = dailyFarmStop(seconds)
+      // By day: their post, or their round.
+      else stop = agent.day > 1 ? undefined : 0
+      agent.schedule(stop, seek || jumped)
+    }
   }
 
   step(dt: number, player?: Point, seconds?: number) {
     if (seconds !== undefined) this.syncSchedule(seconds)
-    const others: Obstacle[] = this.agents.map((a) => ({
+    const others: Obstacle[] = this.agents.filter((a) => !a.hidden).map((a) => ({
       id: a.id,
       x: a.current.x,
       z: a.current.z,
@@ -51,7 +59,7 @@ export class Village {
   }
 
   bodies(): ResidentBody[] {
-    return this.agents.map(({ id, stature, current: { x, y, z } }) => ({
+    return this.agents.filter((a) => !a.hidden).map(({ id, stature, current: { x, y, z } }) => ({
       id,
       x,
       y,
