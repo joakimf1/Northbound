@@ -91,6 +91,12 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
         key(on ? 'keydown' : 'keyup', action.code)
         return
       }
+      // Escape does not close the View panel (it would open the pause menu
+      // over it), so Back closes it the way the View button does.
+      if (action.id === 'back' && shown('#settings')) {
+        document.querySelector<HTMLButtonElement>('#view')?.click()
+        return
+      }
       b.classList.add('pressed')
       key('keydown', action.code)
       if (!action.hold) key('keyup', action.code)
@@ -208,7 +214,19 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
       buttons.get(a.id)!.hidden = !visible
     }
   }
-  setInterval(arrange, 250)
+  // Letters in labels name keys (Hide UI (U), Close map (M)); a finger has
+  // no use for them.
+  const hinted = '#hide, #local-map button, #holding-panel button, #settings label'
+  function plain() {
+    for (const el of document.querySelectorAll(hinted))
+      for (const node of el.childNodes)
+        if (node.nodeType === Node.TEXT_NODE && /\s\((?:[A-Z]|Esc)\)/.test(node.nodeValue ?? ''))
+          node.nodeValue = node.nodeValue!.replace(/\s*\((?:[A-Z]|Esc)\)/, '')
+  }
+  setInterval(() => {
+    arrange()
+    if (document.body.classList.contains('touch')) plain()
+  }, 250)
 
   function show() {
     if (!root.hidden) return
