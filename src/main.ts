@@ -67,6 +67,7 @@ import { loadMeshyTraveller } from './character/meshy.ts'
 import { loadResidents, type Residents } from './character/residents.ts'
 import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
+import { loadAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
 import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
@@ -305,6 +306,12 @@ async function start() {
   loadHall(scene)
     .then((loaded) => (hallView = loaded))
     .catch((error) => console.warn('Longhouse unavailable', error))
+  // Sheep and hens at the smallholding and ravens on the roofs.
+  let animals: Awaited<ReturnType<typeof loadAnimals>> | undefined
+  const listenDir = new V3()
+  loadAnimals(scene, vale.land.height)
+    .then((loaded) => (animals = loaded))
+    .catch((error) => console.warn('Animals unavailable', error))
   let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
   loadDummy(scene)
     .then((loaded) => {
@@ -404,6 +411,11 @@ async function start() {
     // At the shooting mark, facing the straw target 15 m east.
     'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
     'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
+    // The sheep on the slope west of the smallholding, the hens in its yard.
+    'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
+    'view-yard': { x: -4.4, z: 62.4, yaw: 2.3, pitch: 0.34 },
+    // Toward the netmaker's cottage, where a raven usually sits.
+    'view-raven': { x: 3.6, z: 20.5, yaw: -3.07, pitch: -0.12 },
   }
   function hashStart() {
     if (location.hash === '#uplands')
@@ -755,6 +767,20 @@ async function start() {
         villageGear?.restore()
         residents?.update(alpha, pose, frame)
         villageGear?.update()
+      }
+      if (animals) {
+        animals.group.visible = motor === outside
+        if (motor === outside) {
+          camera.getWorldDirection(listenDir)
+          const listener = {
+            x: camera.position.x,
+            y: camera.position.y,
+            z: camera.position.z,
+            yaw: Math.atan2(-listenDir.x, -listenDir.z),
+          }
+          animals.update(frame, cycle.clock.state.seconds, pose, listener)
+          for (const s of vale.splashes) animals.splash(s.x, s.z, s.size, listener)
+        }
       }
       talking?.update(
         pose,
