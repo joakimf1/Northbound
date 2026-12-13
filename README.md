@@ -32,7 +32,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
-| View → Graphics | Low, Medium, High (default) or Ultra. Camera and sound settings remain independent. |
+| View → Graphics | Low, Medium, High or Ultra. Desktop starts on High, a phone on Low and a tablet on Medium, with post-processing off on both; a frame-rate watchdog steps down once if a device stays under about 24 fps until you pick a setting yourself. Camera and sound settings remain independent. |
 | U / Escape | Toggle interface / restore it |
 | View | Toggle footsteps or enter fullscreen where supported |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
@@ -40,6 +40,8 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |
+| M, then click | Local map: click the sheet to set or remove a gold marker (up to 5); the compass strip at the top of the view shows markers, the active barley delivery and your smallholding with distances. |
+| 2, right button, Z | Bow. At the range (#view-range) ask Ketil to "test your aim" for a six-arrow contest from the mark; arrows stay in the straw until you pull them with F. |
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |
