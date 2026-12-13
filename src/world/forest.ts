@@ -4,6 +4,7 @@ import { canopy, shoots } from './boughs.ts'
 import { surface } from './grain.ts'
 import * as T from 'three'
 import { random, type Land } from './cove.ts'
+import { cutoff, treeLevels } from './tree-lod.ts'
 
 function trunk() {
   const g = new T.CylinderGeometry(0.003, 0.021, 1, 9, 2).translate(0, 0.48, 0)
@@ -28,10 +29,27 @@ export function forest(land: Land) {
   foliage.map = shoots()
   foliage.alphaTest = 0.34
   foliage.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\n normal*=faceDirection;',
-    )
+    // Detail levels cross-fade with complementary dither (tree-lod.ts):
+    // a coverage below 2 keeps dither < c, from 2 up keeps dither >= c − 2.
+    s.vertexShader =
+      'attribute float lodCoverage;\nvarying float vLodCoverage;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n vLodCoverage = lodCoverage;',
+      )
+    s.fragmentShader =
+      'varying float vLodCoverage;\n' +
+      s.fragmentShader
+        .replace(
+          '#include <normal_fragment_begin>',
+          '#include <normal_fragment_begin>\n normal*=faceDirection;',
+        )
+        .replace(
+          '#include <alphatest_fragment>',
+          `#include <alphatest_fragment>
+          float lodDither = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+          if (vLodCoverage < 2. ? lodDither >= vLodCoverage : lodDither < vLodCoverage - 2.) discard;`,
+        )
   }
   vegetationWind(material, 0.034)
   vegetationWind(foliage, 0.034)
@@ -94,6 +112,14 @@ export function forest(land: Land) {
   const patches = [all].map((ids) => {
     function batch(geo: T.BufferGeometry, mat: T.Material, shadow: boolean) {
       const mesh = new T.InstancedMesh(geo, mat, ids.length)
+      if (mat === foliage) {
+        const coverage = new T.InstancedBufferAttribute(
+          new Float32Array(ids.length).fill(1),
+          1,
+        )
+        coverage.setUsage(T.DynamicDrawUsage)
+        geo.setAttribute('lodCoverage', coverage)
+      }
       mesh.castShadow = mesh.receiveShadow = shadow
       mesh.customDepthMaterial = mat === material ? barkDepth : leafDepth
       mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -108,37 +134,34 @@ export function forest(land: Land) {
       horizon: batch(distant, foliage, false),
     }
   })
-  const lastDetail = new Uint8Array(land.trees.length)
   let lastRange = 0,
     lastX = Infinity,
     lastZ = Infinity
+  // Re-placed every half metre so the cross-fades move smoothly.
   function update(x: number, z: number, range: number) {
-    if (lastRange === range && Math.hypot(x - lastX, z - lastZ) < 3) return
-    const profileChanged = range !== lastRange
+    if (lastRange === range && Math.hypot(x - lastX, z - lastZ) < 0.5) return
     lastRange = range
     lastX = x
     lastZ = z
     for (const { ids, trunks, near, far, horizon } of patches) {
       trunks.count = near.count = far.count = horizon.count = 0
+      const place = (mesh: T.InstancedMesh, i: number, code: number) => {
+        const slot = mesh.count++
+        mesh.setMatrixAt(slot, placements[i]!)
+        mesh.geometry.getAttribute('lodCoverage')!.setX(slot, code)
+      }
       for (const i of ids) {
         const t = land.trees[i]!,
           d = Math.hypot(t.x - x, t.z - z)
-        if (d > 114) continue
+        if (d > cutoff) continue
         trunks.setMatrixAt(trunks.count++, placements[i]!)
-        let detail = d < range ? 1 : d < 76 ? 2 : 3
-        if (
-          !profileChanged &&
-          lastDetail[i] &&
-          Math.abs(d - range) < 3 &&
-          lastDetail[i]! < 3
-        )
-          detail = lastDetail[i]!
-        if (!profileChanged && lastDetail[i]! >= 2 && Math.abs(d - 76) < 3)
-          detail = lastDetail[i]!
-        lastDetail[i] = detail
-        const mesh = detail === 1 ? near : detail === 2 ? far : horizon
-        mesh.setMatrixAt(mesh.count++, placements[i]!)
+        const levels = treeLevels(d, range)
+        if (levels.near !== undefined) place(near, i, levels.near)
+        if (levels.far !== undefined) place(far, i, levels.far)
+        if (levels.horizon !== undefined) place(horizon, i, levels.horizon)
       }
+      for (const mesh of [near, far, horizon])
+        mesh.geometry.getAttribute('lodCoverage')!.needsUpdate = true
       for (const mesh of [trunks, near, far, horizon]) {
         mesh.visible = mesh.count > 0
         if (!mesh.visible) continue
