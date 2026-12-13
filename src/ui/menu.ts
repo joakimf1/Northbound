@@ -5,6 +5,7 @@ import { formatPlayTime } from '../save/session.ts'
 import type { SaveFile } from '../save/format.ts'
 
 export interface MenuActions {
+  appearance?: (panel: HTMLElement, back: () => void) => void
   newGame: () => void
   /** Loads the save; resolves false if it could not be loaded. */
   continueGame: (file: SaveFile) => Promise<boolean>
@@ -82,7 +83,15 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
       actions.newGame()
       close()
     })
-    list.append(resume, fresh)
+    list.append(resume)
+    if (actions.appearance) {
+      list.append(button('Create character', () => {
+        const editor = make('div', '', 'character-editor')
+        screen.replaceChildren(editor)
+        actions.appearance?.(editor, () => void main(note))
+      }))
+    }
+    list.append(fresh)
     screen.append(list)
     if (latest)
       screen.append(
@@ -143,7 +152,8 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     if (e.code !== 'Escape' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
     // Dialogue and inventory capture Escape first, so reaching here means
     // nothing else is open.
-    if (mode === 'pause') close()
+    if (mode === 'main' && screen.querySelector('.character-editor')) void main()
+    else if (mode === 'pause') close()
     else if (mode === 'closed' && options.canPause()) pause()
     else return
     e.preventDefault()

@@ -1,4 +1,5 @@
-import { Color, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
+import { cloaks, drape, shoulderShape, type Cloak } from './cloaks.ts'
+import { Float32BufferAttribute, Color, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
 
 export const hair = {
   Flax: 0, Chestnut: 0x60402d, Copper: 0xb35930, Raven: 0x302a2b, Silver: 0xbab7af,
@@ -10,20 +11,21 @@ export const cloth = {
 export const beard = { Trimmed: -.024, Natural: 0, Full: .033, Long: .065 }
 export const build = { Lean: -.11, Regular: 0, Broad: .12, Stout: .21 }
 export interface Appearance {
+  cloak: Cloak
   hair: keyof typeof hair
   beard: keyof typeof beard
   cloth: keyof typeof cloth
   build: keyof typeof build
 }
 
-export const original: Appearance = { hair: 'Flax', beard: 'Natural', cloth: 'Indigo', build: 'Regular' }
+export const original: Appearance = { cloak: 'Fur', hair: 'Flax', beard: 'Natural', cloth: 'Indigo', build: 'Regular' }
 export const appearanceKey = 'northbound.traveller.v1'
 
 export function readAppearance(raw: string | null): Appearance {
   try {
     const data = JSON.parse(raw ?? 'null')
     const result = { ...original }
-    for (const [key, options] of Object.entries({ hair, beard, cloth, build })) {
+    for (const [key, options] of Object.entries({ hair, beard, cloth, build, cloak: cloaks })) {
       if (typeof data?.[key] === 'string' && Object.hasOwn(options, data[key]))
         Object.assign(result, { [key]: data[key] })
     }
@@ -43,17 +45,29 @@ export function travellerAppearance(model: Object3D) {
   }
   const pos = node.geometry.getAttribute('position')
   const rest = pos.clone()
+  node.geometry.setAttribute('yoke', new Float32BufferAttribute(new Float32Array(pos.count), 1))
+  let fitted: ReturnType<typeof shoulderShape>
+  let panel: ReturnType<typeof drape>
+  let lastCut = ''
+  const mantle = { value: new Color(0) }
   const material = node.material.clone()
   node.material = material
   const hairTint = { value: new Color() }
   const clothTint = { value: new Color() }
   material.onBeforeCompile = shader => {
+    shader.uniforms.mantle = mantle
     shader.uniforms.hairTint = hairTint
     shader.uniforms.clothTint = clothTint
-    shader.vertexShader = 'varying vec3 bindPoint;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nbindPoint = position;')
+    shader.vertexShader = 'uniform vec3 mantle; attribute float yoke; varying float shoulder; varying vec3 bindPoint;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nbindPoint = position; shoulder = yoke;').replace('#include <beginnormal_vertex>', `
+        #include <beginnormal_vertex>
+        if (mantle.r > 0.) {
+          vec3 rounded = normalize(vec3(position.x*.6, max(.015, position.y-1.29),position.z));
+          objectNormal = mix(objectNormal,rounded,smoothstep(.04,.4,yoke));
+        }
+      `)
     shader.fragmentShader = `
-      varying vec3 bindPoint;
+      varying float shoulder; uniform vec3 mantle; varying vec3 bindPoint;
       uniform vec3 hairTint, clothTint;
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
@@ -64,11 +78,19 @@ export function travellerAppearance(model: Object3D) {
       float front = bindPoint.z;
       float wool = smoothstep(.002,.014,c.b - c.r) * (1.-smoothstep(1.43,1.52,h));
       if (clothTint.r > 0.) diffuseColor.rgb = mix(c,clothTint*min(luma/.019,2.4),wool);
+      if (mantle.r > 0.) {
+        float seam = smoothstep(.32,.42,shoulder)*(1.-smoothstep(.42,.52,shoulder));
+        vec3 hide = mantle*(.82+.27*min(1.,luma*6.)) + seam*vec3(.17,.094,.035);
+        diffuseColor.rgb = mix(diffuseColor.rgb,hide,smoothstep(.05,.35,shoulder));
+      }
       float crown = smoothstep(1.71,1.75,h) + (1.-smoothstep(.01,.055,front))*smoothstep(1.57,1.65,h);
       float chin = (1.-smoothstep(1.59,1.625,h))*smoothstep(.042,.075,front)
                  * (1.-smoothstep(.07,.092,side))*smoothstep(1.43,1.5,h);
       float strands = min(1.,crown+chin) * (1.-smoothstep(.25,.52,c.r));
       if (hairTint.r > 0.) diffuseColor.rgb = mix(diffuseColor.rgb,hairTint*min(luma/.10,1.32),strands);
+    `).replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      if (mantle.r > 0.) normal = normalize(mix(normal,normalize(vNormal),smoothstep(.04,.35,shoulder)));
     `)
   }
   const smooth = MathUtils.smoothstep
@@ -78,10 +100,24 @@ export function travellerAppearance(model: Object3D) {
     if (y > .43 && y < 1.596) indices.push(i)
   }
   return (style: Appearance) => {
+    const cut = style.cloak + style.build
+    if (cut !== lastCut) {
+      panel?.removeFromParent()
+      panel?.geometry.dispose()
+      panel?.material.dispose()
+      panel = undefined
+      if (style.cloak !== 'Fur') {
+        fitted ??= shoulderShape(node)
+        if (style.cloak !== 'Leather') panel = drape(node, style.cloak, build[style.build])
+      }
+      lastCut = cut
+    }
+    mantle.value.setHex(cloaks[style.cloak])
     hairTint.value.setHex(hair[style.hair])
     clothTint.value.setHex(cloth[style.cloth])
     for (const i of indices) {
-      const x = rest.getX(i), y = rest.getY(i), z = rest.getZ(i)
+      const fit = style.cloak === 'Fur' ? undefined : fitted?.(i)
+      const x = fit?.[0] ?? rest.getX(i), y = fit?.[1] ?? rest.getY(i), z = fit?.[2] ?? rest.getZ(i)
       const side = Math.abs(x)
       const jaw = smooth(y,1.51,1.54) * (1-smooth(y,1.537,1.596))
         * smooth(z,.04,.085) * (1-smooth(side,.035,.075))

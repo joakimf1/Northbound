@@ -196,8 +196,9 @@ async function start() {
     }
     return best
   }
+  const appearance = meshy && appearanceEditor(meshy.model)
   const belongings = inventoryPanel(bag, {
-    appearance: meshy && appearanceEditor(meshy.model),
+    appearance,
     changed: () => worn?.sync(bag.equipment),
     canOpen: () =>
       !talking?.active && !menu.active && !map.active && !holding.active,
@@ -407,6 +408,7 @@ async function start() {
   }
   const menu = menus(
     {
+      appearance,
       newGame() {
         resetGame(game)
         refreshBelongings()
