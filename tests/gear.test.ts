@@ -237,3 +237,25 @@ test('authored item files supply the model, its sheath and seat', async () => {
   assert.deepEqual(made.userData.blade, [0.075, 0.375])
   assert.throws(() => useItemAsset('northbound:axe', scene))
 })
+
+test('the hand axe and round shield have authored files fitted to the Meshy rigs', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { itemModel } = await import('../src/items/item-models.ts')
+  for (const [id, file] of [
+    ['northbound:hand-axe', 'hand-axe'],
+    ['northbound:round-shield', 'round-shield'],
+  ] as const) {
+    const item = registry.get(id)
+    assert.equal(item.model, id)
+    assert.ok(item.rigs?.includes('meshy-humanoid-v1'))
+    // Until the file is read there is no model, so the blockout shows.
+    assert.equal(itemModel(item), undefined)
+    assert.ok(blockout(item))
+    const glb = readFileSync(`public/assets/items/${file}.glb`)
+    const json = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)).toString())
+    assert.ok(
+      json.nodes.some((node: { name?: string }) => node.name === file),
+      `${file}.glb has a node named ${file}`,
+    )
+  }
+})

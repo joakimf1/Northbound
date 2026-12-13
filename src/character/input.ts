@@ -68,6 +68,8 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'KeyC') walk = !walk
     if (e.code === 'Space') jump = true
     if (e.code === 'KeyX') draw = true
+    // Z stabs, for players without a mouse button to spare.
+    if (e.code === 'KeyZ') attack = true
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
@@ -89,7 +91,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     get guarding() {
       return guard || keys.has('KeyB')
     },
-    /** True once per click on the game view (attack). */
+    /** True once per click on the game view or press of Z (attack). */
     takeAttack() {
       const pressed = attack
       attack = false

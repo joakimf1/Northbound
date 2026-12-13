@@ -519,3 +519,20 @@ body.clean canvas {
   color: #f0e5c9;
   pointer-events: none;
 }
+
+#bout {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  padding: 5px 12px;
+  background: #0a1820d0;
+  border: 1px solid #e8dcc244;
+  border-radius: 3px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  z-index: 6;
+  pointer-events: none;
+}
+#bout[hidden] {
+  display: none;
+}

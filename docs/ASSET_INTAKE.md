@@ -121,6 +121,17 @@ The original raider export without animation was not committed; the animated fil
 
 **Rig note.** The 52-joint rig has finger bones that the traveller lacks, which M4 needs for weapon grips. Its 24 base joints use the same Mixamo names as `meshy-humanoid-v1`, so `tools/retarget-clips.mjs` should be able to move clips between the two. Not tested yet.
 
+## Packed resident files (gltfpack) — 2026-12-12
+
+The eleven `characters/npc-*.glb` files are packed with `tools/pack-characters.mjs` (gltfpack 1.3, a dev dependency): meshopt compression, quantized vertices (14-bit positions, 8-bit normals, 12-bit UVs), 16-bit rotations and 30 Hz animation, keeping node, material and extras names. Together 30.3 → 9.9 MB; clip names and lengths unchanged (checked), triangles unchanged. src/assets/models.ts registers three's MeshoptDecoder (plain JS with the WebAssembly inlined). Checked side by side in Chromium at the market and close up on Brand: no visible difference. Packing is lossy and the script skips packed files; **tools/retarget-clips.mjs reads unpacked files only**, so to add clips start from the unpacked file (the commit before the packing, or the owner's export), retarget, then pack again. The traveller (`meshy-traveller-male.glb`) is not packed, so clip work on the player stays direct.
+
+## Hand axe and round shield (Blender, made from code) — 2026-12-12
+
+`public/assets/items/hand-axe.glb` (43 KB, 692 triangles) and `round-shield.glb` (148 KB, 2,796 triangles) are built by `tools/axe_shield_model.py` (`python3 tools/axe_shield_model.py public/assets/items`, same Blender module as the seax; shared helpers in `tools/blender_kit.py`). Original work, no outside art. Rerun the script to change them.
+- Hand axe (node `hand-axe`): 66 cm oval ash haft with a swelling at the butt, darker where the hand holds it; a bearded iron head with a short poll, thinning to a slightly convex honed edge. Grip at the origin, haft along +Y, edge toward −Z.
+- Round shield (node `round-shield`): 84 cm, seven butted planks, slightly dished, painted in four whirling red and ochre segments worn through to the wood (512² colour and normal maps), rawhide rim, iron boss with four rivets, grip bar behind. On the Meshy rigs the left hand's +X points at the body, so the face looks along −X, 4 cm out and 12 cm along the fingers; checked in game from both sides.
+- Both are loaded by src/items/item-assets.ts, fitted to the Meshy rigs in the catalog and inlined in the portable build; without the files the blockouts in gear.ts show. The axe is held, not sheathed: it has no draw clips or strike yet.
+
 ## Seax and sheath (Blender, made from code) — 2026-12-12
 
 `public/assets/items/seax.glb` (283 KB, 6,762 triangles) is built by `tools/seax_model.py` with Blender 5.3.1 as a Python module (`pip install bpy==5.3.1`, then `python3 tools/seax_model.py public/assets/items/seax.glb`). Original work, no outside art. Rerun the script to change it; do not edit the GLB by hand.

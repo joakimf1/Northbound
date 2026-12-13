@@ -7,6 +7,8 @@ const meshyUrl = '/assets/characters/meshy-traveller-male.glb'
 const meshy = readFileSync('dist' + meshyUrl).toString('base64')
 const seaxUrl = '/assets/items/seax.glb'
 const seax = readFileSync('dist' + seaxUrl).toString('base64')
+const armsUrls = ['/assets/items/hand-axe.glb', '/assets/items/round-shield.glb']
+const arms = armsUrls.map((url) => readFileSync('dist' + url).toString('base64'))
 const dummyUrl = '/assets/props/training-dummy.glb'
 const dummy = readFileSync('dist' + dummyUrl).toString('base64')
 const page = html
@@ -17,7 +19,7 @@ const page = html
   .replace(
     /<script type="module"[^>]*src="\/([^"]+)"[^>]*><\/script>/,
     (_, js) => {
-      const code = read(js)
+      let code = read(js)
         .replace(
           '/assets/traveller.glb',
           'data:model/gltf-binary;base64,' + asset,
@@ -29,8 +31,11 @@ const page = html
         // Hosts that serve dist/assets beside the page (an artifact published
         // from files, `vite preview`) show them; a bare file:// page skips them.
         .replace('"/assets/characters/"', '"assets/characters/"')
+      armsUrls.forEach((url, i) => {
+        code = code.replace(url, 'data:model/gltf-binary;base64,' + arms[i])
+      })
       if (!code.includes(asset) || !code.includes(meshy) || !code.includes(seax) ||
-        !code.includes(dummy))
+        !code.includes(dummy) || arms.some((data) => !code.includes(data)))
         throw new Error('Model URL not found')
       if (!code.includes('"assets/characters/"'))
         throw new Error('Residents path not found')
