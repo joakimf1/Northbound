@@ -1,3 +1,4 @@
+import { fishingGround, mooring } from '../seafaring/fishing.ts'
 import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
 import { ownHolding } from '../world/holding-state.ts'
 import { creek, trail, type Land } from '../world/cove.ts'
@@ -27,7 +28,7 @@ export function localMap(
   canvas.height = 570
   canvas.setAttribute(
     'aria-label',
-    'Ravnhavn local map: pier, smithy, market and Sigrid’s farm',
+    'Ravnhavn local map: pier, skiff, cod grounds, smithy, market and Sigrid’s farm',
   )
   const status = document.createElement('p')
   panel.append(title, canvas, status, close)
@@ -38,7 +39,7 @@ export function localMap(
   paper.height = canvas.height
   const ink = paper.getContext('2d')!
   const mapX = (x: number) => 315 - x * 10
-  const mapY = (z: number) => 505 - z * 7
+  const mapY = (z: number) => 450 - z * 6
   function line(
     points: readonly (readonly [number, number])[],
     color: string,
@@ -59,7 +60,7 @@ export function localMap(
     for (let py = 0; py < paper.height; py += 3)
       for (let px = 0; px < paper.width; px += 3) {
         const x = (315 - px) / 10,
-          z = (505 - py) / 7
+          z = (450 - py) / 6
         const height = land.height(x, z)
         const slope = land.height(x - 1, z + 0.8) - height
         const grain =
@@ -104,7 +105,7 @@ export function localMap(
         mapX(parcel.x + parcel.w / 2),
         mapY(parcel.z + parcel.d / 2),
         parcel.w * 10,
-        parcel.d * 7,
+        parcel.d * 6,
       )
     }
     ink.font = 'bold 20px Georgia'
@@ -112,7 +113,8 @@ export function localMap(
     ink.textBaseline = 'middle'
     ink.fillText('↑ Inland', 24, 31)
     for (const [x, z, name] of [
-      [0, -3, 'Pier'],
+      [mooring.x, mooring.z, 'Skiff'],
+      [fishingGround.x, fishingGround.z, 'Cod grounds'],
       [-14.2, 19.5, 'Smithy'],
       [3.6, 14, 'Market'],
       [farmHome.x, farmHome.z, 'Sigrid’s farm'],
