@@ -8,6 +8,7 @@ import { coastPath, fallsLedge, mound } from '../world/routes.ts'
 import { farmHome } from '../world/market-day.ts'
 import { deliveryId } from '../npc/market-job.ts'
 import type { Standing } from '../npc/standing.ts'
+import { distanceLabel, toggleMarker, type Spot } from './navigation.ts'
 
 export function localMap(
   land: Land,
@@ -15,6 +16,7 @@ export function localMap(
   canOpen: () => boolean,
   clearInput: () => void,
   plotStatus?: () => string,
+  markers?: { get(): Spot[]; set(list: Spot[]): void },
 ) {
   const panel = document.createElement('section')
   panel.id = 'local-map'
@@ -133,38 +135,6 @@ export function localMap(
       ink.fillStyle = '#33251d'
       ink.fillText(name, mapX(x) + 12, mapY(z))
     }
-    // Places beyond the sheet: an arrow on the edge pointing at each.
-    for (const [x, z, name] of [
-      [mound.x, mound.z, 'Burial mound'],
-      [fallsLedge.x, fallsLedge.z, 'Falls ledge'],
-    ] as const) {
-      const px = mapX(x),
-        py = mapY(z)
-      const ex = Math.min(paper.width - 22, Math.max(22, px)),
-        ey = Math.min(paper.height - 22, Math.max(22, py))
-      const angle = Math.atan2(py - ey, px - ex)
-      ink.save()
-      ink.translate(ex, ey)
-      ink.rotate(angle)
-      ink.fillStyle = '#694226'
-      ink.beginPath()
-      ink.moveTo(12, 0)
-      ink.lineTo(-6, -8)
-      ink.lineTo(-6, 8)
-      ink.closePath()
-      ink.fill()
-      ink.restore()
-      const left = ex > paper.width / 2
-      ink.textAlign = left ? 'right' : 'left'
-      const tx = ex + (left ? -16 : 16),
-        ty = ey + (ey < 40 ? 22 : 0)
-      ink.lineWidth = 4
-      ink.strokeStyle = '#e4d2a0'
-      ink.strokeText(name, tx, ty)
-      ink.fillStyle = '#33251d'
-      ink.fillText(name, tx, ty)
-      ink.textAlign = 'left'
-    }
   }
   let ready = false
   let at = { x: 0, z: 0 }
@@ -174,12 +144,61 @@ export function localMap(
     clearInput()
   }
   close.onclick = closeMap
+  // Places beyond the sheet: an arrow on the edge pointing at each, with the
+  // distance to it from where you stand.
+  function beyond() {
+    ctx.font = 'bold 20px Georgia'
+    ctx.textBaseline = 'middle'
+    for (const [x, z, name] of [
+      [mound.x, mound.z, 'Burial mound'],
+      [fallsLedge.x, fallsLedge.z, 'Falls ledge'],
+    ] as const) {
+      const px = mapX(x),
+        py = mapY(z)
+      const ex = Math.min(canvas.width - 22, Math.max(22, px)),
+        ey = Math.min(canvas.height - 22, Math.max(22, py))
+      const angle = Math.atan2(py - ey, px - ex)
+      ctx.save()
+      ctx.translate(ex, ey)
+      ctx.rotate(angle)
+      ctx.fillStyle = '#694226'
+      ctx.beginPath()
+      ctx.moveTo(12, 0)
+      ctx.lineTo(-6, -8)
+      ctx.lineTo(-6, 8)
+      ctx.closePath()
+      ctx.fill()
+      ctx.restore()
+      const left = ex > canvas.width / 2
+      ctx.textAlign = left ? 'right' : 'left'
+      const tx = ex + (left ? -16 : 16),
+        ty = ey + (ey < 40 ? 22 : 0)
+      const label = `${name} · ${distanceLabel(Math.hypot(x - at.x, z - at.z))}`
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#e4d2a0'
+      ctx.strokeText(label, tx, ty)
+      ctx.fillStyle = '#33251d'
+      ctx.fillText(label, tx, ty)
+      ctx.textAlign = 'left'
+    }
+  }
+  // A tap on the sheet sets a marker there, or takes away the one it hits.
+  canvas.addEventListener('click', (event) => {
+    if (!markers) return
+    const box = canvas.getBoundingClientRect()
+    const px = ((event.clientX - box.left) * canvas.width) / box.width,
+      py = ((event.clientY - box.top) * canvas.height) / box.height
+    const spot = { x: (315 - px) / 10, z: (450 - py) / 6 }
+    markers.set(toggleMarker(markers.get(), spot, 2.2).list)
+    draw()
+  })
   function draw() {
     if (!ready) {
       drawTerrain()
       ready = true
     }
     ctx.drawImage(paper, 0, 0)
+    beyond()
     function marker(x: number, z: number, color: string, radius: number) {
       ctx.beginPath()
       ctx.arc(mapX(x), mapY(z), radius, 0, Math.PI * 2)
@@ -200,6 +219,28 @@ export function localMap(
       ctx.fillStyle = '#33251d'
       ctx.fillText('Your smallholding', mapX(house.x) + 11, mapY(house.z) + 5)
     }
+    // Your own markers: gold diamonds, numbered in the order they were set.
+    ctx.font = 'bold 13px Georgia'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    markers?.get().forEach((m, i) => {
+      const x = mapX(m.x),
+        y = mapY(m.z)
+      ctx.beginPath()
+      ctx.moveTo(x, y - 12)
+      ctx.lineTo(x + 9, y)
+      ctx.lineTo(x, y + 12)
+      ctx.lineTo(x - 9, y)
+      ctx.closePath()
+      ctx.fillStyle = '#e8b84c'
+      ctx.strokeStyle = '#33251d'
+      ctx.lineWidth = 2
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = '#33251d'
+      ctx.fillText(String(i + 1), x, y + 1)
+    })
+    ctx.textAlign = 'left'
     const inside =
       mapX(at.x) > 10 && mapX(at.x) < 620 && mapY(at.z) > 10 && mapY(at.z) < 560
     if (inside) marker(at.x, at.z, '#234c56', 6)
@@ -209,6 +250,7 @@ export function localMap(
         : 'Blue marker · Your position.',
       lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
       inside ? '' : 'You are outside the local map.',
+      markers ? 'Tap the map to set a marker, tap a marker to take it away.' : '',
     ]
       .filter(Boolean)
       .join(' ')
