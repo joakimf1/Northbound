@@ -4,6 +4,7 @@ import { ownHolding } from '../world/holding-state.ts'
 import { creek, trail, type Land } from '../world/cove.ts'
 import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
 import { hall, hallLane } from '../world/hall-layout.ts'
+import { coastPath, fallsLedge, mound } from '../world/routes.ts'
 import { farmHome } from '../world/market-day.ts'
 import { deliveryId } from '../npc/market-job.ts'
 import type { Standing } from '../npc/standing.ts'
@@ -87,6 +88,7 @@ export function localMap(
     )
     for (const lane of lanes) line(lane, '#a67b51', 6)
     line(hallLane, '#a67b51', 6)
+    line(coastPath, '#a67b51', 5)
     line(
       [
         [0, -5.7],
@@ -130,6 +132,38 @@ export function localMap(
       ink.strokeText(name, mapX(x) + 12, mapY(z))
       ink.fillStyle = '#33251d'
       ink.fillText(name, mapX(x) + 12, mapY(z))
+    }
+    // Places beyond the sheet: an arrow on the edge pointing at each.
+    for (const [x, z, name] of [
+      [mound.x, mound.z, 'Burial mound'],
+      [fallsLedge.x, fallsLedge.z, 'Falls ledge'],
+    ] as const) {
+      const px = mapX(x),
+        py = mapY(z)
+      const ex = Math.min(paper.width - 22, Math.max(22, px)),
+        ey = Math.min(paper.height - 22, Math.max(22, py))
+      const angle = Math.atan2(py - ey, px - ex)
+      ink.save()
+      ink.translate(ex, ey)
+      ink.rotate(angle)
+      ink.fillStyle = '#694226'
+      ink.beginPath()
+      ink.moveTo(12, 0)
+      ink.lineTo(-6, -8)
+      ink.lineTo(-6, 8)
+      ink.closePath()
+      ink.fill()
+      ink.restore()
+      const left = ex > paper.width / 2
+      ink.textAlign = left ? 'right' : 'left'
+      const tx = ex + (left ? -16 : 16),
+        ty = ey + (ey < 40 ? 22 : 0)
+      ink.lineWidth = 4
+      ink.strokeStyle = '#e4d2a0'
+      ink.strokeText(name, tx, ty)
+      ink.fillStyle = '#33251d'
+      ink.fillText(name, tx, ty)
+      ink.textAlign = 'left'
     }
   }
   let ready = false

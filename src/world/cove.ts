@@ -10,7 +10,8 @@ import {
   dwellings,
 } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
-import { hall, hallLaneDistance } from './hall-layout.ts'
+import { hall } from './hall-layout.ts'
+import { coastPath, mound, moundRise, routeDistance } from './routes.ts'
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js'
 const noise = new ImprovedNoise()
 export const n = (x: number, z: number) => noise.noise(x, 2.31, z)
@@ -31,21 +32,24 @@ export const creek = (z: number) => 7 + 1.55 * Math.sin(z * 0.19) + 0.03 * z
 export const trail = (z: number) =>
   smooth((z - 5) / 7) *
   (1.25 * Math.sin((z - 26) * 0.245) - 0.8 * Math.sin((z - 26) * 0.12))
-export function pathDistance(x: number, z: number) {
+/** The settled trail and lanes, before the newer routes in routes.ts. */
+function settledPathDistance(x: number, z: number) {
   const door = Math.hypot(x + 7, z - 16)
   return Math.min(
     Math.hypot(x - trail(z), Math.max(0, 4 - z)),
     door,
     laneDistance(x, z),
-    hallLaneDistance(x, z),
     Math.hypot(Math.max(0, x, -7 - x), z - 16.6 - 0.24 * (x + 7)),
   )
+}
+export function pathDistance(x: number, z: number) {
+  return Math.min(settledPathDistance(x, z), routeDistance(x, z))
 }
 export const hutDistance = (x: number, z: number) =>
   Math.max(Math.abs(x - hut.x) - 3.4, Math.abs(z - hut.z) - 3.7)
 export const creekLevel = (z: number) =>
   0.092 * (z - 1) + Math.max(0, z - 33) * 0.107
-export function elevation(x: number, z: number) {
+export function elevation(x: number, z: number, routes = true) {
   const side = Math.abs(x)
   const shore =
     z -
@@ -110,6 +114,8 @@ export function elevation(x: number, z: number) {
     )
     if (edge < 4) h += (hall.floor - 0.04 - h) * (1 - smooth(edge / 4))
   }
+  // The burial mound on the eastern bluff.
+  if (x > 70 && x < 100 && z > -12 && z < 16) h += moundRise(x, z)
   if (x > -18 && x < 2 && z > 58 && z < 74) {
     for (const plot of [playerHouse, playerShed]) {
       const edge = Math.max(
@@ -127,7 +133,32 @@ export function elevation(x: number, z: number) {
       h +=
         (approach.height - h) * (1 - smooth((approach.lateral - 0.65) / 2.45))
   }
-  return h
+  return routes ? benchCoastPath(x, z, h) : h
+}
+// The coast path is cut into the hillside as a bench: level across and
+// rising steadily between its waypoints, so walking it never slides sideways.
+let pathHeights: number[] | undefined
+function benchCoastPath(x: number, z: number, h: number) {
+  if (x < 20 || x > 85 || z < -6 || z > 14) return h
+  pathHeights ??= coastPath.map(([px, pz]) => elevation(px, pz, false))
+  let best = Infinity,
+    level = h
+  for (let i = 1; i < coastPath.length; i++) {
+    const [ax, az] = coastPath[i - 1]!,
+      [bx, bz] = coastPath[i]!
+    const dx = bx - ax,
+      dz = bz - az
+    const t = Math.max(
+      0,
+      Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)),
+    )
+    const d = Math.hypot(x - ax - t * dx, z - az - t * dz)
+    if (d < best) {
+      best = d
+      level = pathHeights[i - 1]! + (pathHeights[i]! - pathHeights[i - 1]!) * t
+    }
+  }
+  return h + (level - h) * (1 - smooth((best - 0.9) / 1.8))
 }
 // One metre grid split along the same diagonal in rendering, placement and physics.
 export const radius = 150
@@ -166,7 +197,7 @@ export function createLand() {
   const trees: { x: number; y: number; z: number; size: number }[] = [],
     rocks = []
   const clear = (x: number, z: number) =>
-    pathDistance(x, z) < 2.05 ||
+    settledPathDistance(x, z) < 2.05 ||
     hutDistance(x, z) < 1.25 ||
     Math.abs(x - creek(z)) < 1.95
   for (let i = 0; i < 4200; i++) {
@@ -200,7 +231,7 @@ export function createLand() {
     if (
       y < -0.58 ||
       hutDistance(x, z) < 0.9 ||
-      pathDistance(x, z) < 1.95 ||
+      settledPathDistance(x, z) < 1.95 ||
       (Math.abs(x) < 3 && z < 6)
     )
       continue
@@ -211,8 +242,20 @@ export function createLand() {
   }
   return {
     ...grid,
-    trees: trees.filter((t) => !cleared(t.x, t.z, 1.25)),
-    rocks: rocks.filter((r) => !cleared(r.x, r.z, r.size)),
+    // Newer routes, the hall and the mound clear what lies on them afterwards,
+    // so the forest's random sequence stays as it was.
+    trees: trees.filter(
+      (t) =>
+        !cleared(t.x, t.z, 1.25) &&
+        routeDistance(t.x, t.z) >= 2.05 &&
+        Math.hypot(t.x - mound.x, t.z - mound.z) > mound.radius + 2,
+    ),
+    rocks: rocks.filter(
+      (r) =>
+        !cleared(r.x, r.z, r.size) &&
+        routeDistance(r.x, r.z) >= 1.95 &&
+        Math.hypot(r.x - mound.x, r.z - mound.z) > mound.radius + 1,
+    ),
   }
 }
 export type Land = ReturnType<typeof createLand>

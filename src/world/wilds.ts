@@ -1,3 +1,4 @@
+import { routeDistance } from './routes.ts'
 import { forestFloor } from './forest-floor.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import * as T from 'three'
@@ -163,6 +164,7 @@ export function wilds() {
           z = tile.positions[2]! + rng() * 50
         if (
           Math.abs(x - trail(z)) < 1.28 ||
+          routeDistance(x, z) < 1.1 ||
           (z < spring && Math.abs(x - creek(z)) < 1.85)
         )
           continue
@@ -179,6 +181,7 @@ export function wilds() {
               const pz = z + Math.sin(angle) * j * 0.37
               if (
                 Math.abs(px - trail(pz)) < 1.65 ||
+                routeDistance(px, pz) < 1.4 ||
                 (pz < spring && Math.abs(px - creek(pz)) < 1.9)
               )
                 continue

@@ -8,6 +8,7 @@ import { waterfront } from './waterfront.ts'
 import { windStrength } from './weather.ts'
 import { markers } from './wilds.ts'
 import { regionView } from './region-view.ts'
+import { landmarks } from './landmarks.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
 import { Group, Vector2, type Object3D, type Scene } from 'three'
@@ -51,6 +52,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     holding.root,
     barley.root,
     holdingVerge(land),
+    landmarks(land),
     markers(),
     region.root,
     air.root,

@@ -1,3 +1,4 @@
+import { routeDistance } from './routes.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import { exposed } from './weather.ts'
 import { wilds } from './wilds.ts'
@@ -69,7 +70,14 @@ export function regionView() {
         )
         .lerp(granite, smooth((0.96 - geo.attributes.normal!.getY(i)) / 0.4))
       if (z > 0)
-        tint.lerp(earth, 1 - smooth((Math.abs(x - trail(z)) - 0.72) / 0.9))
+        tint.lerp(
+          earth,
+          1 -
+            smooth(
+              (Math.min(Math.abs(x - trail(z)), routeDistance(x, z)) - 0.72) /
+                0.9,
+            ),
+        )
       tint
         .multiplyScalar(0.85 + 0.1 * Math.sin(x * 0.36 + z * 0.22))
         .toArray(colors, i * 3)
