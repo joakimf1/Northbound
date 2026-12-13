@@ -3,6 +3,9 @@ export const deck = 0.9
 export const posts = [-1.21, 1.21].flatMap((x) =>
   [2, -1.75, -5.6].map((z) => ({ x, z })),
 )
+/** On the pier's planking (walkers keep to the deck there). */
+export const onPierDeck = (x: number, z: number) =>
+  Math.abs(x) < 1.3 && z > -6.2 && z < 4.1
 export const spawn = { x: 0, z: 3 }
 export const lab = { x: 0, z: 21 }
 function block(

@@ -5,14 +5,18 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { createLand, creek, hutDistance } from '../src/world/cove.ts'
+import { dwellings } from '../src/world/ravnhavn-layout.ts'
 import {
   fitRoutine,
   furniture,
   furnitureSize,
+  legs,
   offsetFor,
   residents,
   stepAt,
   yawToward,
+  asleep,
+  bedtime,
   type Furniture,
 } from '../src/world/roster.ts'
 
@@ -80,14 +84,14 @@ test('resident ids, files, rigs and routines are well formed', () => {
 test('posts are on clear ground, apart from each other and from props', () => {
   for (const r of residents)
     for (const stop of r.stops) {
-      if (stop.pass) continue
+      if (stop.pass || stop.indoors) continue
       assertClear(r.id, stop.x, stop.z, stop.y !== undefined)
       for (const f of furniture)
         if (f.id !== stop.seat)
           assert.ok(gap(f, stop.x, stop.z) > 0.3, r.id + ' stands in ' + f.id)
     }
   const posts = residents.flatMap((r) =>
-    r.stops.filter((s) => !s.pass).map((s) => ({ r, s })),
+    r.stops.filter((s) => !s.pass && !s.indoors).map((s) => ({ r, s })),
   )
   for (const a of posts)
     for (const b of posts)
@@ -98,26 +102,66 @@ test('posts are on clear ground, apart from each other and from props', () => {
         )
 })
 
-test('walking routes stay on land and clear of props and obstacles', () => {
+/** On the doorstep of a house (graded, even where the creek runs close). */
+const doorstep = (x: number, z: number) =>
+  dwellings.some((d) => Math.abs(x - d.x) < 0.6 && Math.abs(z - (d.z - d.d / 2) + 0.7) < 0.9)
+
+test('walking routes stay on land and clear of props, houses and obstacles', () => {
   for (const r of residents) {
     if (r.stops.length < 2) continue
-    r.stops.forEach((from, i) => {
-      const to = r.stops[(i + 1) % r.stops.length]!
+    legs(r).forEach(([from, to], i) => {
       const length = Math.hypot(to.x - from.x, to.z - from.z)
+      // The last steps through a door into a house.
+      const door = [from, to].some((s) => s.indoors)
+      if (door) {
+        assert.ok(length < 2.5 && Math.abs(to.x - from.x) < 0.05, `${r.id} enters off the door line`)
+        return
+      }
       for (let d = 0; d <= length; d += 0.25) {
         const x = from.x + ((to.x - from.x) * d) / length
         const z = from.z + ((to.z - from.z) * d) / length
-        const label = `${r.id} route ${i} at (${x.toFixed(1)}, ${z.toFixed(1)})`
-        assertClear(label, x, z, onPier(x, z) || onHallFloor(x, z))
+        const label = `${r.id} leg ${i} at (${x.toFixed(1)}, ${z.toFixed(1)})`
+        if (!doorstep(x, z)) assertClear(label, x, z, onPier(x, z) || onHallFloor(x, z))
         for (const f of furniture) {
           // Getting up from (or sitting down on) a bench starts at its edge.
           const seat = [from, to].find((s) => s.seat === f.id)
           if (seat && Math.hypot(x - seat.x, z - seat.z) < 0.9) continue
           assert.ok(gap(f, x, z) > 0.3, label + ' crosses ' + f.id)
         }
+        for (const h of dwellings)
+          assert.ok(
+            Math.abs(x - h.x) > h.w / 2 + 0.4 || Math.abs(z - h.z) > h.d / 2 + 0.4,
+            label + ' crosses ' + h.id,
+          )
+        for (const site of sites)
+          assert.ok(
+            Math.abs(x - site.x) > site.w / 2 + 0.2 || Math.abs(z - site.z) > site.d / 2 + 0.2,
+            label + ' crosses ' + site.id,
+          )
       }
     })
   }
+})
+
+test('everyone but the guard has a home and a way to bed and back', () => {
+  for (const r of residents) {
+    if (r.id === 'ravnhavn:npc/guard') {
+      assert.equal(r.watch, 0)
+      continue
+    }
+    assert.ok(r.bed !== undefined && r.home, r.id + ' has no bed')
+    const bed = r.stops[r.bed]!
+    assert.ok(bed.indoors)
+    const house = dwellings.find((d) => d.id === r.home)!
+    assert.ok(Math.abs(bed.x - house.x) < house.w / 2 && Math.abs(bed.z - house.z) < house.d / 2, r.id + ' sleeps outside')
+  }
+  // Late to bed, early up, and not all at once.
+  const times = residents.map((r) => bedtime(r.id))
+  for (const t of times) {
+    assert.ok(t.from >= 22.5 && t.from < 23.5 && t.to >= 5.75 && t.to < 6.5)
+    assert.ok(asleep('x', 0) && !asleep('x', 12))
+  }
+  assert.ok(new Set(times.map((t) => t.from.toFixed(2))).size > 5)
 })
 
 test('furniture stands on clear ground', () => {
@@ -207,7 +251,7 @@ test('market, workshop and boat frames clear residents, pier and trees', () => {
   for (const r of residents)
     for (const [i, s] of r.stops.entries())
       // Waypoints may cross the hall's eaves margin at its door.
-      if (!onHallFloor(s.x, s.z) && !s.pass)
+      if (!onHallFloor(s.x, s.z) && !s.pass && !s.indoors)
         assert.equal(cleared(s.x, s.z, 0.36), false, r.name + ' stop ' + i)
   for (const f of furniture) {
     const { w, d } = furnitureSize[f.kind]

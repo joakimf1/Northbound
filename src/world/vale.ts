@@ -6,6 +6,8 @@ import { wildlife } from './wildlife.ts'
 import { forestFloor } from './forest-floor.ts'
 import { waterfront } from './waterfront.ts'
 import { windStrength } from './weather.ts'
+import { nightLights } from './night-lights.ts'
+import { lamps } from './daylight.ts'
 import { markers } from './wilds.ts'
 import { regionView } from './region-view.ts'
 import { landmarks } from './landmarks.ts'
@@ -33,6 +35,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
   const fauna = wildlife(time)
+  const evening = nightLights(land, time)
   const holding = homestead(land)
   const barley = makeBarleyPlot(land)
   const vale = new Group(),
@@ -57,6 +60,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     region.root,
     air.root,
     fauna.root,
+    evening.root,
     details,
     forestFloor()(
       land.trees.filter(({ x, z }) => Math.abs(x) < 45 && z > 6 && z < 102),
@@ -83,8 +87,14 @@ export function addVale(scene: Scene, time: { value: number }) {
       lab.visible = active
       vale.visible = !active
     },
-    update(x: number, z: number, settings: { grass: number; trees: number }) {
+    update(
+      x: number,
+      z: number,
+      settings: { grass: number; trees: number },
+      hour = 12,
+    ) {
       if (!vale.visible) return
+      evening.update(hour, lamps.value)
       region.update(x, z)
       position.set(x, z)
       grassExtent.value = settings.grass

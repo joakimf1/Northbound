@@ -1,3 +1,4 @@
+import { deck, onPierDeck } from '../world/course.ts'
 import { walkingHeight } from '../world/hall-layout.ts'
 import { sigrid } from '../world/market-day.ts'
 // Ravnhavn's residents on screen. The Village (src/npc/village.ts) decides
@@ -252,8 +253,11 @@ export async function loadResidents(
   const byId = new Map(loaded.map((npc) => [npc.id, npc]))
   const village = new Village(
     residents.filter((r) => byId.has(r.id)),
-    // Walkers keep to the footbridge deck and the longhouse floor.
-    (x, z) => walkingHeight(x, z, height(x, z)),
+    // Walkers keep to the pier, the footbridge deck and the longhouse floor.
+    (x, z) => {
+      const ground = height(x, z)
+      return walkingHeight(x, z, onPierDeck(x, z) ? Math.max(deck, ground) : ground)
+    },
     (id) => byId.get(id)!.durations,
   )
   const group = new Group()
@@ -273,7 +277,7 @@ export async function loadResidents(
       for (const s of village.sample(alpha)) {
         const npc = byId.get(s.id)!
         const distance = Math.hypot(s.x - player.x, s.z - player.z)
-        npc.root.visible = distance < hideBeyond
+        npc.root.visible = distance < hideBeyond && !s.hidden
         // Far residents still move with the simulation; only their
         // animation sleeps.
         if (distance < awake) npc.update(s, dt, player)

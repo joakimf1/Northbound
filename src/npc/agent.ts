@@ -9,6 +9,7 @@ import {
   stepAt,
   yawToward,
   type Resident,
+  type Route,
   type RoutineStep,
 } from '../world/roster.ts'
 
@@ -54,6 +55,8 @@ export interface AgentSample extends AgentState {
   walked: number
   walking: boolean
   seated: boolean
+  /** Indoors: not drawn, not talked to, no collider. */
+  hidden: boolean
 }
 
 /** Someone a walker should not walk into. */
@@ -68,7 +71,15 @@ export class Agent {
   readonly stature: number
   /** Stop index of the resident's evening seat in the longhouse, if any. */
   readonly evening: number | undefined
+  /** Stop index of their bed indoors, if they sleep at home. */
+  readonly bed: number | undefined
+  /** Day stop kept through the night (a guard on watch). */
+  readonly watch: number | undefined
+  /** How many leading stops make up the day (a post or a loop). */
+  readonly day: number
+  private readonly routes: readonly Route[]
   private stops: Resident['stops']
+  private placed = false
   private routine: RoutineStep[] = []
   private stopIndex = 0
   private scheduledStop: number | undefined
@@ -108,7 +119,11 @@ export class Agent {
     this.id = resident.id
     this.stature = resident.stature
     this.evening = resident.evening
+    this.bed = resident.bed
+    this.watch = resident.watch
     this.stops = resident.stops
+    this.day = resident.day ?? resident.stops.length
+    this.routes = resident.routes ?? []
     this.cycle = resident.walkCycle
     // Stroll at the walk clip's own pace, a touch slower.
     this.stroll = (0.95 * this.cycle) / (durations.get('Walking') ?? 1.03)
@@ -143,9 +158,15 @@ export class Agent {
     )
   }
 
-  /** Rebuild the location after a load or clock seek, otherwise walk the route. */
-  schedule(stop: number, seek = false) {
-    if (this.scheduledStop === undefined || seek) {
+  /**
+   * Where the resident should be: a stop to walk to (along the day loop and
+   * the routes), or undefined to walk the day loop freely. The first call,
+   * a load or a clock seek puts them there at once.
+   */
+  schedule(stop: number | undefined, seek = false) {
+    if (!this.placed || seek) {
+      this.placed = true
+      stop ??= 0
       this.stopIndex = stop
       this.walk = false
       this.aside = this.pace = this.routineTime = 0
@@ -173,6 +194,24 @@ export class Agent {
 
   get seated() {
     return !this.walk && this.stops[this.stopIndex]!.seat !== undefined
+  }
+
+  /** Inside a house: not drawn, not talked to, no collider. */
+  get hidden() {
+    return !this.walk && this.stops[this.stopIndex]!.indoors === true
+  }
+
+  /** The stop after `i` on the way to the scheduled stop. */
+  private next(i: number) {
+    const on = this.routes.find((r) => i >= r.start && i <= r.end)
+    // Along a route to its end, then back to the day stop it left from.
+    if (on) return i === on.end ? on.from : i + 1
+    const target = this.scheduledStop
+    if (target !== undefined && target >= this.day) {
+      const to = this.routes.find((r) => target >= r.start && target <= r.end)
+      if (to && i === to.from) return to.start
+    }
+    return this.day > 1 ? (i + 1) % this.day : i
   }
 
   /** The resident turns to `listener` and stands still until released. */
@@ -234,15 +273,19 @@ export class Agent {
     } else if (!this.walk) {
       wanted = yawToward(this.current, here.facing)
       if (!this.listener) this.routineTime += dt
+      const onRoute = this.stopIndex >= this.day
       if (
         !this.listener &&
         this.stops.length > 1 &&
         (this.scheduledStop === undefined
-          ? this.routineTime >= routineLength(this.routine)
+          ? onRoute || this.routineTime >= routineLength(this.routine)
           : this.stopIndex !== this.scheduledStop)
       ) {
-        this.walk = true
-        this.stopIndex = (this.stopIndex + 1) % this.stops.length
+        const next = this.next(this.stopIndex)
+        if (next !== this.stopIndex) {
+          this.walk = true
+          this.stopIndex = next
+        }
       }
     }
     let left = 0
@@ -379,6 +422,7 @@ export class Agent {
       walked: (this.distance / this.cycle) % 1,
       walking: this.walk && c.speed > 0.05,
       seated: this.seated,
+      hidden: this.hidden,
     }
   }
 }

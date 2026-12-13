@@ -416,6 +416,8 @@ async function start() {
     'view-yard': { x: -4.4, z: 62.4, yaw: 2.3, pitch: 0.34 },
     // Toward the netmaker's cottage, where a raven usually sits.
     'view-raven': { x: 3.6, z: 20.5, yaw: -3.07, pitch: -0.12 },
+    // The fronts of the hearth-house and the cottage at the wood's edge.
+    'view-houses': { x: -9.3, z: 24.6, yaw: 2.71, pitch: 0.08 },
   }
   function hashStart() {
     if (location.hash === '#uplands')
@@ -739,7 +741,12 @@ async function start() {
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
-    vale.update(pose.x, pose.z, settings)
+    vale.update(
+      pose.x,
+      pose.z,
+      settings,
+      (cycle.clock.state.seconds % 86400) / 3600,
+    )
     // The shadow box follows the traveller in whole shadow-map texels, so
     // the shadows of houses and trees stay still while walking.
     const shadowBox = light.shadow.camera
