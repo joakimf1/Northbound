@@ -146,12 +146,16 @@ async function start() {
   const standing = game.standing
   const heldPose = meshy && propPose(body)
   let villageGear: ReturnType<typeof residentProps> | undefined
-  const worn = meshy ? gear(meshy.model, meshy.rigId, item => {
-    const model = itemModel(item)
-    const finish = finishFor(item.id)
-    if (model && finish) applyFinish(model, finish)
-    return model
-  }) : undefined
+  const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
+  function syncGear() {
+    worn?.sync(bag.equipment)
+    for (const { stack } of bag.equipment.entries()) {
+      const finish = finishFor(stack.item, stack.variant)
+      if (!finish) continue
+      const model = meshy?.model.getObjectByName('gear:' + stack.item)
+      if (model) applyFinish(model, finish)
+    }
+  }
   // The seax is drawn and sheathed with X; it starts in its sheath.
   const blade = new Sheath()
   const grip = { position: new Vector3(), rotation: new Quaternion() }
@@ -207,10 +211,6 @@ async function start() {
   }
   let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
-    finishChanged: (id, finish) => {
-      const model = meshy?.model.getObjectByName('gear:' + id)
-      if (model) applyFinish(model, finish)
-    },
     changed: () => {
       if (mainItem !== bag.equipment.mainHand()?.id) {
         mainItem = bag.equipment.mainHand()?.id
@@ -218,7 +218,7 @@ async function start() {
         strike.reset()
         guard.reset()
       }
-      worn?.sync(bag.equipment)
+      syncGear()
     },
     canOpen: () =>
       !talking?.active && !menu.active && !map.active && !holding.active,
@@ -417,7 +417,7 @@ async function start() {
     blade.reset()
     strike.reset()
     guard.reset()
-    worn?.sync(bag.equipment)
+    syncGear()
     belongings.refresh()
   }
   const menu = menus(

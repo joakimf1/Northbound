@@ -1,4 +1,5 @@
-import { cycleFinish, finishFor } from '../src/items/finishes.ts'
+import { finishNames } from '../src/items/palettes.ts'
+import { finishFor } from '../src/items/finishes.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Bone, Group, Object3D } from 'three'
@@ -264,12 +265,20 @@ test('authored equipment files fit the Meshy rigs', async () => {
   }
 })
 
-test('appearance choices are independent and cycle back to the authored look', () => {
-  const sword = 'northbound:sword'
-  assert.equal(finishFor(sword), 'Original')
-  assert.equal(cycleFinish(sword), 'Fjord')
-  assert.equal(finishFor('northbound:round-shield'), 'Original')
-  assert.equal(cycleFinish(sword), 'Pine')
-  assert.equal(cycleFinish(sword), 'Original')
-  assert.equal(cycleFinish('northbound:dried-fish'), undefined)
+test('two copies keep separate finishes through swaps and save/load', () => {
+  const { inventory, equipment } = starterBag()
+  const item = 'northbound:sword'
+  inventory.add({ item, count: 1 })
+  const copies = inventory.entries().filter(e => e.stack.item === item)
+  for (const [i, copy] of copies.entries()) {
+    assert.ok(equipment.equip(inventory, copy.index).ok)
+    assert.ok(equipment.setVariant('mainHand/0', i ? 'Midnight' : 'Ember'))
+  }
+  assert.throws(() => equipment.setVariant('mainHand/0', 'missing'))
+  const loaded = bagFrom(inventory.toData(), equipment.toData())
+  assert.equal(loaded.equipment.at('mainHand/0')?.variant, 'Midnight')
+  assert.equal(loaded.inventory.entries().find(e => e.stack.item === item)?.stack.variant, 'Ember')
+  assert.equal(finishFor('northbound:dried-fish'), undefined)
+  assert.equal(finishFor('northbound:round-shield', 'painted'), 'Original')
+  assert.equal(new Set(finishNames).size, 15)
 })
