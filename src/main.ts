@@ -45,6 +45,7 @@ import { deliveryId } from './npc/market-job.ts'
 import { ownHolding } from './world/holding-state.ts'
 import { house } from './world/homestead-layout.ts'
 import type { WorldDeltas } from './save/world-deltas.ts'
+import { placesSound } from './world/places-sound.ts'
 import { governor } from './core/device.ts'
 import { contact, footsteps } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
@@ -109,6 +110,7 @@ async function start() {
   renderer.shadowMap.type = PCFShadowMap
   renderer.info.autoReset = false // Include the reflection pass.
   const stats = createStats(renderer)
+  const places = placesSound()
   const watchdog = governor()
   const view = createView(canvas)
   touchControls(view, canvas)
@@ -785,12 +787,17 @@ async function start() {
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     backdrop.position.set(pose.x, 0, pose.z)
-    vale.update(
-      pose.x,
-      pose.z,
-      settings,
-      (cycle.clock.state.seconds % 86400) / 3600,
-    )
+    const hour = (cycle.clock.state.seconds % 86400) / 3600
+    vale.update(pose.x, pose.z, settings, hour)
+    if (motor === outside) {
+      camera.getWorldDirection(listenDir)
+      places(
+        { x: pose.x, y: pose.y, z: pose.z, yaw: Math.atan2(-listenDir.x, -listenDir.z) },
+        hour,
+        windStrength.value,
+        frame,
+      )
+    }
     // The shadow box follows the traveller in whole shadow-map texels, so
     // the shadows of houses and trees stay still while walking.
     const shadowBox = light.shadow.camera
