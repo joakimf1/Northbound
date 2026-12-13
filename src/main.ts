@@ -3,6 +3,9 @@ import { fjordCrossing } from './seafaring/fjord-crossing.ts'
 import { ferryView } from './seafaring/ferry-view.ts'
 import { ferryStops } from './seafaring/crossing-layout.ts'
 import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
+import { applyFinish, finishFor } from './items/finishes.ts'
+import { propPose, residentProps } from './character/prop-pose.ts'
+import { heldProps } from './items/ravnhavn-set.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
@@ -162,7 +165,14 @@ async function start() {
   const sit = rowingPose(body, rig, meshy?.model)
   const bag = game.bag
   const standing = game.standing
-  const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
+  const heldPose = meshy && propPose(body)
+  let villageGear: ReturnType<typeof residentProps> | undefined
+  const worn = meshy ? gear(meshy.model, meshy.rigId, item => {
+    const model = itemModel(item)
+    const finish = finishFor(item.id)
+    if (model && finish) applyFinish(model, finish)
+    return model
+  }) : undefined
   // The seax is drawn and sheathed with X; it starts in its sheath.
   const blade = new Sheath()
   const grip = { position: new Vector3(), rotation: new Quaternion() }
@@ -248,8 +258,21 @@ async function start() {
     }
     return best
   }
+  let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
-    changed: () => worn?.sync(bag.equipment),
+    finishChanged: (id, finish) => {
+      const model = meshy?.model.getObjectByName('gear:' + id)
+      if (model) applyFinish(model, finish)
+    },
+    changed: () => {
+      if (mainItem !== bag.equipment.mainHand()?.id) {
+        mainItem = bag.equipment.mainHand()?.id
+        blade.reset()
+        strike.reset()
+        guard.reset()
+      }
+      worn?.sync(bag.equipment)
+    },
     canOpen: () =>
       !talking?.active && !menu.active && !map.active && !holding.active,
     use: (slot) => eatStew(game, slot),
@@ -309,6 +332,7 @@ async function start() {
     loadResidents(scene, vale.land.height)
       .then((loaded) => {
         residents = loaded
+        villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         talking = talk(
           loaded.village,
@@ -480,6 +504,7 @@ async function start() {
   })
   function refreshBelongings() {
     bow.reset()
+    mainItem = bag.equipment.mainHand()?.id
     blade.reset()
     strike.reset()
     guard.reset()
@@ -505,7 +530,8 @@ async function start() {
           if (!aboard()) trip.restore(game.deltas.get(skiffId))
           sailingBoat.reset(!sailing.aboard || sailing.sail)
           skiff.reset(trip.aboard)
-          if (!aboard() && game.drawn && worn?.canSheathe('mainHand'))
+          if (!aboard() && game.drawn &&
+              (worn?.canSheathe('mainHand') || heldProps.has(bag.equipment.mainHand()?.id ?? '')))
             blade.setDrawn()
           if (at) {
             const [x, y, z] = at.position
@@ -722,7 +748,12 @@ async function start() {
     hallView?.update(frame, pose.x, pose.z)
     straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
-      if (motor === outside) residents?.update(alpha, pose, frame)
+      heldPose?.restore()
+      if (motor === outside) {
+        villageGear?.restore()
+        residents?.update(alpha, pose, frame)
+        villageGear?.update()
+      }
       talking?.update(
         pose,
         view.yaw,
@@ -737,25 +768,34 @@ async function start() {
       )
       const phase = meshy ? meshy.phase : animation.phase
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
-      if (!sheathable) blade.reset()
+      const carried = !!meshy?.armed && !onBoat &&
+        heldProps.has(bag.equipment.mainHand()?.id ?? '')
+      if (!carried && !sheathable) blade.reset()
       const busy =
         talking?.active ||
         belongings.active ||
         menu.active ||
         map.active ||
         holding.active
-      const live = sheathable && !onBoat && !busy && preview === 'Live'
+      const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
       const bowOut = bow.state !== 'away'
       const attack = input.takeAttack()
+      const draw = input.takeDraw()
       if (input.takeBow() && !onBoat && !busy && preview === 'Live') {
         if (bowOut) bow.toggle()
-        else if (blade.state !== 'sheathed') menu.say('Sheathe the seax first (X).')
+        else if (blade.state !== 'sheathed' && blade.inHand)
+          menu.say(sheathable ? 'Sheathe the seax first (X).' : 'Put down what you hold first (X).')
         else if (!readyBow()) menu.say('You carry no bow.')
         else bow.toggle()
       }
+      if (carried && live && !bowOut && (attack || input.guarding) && blade.state !== 'drawn')
+        blade.setDrawn()
       if (attack && live && !bowOut && meshy?.canStrike) strike.press(blade)
-      if (input.takeDraw() && live && !bowOut && !strike.playing && !strike.queued)
-        blade.toggle()
+      if (draw && live && !bowOut && !strike.playing && !strike.queued) {
+        if (sheathable) blade.toggle()
+        else if (blade.inHand) blade.reset()
+        else blade.setDrawn()
+      }
       // Hit-stop: the fighters' clocks slow for a moment after a blow.
       const fight = frame * impact.update(frame)
       view.shake(impact.shake)
@@ -930,6 +970,7 @@ async function start() {
           aimDir,
           bow.nocking === 0 && arrowsLeft() > 0,
         )
+        if (!onBoat && bow.inHand < 0.5) heldPose?.update(strike, guard.weight)
         // Close the hand on the sheathed grip as it draws or lets go.
         if (
           blade.reach > 0 &&
@@ -962,7 +1003,7 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands)
+      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands, carried)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&

@@ -1,3 +1,4 @@
+import { cycleFinish, finishFor } from '../src/items/finishes.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Bone, Group, Object3D } from 'three'
@@ -238,10 +239,13 @@ test('authored item files supply the model, its sheath and seat', async () => {
   assert.throws(() => useItemAsset('northbound:axe', scene))
 })
 
-test('the hand axe and round shield have authored files fitted to the Meshy rigs', async () => {
+test('authored equipment files fit the Meshy rigs', async () => {
   const { readFileSync } = await import('node:fs')
   const { itemModel } = await import('../src/items/item-models.ts')
   for (const [id, file] of [
+    ['northbound:sword', 'sword'],
+    ['northbound:spear', 'spear'],
+    ['northbound:broad-axe', 'broad-axe'],
     ['northbound:hand-axe', 'hand-axe'],
     ['northbound:round-shield', 'round-shield'],
   ] as const) {
@@ -258,4 +262,14 @@ test('the hand axe and round shield have authored files fitted to the Meshy rigs
       `${file}.glb has a node named ${file}`,
     )
   }
+})
+
+test('appearance choices are independent and cycle back to the authored look', () => {
+  const sword = 'northbound:sword'
+  assert.equal(finishFor(sword), 'Original')
+  assert.equal(cycleFinish(sword), 'Fjord')
+  assert.equal(finishFor('northbound:round-shield'), 'Original')
+  assert.equal(cycleFinish(sword), 'Pine')
+  assert.equal(cycleFinish(sword), 'Original')
+  assert.equal(cycleFinish('northbound:dried-fish'), undefined)
 })

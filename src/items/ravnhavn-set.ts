@@ -1,0 +1,29 @@
+import type { ItemDefinition } from './definitions.ts'
+
+const rigs = ['meshy-humanoid-v1', 'meshy-humanoid-hands-v1']
+
+// Extend the existing definitions in the live registry. Their stable IDs also
+// resolve in older saves and in the equipment panel.
+export function ravnhavnSet(items: ItemDefinition[]): ItemDefinition[] {
+  const fitted = items.map((item) =>
+    item.id === 'northbound:spear' || item.id === 'northbound:sword'
+      ? { ...item, model: item.id, rigs: [...item.rigs ?? [], ...rigs] }
+      : item,
+  )
+  return [...fitted, {
+    id: 'northbound:broad-axe',
+    name: 'Broad axe',
+    category: 'weapon',
+    weight: 1.2,
+    stack: 1,
+    equip: { slot: 'mainHand', family: 'axe' },
+    model: 'northbound:broad-axe',
+    rigs,
+  }]
+}
+
+export const heldProps = new Map([
+  ['northbound:sword', 0.88],
+  ['northbound:spear', 1.38],
+  ['northbound:broad-axe', 0.56],
+])

@@ -1,3 +1,4 @@
+import { cycleFinish, finishFor, type Finish } from '../items/finishes.ts'
 import { meal } from '../npc/market-job.ts'
 // The inventory panel. I opens and closes it; click a stack or a worn item to
 // select it, then Equip / Unequip (double-click does the same). Escape closes.
@@ -58,6 +59,7 @@ type Selection =
 export function inventoryPanel(
   bag: Bag,
   options: {
+    finishChanged?: (id: string, finish: Finish) => void
     changed: () => void
     canOpen: () => boolean
     use?: (slot: number) => boolean
@@ -110,6 +112,17 @@ export function inventoryPanel(
       b.type = 'button'
       b.addEventListener('click', () => unequip())
       box.append(b)
+      const finish = finishFor(item.id)
+      if (finish && options.finishChanged) {
+        const style = make('button', 'Finish · ' + finish)
+        style.type = 'button'
+        style.addEventListener('click', () => {
+          const next = cycleFinish(item.id)
+          if (next) options.finishChanged?.(item.id, next)
+          render()
+        })
+        box.append(style)
+      }
     } else if (item.equip) {
       const b = make('button', 'Equip')
       b.type = 'button'
