@@ -105,7 +105,11 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
     )
   }
   return (
-    view: ReturnType<typeof skiffView>,
+    view: Pick<
+      ReturnType<typeof skiffView>,
+      'rider' | 'feet' | 'right' | 'footRotation' | 'handTargets' | 'shaftAxes' |
+      'onOars' | 'pull'
+    >,
     seated: number,
     gripWeight: number,
   ) => {

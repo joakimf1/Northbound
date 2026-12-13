@@ -7,6 +7,8 @@ Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exp
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Asmund buys fresh cod at the market. A save made aboard resumes aboard.
 
+Take the sailboat from the east side of the pier with F. Row with W/S, steer with A/D, and raise or lower the square sail with J. Wind drives the boat while the sail is raised. Lower it to row back to the east berth, line up with the bow facing the fjord, slow down and press F to tie up. Saves preserve your position and sail setting aboard. Use `#sailboat` to start beside the east berth in a new game.
+
 After claiming the smallholding, ask Sigrid for seed barley. Use F by the plot to sow and harvest, then sell the crop to Asmund at the market.
 Speak to Hallvard to claim the smallholding above the farms. Follow the mark on M. Its chest, workbench and repairable shed use F.
 
