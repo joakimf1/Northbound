@@ -1,8 +1,9 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
-import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
+import { setWorldRotation } from './foot-ik.ts'
 import type { Rig } from './rig.ts'
 import { oarGrip } from './oar-grip.ts'
-import { seatHeight, type skiffView } from '../seafaring/skiff-view.ts'
+import type { skiffView } from '../seafaring/skiff-view.ts'
+import { seatHeight } from '../seafaring/clinker-hull.ts'
 
 /** Temporary seated pose for both traveller rigs. The oars supply the grips. */
 export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
@@ -50,11 +51,12 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
   const forward = new Vector3(),
     tilt = new Quaternion(),
     torso = new Quaternion()
-  const thighAt = new Vector3(),
-    kneeAt = new Vector3(),
-    ankleAt = new Vector3()
-  const toFoot = new Vector3(),
-    knee = new Vector3(),
+  const tipRotation = new Quaternion()
+  const base = new Vector3(),
+    middle = new Vector3(),
+    tip = new Vector3()
+  const axis = new Vector3(),
+    bendAt = new Vector3(),
     end = new Vector3()
   const current = new Vector3(),
     desired = new Vector3()
@@ -65,58 +67,64 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
     joint.getWorldQuaternion(world)
     setWorldRotation(joint, world.premultiply(turn))
   }
-  function brace(
-    thigh: Object3D,
-    shin: Object3D,
-    shoe: Object3D,
+  function reach(
+    proximal: Object3D,
+    distal: Object3D,
+    extremity: Object3D,
     target: Vector3,
+    pole: Vector3,
   ) {
-    thigh.getWorldPosition(thighAt)
-    shin.getWorldPosition(kneeAt)
-    shoe.getWorldPosition(ankleAt)
-    const upper = thighAt.distanceTo(kneeAt)
-    const lower = kneeAt.distanceTo(ankleAt)
-    toFoot.subVectors(target, thighAt)
+    proximal.getWorldPosition(base)
+    distal.getWorldPosition(middle)
+    extremity.getWorldPosition(tip)
+    const upper = base.distanceTo(middle)
+    const lower = middle.distanceTo(tip)
+    axis.subVectors(target, base)
     const distance = Math.min(
       upper + lower - 0.002,
-      Math.max(Math.abs(upper - lower) + 0.002, toFoot.length()),
+      Math.max(Math.abs(upper - lower) + 0.002, axis.length()),
     )
-    toFoot.normalize()
+    axis.normalize()
     const along =
       (upper * upper - lower * lower + distance * distance) / (2 * distance)
-    // Knees rise toward the feet instead of following the idle gait's bend plane.
-    knee.copy(forward).addScaledVector(toFoot, -forward.dot(toFoot)).normalize()
-    knee
+    // Project the preferred bend direction onto the circle of possible joint positions.
+    bendAt.copy(pole).addScaledVector(axis, -pole.dot(axis))
+    if (bendAt.lengthSq() < 1e-8) bendAt.crossVectors(axis, Math.abs(axis.y) < .9 ? up : forward)
+    bendAt.normalize()
+    bendAt
       .multiplyScalar(Math.sqrt(Math.max(0, upper * upper - along * along)))
-      .addScaledVector(toFoot, along)
-      .add(thighAt)
-    end.copy(thighAt).addScaledVector(toFoot, distance)
+      .addScaledVector(axis, along)
+      .add(base)
+    end.copy(base).addScaledVector(axis, distance)
+    extremity.getWorldQuaternion(tipRotation)
     aim(
-      thigh,
-      current.subVectors(kneeAt, thighAt),
-      desired.subVectors(knee, thighAt),
+      proximal,
+      current.subVectors(middle, base),
+      desired.subVectors(bendAt, base),
     )
-    shoe.getWorldPosition(ankleAt)
-    shin.getWorldPosition(kneeAt)
+    extremity.getWorldPosition(tip)
+    distal.getWorldPosition(middle)
     aim(
-      shin,
-      current.subVectors(ankleAt, kneeAt),
-      desired.subVectors(end, kneeAt),
+      distal,
+      current.subVectors(tip, middle),
+      desired.subVectors(end, middle),
     )
+    setWorldRotation(extremity, tipRotation)
   }
   return (
     view: Pick<
       ReturnType<typeof skiffView>,
       'rider' | 'feet' | 'right' | 'footRotation' | 'handTargets' | 'shaftAxes' |
       'onOars' | 'pull'
-    >,
+    > & { readonly lineGrip?: number },
     seated: number,
     gripWeight: number,
     rightGrip = 0,
     leftGrip = 0,
   ) => {
     const grasp = gripWeight * view.onOars
-    closed?.weight(Math.max(rightGrip, grasp), Math.max(leftGrip, grasp))
+    const line = gripWeight * (view.lineGrip ?? 0) * (1 - grasp)
+    closed?.weight(Math.max(rightGrip, grasp), Math.max(leftGrip, grasp + .78 * line))
     if (seated <= 0) return
     if (seated < 1)
       joints.forEach((joint, i) => original[i]!.copy(joint.quaternion))
@@ -127,35 +135,46 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
     body.updateMatrixWorld(true)
     forward.set(0, 0, -1).applyQuaternion(view.footRotation)
     chest.getWorldQuaternion(torso)
-    tilt.setFromAxisAngle(view.right, 0.105 + 0.15 * view.pull)
+    // Remove the standing idle clip's sideways scan from the seated
+    // shoulders. Otherwise one arm runs out of reach halfway through it.
+    limbs[0]!.arm.getWorldPosition(base)
+    limbs[1]!.arm.getWorldPosition(tip)
+    current.subVectors(tip, base).setY(0).normalize()
+    desired.copy(view.right).setY(0).normalize()
+    turn.setFromUnitVectors(current, desired)
+    torso.premultiply(turn)
+    tilt.setFromAxisAngle(view.right, -.13 - .28 * view.pull)
     setWorldRotation(chest, torso.premultiply(tilt))
     for (const [
       i,
       { arm, fore, hand, thigh, shin, foot: shoe },
     ] of limbs.entries()) {
-      brace(thigh, shin, shoe, view.feet[1 - i]!)
+      reach(thigh, shin, shoe, view.feet[1 - i]!, forward)
       setWorldRotation(
         shoe,
         foot.copy(view.footRotation).multiply(footOffset[i]!),
       )
-      bend.crossVectors(up, view.right).multiplyScalar(i === 0 ? 1 : -1)
+      // Elbows stay below and outside the ribs through the entire pull.
+      bend.copy(up).negate().addScaledVector(view.right, i === 0 ? -.55 : .55)
+        .addScaledVector(forward, -.35)
       const frame = frames[i]
       const grip = view.handTargets[1 - i]!
-      if (frame && grasp > 0.001) {
-        breadth.copy(view.shaftAxes[1 - i]!)
-        fingers.copy(forward).multiplyScalar(0.72).addScaledVector(up, -0.6)
+      const hold = grasp + (i === 0 ? line : 0)
+      if (frame && hold > .001) {
+        // The skiff line starts at the left palm. As the oar is laid down,
+        // turn the wrist toward the line without snapping the fingers open.
+        breadth.copy(view.shaftAxes[1 - i]!).lerp(view.right, 1 - grasp).normalize()
+        fingers.copy(forward).multiplyScalar(.72).addScaledVector(up, -.6)
         fingers.addScaledVector(breadth, -fingers.dot(breadth)).normalize()
         palm.crossVectors(breadth, fingers).normalize()
         anatomy.makeBasis(breadth, fingers, palm)
-        wrist
-          .copy(grip)
-          .addScaledVector(fingers, -0.123 * grasp)
-          .addScaledVector(palm, 0.04 * grasp)
-        solveTwoBone(arm, fore, hand, wrist, bend)
+        wrist.copy(grip).addScaledVector(fingers, -.123 * hold)
+          .addScaledVector(palm, .04 * hold)
+        reach(arm, fore, hand, wrist, bend)
         hand.getWorldQuaternion(foot)
         palmWorld.setFromRotationMatrix(anatomy).multiply(frame)
-        setWorldRotation(hand, foot.slerp(palmWorld, grasp))
-      } else solveTwoBone(arm, fore, hand, grip, bend)
+        setWorldRotation(hand, foot.slerp(palmWorld, hold))
+      } else reach(arm, fore, hand, grip, bend)
     }
     if (seated < 1) {
       joints.forEach((joint, i) =>

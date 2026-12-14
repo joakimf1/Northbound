@@ -148,3 +148,40 @@ test('a sidestep takes over on the current supporting foot', () => {
   const next = (2 * l.strafe - .22 + 1) % 1
   assert.ok(near(next, (phase + 2 * 1.2 * STEP / cycles.strafe) % 1, 1e-6))
 })
+
+test('push-off builds speed progressively and a sprint brakes to rest', () => {
+  const m = new Motor()
+  const go = { x: 0, z: -1, pace: 'sprint' as const, jump: false }
+  m.reset({ x: -9, z: 22 })
+  advance(m, 6, { ...go, z: 0 })
+  const first = advance(m, 4, go).speed
+  const next = advance(m, 4, go).speed - first
+  assert.ok(first > .5 && next > first)
+  const fast = advance(m, 26, go)
+  assert.ok(near(fast.speed, speeds.sprint))
+  const stop = advance(m, 25, { ...go, z: 0 })
+  assert.ok(stop.speed < .05 && fast.z - stop.z > .8 && fast.z - stop.z < 1.2)
+  m.dispose()
+})
+
+test('a reversal slows before accelerating away and settles on the new heading', () => {
+  const m = new Motor()
+  m.reset({ x: -9, z: 22 })
+  const go = { x: 0, z: -1, pace: 'jog' as const, jump: false }
+  advance(m, 34, go)
+  const reverse = { ...go, z: 1 }
+  const pivot = advance(m, 12, reverse)
+  assert.ok(pivot.speed < .6)
+  const away = advance(m, 48, reverse)
+  assert.ok(Math.cos(away.yaw) < -.99 && away.forward > 3 && Math.abs(away.turn) < .1)
+  m.dispose()
+})
+
+test('strafing shifts weight into the step then counterbalances on braking', () => {
+  const l = new Locomotion()
+  run(l, { side: 1.2, speed: 1.2 }, .1)
+  assert.ok(l.roll > 0)
+  run(l, { side: 1.2, speed: 1.2 }, .7)
+  run(l, {}, .1)
+  assert.ok(l.roll < 0)
+})

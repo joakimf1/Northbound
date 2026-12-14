@@ -50,7 +50,6 @@ export interface Command {
 export const speeds = { walk: 1.55, jog: 3.35, sprint: 5.6 }
 /** Proposed strafe speeds (m/s) while facing a fixed direction. */
 export const strafeSpeeds = { side: 1.2, back: 1.1 }
-const brake = 15
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const halfHeight = 0.9
 // Residents block the traveller but not the camera or the foot rays: their
@@ -342,6 +341,7 @@ export class Motor {
   }
   reset(at: typeof spawn, height = deck, yaw = 0) {
     this.stream(at.x, at.z)
+    this.aligning = false
     this.vx = this.vz = 0
     this.previous = this.current = { ...initial(at), y: height + 0.015, yaw }
     this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
@@ -368,12 +368,20 @@ export class Motor {
     const wanted = norm ? Math.atan2(-input.x, -input.z) : p.yaw
     // From a standstill, turn toward the new direction before pushing off.
     const facing = strafing ? 1 : Math.max(0, Math.cos(wrap(wanted - p.yaw)))
-    const pivot = norm && p.speed < 1 ? 0.3 + 0.7 * facing : 1
+    const speedBefore = Math.hypot(this.vx, this.vz)
+    const pivot = 1 - (1 - facing) * Math.max(0, 1 - speedBefore / 1.5) * .8
     scale *= input.speedScale ?? 1
     const dx = input.x * scale - this.vx,
       dz = input.z * scale - this.vz
-    const acceleration = p.grounded ? (norm ? 16 * pivot : brake) : 4
-    const blend = Math.min(1, (dt * acceleration) / (Math.hypot(dx, dz) || 1))
+    // Brake into a reversal before pushing off in the new direction. Ease
+    // both ends of the stride, retaining a finite last step to a full stop.
+    const braking = this.vx * dx + this.vz * dz < 0
+    const drive = 10 + 5 * Math.min(1, speedBefore / 1.7)
+    const brake = 11 + 6 * Math.min(1, speedBefore / 2)
+    const acceleration = !p.grounded ? 4 : braking ? brake : drive * pivot
+    const change = Math.hypot(dx, dz)
+    const accelerationLimit = Math.min(acceleration, 3 + 16 * change)
+    const blend = Math.min(1, (dt * accelerationLimit) / (change || 1))
     this.vx += dx * blend
     this.vz += dz * blend
     let vy = input.jump && p.grounded ? 5.35 : (p.grounded ? 0 : p.vy) - 16 * dt
@@ -395,14 +403,18 @@ export class Motor {
           : input.face !== undefined
             ? input.face - p.yaw
             : 0
-    let rate = strafing ? 10 : 14
+    // A sprint traces a wider arc than a pivot. Ease out near the
+    // desired heading without overshooting when a command is released.
+    let rate = strafing ? 10 : 15 - 8 * Math.min(1, speed / speeds.sprint)
     if (strafing && !norm) {
       const error = Math.abs(wrap(input.face! - p.yaw))
       if (error > 1.1) this.aligning = true
       else if (error < 0.05) this.aligning = false
       rate = this.aligning ? 4.5 : 0
     } else this.aligning = false
-    const yaw = p.yaw + Math.max(-dt * rate, Math.min(dt * rate, wrap(delta)))
+    const error = wrap(delta)
+    const cap = dt * Math.min(rate, .35 + 16 * Math.abs(error))
+    const yaw = p.yaw + Math.max(-cap, Math.min(cap, error))
     const forward = (-Math.sin(yaw) * move.x - Math.cos(yaw) * move.z) / dt
     const side = (Math.cos(yaw) * move.x - Math.sin(yaw) * move.z) / dt
     const x = p.x + move.x,

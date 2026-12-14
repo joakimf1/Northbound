@@ -1,8 +1,11 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { AnimationMixer, SkinnedMesh } from 'three'
+import { Group, Quaternion, Vector3, AnimationMixer, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { rowingPose } from '../src/character/rowing.ts'
+import type { Rig } from '../src/character/rig.ts'
+import curl from '../src/character/oar-grip.json' with { type: 'json' }
 import { oarGrip } from '../src/character/oar-grip.ts'
 
 // Test the shipped player as well as the procedural fixture. Remove only the
@@ -61,4 +64,52 @@ test('each finger curl deforms only the intended hand', async () => {
   assert.deepEqual(skin.morphTargetInfluences, [1, 0])
   grip.weight(.75)
   assert.deepEqual(skin.morphTargetInfluences, [.75, .75])
+})
+
+test('both palm centres track the moving handles through the idle scan and fishing release', async () => {
+  const { scene, animations } = await traveller()
+  const body = new Group()
+  scene.rotation.y = Math.PI
+  body.add(scene)
+  const sit = rowingPose(body, {} as Rig, scene)
+  const hands = ['Left', 'Right'].map((side, i) => {
+    const bone = scene.getObjectByName('mixamorig' + side + 'Hand')!
+    const axes = curl.frames[i]!
+    const centre = new Vector3().fromArray(axes, 3).multiplyScalar(.123)
+      .addScaledVector(new Vector3().fromArray(axes, 6), -.04)
+      .applyQuaternion(scene.quaternion)
+      .applyQuaternion(bone.getWorldQuaternion(new Quaternion()).invert())
+    return { bone, centre }
+  })
+  const mixer = new AnimationMixer(scene)
+  mixer.clipAction(animations.find(a => a.name === 'Idle')!).play()
+  body.rotation.y = Math.PI
+  const view = {
+    rider: { x: 0, y: 0, z: -.21, yaw: Math.PI },
+    feet: [new Vector3(-.19, .148, .46), new Vector3(.19, .148, .46)],
+    handTargets: [new Vector3(), new Vector3()],
+    shaftAxes: [new Vector3(), new Vector3()],
+    footRotation: body.quaternion.clone(), right: new Vector3(-1, 0, 0),
+    pull: 0, onOars: 1, lineGrip: 0,
+  } as const
+  for (let i = 0; i <= 300; i++) {
+    body.position.copy(view.rider)
+    mixer.update(1 / 30)
+    const pull = Math.sin(i / 8)
+    for (const [j, side] of [-1, 1].entries()) {
+      const handle = view.handTargets[j]!
+      handle.set(side * (.32 - .052 * pull), .76 + .04 * Math.cos(i / 8), .08 + .135 * pull)
+      view.shaftAxes[j]!.set(side * .66, .48, .28).sub(handle).normalize().multiplyScalar(-side)
+    }
+    const fishing = i === 300
+    if (fishing) view.handTargets[1].set(.24, .77, .23)
+    sit({ ...view, pull, onOars: Number(!fishing), lineGrip: Number(fishing) }, 1, 1)
+    for (const [j, { bone, centre }] of hands.entries()) {
+      if (fishing && j === 1) continue
+      const at = centre.clone().applyQuaternion(bone.getWorldQuaternion(new Quaternion()))
+        .add(bone.getWorldPosition(new Vector3()))
+      const gap = at.distanceTo(view.handTargets[1 - j]!)
+      assert.ok(gap < .003, bone.name + ' at frame ' + i + ' missed by ' + gap)
+    }
+  }
 })
