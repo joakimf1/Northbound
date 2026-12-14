@@ -185,3 +185,17 @@ test('strafing shifts weight into the step then counterbalances on braking', () 
   run(l, {}, .1)
   assert.ok(l.roll < 0)
 })
+
+test('a fading backpedal or sidestep continues toward its next foot plant', () => {
+  const back = new Locomotion()
+  run(back, { forward: -1.2, speed: 1.2 }, .4)
+  const backBefore = back.back
+  run(back, {}, .11)
+  assert.ok((back.back - backBefore + 1) % 1 > .03)
+
+  const side = new Locomotion()
+  run(side, { side: 1.2, speed: 1.2 }, .4)
+  const sideBefore = side.strafe
+  run(side, {}, .11)
+  assert.ok((side.strafe - sideBefore + 1) % 1 > .015)
+})

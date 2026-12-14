@@ -569,7 +569,19 @@ body.clean canvas {
 #menu .appearance h2 { font-size: 24px; margin: 0 0 10px; }
 #menu .character-editor, #inventory:has(.appearance) { max-height: 88vh; overflow: auto; }
 .appearance { display: grid; grid-template-columns: 42% 1fr; gap: 22px; }
-.appearance canvas { z-index: auto; width: 100%; margin-bottom: 10px; cursor: default; }
+.appearance-preview { min-width: 0; }
+.appearance canvas {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  margin-bottom: 10px;
+  cursor: default;
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .appearance { grid-template-columns: 1fr; gap: 12px; }
+  .appearance canvas { width: min(100%, 190px); margin-inline: auto; }
+}
 .appearance h2 { font: 24px Georgia, serif; margin: 0 0 14px; }
 .appearance fieldset { border: 0; margin: 0 0 14px; padding: 0; }
 .appearance legend { color: #c7b28d; padding: 0 0 5px; }

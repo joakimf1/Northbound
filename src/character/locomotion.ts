@@ -135,13 +135,19 @@ export class Locomotion {
     this.back = (this.back + (speed * dt) / cycles.back) % 1
     const shuffle = Math.abs(pose.turn) * dt * 0.35
     this.strafe = (this.strafe + (speed * dt + shuffle * turning) / cycles.strafe) % 1
-    // Stopping: finish the step under way so the feet come to rest together.
-    const stepping = this.weights.walk + this.weights.run
-    if (speed < 0.25 && stepping > 0.05) {
-      const s0 = strikes.forward
-      const next = [s0, s0 + 0.5, s0 + 1].find((c) => c >= this.forward)!
-      this.forward =
-        (this.forward + Math.min(next - this.forward, (dt * 1.1) / cycles.walk)) % 1
+    // Let the outgoing gait finish its current step during the idle blend.
+    // Strafe has four contacts per loop, forward and back have two.
+    if (grounded && speed < .25 && turning < .05) {
+      const settle = (phase: number, strike: number, interval: number, travel: number) => {
+        const toStrike = (strike - phase + 1) % interval
+        return (phase + Math.min(toStrike, travel)) % 1
+      }
+      if (w.walk + w.run > .05)
+        this.forward = settle(this.forward, strikes.forward, .5, dt * 1.1 / cycles.walk)
+      if (w.back > .05)
+        this.back = settle(this.back, strikes.back, .5, dt * 1.1 / cycles.back)
+      if (w.left + w.right > .05)
+        this.strafe = settle(this.strafe, strikes.strafe / 2, .25, dt * 1.1 / cycles.strafe)
     }
 
     const landed = smooth(0, .095, this.landing)
