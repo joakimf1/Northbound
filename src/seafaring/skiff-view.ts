@@ -104,6 +104,9 @@ export function skiffView(scene: T.Scene) {
     },
     handTargets,
     shaftAxes,
+    get lineGrip() {
+      return T.MathUtils.smoothstep(lineOut, 0, .55)
+    },
     get onOars() {
       return 1 - T.MathUtils.smoothstep(letGo, 0.72, 1)
     },
@@ -154,8 +157,8 @@ export function skiffView(scene: T.Scene) {
         const rise = Math.cos(trip.stroke) * trip.effort
         grip.set(
           side * (0.32 - 0.052 * pull),
-          0.66 + 0.047 * rise,
-          0.1 + 0.135 * pull,
+          .76 + .04 * rise,
+          .08 + .135 * pull,
         )
         lock.set(side * 0.66, 0.48, 0.28)
         lock.sub(grip).normalize()

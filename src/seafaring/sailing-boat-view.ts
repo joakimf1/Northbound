@@ -190,7 +190,7 @@ export function sailingBoatView(scene: T.Scene) {
       for (const [i, side] of sides.entries()) {
         const oar = oars[i]!
         const hand = handTargets[i]!
-        hand.set(side * 0.36, 0.79 + 0.06 * rise, 0.06 + pull * 0.17)
+        hand.set(side * 0.36, .90 + .05 * rise, .04 + pull * .15)
         lock.set(side * 0.87, 0.55, 0.28).sub(hand).normalize()
         // Keep the inboard blade clear of the pier during the first strokes.
         const nearPier = (1 - T.MathUtils.smoothstep(x, 2.85, 4.05)) *

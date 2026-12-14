@@ -58,6 +58,8 @@ export class Locomotion {
   private landStrength = 0
   private lastForward = 0
   private accel = 0
+  private lastSide = 0
+  private lateral = 0
 
   constructor() {
     this.weights.idle = 1
@@ -168,8 +170,12 @@ export class Locomotion {
     const pitch = grounded
       ? clamp(0.012 * this.accel + 0.1 * sprint + 0.03 * running, -0.1, 0.2)
       : 0
+    // Shift weight into a sidestep and counterbalance as the feet brake.
+    const sideways = (pose.side - this.lastSide) / dt
+    this.lastSide = pose.side
+    this.lateral += (clamp(sideways, -16, 16) - this.lateral) * (1 - Math.exp(-9 * dt))
     const roll = grounded
-      ? clamp(-pose.turn * speed * 0.02, -0.14, 0.14)
+      ? clamp(.009 * this.lateral - pose.turn * speed * 0.02, -0.14, 0.14)
       : 0
     const soft = 1 - Math.exp(-8 * dt)
     this.pitch += (pitch - this.pitch) * soft

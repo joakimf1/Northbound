@@ -1,5 +1,6 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, Vector4, type Object3D } from 'three'
 import { Models } from '../assets/models.ts'
+import { solveTwoBone } from './foot-ik.ts'
 import { residentGrip } from './resident-grip.ts'
 import { expression } from './expression.ts'
 
@@ -94,10 +95,35 @@ function attach(actor: Object3D, role: Role, source: Object3D) {
     // The old carrier is centred at the wrist. Move the handle into the
     // curled palm while letting the basket hang upright as the arm swings.
     const scale = hand.getWorldScale(new Vector3()).x
+    const upper = actor.getObjectByName('mixamorigRightArm')
+    const lower = actor.getObjectByName('mixamorigRightForeArm')
+    const wrist = new Vector3(), axis = new Vector3(), axisUp = new Vector3(0, 1, 0)
+    const grip = new Vector3(0, .102, -.035).divideScalar(scale)
     return () => {
       skin.geometry = carrier.visible ? closed : open
-      if (!carrier.visible) return
-      load.position.set(0, .102, -.035).divideScalar(scale)
+      if (!carrier.visible || !actor.visible) return
+      // Leave room for the rim alongside the skirt and lift the load clear
+      // of the ground when kneeling. Keep the clip's fore/aft arm swing.
+      if (upper && lower) {
+        const target = load.position.copy(grip)
+        actor.worldToLocal(hand.localToWorld(target))
+        const dx = Math.max(0, .33 - target.x)
+        const dy = Math.max(0, .26 - target.y)
+        if (dx || dy) {
+          hand.getWorldPosition(wrist)
+          actor.worldToLocal(wrist)
+          wrist.x += dx
+          wrist.y += dy
+          actor.localToWorld(wrist)
+          axis.set(1, 0, 0).transformDirection(actor.matrixWorld)
+          solveTwoBone(upper, lower, hand, wrist, axis)
+        }
+      }
+      // Align the handle across the palm without tipping the basket.
+      axis.set(1, 0, 0).transformDirection(hand.matrixWorld)
+      axis.applyAxisAngle(axisUp, -actor.rotation.y)
+      load.rotation.y = Math.atan2(-axis.z, axis.x)
+      load.position.copy(grip)
       hand.localToWorld(load.position)
       carrier.worldToLocal(load.position)
     }
