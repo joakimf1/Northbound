@@ -54,6 +54,12 @@ export class Animator {
   get velocity() {
     return this.pace
   }
+  /** Stands at once after a respawn or teleport: no air pose or landing. */
+  reset() {
+    this.air = this.compression = this.pace = 0
+    this.wasAirborne = false
+    this.previous = undefined
+  }
   update(
     rig: Rig,
     p: Pose,
