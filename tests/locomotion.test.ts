@@ -89,6 +89,29 @@ test('jump, fall and landing are separate phases', () => {
   assert.ok(w.air + w.fall + w.start < 0.05)
 })
 
+test('a respawn mid-fall stands at once, with no landing', () => {
+  const fallen = () => {
+    const l = new Locomotion()
+    run(l, { speed: 3.3, forward: 3.3 }, 0.5)
+    run(l, { grounded: false, vy: -9 }, 1)
+    assert.ok(l.weights.fall > 0.9)
+    return l
+  }
+  // Without a reset the next frame on the ground still shows the fall and
+  // starts a hard landing.
+  const kept = fallen()
+  run(kept, {}, STEP)
+  assert.ok(kept.weights.fall > 0.5 && kept.landTime < 0.05)
+  const reset = fallen()
+  reset.reset()
+  const w = run(reset, {}, STEP)
+  assert.equal(w.idle, 1)
+  assert.equal(w.start + w.air + w.fall + w.land, 0)
+  assert.equal(reset.landTime, Infinity)
+  assert.equal(reset.plant, 1)
+  assert.equal(reset.pitch, 0)
+})
+
 test('the body leans into acceleration and sprint, banks into turns', () => {
   const l = new Locomotion()
   for (let i = 0; i < 20; i++)

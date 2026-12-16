@@ -522,6 +522,8 @@ async function start() {
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
     airborne = false
+    if (meshy) meshy.reset()
+    else animation.reset()
     view.reset()
     input.clear()
     panel.live()
@@ -743,8 +745,11 @@ async function start() {
           speedScale: motor === outside && wellFed(game) ? 1.08 : 1,
         })
       ) {
+        // Fell off the world and was put back: stand, without the fall's pose.
         input.clear()
         airborne = false
+        if (meshy) meshy.reset()
+        else animation.reset()
         view.reset()
       }
       if (motor === outside) {

@@ -394,6 +394,14 @@ export async function loadMeshyTraveller() {
     flinch() {
       if (flinchAction) flinchTime = 0
     },
+    /** Stands at once after a respawn or teleport: no air pose or landing. */
+    reset() {
+      loco.reset()
+      lift = 0
+      landSeen = Infinity
+      flinchTime = Infinity
+      planter.reset()
+    },
     /** 0–1 through the stride; feet strike near 0 and 0.5. */
     get phase() {
       return loco.phase

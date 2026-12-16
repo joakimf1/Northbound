@@ -65,6 +65,23 @@ export class Locomotion {
     this.weights.idle = 1
   }
 
+  /**
+   * Standing still on the ground, as at the start: for a respawn or a
+   * teleport, so the next frame shows no air pose, landing or lean.
+   */
+  reset() {
+    for (const c of clips) this.weights[c] = c === 'idle' ? 1 : 0
+    this.forward = this.back = this.strafe = 0
+    this.airTime = 0
+    this.landTime = Infinity
+    this.pitch = this.roll = 0
+    this.plant = 1
+    this.jumped = false
+    this.wasGrounded = true
+    this.lastVy = this.landing = this.landStrength = 0
+    this.lastForward = this.accel = this.lastSide = this.lateral = 0
+  }
+
   /** 0–1 through the dominant gait; feet strike near 0 and 0.5. */
   get phase() {
     const w = this.weights
