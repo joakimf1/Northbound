@@ -67,7 +67,7 @@ export const traders: readonly TraderDefinition[] = [
     purse: 70,
     purseRate: 30,
     listings: [
-      { item: goods.board, value: 2, target: 20, start: 6, restock: 8, buys: true, cap: 40 },
+      { item: goods.board, value: 3.2, target: 20, start: 6, restock: 8, buys: true, cap: 40 },
       { item: goods.timber, value: 3, target: 8, start: 3, restock: 4, buys: true },
       { item: goods.iron, value: 10, target: 3, start: 0, restock: 1.5, buys: true, cap: 8 },
     ],

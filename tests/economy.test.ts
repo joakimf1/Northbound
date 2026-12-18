@@ -14,6 +14,8 @@ import {
 } from '../src/economy/market.ts'
 import { buyGoods, goodwillPerFriendship, sellGoods, silver, tradeView } from '../src/economy/trade.ts'
 import { goods, traders, traderFor } from '../src/economy/traders.ts'
+import { inSeason } from '../src/economy/seasons.ts'
+import { SEASONS } from '../src/simulation/calendar.ts'
 import { registry } from '../src/items/kit.ts'
 import { conversationFor } from '../src/npc/conversations.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
@@ -202,4 +204,18 @@ test('trading builds friendship slowly, carried over between trades', () => {
     if (expected) break
   }
   assert.equal(game.standing.friendshipWith(asmund), 1)
+})
+
+test('no buy-here-sell-there loop pays at normal stock on neutral terms, in any season', () => {
+  for (const season of SEASONS)
+    for (const seller of traders.map((t) => inSeason(t, season)))
+      for (const sold of seller.listings.filter((l) => l.sells))
+        for (const buyer of traders.map((t) => inSeason(t, season))) {
+          const bought = buyer.listings.find((l) => l.item === sold.item && l.buys)
+          if (!bought) continue
+          assert.ok(
+            bid(bought, bought.target) <= ask(sold, sold.target),
+            `${season} ${sold.item} ${seller.id} → ${buyer.id}`,
+          )
+        }
 })
