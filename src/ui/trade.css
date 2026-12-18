@@ -32,3 +32,5 @@
 @media (max-width: 640px) {
   .trade-columns { grid-template-columns: 1fr; }
 }
+#trade-panel .trade-friend { color: #a9cf8f; }
+#trade-panel .trade-rival { color: #e0866b; }

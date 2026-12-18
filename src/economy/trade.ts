@@ -11,6 +11,7 @@ import {
   sellTo,
   settle,
   stateData,
+  termsFor,
   type MarketState,
   type TraderDefinition,
 } from './market.ts'
@@ -37,6 +38,8 @@ export interface TradeView {
   purse: number
   /** Silver the player carries. */
   silver: number
+  /** How the trader regards the player, which moves prices. */
+  attitude: 'friend' | 'neutral' | 'rival'
   sell: Offer[]
   buy: Offer[]
 }
@@ -58,6 +61,22 @@ function store(game: GameState, trader: TraderDefinition, state: MarketState) {
   if (trader.listings.some((l) => l.item === goods.stew)) game.deltas.revert(legacyStew)
 }
 
+/** Silver traded per point of friendship gained. PROPOSED. */
+export const goodwillPerFriendship = 25
+
+const termsWith = (game: GameState, id: string) =>
+  termsFor(game.standing.friendshipWith(id))
+
+/** Trading builds goodwill; each full measure adds a point of friendship. */
+function earn(game: GameState, id: string, state: MarketState, silver: number) {
+  let goodwill = (state.goodwill ?? 0) + silver
+  while (goodwill >= goodwillPerFriendship) {
+    goodwill -= goodwillPerFriendship
+    game.standing.apply(id, { kind: 'friendship', delta: 1 })
+  }
+  return { ...state, goodwill }
+}
+
 const nameOf = (game: GameState, item: string) =>
   game.bag.inventory.registry.get(item).name
 
@@ -71,18 +90,20 @@ export function tradeView(game: GameState, id: string): TradeView | undefined {
   const bag = game.bag.inventory
   const stock = (item: string) => state.stock[item] ?? 0
   const who = person(id)
+  const terms = termsWith(game, id)
   return {
     trader: id,
     name: who?.name ?? '',
     role: who?.role ?? '',
     purse: Math.floor(state.purse),
     silver: bag.count(silver),
+    attitude: game.standing.attitude(id),
     sell: trader.listings
       .filter((l) => l.buys)
       .map((l) => ({
         item: l.item,
         name: nameOf(game, l.item),
-        price: bid(l, stock(l.item)),
+        price: bid(l, stock(l.item), terms),
         count: bag.count(l.item),
       })),
     buy: trader.listings
@@ -90,7 +111,7 @@ export function tradeView(game: GameState, id: string): TradeView | undefined {
       .map((l) => ({
         item: l.item,
         name: nameOf(game, l.item),
-        price: ask(l, stock(l.item)),
+        price: ask(l, stock(l.item), terms),
         count: Math.floor(stock(l.item)),
       })),
   }
@@ -105,7 +126,7 @@ export function sellGoods(game: GameState, id: string, item: string, count: numb
   const bag = game.bag.inventory
   const have = Math.min(count, bag.count(item))
   if (have < 1) return `You carry no ${name.toLowerCase()}.`
-  const result = sellTo(trader, load(game, trader), item, have)
+  const result = sellTo(trader, load(game, trader), item, have, termsWith(game, id))
   if (result.sold < 1) {
     if (result.refused === 'purse') return `${who} has no silver left for that today.`
     if (result.refused === 'full') return `${who} wants no more ${name.toLowerCase()} for now.`
@@ -115,7 +136,7 @@ export function sellGoods(game: GameState, id: string, item: string, count: numb
   if (!next.take(item, result.sold) || !next.addAll({ item: silver, count: result.paid }))
     return 'Make room in your bag for the silver.'
   bag.adopt(next)
-  store(game, trader, result.state)
+  store(game, trader, earn(game, id, result.state, result.paid))
   const sold = `Sold ${name.toLowerCase()} ×${result.sold} for ${result.paid} silver.`
   if (result.sold === have) return sold
   return sold + (result.refused === 'purse'
@@ -131,18 +152,18 @@ export function buyGoods(game: GameState, id: string, item: string, count: numbe
   const name = nameOf(game, item)
   const bag = game.bag.inventory
   const state = load(game, trader)
-  const result = buyFrom(trader, state, item, count, bag.count(silver))
+  const result = buyFrom(trader, state, item, count, bag.count(silver), termsWith(game, id))
   if (result.bought < 1) {
     const listing = trader.listings.find((l) => l.item === item)
     if (!listing?.sells || (state.stock[item] ?? 0) < 1)
       return `${who} has no ${name.toLowerCase()} to sell right now.`
-    return `You need ${ask(listing, state.stock[item] ?? 0)} silver for that.`
+    return `You need ${ask(listing, state.stock[item] ?? 0, termsWith(game, id))} silver for that.`
   }
   const next = bag.clone()
   if (!next.take(silver, result.cost) || !next.addAll({ item, count: result.bought }))
     return `Make room in your bag for the ${name.toLowerCase()}.`
   bag.adopt(next)
-  store(game, trader, result.state)
+  store(game, trader, earn(game, id, result.state, result.cost))
   const bought = `Bought ${name.toLowerCase()} ×${result.bought} for ${result.cost} silver.`
   return result.bought < count ? bought + ' That is all you could get.' : bought
 }

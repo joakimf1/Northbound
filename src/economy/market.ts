@@ -47,10 +47,29 @@ export interface MarketState {
   at: number
   purse: number
   stock: Record<string, number>
+  /** Silver traded with the player not yet turned into friendship. */
+  goodwill?: number
+}
+
+export interface Terms {
+  /** Share of the local price the trader pays. */
+  pays: number
+  /** Share of the local price the trader asks. */
+  asks: number
 }
 
 /** The trader pays this share of the local price and asks this share. */
-export const spread = { pays: 0.8, asks: 1.2 } as const
+export const spread: Terms = { pays: 0.8, asks: 1.2 }
+
+/**
+ * Friendship (−100…100) moves the terms: a close friend pays up to 0.9 and
+ * asks 1.1, a bitter rival pays 0.65 and asks 1.35. PROPOSED balance.
+ */
+export function termsFor(friendship: number): Terms {
+  const k = Math.max(-1, Math.min(1, friendship / 100))
+  const shift = k * (k > 0 ? 0.1 : 0.15)
+  return { pays: spread.pays + shift, asks: spread.asks - shift }
+}
 const scarce = 1.8
 const glut = 0.6
 
@@ -82,6 +101,7 @@ export function readState(
     at: finite(data.at) ? data.at : now,
     purse: finite(data.purse) ? Math.max(0, data.purse) : trader.purse,
     stock,
+    goodwill: finite(data.goodwill) ? Math.max(0, data.goodwill) : 0,
   }
 }
 
@@ -104,6 +124,7 @@ export function settle(
     at: now,
     purse: toward(state.purse, trader.purse, trader.purseRate * days),
     stock,
+    goodwill: state.goodwill ?? 0,
   }
 }
 
@@ -119,15 +140,15 @@ export const listingFor = (trader: TraderDefinition, item: string) =>
 export const capOf = (l: Listing) => l.cap ?? l.target * 3
 
 /** Silver the trader pays for one more unit, or 0 if they will not buy. */
-export function bid(l: Listing, stock: number) {
+export function bid(l: Listing, stock: number, terms: Terms = spread) {
   if (!l.buys || stock + 1 > capOf(l)) return 0
-  return Math.max(1, Math.round(l.value * scarcity(stock + 0.5, l.target) * spread.pays))
+  return Math.max(1, Math.round(l.value * scarcity(stock + 0.5, l.target) * terms.pays))
 }
 
 /** Silver the trader asks for one unit, or 0 if none is for sale. */
-export function ask(l: Listing, stock: number) {
+export function ask(l: Listing, stock: number, terms: Terms = spread) {
   if (!l.sells || stock < 1) return 0
-  return Math.max(1, Math.ceil(l.value * scarcity(stock - 0.5, l.target) * spread.asks))
+  return Math.max(1, Math.ceil(l.value * scarcity(stock - 0.5, l.target) * terms.asks))
 }
 
 export type SaleRefusal = 'not-wanted' | 'full' | 'purse'
@@ -142,6 +163,7 @@ export function sellTo(
   state: MarketState,
   item: string,
   count: number,
+  terms: Terms = spread,
 ) {
   const l = listingFor(trader, item)
   let stock = state.stock[item] ?? 0
@@ -152,7 +174,7 @@ export function sellTo(
   if (!l?.buys) refused = 'not-wanted'
   else
     while (sold < count) {
-      const price = bid(l, stock)
+      const price = bid(l, stock, terms)
       if (!price) {
         refused = 'full'
         break
@@ -181,6 +203,7 @@ export function buyFrom(
   item: string,
   count: number,
   silver: number,
+  terms: Terms = spread,
 ) {
   const l = listingFor(trader, item)
   let stock = state.stock[item] ?? 0
@@ -189,7 +212,7 @@ export function buyFrom(
   let cost = 0
   if (l?.sells)
     while (bought < count) {
-      const price = ask(l, stock)
+      const price = ask(l, stock, terms)
       if (!price || cost + price > silver) break
       stock -= 1
       purse += price
@@ -212,5 +235,6 @@ export function stateData(state: MarketState) {
     stock: Object.fromEntries(
       Object.entries(state.stock).map(([k, v]) => [k, round(v)]),
     ),
+    goodwill: round(state.goodwill ?? 0),
   }
 }

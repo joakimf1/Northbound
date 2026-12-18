@@ -9,9 +9,10 @@ import {
   scarcity,
   sellTo,
   settle,
+  termsFor,
   type TraderDefinition,
 } from '../src/economy/market.ts'
-import { buyGoods, sellGoods, silver, tradeView } from '../src/economy/trade.ts'
+import { buyGoods, goodwillPerFriendship, sellGoods, silver, tradeView } from '../src/economy/trade.ts'
 import { goods, traders, traderFor } from '../src/economy/traders.ts'
 import { registry } from '../src/items/kit.ts'
 import { conversationFor } from '../src/npc/conversations.ts'
@@ -165,4 +166,40 @@ test('Asmund’s old stew pot carries over into his market stock', () => {
   assert.match(buyGoods(game, asmund, goods.stew, 2), /×1 .*That is all/)
   assert.equal(game.deltas.get('ravnhavn:market/barley-stew'), undefined)
   assert.equal(stew().count, 0)
+})
+
+test('friendship moves the terms: friends get more for goods and pay less', () => {
+  assert.deepEqual(termsFor(0), { pays: 0.8, asks: 1.2 })
+  const friend = termsFor(100)
+  const rival = termsFor(-100)
+  assert.ok(friend.pays > 0.8 && friend.asks < 1.2 && friend.pays < friend.asks)
+  assert.ok(rival.pays < 0.8 && rival.asks > 1.2)
+  assert.deepEqual(termsFor(500), friend)
+  const game = newGame()
+  const salt = () => tradeView(game, asmund)!.buy.find((o) => o.item === goods.salt)!.price
+  const cod = () => tradeView(game, asmund)!.sell.find((o) => o.item === goods.cod)!.price
+  const neutral = { salt: salt(), cod: cod() }
+  assert.equal(tradeView(game, asmund)!.attitude, 'neutral')
+  game.standing.apply(asmund, { kind: 'friendship', delta: 100 })
+  assert.equal(tradeView(game, asmund)!.attitude, 'friend')
+  assert.ok(salt() < neutral.salt)
+  assert.ok(cod() >= neutral.cod)
+  game.standing.apply(asmund, { kind: 'friendship', delta: -200 })
+  assert.ok(salt() > neutral.salt)
+  assert.ok(cod() <= neutral.cod)
+})
+
+test('trading builds friendship slowly, carried over between trades', () => {
+  const game = newGame()
+  game.bag.inventory.addAll({ item: silver, count: 200 })
+  let spent = 0
+  for (let i = 0; i < 20; i++) {
+    const before = game.bag.inventory.count(silver)
+    buyGoods(game, asmund, goods.driedFish, 1)
+    spent += before - game.bag.inventory.count(silver)
+    const expected = Math.floor(spent / goodwillPerFriendship)
+    assert.equal(game.standing.friendshipWith(asmund), expected)
+    if (expected) break
+  }
+  assert.equal(game.standing.friendshipWith(asmund), 1)
 })

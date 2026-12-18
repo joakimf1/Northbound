@@ -89,6 +89,16 @@ export function tradePanel(
       `You carry ${view.silver} silver · ${view.name} can pay ${view.purse} silver`,
       'trade-purse',
     )
+    if (view.attitude !== 'neutral')
+      purse.append(
+        make(
+          'span',
+          view.attitude === 'friend'
+            ? ` · A friend: better prices`
+            : ` · A rival: hard prices`,
+          'trade-' + view.attitude,
+        ),
+      )
     const columns = make('div', '', 'trade-columns')
     for (const [label, offers, side] of [
       [`${view.name} buys`, view.sell, 'sell'],
@@ -104,7 +114,7 @@ export function tradePanel(
     status.setAttribute('aria-live', 'polite')
     const help = make(
       'p',
-      'Prices follow supply and demand: they fall as a trader’s stores fill and recover over the day.',
+      'Prices follow supply and demand: they fall as a trader’s stores fill and recover over the day. Friends trade on better terms.',
       'trade-help',
     )
     const close = make('button', 'Close (Esc)')
