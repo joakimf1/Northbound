@@ -34,6 +34,7 @@ import {
 } from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
 import { tradePanel } from './ui/trade.ts'
+import { journalPanel } from './ui/journal.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
@@ -297,7 +298,7 @@ async function start() {
       syncGear()
     },
     canOpen: () =>
-      !talking?.active && !menu.active && !map.active && !(holding.active || trading.active),
+      !talking?.active && !menu.active && !map.active && !(holding.active || trading.active || notebook.active),
     use: (slot) => eatStew(game, slot),
   })
   scene.add(body)
@@ -619,12 +620,23 @@ async function start() {
         !talking?.active &&
         !belongings.active &&
         !map.active &&
-        !(holding.active || trading.active),
+        !(holding.active || trading.active || notebook.active),
     },
   )
   const holding = holdingPanel(game, input.clear, refreshBelongings)
   // A trader's "trade" topic leaves the conversation for the trade panel.
   const trading = tradePanel(game, input.clear, refreshBelongings)
+  const notebook = journalPanel(
+    game,
+    () =>
+      !menu.active &&
+      !talking?.active &&
+      !belongings.active &&
+      !map.active &&
+      !holding.active &&
+      !trading.active,
+    input.clear,
+  )
   window.addEventListener('northbound:trade', (event) => {
     const speaker = (event as CustomEvent<{ speaker: string }>).detail.speaker
     queueMicrotask(() => {
@@ -655,7 +667,7 @@ async function start() {
       !menu.active &&
       !talking?.active &&
       !belongings.active &&
-      !(holding.active || trading.active) &&
+      !(holding.active || trading.active || notebook.active) &&
       motor === outside,
     input.clear,
     () => barleyStatus(game),
@@ -674,7 +686,7 @@ async function start() {
       !menu.active &&
       !belongings.active &&
       !talking?.active &&
-      !(holding.active || trading.active) &&
+      !(holding.active || trading.active || notebook.active) &&
       !map.active,
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
@@ -714,7 +726,7 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        (holding.active || trading.active)
+        (holding.active || trading.active || notebook.active)
       if (held) input.clear()
       else {
         game.playSeconds += step
@@ -899,7 +911,7 @@ async function start() {
           motor === outside &&
           preview === 'Live' &&
           !map.active &&
-          !(holding.active || trading.active) &&
+          !(holding.active || trading.active || notebook.active) &&
           !menu.active &&
           !belongings.active,
       )
@@ -913,7 +925,7 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        (holding.active || trading.active)
+        (holding.active || trading.active || notebook.active)
       const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
       const attack = input.takeAttack()
       const draw = input.takeDraw()

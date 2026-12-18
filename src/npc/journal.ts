@@ -1,0 +1,77 @@
+// What the journal shows: the date, the player's purse, every job they have
+// taken on, a nudge toward what to do next, and how Ravnhavn's people regard
+// them. Pure: reads the game state and returns plain text for ui/journal.ts.
+import { bestId } from '../combat/contest.ts'
+import { requestNotes } from '../economy/requests.ts'
+import type { GameState } from '../save/session.ts'
+import { freightId } from '../seafaring/fjord-crossing.ts'
+import { dateOf, formatDate } from '../simulation/calendar.ts'
+import { barleyStatus } from '../world/barley-state.ts'
+import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
+import { residents } from '../world/roster.ts'
+import { elkHunt } from './conversations.ts'
+import { metFlag } from './dialogue.ts'
+import { deliveryId } from './market-job.ts'
+
+export interface Acquaintance {
+  name: string
+  role: string
+  friendship: number
+  attitude: 'friend' | 'neutral' | 'rival'
+}
+
+export interface JournalView {
+  date: string
+  silver: number
+  jobs: string[]
+  /** Suggestions when there is little on hand. */
+  ideas: string[]
+  people: Acquaintance[]
+}
+
+export function journal(game: GameState): JournalView {
+  const { standing } = game
+  const jobs = [...requestNotes(game)]
+  if (standing.quest(deliveryId) === 'active')
+    jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
+  if (standing.quest(freightId) === 'active')
+    jobs.push('Ferryman · Deliver the sealed freight at the East Landing pier (K, 6 silver).')
+  if (hasHolding(game)) {
+    if (!roofFixed(game))
+      jobs.push(`Smallholding · The shed roof needs ${roofCost} pine boards (workbench).`)
+    jobs.push('Barley plot · ' + barleyStatus(game) + '.')
+  }
+
+  const ideas: string[] = []
+  if (!hasHolding(game)) ideas.push('Ask Hallvard whether there is a place to make your home.')
+  if (standing.quest(deliveryId) === 'none')
+    ideas.push('Sigrid may have something to carry to the market.')
+  ideas.push('Ask people whether they need anything; needs change from day to day.')
+  ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
+  if (standing.quest(elkHunt) === 'offered')
+    ideas.push('Ketil will take you after elk once the first snow lies.')
+  const best = game.deltas.get(bestId)
+  ideas.push(
+    typeof best === 'number'
+      ? `Your best score at Ketil’s archery mark is ${best}.`
+      : 'Ketil will shoot six arrows against you at the range beyond the hall.',
+  )
+
+  const people = residents
+    .filter((r) => standing.has(metFlag(r.id)))
+    .map((r) => ({
+      name: r.name,
+      role: r.role,
+      friendship: standing.friendshipWith(r.id),
+      attitude: standing.attitude(r.id),
+    }))
+    .sort((a, b) => b.friendship - a.friendship || a.name.localeCompare(b.name))
+
+  return {
+    date: formatDate(dateOf(game.clock.state.seconds)),
+    silver: game.bag.inventory.count('northbound:silver-penny'),
+    jobs,
+    ideas,
+    people,
+  }
+}

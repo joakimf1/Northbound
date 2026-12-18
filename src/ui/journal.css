@@ -1,0 +1,33 @@
+/* Journal (src/ui/journal.ts): matches the trade and chest panels. */
+#journal {
+  position: fixed;
+  z-index: 14;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 1rem 1.2rem;
+  border: 1px solid #998363;
+  background: #212729;
+  color: #f0e5c9;
+}
+#journal[hidden] { display: none; }
+#journal h2 { margin: 0 0 .2rem; }
+#journal h3 { margin: .9rem 0 .3rem; font-size: 1rem; color: #c7b28d; }
+#journal p { position: static; margin: .3rem 0; }
+#journal ul { margin: .2rem 0; padding-left: 1.2rem; }
+#journal li { margin: .2rem 0; }
+#journal small { position: static; letter-spacing: normal; text-transform: none; font: inherit; font-size: .85em; color: #b8ab8f; }
+#journal .journal-facts { color: #e3d2a8; }
+#journal .journal-empty { color: #b8ab8f; font-style: italic; }
+.journal-person { display: grid; grid-template-columns: 6rem 7rem 1fr 4rem; align-items: center; gap: .5rem; margin: .25rem 0; }
+.journal-meter { position: relative; height: .45rem; background: #3a4244; border-radius: 2px; }
+.journal-meter::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #998363; }
+.journal-meter i { position: absolute; top: 0; bottom: 0; background: #b7a274; border-radius: 2px; }
+.journal-person.friend .journal-meter i { background: #8fbf75; }
+.journal-person.rival .journal-meter i { background: #d9785d; }
+.journal-person.friend .journal-attitude { color: #a9cf8f; }
+.journal-person.rival .journal-attitude { color: #e0866b; }
+#journal > button { margin-top: .9rem; }
