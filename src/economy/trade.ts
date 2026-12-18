@@ -16,6 +16,8 @@ import {
   type TraderDefinition,
 } from './market.ts'
 import { goods, traderFor } from './traders.ts'
+import { inSeason, seasonShifts } from './seasons.ts'
+import { dateOf, type Season } from '../simulation/calendar.ts'
 
 export const silver = 'northbound:silver-penny'
 /** Asmund's stew pot before the market existed (save version 2 games). */
@@ -40,6 +42,10 @@ export interface TradeView {
   silver: number
   /** How the trader regards the player, which moves prices. */
   attitude: 'friend' | 'neutral' | 'rival'
+  season: Season
+  /** Names of goods this trader deals in that the season makes dearer or cheaper. */
+  dearer: string[]
+  cheaper: string[]
   sell: Offer[]
   buy: Offer[]
 }
@@ -47,6 +53,13 @@ export interface TradeView {
 export const trades = (id: string) => traderFor(id) !== undefined
 
 const now = (game: GameState) => game.clock.state.seconds
+const seasonNow = (game: GameState) => dateOf(now(game)).season
+
+/** The trader with this season's prices. */
+function trading(game: GameState, id: string) {
+  const def = traderFor(id)
+  return def && inSeason(def, seasonNow(game))
+}
 
 function load(game: GameState, trader: TraderDefinition): MarketState {
   let saved = game.deltas.get(trader.state)
@@ -84,7 +97,7 @@ const person = (id: string) => residents.find((r) => r.id === id)
 
 /** What the trader buys and sells right now, for the trade panel. */
 export function tradeView(game: GameState, id: string): TradeView | undefined {
-  const trader = traderFor(id)
+  const trader = trading(game, id)
   if (!trader) return
   const state = load(game, trader)
   const bag = game.bag.inventory
@@ -98,6 +111,12 @@ export function tradeView(game: GameState, id: string): TradeView | undefined {
     purse: Math.floor(state.purse),
     silver: bag.count(silver),
     attitude: game.standing.attitude(id),
+    season: seasonNow(game),
+    ...(() => {
+      const { dearer, cheaper } = seasonShifts(trader, seasonNow(game))
+      const names = (items: string[]) => items.map((i) => nameOf(game, i).toLowerCase())
+      return { dearer: names(dearer), cheaper: names(cheaper) }
+    })(),
     sell: trader.listings
       .filter((l) => l.buys)
       .map((l) => ({
@@ -119,7 +138,7 @@ export function tradeView(game: GameState, id: string): TradeView | undefined {
 
 /** Sells up to `count` of the player's `item`. Returns a line for the panel. */
 export function sellGoods(game: GameState, id: string, item: string, count: number) {
-  const trader = traderFor(id)
+  const trader = trading(game, id)
   if (!trader) return 'There is no one to trade with.'
   const who = person(id)?.name ?? 'The trader'
   const name = nameOf(game, item)
@@ -146,7 +165,7 @@ export function sellGoods(game: GameState, id: string, item: string, count: numb
 
 /** Buys up to `count` of the trader's `item`. Returns a line for the panel. */
 export function buyGoods(game: GameState, id: string, item: string, count: number) {
-  const trader = traderFor(id)
+  const trader = trading(game, id)
   if (!trader) return 'There is no one to trade with.'
   const who = person(id)?.name ?? 'The trader'
   const name = nameOf(game, item)

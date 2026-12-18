@@ -81,7 +81,8 @@ test('saved clock drives crop stages, each sowing pays one harvest, and grain ca
   assert.match(sellGoods(cut, asmund, grain, 1), /carry no/)
   transfer(cut, 'withdraw', 0, true)
   for (let i = 0; i < 4; i++) sellGoods(cut, asmund, grain, 1)
-  assert.equal(cut.bag.inventory.count(silver), 6)
+  // Spring barley is dear before the harvest (economy/seasons.ts).
+  assert.equal(cut.bag.inventory.count(silver), 8)
   assert.equal(cut.bag.inventory.count(grain), 0)
   assert.match(tendBarley(cut), /Sown/)
   assert.match(tendBarley(cut), /under the soil/)

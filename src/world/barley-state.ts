@@ -1,6 +1,7 @@
 import type { GameState } from '../save/session.ts'
 import { hasHolding } from './holding-state.ts'
 import { sigrid } from './market-day.ts'
+import { dateOf } from '../simulation/calendar.ts'
 
 export const seed = 'northbound:barley-seed'
 export const grain = 'northbound:barley'
@@ -51,17 +52,22 @@ export function barleyStatus(game: GameState) {
     case 'ripe':
       return 'Ready to harvest'
     case 'cut':
-      return 'Harvested · Ready to sow'
+      return frozen(game) ? 'Harvested · Frozen until spring' : 'Harvested · Ready to sow'
     default:
-      return 'Ready to sow'
+      return frozen(game) ? 'Frozen ground · Sow in spring' : 'Ready to sow'
   }
 }
+
+/** Barley cannot be sown in frozen ground. */
+export const frozen = (game: GameState) =>
+  dateOf(game.clock.state.seconds).season === 'winter'
 
 export function tendBarley(game: GameState) {
   if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
   const stage = barleyStage(game)
   const inventory = game.bag.inventory
   if (stage === 'empty' || stage === 'cut') {
+    if (frozen(game)) return 'The ground is frozen. Sow again in spring.'
     if (!inventory.take(seed, 1))
       return 'You need seed barley. Ask Sigrid at her farm or the market.'
     game.deltas.set(field, game.clock.state.seconds)

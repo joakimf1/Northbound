@@ -34,3 +34,5 @@
 }
 #trade-panel .trade-friend { color: #a9cf8f; }
 #trade-panel .trade-rival { color: #e0866b; }
+#trade-panel .trade-season:empty { display: none; }
+#trade-panel .trade-season { margin-top: -.3rem; font-size: .9em; color: #c9b98f; }

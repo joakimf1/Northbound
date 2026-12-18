@@ -99,6 +99,15 @@ export function tradePanel(
           'trade-' + view.attitude,
         ),
       )
+    const seasonLine = make('p', '', 'trade-season')
+    if (view.dearer.length || view.cheaper.length) {
+      const season = view.season[0]!.toUpperCase() + view.season.slice(1)
+      const parts = [
+        view.dearer.length ? view.dearer.join(', ') + ' dearer' : '',
+        view.cheaper.length ? view.cheaper.join(', ') + ' cheaper' : '',
+      ].filter(Boolean)
+      seasonLine.textContent = `${season}: ${parts.join('; ')}.`
+    }
     const columns = make('div', '', 'trade-columns')
     for (const [label, offers, side] of [
       [`${view.name} buys`, view.sell, 'sell'],
@@ -120,7 +129,7 @@ export function tradePanel(
     const close = make('button', 'Close (Esc)')
     close.type = 'button'
     close.onclick = () => hide()
-    panel.append(title, purse, columns, status, help, close)
+    panel.append(title, purse, seasonLine, columns, status, help, close)
     panel.hidden = false
   }
 
