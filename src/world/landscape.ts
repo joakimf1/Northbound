@@ -2,9 +2,8 @@ import { house, shed } from './homestead-layout.ts'
 import { dwellings } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
 import { vegetationWind } from './vegetation-wind.ts'
-import { day } from './daylight.ts'
+export { stream } from './watercourse.ts'
 import { coveSurface } from './route-surface.ts'
-import { river, spring } from './ecology.ts'
 import { project } from './grain.ts'
 import * as T from 'three'
 import {
@@ -103,40 +102,6 @@ export function ground(land: Land) {
       group.add(mesh)
     }
   return group
-}
-
-export function stream(time: T.IUniform<number>) {
-  const geometry = new T.BufferGeometry(),
-    points = [],
-    indices = []
-  for (let i = 0; i <= spring * 2; i++) {
-    const z = i * 0.5
-    for (const side of [-1, 1]) points.push(creek(z) + side * 1.72, river(z), z)
-    const a = i * 2
-    if (i) indices.push(a - 2, a, a - 1, a - 1, a, a + 1)
-  }
-  geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-  geometry.setIndex(indices)
-  return new T.Mesh(
-    geometry,
-    new T.ShaderMaterial({
-      uniforms: { time, day },
-      side: T.DoubleSide,
-      vertexShader: `varying vec3 p;
- void main(){p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`,
-      fragmentShader: `varying vec3 p;uniform float time,day;
- void main(){
- float z=p.z+time*1.6;
- float w=sin(z*11.+sin(9.*p.x+z*2.))+sin(5.*p.x-z*4.)+sin(18.*p.x+z*6.);
- vec3 c=mix(vec3(.015,.052,.068),vec3(.1,.21,.256),smoothstep(-1.,1.,w));
- c+=smoothstep(2.36,3.,w)*vec3(.46,.52,.56);
- float fall=1.-smoothstep(1.,4.,abs(p.z-225.));
- float froth=smoothstep(-.5,2.,w)*fall;
- gl_FragColor=vec4(mix(c,vec3(.74,.89,.93),froth)*(.06+.94*day),1.);
- #include <colorspace_fragment>
- }`,
-    }),
-  )
 }
 
 // Blades are batched by patch and culled outside the near field.

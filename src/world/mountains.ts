@@ -1,3 +1,4 @@
+import { cover } from './seasons.ts'
 import * as T from 'three'
 import { n, smooth, random } from './cove.ts'
 
@@ -12,13 +13,23 @@ export function mountainHeight(
   const fold = n(x * 3 + seed, z * 3)
   const u = x + 0.14 * fold,
     v = z + 0.16 * n(x * 2, z * 2 + seed)
-  const r = Math.hypot(u, v)
+  // Tilt the spine independently for each massif. A shorter neighbouring
+  // summit shares the saddle, while drainage cuts across both flanks.
+  const axis = seed * .71
+  const along = u*Math.cos(axis) + v*Math.sin(axis)
+  const across = v*Math.cos(axis) - u*Math.sin(axis)
+  const spur = .33 + .12*Math.sin(seed)
+  const main = Math.hypot(along*.88, across*1.12)
+  const shoulder = Math.hypot((along-spur)*1.12, (across+.12)*1.24) + .17
+  const r = Math.min(main, shoulder)
+  const cut = 1 - smooth(Math.abs(n(along*6+seed,across*2.3))/.23)
+  const gullies = cut*smooth(r/.29)*.102
   let ridge = 0
   for (let k = 4; k <= 128; k *= 2)
     ridge += ((0.48 - Math.abs(n(u * k + seed, v * k))) * 1.22) / k
   return (
     peak *
-      ((1 - r + ridge + 0.08 * fold) * smooth((1 - Math.hypot(x, z)) / 0.32)) -
+      ((1 - r + ridge + 0.08 * fold - gullies) * smooth((1 - Math.hypot(x, z)) / 0.32)) -
     3
   )
 }
@@ -57,6 +68,7 @@ export function mountains() {
       p.setXYZ(i, cx + u * rx, mountainHeight(u, v, peak, seed), cz + v * rz)
     }
     geo.computeVertexNormals()
+    const accumulation = []
     const normal = geo.attributes.normal!,
       colors = []
     const tint = new T.Color(),
@@ -73,6 +85,9 @@ export function mountains() {
         0.72 * normal.getX(i) + 0.51 * slope - 0.47 * normal.getZ(i),
       )
       tint.set(y < 24 && slope > 0.55 ? 0x153839 : 0x35405a)
+      const strata = n(x*.041+z*.023, y*.43+detail)
+      tint.multiplyScalar(1 + strata*.36*(1-smooth((slope-.42)/.47)))
+      accumulation.push(smooth((y+detail*14-4)/38)*smooth((slope-.33)/.48))
       const cap =
         smooth((y - 74 + detail * 26 + normal.getX(i) * 9) / 31) *
         smooth((slope - 0.3) / 0.4)
@@ -114,12 +129,17 @@ export function mountains() {
       }
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    root.add(
-      new T.Mesh(
-        geo,
-        new T.MeshBasicMaterial({ vertexColors: true, fog: false }),
-      ),
-    )
+    geo.setAttribute('accumulation', new T.Float32BufferAttribute(accumulation, 1))
+    const material = new T.MeshBasicMaterial({ vertexColors: true, fog: false })
+    material.onBeforeCompile = shader => {
+      shader.uniforms.cover = cover
+      shader.vertexShader = 'attribute float accumulation; uniform vec3 cover;\n' +
+        shader.vertexShader.replace('#include <color_vertex>', `
+          #include <color_vertex>
+          vColor.rgb = mix(vColor.rgb,vec3(.54,.64,.72)+vColor.rgb*.28,accumulation*cover.z*.75);
+        `)
+    }
+    root.add(new T.Mesh(geo,material))
   }
   root.add(pines)
   return root

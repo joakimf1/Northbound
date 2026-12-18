@@ -108,6 +108,8 @@ M2.7 codex/m27-wind on M2.6. Cove and streamed trees share a world-space gust fi
 
 M2.6 codex/m26-water on #31 adds a wind-driven swell shared by the fjord and shoreline foam. The near mesh is subdivided and joins a flat perimeter. The reflection is planar with angle-dependent strength. Typecheck, portable build and Chromium day/night inspection completed. Foam remains limited to the cove. Next M2.7 vegetation wind.
 
+P6 on codex/fjord-seasons. Watercourse and fjord use bed depth, moving foam and bounded spray at both drops. Weather, route surface, regional soil, vegetation wind and mountain materials share seasonal coverage. Ground contacts leave short-lived mud or snow prints. Profile budgets range from 30 to 224 particles per fall. No save, collider or route changes. Typecheck, build and 297 unit tests passed locally. Next review Chromium captures at #view-cascade and #view-market, then profile on hardware. Puddles approximate sky reflection and prints are visual only.
+
 M2.5.2 codex/m252-atmosphere on #30 → #28 → #27. Round 1 adds drifting ground mist, cloud shade, depth-masked shafts and dawn/dusk colours. Typecheck, 51 tests, production and portable builds and both Chromium tests passed locally. Reviewed the offline nine-resident export at 00:00, 07:45, 12:00, 18:00 and 23:00. Check Safari, GPU performance and audio on hardware. Preserve Claude’s #29 fixed-tick village during future integration. No merge or deployment.
 
 M2.5.1 codex/m251-night on #28. The clock now drives lunar phases, moonlit terrain and water, stars and aurora. Check the pier around 23:00. Typecheck and 50 tests passed. Reviewed Chromium night, dawn and noon. Listen to the owl on hardware. The lunar orbit is stylized.

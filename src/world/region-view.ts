@@ -21,7 +21,7 @@ export function regionView() {
     ...surface('rock'),
     color: 0x756f63,
   })
-  exposed(soil)
+  exposed(soil, { terrain: true })
   exposed(stone)
   const needles = new T.MeshLambertMaterial({
     map: shoots(),
