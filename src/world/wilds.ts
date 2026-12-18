@@ -16,7 +16,7 @@ function paint(g: T.BufferGeometry, c: number) {
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   return g
 }
-function deciduous() {
+function deciduous(far = false) {
   const parts = [],
     rng = random(418)
   for (let i = 0; i < 14; i++) {
@@ -26,7 +26,7 @@ function deciduous() {
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r
     const dir = new T.Vector3(x, 0.14, z)
-    parts.push(
+    if (!far) parts.push(
       paint(
         new T.CylinderGeometry(0.003, 0.009, dir.length(), 5)
           .applyQuaternion(
@@ -39,15 +39,16 @@ function deciduous() {
         0x554632,
       ),
     )
-    const crown = new T.IcosahedronGeometry(0.125, 1).scale(1, 0.97, 1)
+    const crown = new T.IcosahedronGeometry(0.137, far ? 0 : 1).scale(1, 0.77, 0.91)
     const p = crown.attributes.position!
     for (let j = 0; j < p.count; j++) {
       const f =
-        1 + 0.17 * Math.sin(65 * p.getX(j) + 21 * p.getY(j) + 35 * p.getZ(j))
+        1 + 0.24 * Math.sin(65 * p.getX(j) + 21 * p.getY(j) + 35 * p.getZ(j))
       p.setXYZ(j, p.getX(j) * f, p.getY(j) * f, p.getZ(j) * f)
     }
+    crown.computeVertexNormals()
     parts.push(
-      paint(crown.translate(x, h + 0.14, z), rng() > 0.5 ? 0x99ae4c : 0x648537),
+      paint(crown.translate(x, h + 0.14, z), rng() > 0.5 ? 0x849451 : 0x506837),
     )
   }
   return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
@@ -86,6 +87,7 @@ export function wilds() {
   })
   const bark = new T.MeshLambertMaterial({ color: 0xe1d4bc })
   const leafy = deciduous(),
+    sparse = deciduous(true),
     grass = tuft(),
     frond = fern()
   const canopy = foliage.clone(),
@@ -223,17 +225,24 @@ export function wilds() {
     flush()
     return {
       conifers,
-      update(d: number) {
-        if (!built && d < 45) {
+      update(d: number, ranges: { fine: number; floor: number; forest: number }) {
+        if (!built && d < ranges.floor) {
           buildFloor()
           flush()
           built = true
         }
-        if (deadwood) deadwood.visible = d < 45
+        if (deadwood) deadwood.visible = d < ranges.floor
         for (const m of meshes) {
-          const tree = m.geometry === stem || m.geometry === leafy
-          m.visible = d < (tree ? 115 : 45)
-          m.castShadow = tree && d < 45
+          if (m.geometry === leafy || m.geometry === sparse) {
+            const next = d < ranges.fine ? leafy : sparse
+            if (m.geometry !== next) {
+              m.geometry = next
+              m.boundingSphere = null
+            }
+          }
+          const tree = m.geometry === stem || m.geometry === leafy || m.geometry === sparse
+          m.visible = d < (tree ? ranges.forest : ranges.floor)
+          m.castShadow = tree && d < ranges.floor
         }
       },
       dispose() {
