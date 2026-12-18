@@ -34,7 +34,7 @@ const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: st
     line: (o) => `I hear you helped ${o} when they were short. People notice that.`,
   },
   'let-down': {
-    delta: -2,
+    delta: -1,
     reach: 2,
     line: (o) => `${o} waited for you and you never came. People remember that.`,
   },
