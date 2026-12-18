@@ -22,6 +22,16 @@ export const conversations: readonly Conversation[] = [
     rival: ['You again. Say what you came to say.'],
     topics: [
       {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
         when: { notFlag: ownHolding },
@@ -129,6 +139,16 @@ export const conversations: readonly Conversation[] = [
     greeting: ['Careful, sparks. What do you want? I have a fire to keep.'],
     topics: [
       {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
         id: 'work',
         prompt: 'What are you making?',
         lines: [
@@ -159,6 +179,16 @@ export const conversations: readonly Conversation[] = [
     ],
     topics: [
       {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
         id: 'boat',
         prompt: 'What are you building?',
         lines: [
@@ -188,6 +218,16 @@ export const conversations: readonly Conversation[] = [
       'Shh. No, go on, they are not biting anyway. Ottar. You came in on the morning boat?',
     ],
     topics: [
+      {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
       {
         id: 'borrow-line',
         prompt: 'Can I take the skiff out?',
@@ -222,6 +262,16 @@ export const conversations: readonly Conversation[] = [
       'Asmund, at your service. There’s hot barley stew if you’re hungry.',
     ],
     topics: [
+      {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
       {
         id: 'goods',
         prompt: 'What do you deal in?',
@@ -370,6 +420,12 @@ export const conversations: readonly Conversation[] = [
         once: true,
         effects: [{ kind: 'friendship', delta: 10 }],
         lines: ['Hm. Nobody has said that in a while. Thank you, traveller.'],
+      },
+      {
+        id: 'trade',
+        prompt: 'Could I buy some timber?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Pine from the stormfall. I carry it, you pay for the carrying.'],
       },
     ],
     farewell: 'Mind the woodpile.',

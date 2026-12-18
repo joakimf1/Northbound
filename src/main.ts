@@ -34,6 +34,7 @@ import {
 } from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
 import { tradePanel } from './ui/trade.ts'
+import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
@@ -390,11 +391,14 @@ async function start() {
           standing,
           (speaker, topic) =>
             contest.reply(speaker, topic) ??
+            needReply(game, speaker, topic) ??
             claimReply(game, speaker, topic) ??
             barleyReply(game, speaker, topic) ??
             marketReply(game, speaker, topic) ??
             fishingReply(game, speaker, topic),
-          (speaker, topic) => contest.prompt(speaker, topic),
+          (speaker, topic) =>
+            contest.prompt(speaker, topic) ?? needPrompt(game, speaker, topic),
+          (speaker, topic) => offersTopic(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })
@@ -656,6 +660,7 @@ async function start() {
     input.clear,
     () => barleyStatus(game),
     markers,
+    () => requestNotes(game),
   )
   const compass = createCompass()
   addCrossingMapOverlay()

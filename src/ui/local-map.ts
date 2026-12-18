@@ -17,6 +17,7 @@ export function localMap(
   clearInput: () => void,
   plotStatus?: () => string,
   markers?: { get(): Spot[]; set(list: Spot[]): void },
+  notes?: () => string[],
 ) {
   const panel = document.createElement('section')
   panel.id = 'local-map'
@@ -249,6 +250,7 @@ export function localMap(
         ? 'Barley delivery · Take the basket to Asmund at the market.'
         : 'Blue marker · Your position.',
       lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
+      ...(notes?.() ?? []),
       inside ? '' : 'You are outside the local map.',
       markers ? 'Tap the map to set a marker, tap a marker to take it away.' : '',
     ]

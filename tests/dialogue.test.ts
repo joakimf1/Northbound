@@ -40,7 +40,14 @@ test('every resident has a well-formed conversation', () => {
 })
 
 test('a conversation runs greeting, topics, farewell, then closes', () => {
-  const d = new Dialogue(conversationFor('ravnhavn:npc/smith')!)
+  // No need today: the game hides the need topics through `offers`.
+  const d = new Dialogue(
+    conversationFor('ravnhavn:npc/smith')!,
+    undefined,
+    undefined,
+    undefined,
+    (_, topic) => !topic.includes('need'),
+  )
   assert.equal(see(d).kind, 'line')
   assert.ok(d.speaking)
   skipLines(d)

@@ -6,7 +6,8 @@
 // - salt from Asmund's stall to Ottar, who salts his catch;
 // - iron bars from Torstein's forge to Eirik, who needs nails;
 // - pine timber planed into boards is worth more to Eirik than the timber;
-// - fresh cod and barley sell best before a buyer's stock fills up.
+// - fresh cod and barley sell best before a buyer's stock fills up;
+// - Gunnar sells stormfall pine, so timber and boards can always be had.
 // Each trader's demand recovers over a game day and their purse refills.
 import type { TraderDefinition } from './market.ts'
 
@@ -69,6 +70,15 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.board, value: 2, target: 20, start: 6, restock: 8, buys: true, cap: 40 },
       { item: goods.timber, value: 3, target: 8, start: 3, restock: 4, buys: true },
       { item: goods.iron, value: 10, target: 3, start: 0, restock: 1.5, buys: true, cap: 8 },
+    ],
+  },
+  {
+    id: 'ravnhavn:npc/labourer',
+    state: 'ravnhavn:market/gunnar',
+    purse: 20,
+    purseRate: 10,
+    listings: [
+      { item: goods.timber, value: 3, target: 10, start: 10, restock: 6, sells: true },
     ],
   },
   {
