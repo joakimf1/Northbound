@@ -19,6 +19,7 @@ import { goods, traderFor } from './traders.ts'
 import { inSeason, seasonShifts } from './seasons.ts'
 import { dateOf, type Season } from '../simulation/calendar.ts'
 import { bargain, practice } from '../simulation/skills.ts'
+import { levelEffects } from './difficulty.ts'
 
 export const silver = 'northbound:silver-penny'
 /** Asmund's stew pot before the market existed (save version 2 games). */
@@ -81,7 +82,8 @@ export const goodwillPerFriendship = 25
 function termsWith(game: GameState, id: string) {
   const terms = termsFor(game.standing.friendshipWith(id))
   const skill = bargain(game)
-  return { pays: terms.pays + skill, asks: terms.asks - skill }
+  const level = levelEffects(game)
+  return { pays: terms.pays + skill + level.pays, asks: terms.asks - skill + level.asks }
 }
 
 /** Trading builds goodwill; each full measure adds a point of friendship. */

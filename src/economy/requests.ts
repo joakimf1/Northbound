@@ -15,6 +15,7 @@ import { residents } from '../world/roster.ts'
 import { readState, settle, stateData } from './market.ts'
 import { goods, traderFor } from './traders.ts'
 import { callFeast } from '../npc/feast.ts'
+import { levelEffects } from './difficulty.ts'
 
 export const silver = 'northbound:silver-penny'
 
@@ -209,7 +210,8 @@ export function current(game: GameState, requester: Requester) {
   if (r?.state === 'active' && game.clock.state.seconds > r.due) {
     r.state = 'late'
     write(game, requester, r)
-    game.standing.apply(requester.id, { kind: 'friendship', delta: letDown })
+    const delta = Math.round(letDown * levelEffects(game).lateness)
+    if (delta) game.standing.apply(requester.id, { kind: 'friendship', delta })
   }
   return r
 }
@@ -259,16 +261,17 @@ export function acceptNeed(game: GameState, id: string) {
   const requester = requesterFor(id)
   const need = openNeed(game, id)
   if (!requester || !need) return 'Nothing today, thank you.'
+  const reward = Math.round(need.reward * levelEffects(game).reward)
   write(game, requester, {
     by: id,
     day: dayOf(game.clock.state.seconds),
     item: need.item,
     count: need.count,
-    reward: need.reward,
+    reward,
     due: need.due,
     state: 'active',
   })
-  return `${need.reason} Bring me ${nameOf(game, need.item)} ×${need.count} by ${when(game, need.due)} and I’ll pay ${need.reward} silver.`
+  return `${need.reason} Bring me ${nameOf(game, need.item)} ×${need.count} by ${when(game, need.due)} and I’ll pay ${reward} silver.`
 }
 
 /** Hands over the goods. Returns the resident's reply. */

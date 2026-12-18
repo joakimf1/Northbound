@@ -36,6 +36,7 @@ import { holdingPanel } from './ui/holding.ts'
 import { tradePanel } from './ui/trade.ts'
 import { journalPanel } from './ui/journal.ts'
 import { joinFeast } from './npc/feast.ts'
+import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficulty.ts'
 import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
@@ -619,6 +620,10 @@ async function start() {
         await saver.autosave()
       },
       latest: () => saver.latest(),
+      economy: {
+        label: () => levelNames[economyLevel(game)],
+        cycle: () => levelNames[cycleEconomyLevel(game)],
+      },
     },
     {
       canPause: () =>

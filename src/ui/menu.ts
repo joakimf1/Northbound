@@ -13,6 +13,8 @@ export interface MenuActions {
   /** Saves, then returns to the main menu. */
   toMain: () => Promise<void>
   latest: () => Promise<SaveFile | undefined>
+  /** The economy preset of the current game: its name, and a way to change it. */
+  economy?: { label(): string; cycle(): string }
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -126,6 +128,14 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
         void main()
       }),
     )
+    if (actions.economy) {
+      const economy = actions.economy
+      const level = button(`Economy: ${economy.label()}`, () => {
+        level.textContent = `Economy: ${economy.cycle()}`
+      })
+      level.title = 'Easy: better margins and request pay. Hard: thinner margins, less pay.'
+      screen.children[1]!.append(level)
+    }
     ;(screen.querySelector('button') as HTMLButtonElement).focus()
   }
 
