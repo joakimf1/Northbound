@@ -171,7 +171,9 @@ async function spawn(resident: Resident) {
       wanted.time = s.walking
         ? s.walked * clip.duration
         : ((s.clipTime % clip.duration) + clip.duration) % clip.duration
-      if (name === 'Hammer' && work && idle) wanted.time = plantedTime(s.clipTime)
+      if ((name === 'Hammer' && work && idle) ||
+          (name === 'Kneel' && resident.id === sigrid))
+        wanted.time = plantedTime(s.clipTime)
       const step = first ? 1 : dt / fade
       first = false
       for (const [n, a] of actions) {

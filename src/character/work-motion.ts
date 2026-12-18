@@ -1,4 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, BoxGeometry, CylinderGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from 'three'
+import { residentGrip } from './resident-grip.ts'
+import { SkinnedMesh } from 'three'
 import { setWorldRotation } from './foot-ik.ts'
 import type { AgentSample } from '../npc/agent.ts'
 
@@ -53,6 +55,16 @@ export function workMotion(root: Object3D, role: string) {
     if (tool) hand.add(tool)
     return [{upper,lower,hand,tool,sign:side==='Left' ? -1 : 1}]
   })
+  // The style pass installs the per-resident geometry before the first
+  // update. Keep its open hand for dialogue and switch only while holding.
+  const skin = striking ? root.getObjectByProperty('isSkinnedMesh',true) : undefined
+  let gripShape: (()=>void) | undefined
+  function prepareGrip(mesh: SkinnedMesh) {
+    const open = mesh.geometry
+    residentGrip(root,false)
+    const closed = mesh.geometry
+    return () => { mesh.geometry = weight>.45 ? closed : open }
+  }
   const line = fishing && arms.length === 2 ? new Line(
     new BufferGeometry().setAttribute('position',new Float32BufferAttribute(new Float32Array(12),3)),
     new LineBasicMaterial({color:0xc2a372}),
@@ -109,6 +121,8 @@ export function workMotion(root: Object3D, role: string) {
       const active=working(role,s,talking)
       weight=MathUtils.clamp(weight+(active ? dt : -dt)/.28,0,1)
       if (active) time=s.clipTime
+      if (active && !gripShape && skin instanceof SkinnedMesh) gripShape=prepareGrip(skin)
+      gripShape?.()
       if (line) line.visible=weight>.55
       if (!weight) {
         for(const {tool} of arms) if(tool) tool.visible=false

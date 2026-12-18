@@ -42,7 +42,7 @@ for (const [role,clip,scale] of [
   for(let i=0;i<150;i++){
     layer.restore()
     sample.clipTime=i/50
-    mixer.setTime(clip==='Hammer' ? plantedTime(sample.clipTime) : sample.clipTime)
+    mixer.setTime(clip!=='Idle' ? plantedTime(sample.clipTime) : sample.clipTime)
     root.updateMatrixWorld(true)
     const base=hand.quaternion.clone()
     layer.update(sample,.02,false)
@@ -54,8 +54,9 @@ for (const [role,clip,scale] of [
         assert.ok(Math.abs(-local.z*scale-(role==='smith'?.83:.64))<(role==='smith'?.21:.05))
       }
       assert.ok(Number.isFinite(p.length()))
-      min=Math.min(min,p.y)
-      max=Math.max(max,p.y)
+      const coordinate=role==="farmer-woman" ? root.worldToLocal(p.clone()).z : p.y
+      min=Math.min(min,coordinate)
+      max=Math.max(max,coordinate)
     }
     layer.restore()
     assert.ok(base.equals(hand.quaternion))
