@@ -1,3 +1,4 @@
+import './ledger.css'
 import { fishingGround, mooring } from '../seafaring/fishing.ts'
 import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
 import { ownHolding } from '../world/holding-state.ts'
@@ -21,6 +22,7 @@ export function localMap(
 ) {
   const panel = document.createElement('section')
   panel.id = 'local-map'
+  panel.className = 'ledger'
   panel.setAttribute('aria-label', 'Map of Ravnhavn')
   panel.hidden = true
   const title = document.createElement('h2')

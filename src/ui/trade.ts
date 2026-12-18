@@ -5,7 +5,10 @@
 // with textContent only.
 import { buyGoods, sellGoods, tradeView, type Offer } from '../economy/trade.ts'
 import type { GameState } from '../save/session.ts'
-import './trade.css'
+import './ledger.css'
+
+const listed = (names: string[]) =>
+  names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
 
 export function tradePanel(
   game: GameState,
@@ -15,10 +18,13 @@ export function tradePanel(
   const panel = document.createElement('section')
   panel.id = 'trade-panel'
   panel.hidden = true
+  panel.className = 'ledger'
+  panel.tabIndex = -1
   panel.setAttribute('aria-label', 'Trade')
   document.body.append(panel)
   let trader: string | undefined
   let note = ''
+  let shown: number | undefined
 
   const make = <K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -30,10 +36,11 @@ export function tradePanel(
     if (className) node.className = className
     return node
   }
-  function button(text: string, enabled: boolean, run: () => string) {
+  function button(text: string, label: string, enabled: boolean, run: () => string) {
     const control = make('button', text)
     control.type = 'button'
     control.disabled = !enabled
+    control.setAttribute('aria-label', label)
     control.onclick = () => {
       note = run()
       onInventory()
@@ -45,33 +52,33 @@ export function tradePanel(
   function row(offer: Offer, side: 'sell' | 'buy', silver: number) {
     const line = make('div', '', 'trade-item')
     const name = make('span', offer.name)
-    const count = make(
-      'small',
-      side === 'sell' ? `you have ${offer.count}` : `${offer.count} in stock`,
+    name.append(
+      make('small', side === 'sell' ? `you have ${offer.count}` : `${offer.count} in stock`),
     )
-    const price = make(
-      'b',
-      offer.price ? `${offer.price} silver` : side === 'sell' ? 'full' : 'none',
-    )
-    line.append(name, count, price)
+    const price = offer.price
+      ? make('b', String(offer.price), 'trade-price coin')
+      : make('b', side === 'sell' ? 'full' : 'sold out', 'trade-price none')
+    const actions = make('span', '', 'trade-actions')
     const id = trader!
+    const what = offer.name.toLowerCase()
     if (side === 'sell') {
       const can = offer.price > 0 && offer.count > 0
-      line.append(
-        button('Sell 1', can, () => sellGoods(game, id, offer.item, 1)),
-        button('All', can && offer.count > 1, () =>
+      actions.append(
+        button('Sell', `Sell 1 ${what}`, can, () => sellGoods(game, id, offer.item, 1)),
+        button('All', `Sell all ${what}`, can && offer.count > 1, () =>
           sellGoods(game, id, offer.item, offer.count),
         ),
       )
     } else {
       const can = offer.price > 0 && offer.price <= silver
-      line.append(
-        button('Buy 1', can, () => buyGoods(game, id, offer.item, 1)),
-        button('5', can && offer.count >= 5, () =>
+      actions.append(
+        button('Buy', `Buy 1 ${what}`, can, () => buyGoods(game, id, offer.item, 1)),
+        button('×5', `Buy 5 ${what}`, can && offer.count >= 5, () =>
           buyGoods(game, id, offer.item, 5),
         ),
       )
     }
+    line.append(name, price, actions)
     return line
   }
 
@@ -81,37 +88,49 @@ export function tradePanel(
       panel.hidden = true
       return
     }
+    const before = shown
+    shown = view.silver
     panel.replaceChildren()
-    const title = make('h2', view.name + ' ')
-    title.append(make('small', view.role))
-    const purse = make(
-      'p',
-      `You carry ${view.silver} silver · ${view.name} can pay ${view.purse} silver`,
-      'trade-purse',
-    )
+
+    const head = make('header', '', 'ledger-head')
+    const who = make('div')
+    who.append(make('small', view.role, 'eyebrow'), make('h2', view.name))
     if (view.attitude !== 'neutral')
-      purse.append(
+      who.append(
         make(
-          'span',
-          view.attitude === 'friend'
-            ? ` · A friend: better prices`
-            : ` · A rival: hard prices`,
-          'trade-' + view.attitude,
+          'p',
+          view.attitude === 'friend' ? 'A friend · better prices' : 'A rival · hard prices',
+          'ledger-sub ' + view.attitude,
         ),
       )
+    const purses = make('dl', '', 'ledger-purses trade-purse')
+    const mine = make('div')
+    const carry = make('dd', String(view.silver), 'coin')
+    if (before !== undefined && before !== view.silver) carry.classList.add('changed')
+    mine.append(make('dt', 'You carry'), carry)
+    const theirs = make('div')
+    theirs.append(make('dt', 'Can pay'), make('dd', String(view.purse), 'coin'))
+    purses.append(mine, theirs)
+    purses.setAttribute(
+      'aria-label',
+      `You carry ${view.silver} silver. ${view.name} can pay ${view.purse} silver.`,
+    )
+    head.append(who, purses)
+
     const seasonLine = make('p', '', 'trade-season')
     if (view.dearer.length || view.cheaper.length) {
       const season = view.season[0]!.toUpperCase() + view.season.slice(1)
       const parts = [
-        view.dearer.length ? view.dearer.join(', ') + ' dearer' : '',
-        view.cheaper.length ? view.cheaper.join(', ') + ' cheaper' : '',
+        view.dearer.length ? listed(view.dearer) + ' dearer' : '',
+        view.cheaper.length ? listed(view.cheaper) + ' cheaper' : '',
       ].filter(Boolean)
       seasonLine.textContent = `${season}: ${parts.join('; ')}.`
     }
+
     const columns = make('div', '', 'trade-columns')
     for (const [label, offers, side] of [
-      [`${view.name} buys`, view.sell, 'sell'],
-      [`${view.name} sells`, view.buy, 'buy'],
+      ['Buys from you', view.sell, 'sell'],
+      ['Sells to you', view.buy, 'buy'],
     ] as const) {
       if (!offers.length) continue
       const column = make('section')
@@ -119,23 +138,28 @@ export function tradePanel(
       for (const offer of offers) column.append(row(offer, side, view.silver))
       columns.append(column)
     }
-    const status = make('p', note, 'trade-note')
-    status.setAttribute('aria-live', 'polite')
-    const help = make(
+
+    const foot = make('footer', '', 'ledger-foot')
+    const status = make(
       'p',
-      'Prices follow supply and demand: they fall as a trader’s stores fill and recover over the day. Friends trade on better terms.',
-      'trade-help',
+      note ||
+        'Prices follow supply and demand: they fall as stores fill and recover day by day. Friends get better terms.',
+      note ? 'trade-note said' : 'trade-note',
     )
-    const close = make('button', 'Close (Esc)')
+    status.setAttribute('aria-live', 'polite')
+    const close = make('button', 'Leave')
     close.type = 'button'
+    close.append(make('kbd', 'Esc'))
     close.onclick = () => hide()
-    panel.append(title, purse, seasonLine, columns, status, help, close)
+    foot.append(status, close)
+    panel.append(head, seasonLine, columns, foot)
     panel.hidden = false
   }
 
   function hide() {
     trader = undefined
     note = ''
+    shown = undefined
     panel.hidden = true
     clearInput()
   }
@@ -163,7 +187,7 @@ export function tradePanel(
       note = ''
       clearInput()
       render()
-      panel.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
+      panel.focus({ preventScroll: true })
       return true
     },
     close: hide,

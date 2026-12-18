@@ -24,6 +24,10 @@ export interface Acquaintance {
 
 export interface JournalView {
   date: string
+  /** The same date in parts, for a heading: "Day 3 of Summer", "Year 1", "14:05". */
+  day: string
+  year: string
+  time: string
   silver: number
   jobs: string[]
   /** Suggestions when there is little on hand. */
@@ -80,8 +84,13 @@ export function journal(game: GameState): JournalView {
     }))
     .sort((a, b) => b.friendship - a.friendship || a.name.localeCompare(b.name))
 
+  const date = formatDate(dateOf(game.clock.state.seconds))
+  const [day = date, year = '', time = ''] = date.split(', ')
   return {
-    date: formatDate(dateOf(game.clock.state.seconds)),
+    date,
+    day,
+    year,
+    time,
     silver: game.bag.inventory.count('northbound:silver-penny'),
     jobs,
     ideas,

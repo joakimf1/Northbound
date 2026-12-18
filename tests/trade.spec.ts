@@ -34,7 +34,9 @@ test('trading with Asmund moves silver and prices, and the journal opens', async
   const panel = page.locator('#trade-panel')
   await expect(panel).toBeVisible()
   await expect(panel.locator('h2')).toContainText('Asmund')
-  await expect(panel.locator('.trade-purse')).toContainText('You carry 0 silver')
+  const carry = panel.locator('.trade-purse dd').first()
+  await expect(carry).toHaveText('0')
+  await expect(panel.locator('.trade-purse')).toHaveAttribute('aria-label', /You carry 0 silver\. Asmund can pay \d+ silver\./)
   const salt = panel.locator('.trade-item', { hasText: 'Sack of salt' })
   await expect(salt.getByRole('button', { name: 'Buy 1' })).toBeDisabled()
 
@@ -43,7 +45,7 @@ test('trading with Asmund moves silver and prices, and the journal opens', async
   await fish.getByRole('button', { name: 'Sell 1' }).click()
   await expect(panel.locator('.trade-note')).toHaveText(/^Sold dried fish ×1 for \d+ silver\.$/)
   await expect(fish).toContainText('you have 3')
-  await expect(panel.locator('.trade-purse')).not.toContainText('You carry 0 silver')
+  await expect(carry).not.toHaveText('0')
 
   const seed = panel.locator('.trade-item', { hasText: 'Seed barley' })
   await seed.getByRole('button', { name: 'Buy 1' }).click()
@@ -55,7 +57,8 @@ test('trading with Asmund moves silver and prices, and the journal opens', async
   await page.keyboard.press('KeyL')
   const journal = page.locator('#journal')
   await expect(journal).toBeVisible()
-  await expect(journal).toContainText('Day 1 of Spring, Year 1')
+  await expect(journal.locator('h2')).toHaveText('Day 1 of Spring')
+  await expect(journal).toContainText('Year 1')
   await expect(journal).toContainText('Skills')
   await page.keyboard.press('KeyL')
   await expect(journal).toBeHidden()
@@ -75,7 +78,7 @@ test.describe('on a phone', () => {
     const box = (await panel.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(390)
-    await panel.getByRole('button', { name: 'Close (Esc)' }).tap()
+    await panel.getByRole('button', { name: 'Leave' }).tap()
     await expect(panel).toBeHidden()
     await page.locator('#touch button', { hasText: 'Journal' }).tap()
     await expect(page.locator('#journal')).toBeVisible()

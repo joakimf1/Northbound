@@ -1,3 +1,4 @@
+import './ledger.css'
 import { barleyStatus, tendBarley } from '../world/barley-state.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingTargets } from '../world/homestead-layout.ts'
@@ -25,6 +26,7 @@ export function holdingPanel(
   hint.hidden = true
   const panel = document.createElement('section')
   panel.id = 'holding-panel'
+  panel.className = 'ledger'
   panel.hidden = true
   panel.setAttribute('aria-label', 'Smallholding')
   document.body.append(hint, panel)
