@@ -4,7 +4,7 @@
 import { bestId } from '../combat/contest.ts'
 import { requestNotes } from '../economy/requests.ts'
 import type { GameState } from '../save/session.ts'
-import { freightId } from '../seafaring/fjord-crossing.ts'
+import { freightId, freightJobId } from '../seafaring/fjord-crossing.ts'
 import { dateOf, formatDate } from '../simulation/calendar.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
@@ -36,8 +36,15 @@ export function journal(game: GameState): JournalView {
   const jobs = [...requestNotes(game)]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
-  if (standing.quest(freightId) === 'active')
-    jobs.push('Ferryman · Deliver the sealed freight at the East Landing pier (K, 6 silver).')
+  if (standing.quest(freightId) === 'active') {
+    const job = game.deltas.get(freightJobId)
+    const toRavnhavn = Array.isArray(job) && job[1] === 1
+    jobs.push(
+      toRavnhavn
+        ? 'Ferryman · Deliver the Ironwood iron at Ravnhavn’s ferry pier (K, 6 silver).'
+        : 'Ferryman · Deliver the sealed freight at the East Landing pier (K, 6 silver).',
+    )
+  }
   if (hasHolding(game)) {
     if (!roofFixed(game))
       jobs.push(`Smallholding · The shed roof needs ${roofCost} pine boards (workbench).`)
@@ -49,6 +56,7 @@ export function journal(game: GameState): JournalView {
   if (standing.quest(deliveryId) === 'none')
     ideas.push('Sigrid may have something to carry to the market.')
   ideas.push('Ask people whether they need anything; needs change from day to day.')
+  ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
   ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
   if (standing.quest(elkHunt) === 'offered')

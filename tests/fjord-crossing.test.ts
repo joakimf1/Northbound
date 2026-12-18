@@ -5,8 +5,9 @@ import { Motor } from '../src/character/motor.ts'
 import { STEP } from '../src/core/clock.ts'
 import { silver } from '../src/npc/market-job.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
+import { SECONDS_PER_DAY } from '../src/simulation/calendar.ts'
 import {
-  crossingSchedule, fare, ferryPose, fjordCrossing, freightId,
+  crossingSchedule, fare, ferryPose, fjordCrossing, freightId, freightOrigin,
 } from '../src/seafaring/fjord-crossing.ts'
 import { withEastDeck } from '../src/seafaring/east-landing-view.ts'
 import {
@@ -136,4 +137,28 @@ test('K at the East Landing pier trades with the harbour once no freight is due'
   assert.match(ferry.work(east)!, /six silver/)
   assert.equal(opened, 1)
   assert.equal(fjordCrossing(game).work(east), undefined, 'no trade without the panel')
+})
+
+test('freight runs once a day, alternating direction, and old saves still deliver east', () => {
+  const game = newGame()
+  const ferry = fjordCrossing(game)
+  assert.match(ferry.prompt(home), /Accept freight/)
+  assert.doesNotMatch(ferry.prompt(east), /freight/)
+  ferry.work(home)
+  assert.match(ferry.work(east)!, /East Landing.*six silver/)
+  assert.equal(ferry.work(home), undefined, 'one job a day')
+  assert.doesNotMatch(ferry.prompt(home), /freight/)
+  game.clock.state.seconds += SECONDS_PER_DAY
+  assert.equal(freightOrigin(Math.floor(game.clock.state.seconds / SECONDS_PER_DAY)), 1)
+  assert.match(ferry.prompt(east), /Accept freight/)
+  assert.match(ferry.work(east)!, /Ironwood iron/)
+  assert.match(ferry.prompt(home), /Deliver freight/)
+  assert.match(ferry.work(home)!, /Ravnhavn.*six silver/)
+  assert.equal(game.bag.inventory.count(silver), 16)
+
+  const old = newGame()
+  old.standing.apply('ravnhavn:npc/ferryman', { kind: 'quest', id: freightId, state: 'active' })
+  old.clock.state.seconds += SECONDS_PER_DAY
+  assert.equal(fjordCrossing(old).work(home), undefined)
+  assert.match(fjordCrossing(old).work(east)!, /six silver/)
 })
