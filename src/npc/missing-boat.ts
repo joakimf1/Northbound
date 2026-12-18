@@ -8,6 +8,7 @@ import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { silver } from './market-job.ts'
 import { knows, questBook, type QuestDefinition } from './quests.ts'
+import { tell } from './rumours.ts'
 
 const eirik = 'ravnhavn:npc/shipwright'
 const ottar = 'ravnhavn:npc/fisherman'
@@ -112,6 +113,7 @@ export const missingBoat: QuestDefinition = {
         game.bag.inventory.addAll({ item: silver, count: owed(game) })
         game.standing.apply(eirik, { kind: 'friendship', delta: 12 })
         game.standing.apply(ottar, { kind: 'friendship', delta: 6 })
+        tell(game, 'boat', eirik)
       },
       say: (game) =>
         knows(game, missingBoat, 'paid')

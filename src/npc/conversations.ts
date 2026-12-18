@@ -6,12 +6,19 @@ import { ownHolding } from '../world/holding-state.ts'
 // costs more than kindness earns. Names and places are working names from
 // docs/WORLD_LORE.md and the roster; none of it is approved lore.
 import { deliveryId } from './market-job.ts'
-import type { Conversation } from './dialogue.ts'
+import type { Conversation, Topic } from './dialogue.ts'
 
 /** Proposed quest id: the hunter's elk, for when hunting exists. */
 export const elkHunt = 'ravnhavn:quest/elk-hunt'
 
-export const conversations: readonly Conversation[] = [
+/** Everyone can pass on what they have heard (src/npc/rumours.ts). */
+const gossip: Topic = {
+  id: 'gossip',
+  prompt: 'What is the talk in the village?',
+  lines: ['Nothing worth repeating.'],
+}
+
+const written: readonly Conversation[] = [
   {
     speaker: 'ravnhavn:npc/chieftain',
     greeting: [
@@ -466,6 +473,11 @@ export const conversations: readonly Conversation[] = [
     farewell: 'Mind the woodpile.',
   },
 ]
+
+export const conversations: readonly Conversation[] = written.map((c) => ({
+  ...c,
+  topics: [...c.topics, gossip],
+}))
 
 export const conversationFor = (speaker: string) =>
   conversations.find((c) => c.speaker === speaker)

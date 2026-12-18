@@ -42,6 +42,7 @@ import { drawTime, onImprove, practice, skillNames } from './simulation/skills.t
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
 import { curingReply, offersCuring, spoil } from './economy/curing.ts'
 import { quests } from './npc/missing-boat.ts'
+import { gossipReply, offersGossip, spread } from './npc/rumours.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
@@ -398,6 +399,7 @@ async function start() {
           loaded.village,
           standing,
           (speaker, topic) =>
+            gossipReply(game, speaker, topic) ??
             contest.reply(speaker, topic) ??
             quests.reply(game, speaker, topic) ??
             needReply(game, speaker, topic) ??
@@ -411,7 +413,8 @@ async function start() {
           (speaker, topic) =>
             offersTopic(game, speaker, topic) &&
             offersCuring(game, speaker, topic) &&
-            quests.offers(game, speaker, topic),
+            quests.offers(game, speaker, topic) &&
+            offersGossip(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })
@@ -753,6 +756,7 @@ async function start() {
         saver.tick(step)
         // Fresh fish keeps a few days (src/economy/curing.ts).
         if (Math.floor(game.playSeconds / 2) !== Math.floor((game.playSeconds - step) / 2)) {
+          spread(game)
           const spoiled = spoil(game)
           if (spoiled) {
             menu.say(spoiled)

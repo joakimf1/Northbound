@@ -15,6 +15,7 @@ import { residents } from '../world/roster.ts'
 import { readState, settle, stateData } from './market.ts'
 import { goods, traderFor } from './traders.ts'
 import { callFeast } from '../npc/feast.ts'
+import { tell } from '../npc/rumours.ts'
 import { levelEffects } from './difficulty.ts'
 import { shortageOn, supplyLevel } from './village.ts'
 
@@ -217,6 +218,7 @@ export function current(game: GameState, requester: Requester) {
     write(game, requester, r)
     const delta = Math.round(letDown * levelEffects(game).lateness)
     if (delta) game.standing.apply(requester.id, { kind: 'friendship', delta })
+    if (delta) tell(game, 'let-down', requester.id)
   }
   return r
 }
@@ -299,6 +301,7 @@ export function deliverNeed(game: GameState, id: string) {
   r.state = 'done'
   write(game, requester, r)
   game.standing.apply(id, { kind: 'friendship', delta: thanks })
+  tell(game, 'helped', id)
   if (requester.feast) {
     callFeast(game)
     return `The table will not look poor after all. Here are ${r.reward} silver, and come to the hall tonight: we feast.`
