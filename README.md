@@ -79,5 +79,7 @@ Alternatively, the checks workflow can publish a verified main push to an existi
 - [Asset pipeline](docs/ASSET_PIPELINE.md): modular characters, equipment and animation requirements.
 - [World design](docs/WORLD_LORE.md): starting settlement and expansion.
 - [AI handoff](docs/AI_HANDOFF.md): current status and next action.
+- [First playable audit](docs/FIRST_PLAYABLE_AUDIT.md): acceptance checklist, evidence and gaps.
+- [Economy balance](docs/ECONOMY_BALANCE.md): generated trade loops and silver per hour.
 
 All game text, code and documentation in English; communicate with the owner in Norwegian.
