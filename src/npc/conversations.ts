@@ -124,6 +124,11 @@ export const conversations: readonly Conversation[] = [
         ],
       },
       {
+        id: 'boat-night',
+        prompt: 'Did anyone come by the boatyard last night?',
+        lines: ['Nobody I did not know.'],
+      },
+      {
         id: 'danger',
         prompt: 'Is it dangerous here?',
         lines: [
@@ -147,6 +152,11 @@ export const conversations: readonly Conversation[] = [
         id: 'deliver-need',
         prompt: 'I have what you asked for.',
         lines: ['Let’s see.'],
+      },
+      {
+        id: 'burner',
+        prompt: 'Who burns your charcoal up in Ironwood?',
+        lines: ['Burners. Why?'],
       },
       {
         id: 'work',
@@ -189,6 +199,16 @@ export const conversations: readonly Conversation[] = [
         lines: ['Let’s see.'],
       },
       {
+        id: 'lost-boat',
+        prompt: 'You look troubled.',
+        lines: ['I am.'],
+      },
+      {
+        id: 'boat-back',
+        prompt: 'Ottar’s boat is coming back on the ferry.',
+        lines: ['Is she?'],
+      },
+      {
         id: 'boat',
         prompt: 'What are you building?',
         lines: [
@@ -227,6 +247,11 @@ export const conversations: readonly Conversation[] = [
         id: 'deliver-need',
         prompt: 'I have what you asked for.',
         lines: ['Let’s see.'],
+      },
+      {
+        id: 'boat-dawn',
+        prompt: 'Did you see a boat go out this morning?',
+        lines: ['Only my own.'],
       },
       {
         id: 'hang-cod',

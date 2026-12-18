@@ -41,6 +41,7 @@ import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
 import { curingReply, offersCuring, spoil } from './economy/curing.ts'
+import { quests } from './npc/missing-boat.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
@@ -398,6 +399,7 @@ async function start() {
           standing,
           (speaker, topic) =>
             contest.reply(speaker, topic) ??
+            quests.reply(game, speaker, topic) ??
             needReply(game, speaker, topic) ??
             curingReply(game, speaker, topic) ??
             claimReply(game, speaker, topic) ??
@@ -407,7 +409,9 @@ async function start() {
           (speaker, topic) =>
             contest.prompt(speaker, topic) ?? needPrompt(game, speaker, topic),
           (speaker, topic) =>
-            offersTopic(game, speaker, topic) && offersCuring(game, speaker, topic),
+            offersTopic(game, speaker, topic) &&
+            offersCuring(game, speaker, topic) &&
+            quests.offers(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })

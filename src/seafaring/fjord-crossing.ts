@@ -2,6 +2,7 @@ import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { silver } from '../npc/market-job.ts'
 import { weatherAt } from '../simulation/weather.ts'
+import { quests, reeve } from '../npc/missing-boat.ts'
 import { beside, ferryStops, type FerryPort, type Landing } from './crossing-layout.ts'
 
 export const fare = 1
@@ -155,6 +156,9 @@ export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
       if (port === undefined) return service
       const next = freightNext(port)
       if (next === 'deliver') return service + '   K · Deliver freight'
+      // A story step at the harbour comes before the daily freight.
+      const quest = port === 1 ? quests.placePrompt(game, reeve) : undefined
+      if (quest) return service + '   ' + quest
       if (next === 'accept') return service + '   K · Accept freight job'
       if (port === 1 && openTrade) return service + '   K · Trade at the harbour'
       return service
@@ -164,6 +168,8 @@ export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
       const port = terminal(at)
       if (port === undefined) return
       const next = freightNext(port)
+      const story = port === 1 && next !== 'deliver' ? quests.placeWork(game, reeve) : undefined
+      if (story) return story
       if (next === 'accept') {
         if (!game.bag.inventory.addAll({ item: silver, count: 2 }))
           return 'Make room for the fare advance.'

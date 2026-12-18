@@ -8,6 +8,8 @@ import { freightId, freightJobId } from '../seafaring/fjord-crossing.ts'
 import { dateOf, formatDate } from '../simulation/calendar.ts'
 import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
+import { missingBoat, quests } from './missing-boat.ts'
+import { stageOf } from './quests.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
@@ -43,7 +45,7 @@ export interface JournalView {
 export function journal(game: GameState): JournalView {
   const { standing } = game
   const feast = feastNote(game)
-  const jobs = [...(feast ? [feast] : []), ...requestNotes(game), ...curingNotes(game)]
+  const jobs = [...quests.notes(game), ...(feast ? [feast] : []), ...requestNotes(game), ...curingNotes(game)]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
   if (standing.quest(freightId) === 'active') {
@@ -65,6 +67,8 @@ export function journal(game: GameState): JournalView {
   if (!hasHolding(game)) ideas.push('Ask Hallvard whether there is a place to make your home.')
   if (standing.quest(deliveryId) === 'none')
     ideas.push('Sigrid may have something to carry to the market.')
+  if (stageOf(game, missingBoat) === 'none' && game.clock.state.seconds >= 86400)
+    ideas.push('Eirik at the boatyard looks troubled.')
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
