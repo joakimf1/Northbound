@@ -12,6 +12,7 @@ import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
 import { residents } from '../world/roster.ts'
 import { elkHunt } from './conversations.ts'
 import { metFlag } from './dialogue.ts'
+import { feastNote } from './feast.ts'
 import { deliveryId } from './market-job.ts'
 
 export interface Acquaintance {
@@ -33,7 +34,8 @@ export interface JournalView {
 
 export function journal(game: GameState): JournalView {
   const { standing } = game
-  const jobs = [...requestNotes(game)]
+  const feast = feastNote(game)
+  const jobs = [...(feast ? [feast] : []), ...requestNotes(game)]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
   if (standing.quest(freightId) === 'active') {

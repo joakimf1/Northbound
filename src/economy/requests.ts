@@ -14,6 +14,7 @@ import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { residents } from '../world/roster.ts'
 import { readState, settle, stateData } from './market.ts'
 import { goods, traderFor } from './traders.ts'
+import { callFeast } from '../npc/feast.ts'
 
 export const silver = 'northbound:silver-penny'
 
@@ -30,6 +31,8 @@ export interface NeedDefinition {
 export interface Requester {
   /** Resident id. */
   id: string
+  /** Meeting the request sets a feast in the hall that evening. */
+  feast?: boolean
   /** Stable world-delta id for the request state. */
   state: string
   /** Chance per game day of a need. */
@@ -128,6 +131,7 @@ export const requesters: readonly Requester[] = [
   {
     id: 'ravnhavn:npc/chieftain',
     state: 'ravnhavn:request/hallvard',
+    feast: true,
     chance: 0.4,
     needs: [
       {
@@ -287,6 +291,10 @@ export function deliverNeed(game: GameState, id: string) {
   r.state = 'done'
   write(game, requester, r)
   game.standing.apply(id, { kind: 'friendship', delta: thanks })
+  if (requester.feast) {
+    callFeast(game)
+    return `The table will not look poor after all. Here are ${r.reward} silver, and come to the hall tonight: we feast.`
+  }
   // The goods reach the resident's own stores, so the market sees them.
   const trader = traderFor(id)
   if (trader?.listings.some((l) => l.item === r.item)) {

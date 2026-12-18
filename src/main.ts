@@ -35,6 +35,7 @@ import {
 import { holdingPanel } from './ui/holding.ts'
 import { tradePanel } from './ui/trade.ts'
 import { journalPanel } from './ui/journal.ts'
+import { joinFeast } from './npc/feast.ts'
 import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
@@ -891,6 +892,8 @@ async function start() {
       if (meshy) animateFace(meshy.model, expressionTime)
       heldPose?.restore()
       if (motor === outside) {
+        const honour = joinFeast(game, pose)
+        if (honour) menu.say(honour)
         villageGear?.restore()
         residents?.update(alpha, pose, frame)
         villageGear?.update()
