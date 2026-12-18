@@ -95,7 +95,8 @@ import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
-import { Saver, load, newGame, resetGame, snapshot } from './save/session.ts'
+import { Saver, load, manualSlot, newGame, resetGame, snapshot } from './save/session.ts'
+import { importSave } from './save/transfer.ts'
 import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
@@ -635,6 +636,9 @@ async function start() {
         await saver.autosave()
       },
       latest: () => saver.latest(),
+      notice: () => saver.notice,
+      exportSave: () => saver.exported(),
+      readSave: (text) => importSave(text, manualSlot),
       economy: {
         label: () => levelNames[economyLevel(game)],
         cycle: () => levelNames[cycleEconomyLevel(game)],

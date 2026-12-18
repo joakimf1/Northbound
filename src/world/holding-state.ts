@@ -1,4 +1,4 @@
-import { Inventory, type InventoryData } from '../items/inventory.ts'
+import { Inventory, checkStack, type InventoryData, type ItemStack } from '../items/inventory.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingId } from './homestead-layout.ts'
 
@@ -55,14 +55,27 @@ export function fixRoof(game: GameState) {
   return 'Repaired the shed roof.'
 }
 
+/**
+ * The chest's contents. A damaged save keeps every stack that is still valid,
+ * in its slot, and drops the rest, so one bad entry never locks the chest.
+ */
 export function chestInventory(game: GameState) {
-  const saved = game.deltas.get(storage)
+  const saved = game.deltas.get(storage) as Partial<InventoryData> | undefined | null
   const registry = game.bag.inventory.registry
-  if (!saved) return new Inventory(registry, slots)
-  const data = saved as unknown as InventoryData
-  if (data.capacity !== slots || !Array.isArray(data.slots))
-    throw Error('Invalid homestead storage')
-  return Inventory.from(registry, data)
+  const list: unknown[] = Array.isArray(saved?.slots) ? saved.slots : []
+  const valid = (stack: unknown) => {
+    try {
+      checkStack(registry, stack as ItemStack)
+      return true
+    } catch {
+      return false
+    }
+  }
+  return Inventory.from(registry, {
+    capacity: slots,
+    slots: Array.from({ length: slots }, (_, i) =>
+      list[i] && valid(list[i]) ? (list[i] as ItemStack) : null),
+  })
 }
 
 /** Writes the chest back after a change made outside `transfer`. */

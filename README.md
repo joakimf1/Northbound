@@ -22,6 +22,8 @@ M3.1 extends Ravnhavn with three houses, two farmsteads and a walk-in smithy. Fo
 
 M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.
 
+The game autosaves every minute of play. Every ten minutes the previous autosave is also kept as a backup. If the newest save will not load, Continue uses the next one and says so. In the pause menu (Esc), Export save downloads the game as a JSON file. Import save on the main menu loads such a file, including saves from earlier versions, and keeps it as your manual save.
+
 M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
 
 M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto now follows the world clock: each game day has its own weather, fair, misty, changeable, wet or a gale, changing every three game hours. A gale stops the ferry, Ottar’s skiff and the sailboat. Rain brings the cod to the line sooner. Ask Ottar whether the weather will hold, or look at the journal (L) for tomorrow’s outlook. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
