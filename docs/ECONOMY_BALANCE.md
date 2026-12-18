@@ -71,6 +71,10 @@ Three real hours, a trip every ten minutes, buyers recovering as in the game. Ro
 | Salt route East Landing → Ottar | autumn | 3 | 1 | 4 | 6 |
 | Boards: Gunnar’s timber planed for Eirik | spring | 1 | 7 | 13 | 12 |
 | Boards: Gunnar’s timber planed for Eirik | autumn | 1 | 7 | 13 | 12 |
+| Fishing cod dried on Ottar’s racks, sold to Asmund | spring | 12 | 14 | 20 | 21 |
+| Fishing cod dried on Ottar’s racks, sold to Asmund | autumn | 12 | 14 | 20 | 21 |
+| Fishing cod dried on Ottar’s racks, sold at East Landing | spring | 24 | 26 | 29 | 30 |
+| Fishing cod dried on Ottar’s racks, sold at East Landing | autumn | 24 | 26 | 29 | 30 |
 
 ## Requests per game day
 
@@ -90,3 +94,4 @@ Three real hours, a trip every ten minutes, buyers recovering as in the game. Ro
 - Requests are the best income: about 67 silver per game day if every one is taken, before the cost of the goods. That suits jobs as the main loop, but halve `pay` if playtests find silver piling up.
 - East Landing's harbour gives fishing a second buyer, worth about 35 silver an hour against 22 at Asmund. Crossing routes pay 3–4 silver a sack of salt on neutral terms before the 1-silver fares. That is intended.
 - In autumn the salt route can run at a small loss, because the simulated player overbuys as Ottar's bid falls. A real player sees the price and stops.
+- Drying on Ottar's racks (curing.ts) turns the cod Asmund will not take into dried fish. That is a separate stock, so it adds about 14 silver an hour at Asmund or 26 at East Landing on top of fresh sales, after Ottar keeps one fish in six. Spoilage (3 days on normal, 2 on hard, never on easy) means only cod sold or hung within that time counts. Fresh fish stays the better price, and drying is the overflow and what feast requests want.

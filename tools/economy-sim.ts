@@ -71,6 +71,9 @@ const activities: Activity[] = [
   { name: 'Fishing cod, sold at East Landing (sailing over each trip)', rate: 60 / 14, item: goods.cod, buyer: 'eastlanding:trader/harbour' },
   { name: 'Salt route East Landing → Ottar', rate: 0, item: goods.salt, buyer: 'ravnhavn:npc/fisherman', source: 'eastlanding:trader/harbour' },
   { name: 'Boards: Gunnar’s timber planed for Eirik', rate: 0, item: goods.board, buyer: 'ravnhavn:npc/shipwright', source: 'ravnhavn:npc/labourer' },
+  // Ottar keeps one fish in six for his racks (src/economy/curing.ts).
+  { name: 'Fishing cod dried on Ottar’s racks, sold to Asmund', rate: (60 / 14) * (5 / 6), item: goods.driedFish, buyer: 'ravnhavn:npc/merchant' },
+  { name: 'Fishing cod dried on Ottar’s racks, sold at East Landing', rate: (60 / 14) * (5 / 6), item: goods.driedFish, buyer: 'eastlanding:trader/harbour' },
 ]
 
 function perHour(activity: Activity, terms: Terms, season: Season) {

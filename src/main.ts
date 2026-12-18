@@ -40,6 +40,7 @@ import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficult
 import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
+import { curingReply, offersCuring, spoil } from './economy/curing.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
@@ -398,13 +399,15 @@ async function start() {
           (speaker, topic) =>
             contest.reply(speaker, topic) ??
             needReply(game, speaker, topic) ??
+            curingReply(game, speaker, topic) ??
             claimReply(game, speaker, topic) ??
             barleyReply(game, speaker, topic) ??
             marketReply(game, speaker, topic) ??
             fishingReply(game, speaker, topic),
           (speaker, topic) =>
             contest.prompt(speaker, topic) ?? needPrompt(game, speaker, topic),
-          (speaker, topic) => offersTopic(game, speaker, topic),
+          (speaker, topic) =>
+            offersTopic(game, speaker, topic) && offersCuring(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })
@@ -744,6 +747,14 @@ async function start() {
       else {
         game.playSeconds += step
         saver.tick(step)
+        // Fresh fish keeps a few days (src/economy/curing.ts).
+        if (Math.floor(game.playSeconds / 2) !== Math.floor((game.playSeconds - step) / 2)) {
+          const spoiled = spoil(game)
+          if (spoiled) {
+            menu.say(spoiled)
+            refreshBelongings()
+          }
+        }
       }
       const command = input.read(aboard() ? 0 : view.yaw)
       // Committed to a stroke: stand and turn to where it was aimed.

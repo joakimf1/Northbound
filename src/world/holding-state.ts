@@ -65,6 +65,11 @@ export function chestInventory(game: GameState) {
   return Inventory.from(registry, data)
 }
 
+/** Writes the chest back after a change made outside `transfer`. */
+export function saveChest(game: GameState, chest: Inventory) {
+  game.deltas.set(storage, JSON.parse(JSON.stringify(chest.toData())))
+}
+
 export function transfer(
   game: GameState,
   direction: 'store' | 'withdraw',

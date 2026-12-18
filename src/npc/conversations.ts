@@ -229,6 +229,16 @@ export const conversations: readonly Conversation[] = [
         lines: ['Let’s see.'],
       },
       {
+        id: 'hang-cod',
+        prompt: 'Could I hang cod on your racks?',
+        lines: ['Hang it high where the wind gets at it.'],
+      },
+      {
+        id: 'collect-fish',
+        prompt: 'Is my fish dry?',
+        lines: ['Let me look.'],
+      },
+      {
         id: 'borrow-line',
         prompt: 'Can I take the skiff out?',
         lines: ['Keep an eye on the cork buoy.'],
