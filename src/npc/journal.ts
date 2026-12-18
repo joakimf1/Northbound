@@ -10,6 +10,7 @@ import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
 import { missingBoat, quests } from './missing-boat.ts'
 import { stageOf } from './quests.ts'
+import { improvementNotes, improvements, available } from '../economy/improvements.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
@@ -34,6 +35,8 @@ export interface JournalView {
   time: string
   /** The sky now and tomorrow's outlook (src/simulation/weather.ts). */
   weather: string
+  /** Improvements the player owns (src/economy/improvements.ts). */
+  kit: string[]
   silver: number
   jobs: string[]
   /** Suggestions when there is little on hand. */
@@ -77,6 +80,14 @@ export function journal(game: GameState): JournalView {
   ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
   if (standing.quest(elkHunt) === 'offered')
     ideas.push('Ketil will take you after elk once the first snow lies.')
+  // Improvements the player could afford now.
+  const purse = game.bag.inventory.count('northbound:silver-penny')
+  const offered = improvementNotes(game).offered
+  improvements
+    .filter((i) => available(game, i))
+    .forEach((i, n) => {
+      if (purse >= i.silver) ideas.push(offered[n]!)
+    })
   const best = game.deltas.get(bestId)
   ideas.push(
     typeof best === 'number'
@@ -102,6 +113,7 @@ export function journal(game: GameState): JournalView {
     year,
     time,
     weather: weatherNote(game.clock.state.seconds),
+    kit: improvementNotes(game).owned,
     silver: game.bag.inventory.count('northbound:silver-penny'),
     jobs,
     ideas,

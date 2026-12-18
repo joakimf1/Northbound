@@ -17,6 +17,7 @@ import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { weatherAt } from '../simulation/weather.ts'
 import { chestInventory, saveChest } from '../world/holding-state.ts'
 import { levelEffects } from './difficulty.ts'
+import { keepDays } from './improvements.ts'
 import { goods } from './traders.ts'
 
 export const racksId = 'ravnhavn:pier/ottar-racks'
@@ -133,7 +134,8 @@ export function curingNotes(game: GameState) {
   const drying = list.reduce((n, b) => n + b.count, 0) - done
   if (done) notes.push(`Ottar’s racks · ${done} fish dry. Ask Ottar for them.`)
   if (drying) notes.push(`Ottar’s racks · ${drying} cod drying. Dry weather speeds it, rain stops it.`)
-  const days = levelEffects(game).spoilDays
+  const base = levelEffects(game).spoilDays
+  const days = base === undefined ? undefined : base + keepDays(game)
   if (days !== undefined) {
     const today = Math.floor(now / SECONDS_PER_DAY)
     const soon = catchLog(game)
@@ -187,7 +189,8 @@ export function spoil(game: GameState) {
     logged -= cut
     if (!first[1]) log.shift()
   }
-  const days = levelEffects(game).spoilDays
+  const base = levelEffects(game).spoilDays
+  const days = base === undefined ? undefined : base + keepDays(game)
   let rotten = 0
   if (days !== undefined)
     while (log.length && today - log[0]![0] >= days) rotten += log.shift()![1]

@@ -40,14 +40,14 @@ test('every resident has a well-formed conversation', () => {
 })
 
 test('a conversation runs greeting, topics, farewell, then closes', () => {
-  // No need today, no quest under way and no talk yet: the game hides those
-  // topics through `offers` (requests.ts, missing-boat.ts, rumours.ts).
+  // The game hides topics that depend on the day through `offers` (needs,
+  // quests, talk, improvements); here only the smith's standing topics show.
   const d = new Dialogue(
     conversationFor('ravnhavn:npc/smith')!,
     undefined,
     undefined,
     undefined,
-    (_, topic) => !topic.includes('need') && topic !== 'burner' && topic !== 'gossip',
+    (_, topic) => ['work', 'iron', 'trade'].includes(topic),
   )
   assert.equal(see(d).kind, 'line')
   assert.ok(d.speaking)

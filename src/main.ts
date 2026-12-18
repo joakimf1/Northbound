@@ -43,6 +43,7 @@ import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requ
 import { curingReply, offersCuring, spoil } from './economy/curing.ts'
 import { quests } from './npc/missing-boat.ts'
 import { gossipReply, offersGossip, spread } from './npc/rumours.ts'
+import { improvementPrompt, improvementReply, offersImprovement } from './economy/improvements.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
@@ -402,6 +403,7 @@ async function start() {
             gossipReply(game, speaker, topic) ??
             contest.reply(speaker, topic) ??
             quests.reply(game, speaker, topic) ??
+            improvementReply(game, speaker, topic) ??
             needReply(game, speaker, topic) ??
             curingReply(game, speaker, topic) ??
             claimReply(game, speaker, topic) ??
@@ -409,12 +411,15 @@ async function start() {
             marketReply(game, speaker, topic) ??
             fishingReply(game, speaker, topic),
           (speaker, topic) =>
-            contest.prompt(speaker, topic) ?? needPrompt(game, speaker, topic),
+            contest.prompt(speaker, topic) ??
+            needPrompt(game, speaker, topic) ??
+            improvementPrompt(game, speaker, topic),
           (speaker, topic) =>
             offersTopic(game, speaker, topic) &&
             offersCuring(game, speaker, topic) &&
             quests.offers(game, speaker, topic) &&
-            offersGossip(game, speaker, topic),
+            offersGossip(game, speaker, topic) &&
+            offersImprovement(game, speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })

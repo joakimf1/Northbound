@@ -3,6 +3,7 @@ import { hasHolding } from './holding-state.ts'
 import { sigrid } from './market-day.ts'
 import { dateOf } from '../simulation/calendar.ts'
 import { extraYield, practice } from '../simulation/skills.ts'
+import { ploughBonus } from '../economy/improvements.ts'
 
 export const seed = 'northbound:barley-seed'
 export const grain = 'northbound:barley'
@@ -84,7 +85,7 @@ export function tendBarley(game: GameState) {
   }
 
   // Only commit the crop and reserve seed if the complete harvest fits.
-  const crop = cropYield + extraYield(game)
+  const crop = cropYield + extraYield(game) + ploughBonus(game)
   const next = inventory.clone()
   if (
     !next.addAll({ item: grain, count: crop }) ||

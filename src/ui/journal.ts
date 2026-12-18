@@ -91,6 +91,7 @@ export function journalPanel(
     const right = make('div')
     right.append(
       section('Skills', skills),
+      ...(view.kit.length ? [section('Improvements', list(view.kit, '', 'journal-kit'))] : []),
       section(
         'People',
         view.people.length ? people : make('p', 'You have not spoken with anyone yet.', 'journal-empty'),

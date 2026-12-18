@@ -39,6 +39,11 @@ const written: readonly Conversation[] = [
         lines: ['Let’s see.'],
       },
       {
+        id: 'gift',
+        prompt: 'I would give a gift to the hall.',
+        lines: ['A gift?'],
+      },
+      {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
         when: { notFlag: ownHolding },
@@ -166,6 +171,16 @@ const written: readonly Conversation[] = [
         lines: ['Burners. Why?'],
       },
       {
+        id: 'hooks',
+        prompt: 'Could you forge me iron hooks?',
+        lines: ['I could.'],
+      },
+      {
+        id: 'plough',
+        prompt: 'Could you make me a plough share?',
+        lines: ['I could.'],
+      },
+      {
         id: 'work',
         prompt: 'What are you making?',
         lines: [
@@ -214,6 +229,11 @@ const written: readonly Conversation[] = [
         id: 'boat-back',
         prompt: 'Ottar’s boat is coming back on the ferry.',
         lines: ['Is she?'],
+      },
+      {
+        id: 'own-boat',
+        prompt: 'Would you build me a boat of my own?',
+        lines: ['Perhaps.'],
       },
       {
         id: 'boat',
@@ -313,6 +333,11 @@ const written: readonly Conversation[] = [
         id: 'deliver-need',
         prompt: 'I have what you asked for.',
         lines: ['Let’s see.'],
+      },
+      {
+        id: 'barrel',
+        prompt: 'Do you have a salt barrel for my catch?',
+        lines: ['I do.'],
       },
       {
         id: 'goods',
