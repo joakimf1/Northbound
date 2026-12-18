@@ -6,6 +6,7 @@ import { requestNotes } from '../economy/requests.ts'
 import type { GameState } from '../save/session.ts'
 import { freightId } from '../seafaring/fjord-crossing.ts'
 import { dateOf, formatDate } from '../simulation/calendar.ts'
+import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
 import { residents } from '../world/roster.ts'
@@ -27,6 +28,7 @@ export interface JournalView {
   /** Suggestions when there is little on hand. */
   ideas: string[]
   people: Acquaintance[]
+  skills: SkillView[]
 }
 
 export function journal(game: GameState): JournalView {
@@ -73,5 +75,6 @@ export function journal(game: GameState): JournalView {
     jobs,
     ideas,
     people,
+    skills: skillViews(game),
   }
 }

@@ -31,3 +31,5 @@
 .journal-person.friend .journal-attitude { color: #a9cf8f; }
 .journal-person.rival .journal-attitude { color: #e0866b; }
 #journal > button { margin-top: .9rem; }
+.journal-skills { display: grid; grid-template-columns: 6rem 7rem 1fr; align-items: center; gap: .3rem .5rem; }
+.journal-meter.skill::after { display: none; }

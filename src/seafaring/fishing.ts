@@ -1,6 +1,7 @@
 import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { landing, mooring } from './berths.ts'
+import { biteWindow, castRest, practice } from '../simulation/skills.ts'
 export { landing, mooring } from './berths.ts'
 
 export const skiffId = 'ravnhavn:boat/ottar-skiff'
@@ -71,7 +72,7 @@ export function fishingTrip(game: GameState, height: Height) {
       if (remaining <= 0) {
         if (stage === 'waiting') {
           stage = 'bite'
-          remaining = 2.7
+          remaining = biteWindow(game)
         } else stopFishing()
       }
     }
@@ -116,7 +117,8 @@ export function fishingTrip(game: GameState, height: Height) {
         return 'Your bag is full. Make room to land the cod.'
       }
       stopFishing()
-      game.deltas.set(nextCastId, game.playSeconds + 9)
+      game.deltas.set(nextCastId, game.playSeconds + castRest(game))
+      practice(game, 'fishing', 1)
       return 'Caught a fresh cod. Asmund buys it at the market.'
     }
     if (!inGround() || Math.abs(speed) >= 0.28) return

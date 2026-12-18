@@ -35,6 +35,7 @@ import {
 import { holdingPanel } from './ui/holding.ts'
 import { tradePanel } from './ui/trade.ts'
 import { journalPanel } from './ui/journal.ts'
+import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
@@ -566,6 +567,7 @@ async function start() {
   })
   function refreshBelongings() {
     bow.reset()
+    bow.drawSeconds = drawTime(game)
     mainItem = bag.equipment.mainHand()?.id
     blade.reset()
     strike.reset()
@@ -626,6 +628,9 @@ async function start() {
   const holding = holdingPanel(game, input.clear, refreshBelongings)
   // A trader's "trade" topic leaves the conversation for the trade panel.
   const trading = tradePanel(game, input.clear, refreshBelongings)
+  onImprove((skill, title) =>
+    menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
+  )
   const notebook = journalPanel(
     game,
     () =>
@@ -981,6 +986,10 @@ async function start() {
         motor === outside ? motor.castSegment(a, b) : undefined,
       ) ?? []) {
         contest.shot(shot)
+        if (shot.kind === 'target') {
+          practice(game, 'archery', 1 + shot.score / 5)
+          bow.drawSeconds = drawTime(game)
+        }
         if (shot.kind === 'target')
           menu.say(
             shot.score === 10

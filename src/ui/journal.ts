@@ -45,6 +45,15 @@ export function journalPanel(
       row.append(make('b', p.name), make('small', p.role), meter, make('span', p.attitude === 'neutral' ? '' : p.attitude, 'journal-attitude'))
       people.append(row)
     }
+    const skills = make('div', '', 'journal-skills')
+    for (const k of view.skills) {
+      const meter = make('span', '', 'journal-meter skill')
+      const fill = make('i')
+      fill.style.left = '0'
+      fill.style.width = `${Math.round(k.rank * 100)}%`
+      meter.append(fill)
+      skills.append(make('b', k.name), make('small', k.title), meter)
+    }
     const close = make('button', 'Close (L)')
     close.type = 'button'
     close.onclick = hide
@@ -55,6 +64,8 @@ export function journalPanel(
       list(view.jobs, 'Nothing promised to anyone.'),
       make('h3', 'Ideas'),
       list(view.ideas, ''),
+      make('h3', 'Skills'),
+      skills,
       make('h3', 'People'),
       view.people.length ? people : make('p', 'You have not spoken with anyone yet.', 'journal-empty'),
       close,

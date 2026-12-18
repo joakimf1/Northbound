@@ -2,6 +2,7 @@ import type { GameState } from '../save/session.ts'
 import { hasHolding } from './holding-state.ts'
 import { sigrid } from './market-day.ts'
 import { dateOf } from '../simulation/calendar.ts'
+import { extraYield, practice } from '../simulation/skills.ts'
 
 export const seed = 'northbound:barley-seed'
 export const grain = 'northbound:barley'
@@ -83,15 +84,17 @@ export function tendBarley(game: GameState) {
   }
 
   // Only commit the crop and reserve seed if the complete harvest fits.
+  const crop = cropYield + extraYield(game)
   const next = inventory.clone()
   if (
-    !next.addAll({ item: grain, count: cropYield }) ||
+    !next.addAll({ item: grain, count: crop }) ||
     !next.addAll({ item: seed, count: 1 })
   )
     return 'Make room for the barley and the next sowing’s seed.'
   inventory.adopt(next)
   game.deltas.set(field, 'cut')
-  return 'Harvested three barley and kept enough seed to sow again.'
+  practice(game, 'farming', 1)
+  return `Harvested ${crop === 3 ? 'three' : crop === 4 ? 'four' : crop} barley and kept enough seed to sow again.`
 }
 
 export function barleyReply(game: GameState, speaker: string, topic: string) {
