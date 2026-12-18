@@ -39,7 +39,8 @@ export function ferryPose(t: number) {
   }
 }
 
-export function fjordCrossing(game: GameState) {
+/** `openTrade` opens the trade panel for the harbour at East Landing (K). */
+export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
   let from: FerryPort | undefined
   const schedule = () => crossingSchedule(game.playSeconds)
   const terminal = (at: ShorePose) => {
@@ -94,6 +95,7 @@ export function fjordCrossing(game: GameState) {
       const job = game.standing.quest(freightId)
       if (port === 0 && job === 'none') return service + '   K · Accept freight job'
       if (port === 1 && job === 'active') return service + '   K · Deliver freight'
+      if (port === 1 && openTrade) return service + '   K · Trade at the harbour'
       return service
     },
     work(at: ShorePose) {
@@ -112,6 +114,7 @@ export function fjordCrossing(game: GameState) {
         game.standing.apply(captain, { kind: 'quest', id: freightId, state: 'done' })
         return 'Freight accepted at East Landing. Earned six silver pennies.'
       }
+      if (port === 1 && openTrade?.()) return 'East Landing harbour: fish and grain wanted, salt and iron for sale.'
     },
   }
 }

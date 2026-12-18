@@ -13,7 +13,7 @@ import {
   type TraderDefinition,
 } from '../src/economy/market.ts'
 import { buyGoods, goodwillPerFriendship, sellGoods, silver, tradeView } from '../src/economy/trade.ts'
-import { goods, traders, traderFor } from '../src/economy/traders.ts'
+import { eastLandingHarbour, goods, traders, traderFor } from '../src/economy/traders.ts'
 import { inSeason } from '../src/economy/seasons.ts'
 import { SEASONS } from '../src/simulation/calendar.ts'
 import { registry } from '../src/items/kit.ts'
@@ -29,6 +29,7 @@ const eirik = 'ravnhavn:npc/shipwright'
 
 const buyer: TraderDefinition = {
   id: 'test:npc/buyer',
+  port: 'ravnhavn',
   state: 'test:market/buyer',
   purse: 30,
   purseRate: 30,
@@ -94,11 +95,14 @@ test('damaged saved market data falls back to the starting values', () => {
   assert.deepEqual(readState(buyer, [1, 2], 7), freshState(buyer, 7))
 })
 
-test('every trader is a resident with a trade topic and lists only known goods', () => {
+test('every trader is a resident with a trade topic or a named trading post, and lists only known goods', () => {
   for (const trader of traders) {
-    assert.ok(residents.some((r) => r.id === trader.id), trader.id)
-    const topics = conversationFor(trader.id)!.topics
-    assert.ok(topics.some((t) => t.effects?.some((e) => e.kind === 'trade')), trader.id)
+    if (trader.name) assert.ok(!residents.some((r) => r.id === trader.id), trader.id)
+    else {
+      assert.ok(residents.some((r) => r.id === trader.id), trader.id)
+      const topics = conversationFor(trader.id)!.topics
+      assert.ok(topics.some((t) => t.effects?.some((e) => e.kind === 'trade')), trader.id)
+    }
     for (const l of trader.listings) {
       assert.ok(registry.get(l.item), l.item)
       assert.ok(l.buys || l.sells, l.item)
@@ -206,11 +210,13 @@ test('trading builds friendship slowly, carried over between trades', () => {
   assert.equal(game.standing.friendshipWith(asmund), 1)
 })
 
-test('no buy-here-sell-there loop pays at normal stock on neutral terms, in any season', () => {
+test('no buy-here-sell-there loop pays at normal stock on neutral terms within a harbour, in any season', () => {
   for (const season of SEASONS)
     for (const seller of traders.map((t) => inSeason(t, season)))
       for (const sold of seller.listings.filter((l) => l.sells))
         for (const buyer of traders.map((t) => inSeason(t, season))) {
+          // Crossing the fjord costs fares and time; those routes may pay.
+          if (buyer.port !== seller.port) continue
           const bought = buyer.listings.find((l) => l.item === sold.item && l.buys)
           if (!bought) continue
           assert.ok(
@@ -218,4 +224,18 @@ test('no buy-here-sell-there loop pays at normal stock on neutral terms, in any 
             `${season} ${sold.item} ${seller.id} → ${buyer.id}`,
           )
         }
+})
+
+test('carrying salt and cod across the fjord pays more than the fares', () => {
+  const game = newGame()
+  const bag = game.bag.inventory
+  bag.addAll({ item: silver, count: 30 })
+  buyGoods(game, eastLandingHarbour, goods.salt, 2)
+  const cost = 30 - bag.count(silver)
+  const before = bag.count(silver)
+  sellGoods(game, 'ravnhavn:npc/fisherman', goods.salt, 2)
+  assert.ok(bag.count(silver) - before - cost > 2, 'two fares paid for')
+  const cod = (id: string) => tradeView(game, id)!.sell.find((o) => o.item === goods.cod)!.price
+  assert.ok(cod(eastLandingHarbour) > cod(asmund))
+  assert.equal(tradeView(game, eastLandingHarbour)!.name, 'East Landing harbour')
 })

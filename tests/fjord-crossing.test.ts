@@ -123,3 +123,17 @@ test('a player can walk from the disembark point to the shore along the east dec
     motor.dispose()
   }
 })
+
+test('K at the East Landing pier trades with the harbour once no freight is due', () => {
+  const game = newGame()
+  let opened = 0
+  const ferry = fjordCrossing(game, () => (opened++, true))
+  assert.match(ferry.prompt(east), /K · Trade at the harbour/)
+  assert.match(ferry.work(east)!, /East Landing harbour/)
+  assert.equal(opened, 1)
+  ferry.work(home)
+  assert.match(ferry.prompt(east), /K · Deliver freight/)
+  assert.match(ferry.work(east)!, /six silver/)
+  assert.equal(opened, 1)
+  assert.equal(fjordCrossing(game).work(east), undefined, 'no trade without the panel')
+})

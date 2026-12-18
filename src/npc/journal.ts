@@ -50,6 +50,7 @@ export function journal(game: GameState): JournalView {
     ideas.push('Sigrid may have something to carry to the market.')
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
+  ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
   if (standing.quest(elkHunt) === 'offered')
     ideas.push('Ketil will take you after elk once the first snow lies.')
   const best = game.deltas.get(bestId)

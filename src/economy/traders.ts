@@ -9,7 +9,11 @@
 // - fresh cod and barley sell best before a buyer's stock fills up;
 // - Gunnar sells stormfall pine, so timber and boards can always be had.
 // Each trader's demand recovers over a game day and their purse refills.
+// Across the fjord, East Landing pays more for fish and grain and sells salt
+// and iron cheaper, which pays for the crossing.
 import type { TraderDefinition } from './market.ts'
+
+export const eastLandingHarbour = 'eastlanding:trader/harbour'
 
 export const goods = {
   cod: 'northbound:fresh-cod',
@@ -28,6 +32,7 @@ export const goods = {
 export const traders: readonly TraderDefinition[] = [
   {
     id: 'ravnhavn:npc/merchant',
+    port: 'ravnhavn',
     state: 'ravnhavn:market/asmund',
     purse: 60,
     purseRate: 40,
@@ -42,6 +47,7 @@ export const traders: readonly TraderDefinition[] = [
   },
   {
     id: 'ravnhavn:npc/fisherman',
+    port: 'ravnhavn',
     state: 'ravnhavn:market/ottar',
     purse: 40,
     purseRate: 20,
@@ -53,6 +59,7 @@ export const traders: readonly TraderDefinition[] = [
   },
   {
     id: 'ravnhavn:npc/smith',
+    port: 'ravnhavn',
     state: 'ravnhavn:market/torstein',
     purse: 50,
     purseRate: 25,
@@ -63,6 +70,7 @@ export const traders: readonly TraderDefinition[] = [
   },
   {
     id: 'ravnhavn:npc/shipwright',
+    port: 'ravnhavn',
     state: 'ravnhavn:market/eirik',
     purse: 70,
     purseRate: 30,
@@ -74,6 +82,7 @@ export const traders: readonly TraderDefinition[] = [
   },
   {
     id: 'ravnhavn:npc/labourer',
+    port: 'ravnhavn',
     state: 'ravnhavn:market/gunnar',
     purse: 20,
     purseRate: 10,
@@ -83,11 +92,31 @@ export const traders: readonly TraderDefinition[] = [
   },
   {
     id: 'ravnhavn:npc/hunter',
+    port: 'ravnhavn',
     state: 'ravnhavn:market/ketil',
     purse: 30,
     purseRate: 10,
     listings: [
       { item: goods.arrow, value: 1, target: 24, start: 24, restock: 12, sells: true },
+    ],
+  },
+  {
+    // The harbour at East Landing: inland buyers pay well for fish and grain,
+    // and Saltvik salt and Ironwood iron land here cheaper than in Ravnhavn.
+    // Traded with K at the pier (fjord-crossing.ts) until a trader model exists.
+    id: eastLandingHarbour,
+    name: 'East Landing harbour',
+    role: 'Trading post',
+    port: 'east-landing',
+    state: 'eastlanding:market/harbour',
+    purse: 80,
+    purseRate: 40,
+    listings: [
+      { item: goods.cod, value: 6, target: 6, start: 1, restock: 5, buys: true, cap: 14 },
+      { item: goods.barley, value: 3.5, target: 10, start: 2, restock: 5, buys: true },
+      { item: goods.driedFish, value: 4, target: 8, start: 2, restock: 3, buys: true },
+      { item: goods.salt, value: 6, target: 10, start: 10, restock: 3, sells: true },
+      { item: goods.iron, value: 5, target: 10, start: 10, restock: 3, sells: true },
     ],
   },
 ]

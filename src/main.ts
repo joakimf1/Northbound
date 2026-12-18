@@ -35,6 +35,7 @@ import {
 import { holdingPanel } from './ui/holding.ts'
 import { tradePanel } from './ui/trade.ts'
 import { journalPanel } from './ui/journal.ts'
+import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
@@ -176,7 +177,8 @@ async function start() {
   const skiff = skiffView(scene)
   const sailing = sailingTrip(game, vale.land.height)
   const sailingBoat = sailingBoatView(scene)
-  const ferry = fjordCrossing(game)
+  // K at the East Landing pier trades with the harbour there.
+  const ferry = fjordCrossing(game, () => trading.open(eastLandingHarbour))
   const ferryBoat = ferryView(scene)
   const landingPier = eastLandingView(scene, vale.land.height)
   const aboard = () => sailing.aboard || trip.aboard || ferry.aboard

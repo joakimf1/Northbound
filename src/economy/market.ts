@@ -31,8 +31,13 @@ export interface Listing {
 }
 
 export interface TraderDefinition {
-  /** Resident id of the person who trades. */
+  /** Resident id of the person who trades, or the id of a trading post. */
   id: string
+  /** Shown for a trading post that is not a resident. */
+  name?: string
+  role?: string
+  /** Which harbour the trader is in; routes between harbours cost a crossing. */
+  port: 'ravnhavn' | 'east-landing'
   /** Stable world-delta id for the saved stock and purse. */
   state: string
   /** Silver the trader holds when the purse is full. */

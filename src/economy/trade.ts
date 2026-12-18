@@ -98,7 +98,12 @@ function earn(game: GameState, id: string, state: MarketState, silver: number) {
 const nameOf = (game: GameState, item: string) =>
   game.bag.inventory.registry.get(item).name
 
-const person = (id: string) => residents.find((r) => r.id === id)
+const person = (id: string): { name: string; role: string } | undefined => {
+  const resident = residents.find((r) => r.id === id)
+  if (resident) return resident
+  const post = traderFor(id)
+  return post?.name ? { name: post.name, role: post.role ?? '' } : undefined
+}
 
 /** What the trader buys and sells right now, for the trade panel. */
 export function tradeView(game: GameState, id: string): TradeView | undefined {
