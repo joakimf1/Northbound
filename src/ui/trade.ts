@@ -126,6 +126,7 @@ export function tradePanel(
       ].filter(Boolean)
       seasonLine.textContent = `${season}: ${parts.join('; ')}.`
     }
+    if (view.news) seasonLine.textContent = [seasonLine.textContent, view.news].filter(Boolean).join(' ')
 
     const columns = make('div', '', 'trade-columns')
     for (const [label, offers, side] of [

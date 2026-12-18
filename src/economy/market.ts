@@ -113,18 +113,43 @@ export function readState(
 const toward = (from: number, to: number, step: number) =>
   from < to ? Math.min(to, from + step) : Math.max(to, from - step)
 
-/** Advances stock and purse to `now`. A clock that went back only resets `at`. */
+/**
+ * Where a trader's store of `item` is heading on game day `day`, as a factor
+ * on the listing's target (src/economy/village.ts). Prices still measure
+ * against the target itself.
+ */
+export type SupplyLevel = (item: string, day: number) => number
+
+/** Days of history that still matter: every store has settled by then. */
+const memory = 30
+
+/**
+ * Advances stock and purse to `now`. Without `level` each store recovers
+ * toward its target; with it, toward the target times that day's level, a
+ * day at a time. A clock that went back only resets `at`.
+ */
 export function settle(
   trader: TraderDefinition,
   state: MarketState,
   now: number,
+  level?: SupplyLevel,
 ): MarketState {
   const days = Math.max(0, now - state.at) / SECONDS_PER_DAY
   const stock: Record<string, number> = {}
-  for (const l of trader.listings) {
-    const v = state.stock[l.item] ?? l.start
-    stock[l.item] = toward(v, l.target, l.restock * days)
-  }
+  for (const l of trader.listings) stock[l.item] = state.stock[l.item] ?? l.start
+  if (level) {
+    let t = Math.max(state.at, now - memory * SECONDS_PER_DAY)
+    while (t < now) {
+      const day = Math.floor(t / SECONDS_PER_DAY)
+      const end = Math.min(now, (day + 1) * SECONDS_PER_DAY)
+      const span = (end - t) / SECONDS_PER_DAY
+      for (const l of trader.listings)
+        stock[l.item] = toward(stock[l.item]!, l.target * level(l.item, day), l.restock * span)
+      t = end
+    }
+  } else
+    for (const l of trader.listings)
+      stock[l.item] = toward(stock[l.item]!, l.target, l.restock * days)
   return {
     at: now,
     purse: toward(state.purse, trader.purse, trader.purseRate * days),

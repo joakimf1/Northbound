@@ -16,6 +16,7 @@ import { readState, settle, stateData } from './market.ts'
 import { goods, traderFor } from './traders.ts'
 import { callFeast } from '../npc/feast.ts'
 import { levelEffects } from './difficulty.ts'
+import { shortageOn, supplyLevel } from './village.ts'
 
 export const silver = 'northbound:silver-penny'
 
@@ -173,8 +174,12 @@ export const dayOf = (seconds: number) => Math.floor(seconds / SECONDS_PER_DAY)
 
 /** What the resident is short of on `day`, if anything. */
 export function needOn(requester: Requester, day: number) {
-  if (!requester.needs.length || roll(requester.id, day) >= requester.chance) return
-  const need = requester.needs[Math.floor(roll(requester.id, day, 1) * requester.needs.length)]!
+  // The village's weather can leave a resident certainly short (village.ts).
+  const short = shortageOn(requester.id, day)
+  const pressing = requester.needs.find((n) => n.item === short)
+  if (!pressing && (!requester.needs.length || roll(requester.id, day) >= requester.chance)) return
+  const need =
+    pressing ?? requester.needs[Math.floor(roll(requester.id, day, 1) * requester.needs.length)]!
   const [low, high] = need.count
   const count = low + Math.floor(roll(requester.id, day, 2) * (high - low + 1))
   const reason = need.reasons[Math.floor(roll(requester.id, day, 3) * need.reasons.length)]!
@@ -302,7 +307,7 @@ export function deliverNeed(game: GameState, id: string) {
   const trader = traderFor(id)
   if (trader?.listings.some((l) => l.item === r.item)) {
     const now = game.clock.state.seconds
-    const market = settle(trader, readState(trader, game.deltas.get(trader.state), now), now)
+    const market = settle(trader, readState(trader, game.deltas.get(trader.state), now), now, (item, day) => supplyLevel(id, item, day))
     market.stock[r.item] = (market.stock[r.item] ?? 0) + r.count
     game.deltas.set(trader.state, stateData(market))
   }

@@ -17,9 +17,10 @@ import {
 } from './market.ts'
 import { goods, traderFor } from './traders.ts'
 import { inSeason, seasonShifts } from './seasons.ts'
-import { dateOf, type Season } from '../simulation/calendar.ts'
+import { SECONDS_PER_DAY, dateOf, type Season } from '../simulation/calendar.ts'
 import { bargain, practice } from '../simulation/skills.ts'
 import { levelEffects } from './difficulty.ts'
+import { marketNews, supplyLevel } from './village.ts'
 
 export const silver = 'northbound:silver-penny'
 /** Asmund's stew pot before the market existed (save version 2 games). */
@@ -48,6 +49,8 @@ export interface TradeView {
   /** Names of goods this trader deals in that the season makes dearer or cheaper. */
   dearer: string[]
   cheaper: string[]
+  /** What the village's weather is doing to this trade today, if anything. */
+  news?: string
   sell: Offer[]
   buy: Offer[]
 }
@@ -55,6 +58,8 @@ export interface TradeView {
 export const trades = (id: string) => traderFor(id) !== undefined
 
 const now = (game: GameState) => game.clock.state.seconds
+/** The village's day-to-day supply for this trader (src/economy/village.ts). */
+export const levelFor = (id: string) => (item: string, day: number) => supplyLevel(id, item, day)
 const seasonNow = (game: GameState) => dateOf(now(game)).season
 
 /** The trader with this season's prices. */
@@ -68,7 +73,7 @@ function load(game: GameState, trader: TraderDefinition): MarketState {
   const old = game.deltas.get(legacyStew)
   if (saved === undefined && typeof old === 'number' && trader.listings.some((l) => l.item === goods.stew))
     saved = { at: now(game), stock: { [goods.stew]: old } }
-  return settle(trader, readState(trader, saved, now(game)), now(game))
+  return settle(trader, readState(trader, saved, now(game)), now(game), levelFor(trader.id))
 }
 
 function store(game: GameState, trader: TraderDefinition, state: MarketState) {
@@ -124,6 +129,7 @@ export function tradeView(game: GameState, id: string): TradeView | undefined {
     silver: bag.count(silver),
     attitude: game.standing.attitude(id),
     season: seasonNow(game),
+    news: marketNews(trader.id, Math.floor(now(game) / SECONDS_PER_DAY)),
     ...(() => {
       const { dearer, cheaper } = seasonShifts(trader, seasonNow(game))
       const names = (items: string[]) => items.map((i) => nameOf(game, i).toLowerCase())
