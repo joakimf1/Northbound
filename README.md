@@ -5,13 +5,15 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
-Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Asmund buys fresh cod at the market. A save made aboard resumes aboard.
+Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
 
 Take the sailboat from the east side of the pier with F. Row with W/S, steer with A/D, and raise or lower the square sail with J. Wind drives the boat while the sail is raised. Lower it to row back to the east berth, line up with the bow facing the fjord, slow down and press F to tie up. Saves preserve your position and sail setting aboard. Use `#sailboat` to start beside the east berth in a new game.
 
 At the seaward end of Ravnhavn’s pier, press K to accept the East Landing freight job and collect a two-silver fare advance. Press F when the ferry is alongside to pay one silver for the crossing, then F to step ashore. You can also take your own sailboat. Approach the west side of the East Landing pier with the sail down and the bow facing the fjord, then press F to tie up. Walk to the seaward end and press K to deliver the freight. M shows the ferry route and the East Landing marker. For a new game beside the ferry, open `#ferry`.
 
 After claiming the smallholding, ask Sigrid for seed barley. Use F by the plot to sow and harvest, then sell the crop to Asmund at the market.
+
+Trade by talking to Asmund (market), Ottar (pier), Torstein (forge), Eirik (boatyard) or Ketil (hunter) and choosing their trade topic. The trade panel lists what they buy and sell at today’s price. Every trader has finite stock and a purse that refills slowly, so prices fall as their stores fill and recover over the game day. Carrying goods pays while stocks are out of balance. For example, buy salt from Asmund for Ottar, iron bars from Torstein for Eirik, or plane timber into boards for Eirik. Prices are proposed balance for playtesting.
 Speak to Hallvard to claim the smallholding above the farms. Follow the mark on M. Its chest, workbench and repairable shed use F.
 
 You can take Sigrid’s barley to Ravnhavn’s market. Use F to speak with residents and M to see the local map and active delivery.

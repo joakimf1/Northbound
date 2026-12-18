@@ -1,7 +1,6 @@
 import type { GameState } from '../save/session.ts'
 import { hasHolding } from './holding-state.ts'
-import { asmund, sigrid } from './market-day.ts'
-import { silver } from '../npc/market-job.ts'
+import { sigrid } from './market-day.ts'
 
 export const seed = 'northbound:barley-seed'
 export const grain = 'northbound:barley'
@@ -10,7 +9,6 @@ const field = 'ravnhavn:property/holding-barley-plot'
 export const sproutAfter = 2 * 3600
 export const harvestAfter = 6 * 3600
 export const cropYield = 3
-export const barleyPrice = 2
 export type BarleyStage = 'empty' | 'sown' | 'sprout' | 'ripe' | 'cut'
 
 function sowTime(game: GameState) {
@@ -59,18 +57,6 @@ export function barleyStatus(game: GameState) {
   }
 }
 
-export function barleyPrompt(game: GameState, speaker: string, topic: string) {
-  if (
-    speaker !== asmund ||
-    (topic !== 'sell-barley' && topic !== 'sell-all-barley')
-  )
-    return
-  const count = game.bag.inventory.count(grain)
-  if (topic === 'sell-all-barley')
-    return `Sell all barley (${count} measures · ${count * barleyPrice} silver).`
-  return `Sell one measure (2 silver · ${count} in your bag).`
-}
-
 export function tendBarley(game: GameState) {
   if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
   const stage = barleyStage(game)
@@ -112,22 +98,5 @@ export function barleyReply(game: GameState, speaker: string, topic: string) {
       return 'Make room in your bag, then come back for the seed.'
     game.standing.apply(speaker, { kind: 'flag', id: seedGift })
     return 'Take this seed barley. Sow it in the plot beside your house and let it stand for six hours.'
-  }
-  if (
-    speaker === asmund &&
-    (topic === 'sell-barley' || topic === 'sell-all-barley')
-  ) {
-    if (!inventory.count(grain))
-      return 'Bring me harvested barley and I’ll pay two silver pennies per measure.'
-    const count = topic === 'sell-all-barley' ? inventory.count(grain) : 1
-    const payout = count * barleyPrice
-    const next = inventory.clone()
-    next.take(grain, count)
-    if (!next.addAll({ item: silver, count: payout }))
-      return 'Make room for the silver and I’ll buy it.'
-    inventory.adopt(next)
-    return count === 1
-      ? 'One measure of your barley for two silver pennies.'
-      : `Sold ${count} measures of barley for ${payout} silver pennies.`
   }
 }

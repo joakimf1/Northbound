@@ -143,6 +143,12 @@ export const conversations: readonly Conversation[] = [
           'Bog ore from Ironwood, carried down the valley. Good iron, if you burn the bad out of it.',
         ],
       },
+      {
+        id: 'trade',
+        prompt: 'Do you buy or sell anything?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Pine for the charcoal clamp. Iron bars, if you can pay.'],
+      },
     ],
     farewell: 'Mind the anvil on your way out.',
   },
@@ -166,6 +172,12 @@ export const conversations: readonly Conversation[] = [
         lines: [
           'Not on anything of mine yet. Traders call in when the weather allows; ask on the pier.',
         ],
+      },
+      {
+        id: 'trade',
+        prompt: 'Do you need any materials?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Boards, timber and iron for nails. Always.'],
       },
     ],
     farewell: 'Fair winds.',
@@ -195,6 +207,12 @@ export const conversations: readonly Conversation[] = [
           'See the cloud sitting on the western peaks? While it sits, it holds. When it starts to move, so do I.',
         ],
       },
+      {
+        id: 'trade',
+        prompt: 'Do you buy or sell anything?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Salt, if you have it. Fish needs salt and I never have enough.'],
+      },
     ],
     farewell: 'Watch your step. The boards are slick.',
   },
@@ -206,10 +224,10 @@ export const conversations: readonly Conversation[] = [
     topics: [
       {
         id: 'goods',
-        prompt: 'Where are your goods?',
+        prompt: 'What do you deal in?',
         lines: [
-          'On a knarr somewhere between Saltvik and here, I hope, and not at the bottom of the fjord.',
-          'Come back when she has docked. Salt, cloth, good knives. Fair prices, mostly.',
+          'Salt, dried fish, seed barley and a pot of stew. The rest is on a knarr somewhere between Saltvik and here, I hope.',
+          'I buy fish landed today and good barley, until my stores are full. Fair prices, mostly.',
         ],
       },
       {
@@ -219,27 +237,10 @@ export const conversations: readonly Conversation[] = [
         lines: ['Let’s see the basket.'],
       },
       {
-        id: 'sell-cod',
-        prompt: 'Do you buy fresh cod?',
-        lines: ['A fair price for fish landed today.'],
-      },
-      {
-        id: 'sell-barley',
-        prompt: 'Sell a measure of my barley (2 silver).',
-        when: { flag: seedGift },
-        lines: ['I’ll buy a measure of barley for two silver pennies.'],
-      },
-      {
-        id: 'sell-all-barley',
-        prompt: 'Sell all my harvested barley.',
-        when: { flag: seedGift },
-        lines: ['I can buy the whole lot.'],
-      },
-      {
         id: 'trade',
-        prompt: 'Buy barley stew (2 silver).',
+        prompt: 'Let’s trade.',
         effects: [{ kind: 'trade' }],
-        lines: ['Two silver for a bowl.'],
+        lines: ['Fish, barley, salt and stew. Let’s see what you have.'],
       },
       {
         id: 'news',
@@ -330,6 +331,12 @@ export const conversations: readonly Conversation[] = [
           'Elk and deer, hares, grouse in the heather. A lynx on the far ridge, if you are patient and lucky.',
           'Bears keep to the high valleys. Keep it that way.',
         ],
+      },
+      {
+        id: 'trade',
+        prompt: 'Could you spare some arrows?',
+        effects: [{ kind: 'trade' }],
+        lines: ['For silver, yes. I fletch more than I shoot.'],
       },
     ],
     farewell: 'Keep downwind.',

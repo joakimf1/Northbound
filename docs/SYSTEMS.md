@@ -23,8 +23,15 @@ Numbers marked as proposals come from GAME_DESIGN.md or are estimates. They are 
 - `parseSave` refuses foreign files and saves from newer versions, runs registered migrations one version at a time without mutating its input, and checks structure. `restoreSave` rebuilds live objects and rejects unknown items. When `SaveData` changes, bump `CURRENT_VERSION` and add a migration keyed by the old version.
 - `IndexedDbSaveStore` (database `northbound`, store `saves`) validates before writing, lists newest first, and lists unreadable saves with an error instead of failing. `MemorySaveStore` serves tests and browsers without storage. `encodeSave`/`decodeSave` support export and import as JSON files. `requestPersistentStorage()` asks the browser not to evict saves.
 
+## Economy (`src/economy/`)
+Added later by Claude (owner request, 2026-12-18, M7 groundwork). It is wired into the game.
+- `market.ts` is pure. Each `TraderDefinition` lists goods with a local value, a normal stock (`target`), a starting stock, a daily `restock` toward the target, `buys`/`sells` and an optional cap (default 3 × target). `scarcity` is √(target/stock), clamped to 0.6–1.8. The trader pays 0.8 × value × scarcity and asks 1.2 × value × scarcity, recomputed for each unit, so bulk sales fetch less. A finite purse limits payouts and refills at `purseRate` per game day. `settle` brings stock and purse forward from the world clock lazily, so no tick is needed.
+- `traders.ts` defines the Ravnhavn traders: Asmund (cod, barley, dried fish, salt, stew, seed), Ottar (wants salt; sells dried fish and lines), Torstein (wants timber; sells iron), Eirik (wants boards, timber and iron) and Ketil (sells arrows). Every number is PROPOSED balance. The values leave small profitable routes while stocks are unbalanced (salt to Ottar, iron to Eirik, boards rather than timber).
+- `trade.ts` applies trades to the bag all or nothing and stores each trader as a world delta (`ravnhavn:market/<name>`: at, purse, stock). The save format did not change. Asmund's old stew pot (`ravnhavn:market/barley-stew`) carries over into his stock and is then removed.
+- `ui/trade.ts` (+ `trade.css`) is the panel. It opens from a conversation topic with the `trade` effect (event `northbound:trade`).
+
 ## Tests
-`tests/calendar.test.ts`, `items.test.ts` and `save.test.ts` run under `npm test`. `tests/save.spec.ts` bundles `tests/save-harness.ts` with Vite's esbuild and checks IndexedDB persistence across a reload in Chromium.
+`tests/calendar.test.ts`, `items.test.ts`, `save.test.ts` and `economy.test.ts` run under `npm test`. `tests/save.spec.ts` bundles `tests/save-harness.ts` with Vite's esbuild and checks IndexedDB persistence across a reload in Chromium.
 
 ## Not done
-No UI, no wiring into the game loop or lighting, no economy values, and no autosave policy. These need Codex's stack merged first.
+The foundation modules above have since been wired in. Economy values are proposals.

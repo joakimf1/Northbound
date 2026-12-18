@@ -44,7 +44,7 @@ test('a conversation runs greeting, topics, farewell, then closes', () => {
   assert.equal(see(d).kind, 'line')
   assert.ok(d.speaking)
   skipLines(d)
-  assert.deepEqual(menu(d), ['work', 'iron', farewellId])
+  assert.deepEqual(menu(d), ['work', 'iron', 'trade', farewellId])
   assert.ok(!d.speaking)
   d.choose('work')
   assert.equal(see(d).kind, 'line')

@@ -10,7 +10,6 @@ import {
 } from '../src/world/holding-state.ts'
 import {
   barleyReply,
-  barleyPrompt,
   barleyStatus,
   barleyStage,
   grain,
@@ -20,6 +19,7 @@ import {
   tendBarley,
 } from '../src/world/barley-state.ts'
 import { silver } from '../src/npc/market-job.ts'
+import { sellGoods } from '../src/economy/trade.ts'
 
 function starterPlot() {
   const game = newGame()
@@ -78,9 +78,9 @@ test('saved clock drives crop stages, each sowing pays one harvest, and grain ca
     .find(({ stack }) => stack.item === grain)!.index
   transfer(cut, 'store', cropSlot, true)
   assert.equal(chestInventory(resume(cut)).count(grain), 3)
-  assert.match(barleyReply(cut, asmund, 'sell-barley')!, /Bring me/)
+  assert.match(sellGoods(cut, asmund, grain, 1), /carry no/)
   transfer(cut, 'withdraw', 0, true)
-  for (let i = 0; i < 4; i++) barleyReply(cut, asmund, 'sell-barley')
+  for (let i = 0; i < 4; i++) sellGoods(cut, asmund, grain, 1)
   assert.equal(cut.bag.inventory.count(silver), 6)
   assert.equal(cut.bag.inventory.count(grain), 0)
   assert.match(tendBarley(cut), /Sown/)
@@ -104,7 +104,7 @@ test('a full inventory cannot lose seed, a ripe crop or the silver from a sale',
   assert.equal(barleyStage(game), 'cut')
   assert.equal(bag.count(grain), 3)
   assert.equal(bag.count(seed), 1)
-  assert.match(barleyReply(game, asmund, 'sell-barley')!, /Make room/)
+  assert.match(sellGoods(game, asmund, grain, 1), /Make room/)
   assert.equal(bag.count(silver), 0)
   assert.equal(bag.count(grain), 3)
 })
@@ -120,14 +120,13 @@ test('countdown and bulk sale reflect live state across stacks', () => {
   tendBarley(game)
   assert.equal(barleyStatus(game), 'Harvested · Ready to sow')
   game.bag.inventory.addAll({ item: grain, count: 53 })
-  assert.match(
-    barleyPrompt(game, asmund, 'sell-all-barley')!,
-    /56 measures · 112 silver/,
-  )
-  assert.match(barleyReply(game, asmund, 'sell-all-barley')!, /112 silver/)
-  assert.equal(game.bag.inventory.count(grain), 0)
-  assert.equal(game.bag.inventory.count(silver), 112)
+  // Asmund's stores and purse are finite: a glut sells only in part and for
+  // less each measure (economy.test.ts covers the pricing).
+  const sale = sellGoods(game, asmund, grain, 56)
+  assert.match(sale, /^Sold harvested barley ×\d+ for \d+ silver\. Asmund (wants no more|has run out of silver)\./)
+  const left = game.bag.inventory.count(grain)
+  assert.ok(left > 0 && left < 56)
+  const paid = game.bag.inventory.count(silver)
+  assert.ok(paid > 0 && paid < 2 * (56 - left))
   assert.equal(game.bag.inventory.count(seed), 1)
-  assert.match(barleyReply(game, asmund, 'sell-all-barley')!, /Bring me/)
-  assert.equal(game.bag.inventory.count(silver), 112)
 })

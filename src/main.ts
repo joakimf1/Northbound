@@ -14,7 +14,6 @@ import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import {
-  fishingPrompt,
   fishingReply,
   fishingTrip,
   landing,
@@ -29,12 +28,12 @@ import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
-  barleyPrompt,
   barleyReply,
   barleyStage,
   barleyStatus,
 } from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
+import { tradePanel } from './ui/trade.ts'
 import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
@@ -297,7 +296,7 @@ async function start() {
       syncGear()
     },
     canOpen: () =>
-      !talking?.active && !menu.active && !map.active && !holding.active,
+      !talking?.active && !menu.active && !map.active && !(holding.active || trading.active),
     use: (slot) => eatStew(game, slot),
   })
   scene.add(body)
@@ -395,10 +394,7 @@ async function start() {
             barleyReply(game, speaker, topic) ??
             marketReply(game, speaker, topic) ??
             fishingReply(game, speaker, topic),
-          (speaker, topic) =>
-            contest.prompt(speaker, topic) ??
-            barleyPrompt(game, speaker, topic) ??
-            fishingPrompt(game, speaker, topic),
+          (speaker, topic) => contest.prompt(speaker, topic),
         )
         loaded.setVisible(motor === outside)
       })
@@ -619,10 +615,19 @@ async function start() {
         !talking?.active &&
         !belongings.active &&
         !map.active &&
-        !holding.active,
+        !(holding.active || trading.active),
     },
   )
   const holding = holdingPanel(game, input.clear, refreshBelongings)
+  // A trader's "trade" topic leaves the conversation for the trade panel.
+  const trading = tradePanel(game, input.clear, refreshBelongings)
+  window.addEventListener('northbound:trade', (event) => {
+    const speaker = (event as CustomEvent<{ speaker: string }>).detail.speaker
+    queueMicrotask(() => {
+      talking?.close()
+      trading.open(speaker)
+    })
+  })
   // Markers the player sets on the map are kept with the game's other
   // changes to the world, so a save carries them.
   const markersId = 'ravnhavn:map/markers'
@@ -646,7 +651,7 @@ async function start() {
       !menu.active &&
       !talking?.active &&
       !belongings.active &&
-      !holding.active &&
+      !(holding.active || trading.active) &&
       motor === outside,
     input.clear,
     () => barleyStatus(game),
@@ -664,7 +669,7 @@ async function start() {
       !menu.active &&
       !belongings.active &&
       !talking?.active &&
-      !holding.active &&
+      !(holding.active || trading.active) &&
       !map.active,
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
@@ -704,7 +709,7 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        holding.active
+        (holding.active || trading.active)
       if (held) input.clear()
       else {
         game.playSeconds += step
@@ -889,7 +894,7 @@ async function start() {
           motor === outside &&
           preview === 'Live' &&
           !map.active &&
-          !holding.active &&
+          !(holding.active || trading.active) &&
           !menu.active &&
           !belongings.active,
       )
@@ -903,7 +908,7 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        holding.active
+        (holding.active || trading.active)
       const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
       const attack = input.takeAttack()
       const draw = input.takeDraw()

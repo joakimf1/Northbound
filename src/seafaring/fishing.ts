@@ -1,6 +1,4 @@
-import { silver } from '../npc/market-job.ts'
 import type { GameState } from '../save/session.ts'
-import { asmund } from '../world/market-day.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { landing, mooring } from './berths.ts'
 export { landing, mooring } from './berths.ts'
@@ -9,7 +7,6 @@ export const skiffId = 'ravnhavn:boat/ottar-skiff'
 const nextCastId = 'ravnhavn:fishing/inner-fjord'
 export const freshCod = 'northbound:fresh-cod'
 const line = 'northbound:fishing-line'
-const price = 3
 
 export const fishingGround = { x: -7, z: -16, radius: 4.2 }
 interface BoatPose {
@@ -208,22 +205,4 @@ export function fishingReply(game: GameState, speaker: string, topic: string) {
       ? 'Take this spare line. My skiff is on the west side of the pier. Look for the cork buoy.'
       : 'Make room for a line and come back.'
   }
-  if (speaker !== asmund || topic !== 'sell-cod') return
-  const count = inventory.count(freshCod)
-  if (!count) return 'Bring me fresh cod from the fjord and I’ll buy it.'
-  const next = inventory.clone()
-  if (
-    !next.take(freshCod, count) ||
-    !next.addAll({ item: silver, count: count * price })
-  )
-    return 'Make room in your bag for the silver.'
-  inventory.adopt(next)
-  return `I’ll take the fish. Here are ${count * price} silver pennies.`
-}
-export function fishingPrompt(game: GameState, speaker: string, topic: string) {
-  if (speaker !== asmund || topic !== 'sell-cod') return
-  const count = game.bag.inventory.count(freshCod)
-  return count
-    ? `Sell fresh cod ×${count} (${count * price} silver).`
-    : 'Do you buy fresh cod?'
 }
