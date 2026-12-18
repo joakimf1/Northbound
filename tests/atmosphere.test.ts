@@ -52,8 +52,12 @@ test('alternating prints reuse a single bounded buffer and expire', () => {
 
 test('the two plunge pools have bounded spray and a submerged channel centre', () => {
   const water = stream({ value: 0 })
-  assert.equal(water.children.length,2)
+  assert.equal(water.children.filter(o => o.type === 'Points').length,2)
   const flow = water.geometry.attributes.flow!
+  for (let i=0;i<flow.count;i+=7) {
+    assert.ok(flow.getY(i)<0 && flow.getY(i+6)<0, 'exposed bank at '+ i/14)
+    assert.ok(flow.getY(i+3)>0, 'dry channel at '+ i/14)
+  }
   for (const [i,z] of [224,294].entries()) {
     assert.equal(water.children[i]!.position.z,z)
     assert.ok(flow.getY(z*2*7+3) > .35)

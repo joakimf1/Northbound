@@ -41,9 +41,12 @@ for (const view of ['cascade','market']) {
       await set('weather','Clear')
     }
     await set('season','winter')
-    await page.keyboard.down('w')
-    const b = await shot('winter',14)
-    await page.keyboard.up('w')
+    const b = await shot('winter',12)
+    if (view === 'market') {
+      await page.keyboard.down('w')
+      await shot('tracks',10)
+      await page.keyboard.up('w')
+    }
     let changed = 0
     for (let i=0;i<a.length;i+=4) if (Math.abs(a[i]!-b[i]!)>25) changed++
     expect(changed).toBeGreaterThan(15000)
