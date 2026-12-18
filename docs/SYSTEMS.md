@@ -30,6 +30,9 @@ Added later by Claude (owner request, 2026-12-18, M7 groundwork). It is wired in
 - `trade.ts` applies trades to the bag all or nothing and stores each trader as a world delta (`ravnhavn:market/<name>`: at, purse, stock). The save format did not change. Asmund's old stew pot (`ravnhavn:market/barley-stew`) carries over into his stock and is then removed.
 - `ui/trade.ts` (+ `trade.css`) is the panel. It opens from a conversation topic with the `trade` effect (event `northbound:trade`).
 
+## Weather — `src/simulation/weather.ts`
+A pure function of the world clock, so it needs no save state. Each game day draws a pattern (fair, mist, changeable, wet, storm) from proposed seasonal odds. A day repeats yesterday's pattern 30% of the time, but never a storm, and day 0 is always fair. Each pattern names one of the renderer's skies (src/world/climate.ts) for each three-hour watch, shifted 0–2 watches by day. In winter, rain is snow; on high ground the renderer also shows snow (`skyAbove`). `weatherAt` gives the sky, wind, wet and gale. The rendered sky in Auto mode follows it, while the View selector still overrides only the picture. Effects (proposed): in a gale the ferry finishes a crossing under way and then waits at its berth (`galeSchedule`), and nobody may board the ferry, Ottar's skiff or the sailboat. Casting is refused at sea. Bites come at 0.75× the wait in rain or snow and 0.9× under cloud or mist. Ottar's "Will the weather hold?" reads the forecast, and the journal shows the sky now and tomorrow's outlook.
+
 ## Tests
 `tests/calendar.test.ts`, `items.test.ts`, `save.test.ts` and `economy.test.ts` run under `npm test`. `tests/save.spec.ts` bundles `tests/save-harness.ts` with Vite's esbuild and checks IndexedDB persistence across a reload in Chromium.
 

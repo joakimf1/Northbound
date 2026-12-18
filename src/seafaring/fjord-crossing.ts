@@ -1,6 +1,7 @@
 import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { silver } from '../npc/market-job.ts'
+import { weatherAt } from '../simulation/weather.ts'
 import { beside, ferryStops, type FerryPort, type Landing } from './crossing-layout.ts'
 
 export const fare = 1
@@ -39,6 +40,28 @@ export function crossingSchedule(seconds: number) {
   return { port: undefined, ratio: (duration - t) / crossingTime, waiting: 0 }
 }
 
+/**
+ * The ferry in a gale (src/simulation/weather.ts): a crossing under way when
+ * the wind rises finishes its leg, then the ferry stays at that berth until
+ * the gale has blown out. `clockRate` converts world-clock seconds to play
+ * seconds, which drive the timetable.
+ */
+export function galeSchedule(playSeconds: number, clockSeconds: number, clockRate: number) {
+  const now = crossingSchedule(playSeconds)
+  if (!weatherAt(clockSeconds).gale) return now
+  const watch = 3 * 3600
+  let start = Math.floor(clockSeconds / watch) * watch
+  while (weatherAt(start - 1).gale && clockSeconds - start < SECONDS_PER_DAY) start -= watch
+  const began = playSeconds - (clockSeconds - start) / Math.max(clockRate, 1)
+  const phase = ((began % duration) + duration) % duration
+  const held = (port: FerryPort) => ({ port, ratio: port === 0 ? 0 : 1, waiting: Infinity })
+  if (phase < stopTime) return held(0)
+  if (phase < stopTime + crossingTime)
+    return playSeconds < began + stopTime + crossingTime - phase ? now : held(1)
+  if (phase < 2 * stopTime + crossingTime) return held(1)
+  return playSeconds < began + duration - phase ? now : held(0)
+}
+
 export function ferryPose(t: number) {
   const a = ferryStops[0].boat
   const b = { x: 8, z: -8.12 }
@@ -59,7 +82,9 @@ export function ferryPose(t: number) {
 /** `openTrade` opens the trade panel for the harbour at East Landing (K). */
 export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
   let from: FerryPort | undefined
-  const schedule = () => crossingSchedule(game.playSeconds)
+  const schedule = () =>
+    galeSchedule(game.playSeconds, game.clock.state.seconds, game.clock.rate)
+  const gale = () => weatherAt(game.clock.state.seconds).gale
   const terminal = (at: ShorePose) => {
     if (beside(at, ferryStops[0].landing, 0.88)) return 0
     if (beside(at, ferryStops[1].landing, 0.9)) return 1
@@ -108,6 +133,8 @@ export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
         return 'You stepped ashore at ' + ferryStops[stop.port].name + '.'
       }
       const port = terminal(at)
+      if (port !== undefined && gale())
+        return 'No crossings in a gale. The ferryman waits for the wind to drop.'
       if (port === undefined || port !== stop.port || stop.waiting < departureBuffer) return
       if (!game.bag.inventory.take(silver, fare)) return 'The crossing costs one silver penny.'
       from = port
@@ -120,7 +147,9 @@ export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
         return 'Ferry · To ' + ferryStops[from === 0 ? 1 : 0].name
       }
       const port = terminal(at)
-      const service = port === stop.port && stop.waiting >= departureBuffer
+      const service = gale()
+        ? 'Ferry · No crossings in the gale'
+        : port === stop.port && stop.waiting >= departureBuffer
         ? 'F · Board ferry (1 silver)'
         : 'Wait for the ferry'
       if (port === undefined) return service

@@ -3,7 +3,8 @@ import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
 import * as T from 'three'
 import { WorldClock } from '../simulation/calendar.ts'
-import { Climate, forecast, conditions, type Sky } from './climate.ts'
+import { Climate, conditions, type Sky } from './climate.ts'
+import { skyAbove } from '../simulation/weather.ts'
 import { stormSound } from './storm-sound.ts'
 import { random, creek, creekLevel } from './cove.ts'
 import { regionHeight } from './region.ts'
@@ -119,7 +120,7 @@ export function weather(
     sun.copy(celestialDirection(solar.direction))
     const target =
       selector.value === 'Auto'
-        ? forecast(t, clock.date.season, p.y)
+        ? skyAbove(clock.state.seconds, p.y)
         : (selector.value as Sky)
     climate.advance(target, dt, selector.value !== 'Auto')
     const [cloud, mist, rain, snow, wind] = climate.values as [

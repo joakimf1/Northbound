@@ -6,6 +6,7 @@ import { requestNotes } from '../economy/requests.ts'
 import type { GameState } from '../save/session.ts'
 import { freightId, freightJobId } from '../seafaring/fjord-crossing.ts'
 import { dateOf, formatDate } from '../simulation/calendar.ts'
+import { weatherNote } from '../simulation/weather.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
@@ -28,6 +29,8 @@ export interface JournalView {
   day: string
   year: string
   time: string
+  /** The sky now and tomorrow's outlook (src/simulation/weather.ts). */
+  weather: string
   silver: number
   jobs: string[]
   /** Suggestions when there is little on hand. */
@@ -91,6 +94,7 @@ export function journal(game: GameState): JournalView {
     day,
     year,
     time,
+    weather: weatherNote(game.clock.state.seconds),
     silver: game.bag.inventory.count('northbound:silver-penny'),
     jobs,
     ideas,

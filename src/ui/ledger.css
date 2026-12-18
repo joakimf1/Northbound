@@ -239,6 +239,7 @@
 #journal .journal-jobs li { color: var(--ink); }
 #journal .journal-ideas li { color: #f2e7cfcc; }
 .journal-empty { font-style: italic; color: var(--faint); }
+.ledger .journal-weather { margin-top: 0 !important; font-size: 13px; }
 .journal-row {
   display: grid;
   grid-template-columns: 6.2rem 1fr 4.2rem;
