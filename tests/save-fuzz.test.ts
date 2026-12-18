@@ -10,20 +10,17 @@ import { SaveError, decodeSave, encodeSave } from '../src/save/format.ts'
 import { load, newGame, snapshot, type GameState } from '../src/save/session.ts'
 import type { DeltaValue } from '../src/save/world-deltas.ts'
 import { conversations } from '../src/npc/conversations.ts'
-import { gossipReply, offersGossip, spread } from '../src/npc/rumours.ts'
-import { quests } from '../src/npc/missing-boat.ts'
+import { spread } from '../src/npc/rumours.ts'
+import { topics } from '../src/npc/topics.ts'
 import { journal } from '../src/npc/journal.ts'
 import { feastNote, feastToday } from '../src/npc/feast.ts'
-import { improvementPrompt, improvementReply, offersImprovement } from '../src/economy/improvements.ts'
-import { needPrompt, needReply, offersTopic } from '../src/economy/requests.ts'
-import { curingReply, offersCuring, spoil } from '../src/economy/curing.ts'
+import { spoil } from '../src/economy/curing.ts'
 import { buyGoods, sellGoods, tradeView } from '../src/economy/trade.ts'
 import { traders } from '../src/economy/traders.ts'
 import { economyLevel } from '../src/economy/difficulty.ts'
-import { chestInventory, claimReply, ownHolding, timberLeft } from '../src/world/holding-state.ts'
-import { barleyReply, barleyStatus } from '../src/world/barley-state.ts'
-import { marketReply, wellFed } from '../src/npc/market-job.ts'
-import { fishingReply } from '../src/seafaring/fishing.ts'
+import { chestInventory, ownHolding, timberLeft } from '../src/world/holding-state.ts'
+import { barleyStatus } from '../src/world/barley-state.ts'
+import { wellFed } from '../src/npc/market-job.ts'
 import { fjordCrossing } from '../src/seafaring/fjord-crossing.ts'
 import { ferryStops } from '../src/seafaring/crossing-layout.ts'
 import { skillViews } from '../src/simulation/skills.ts'
@@ -61,24 +58,12 @@ function battery(game: GameState) {
   barleyStatus(game)
   wellFed(game)
   skillViews(game)
+  const chat = topics(game)
   for (const c of conversations) {
     for (const { id: topic } of c.topics) {
-      const speaker = c.speaker
-      offersTopic(game, speaker, topic) &&
-        offersCuring(game, speaker, topic) &&
-        quests.offers(game, speaker, topic) &&
-        offersGossip(game, speaker, topic) &&
-        offersImprovement(game, speaker, topic)
-      needPrompt(game, speaker, topic) ?? improvementPrompt(game, speaker, topic)
-      gossipReply(game, speaker, topic) ??
-        quests.reply(game, speaker, topic) ??
-        improvementReply(game, speaker, topic) ??
-        needReply(game, speaker, topic) ??
-        curingReply(game, speaker, topic) ??
-        claimReply(game, speaker, topic) ??
-        barleyReply(game, speaker, topic) ??
-        marketReply(game, speaker, topic) ??
-        fishingReply(game, speaker, topic)
+      chat.offers(c.speaker, topic)
+      chat.prompt(c.speaker, topic)
+      chat.respond(c.speaker, topic)
     }
   }
   for (const t of traders) {

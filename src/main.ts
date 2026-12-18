@@ -14,7 +14,6 @@ import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import {
-  fishingReply,
   fishingTrip,
   landing,
   skiffId,
@@ -28,7 +27,6 @@ import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
-  barleyReply,
   barleyStage,
   barleyStatus,
 } from './world/barley-state.ts'
@@ -39,14 +37,13 @@ import { joinFeast } from './npc/feast.ts'
 import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficulty.ts'
 import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
-import { needPrompt, needReply, offersTopic, requestNotes } from './economy/requests.ts'
-import { curingReply, offersCuring, spoil } from './economy/curing.ts'
-import { quests } from './npc/missing-boat.ts'
-import { gossipReply, offersGossip, spread } from './npc/rumours.ts'
-import { improvementPrompt, improvementReply, offersImprovement } from './economy/improvements.ts'
-import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
+import { requestNotes } from './economy/requests.ts'
+import { spoil } from './economy/curing.ts'
+import { topics } from './npc/topics.ts'
+import { spread } from './npc/rumours.ts'
+import { roofFixed, timberLeft } from './world/holding-state.ts'
 import { localMap } from './ui/local-map.ts'
-import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
+import { eatStew, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
 import { weather, windStrength } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
@@ -397,31 +394,8 @@ async function start() {
         villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
-        talking = talk(
-          loaded.village,
-          standing,
-          (speaker, topic) =>
-            gossipReply(game, speaker, topic) ??
-            contest.reply(speaker, topic) ??
-            quests.reply(game, speaker, topic) ??
-            improvementReply(game, speaker, topic) ??
-            needReply(game, speaker, topic) ??
-            curingReply(game, speaker, topic) ??
-            claimReply(game, speaker, topic) ??
-            barleyReply(game, speaker, topic) ??
-            marketReply(game, speaker, topic) ??
-            fishingReply(game, speaker, topic),
-          (speaker, topic) =>
-            contest.prompt(speaker, topic) ??
-            needPrompt(game, speaker, topic) ??
-            improvementPrompt(game, speaker, topic),
-          (speaker, topic) =>
-            offersTopic(game, speaker, topic) &&
-            offersCuring(game, speaker, topic) &&
-            quests.offers(game, speaker, topic) &&
-            offersGossip(game, speaker, topic) &&
-            offersImprovement(game, speaker, topic),
-        )
+        const chat = topics(game, contest)
+        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers)
         loaded.setVisible(motor === outside)
       })
       .catch((error) => console.warn('Residents unavailable', error))
