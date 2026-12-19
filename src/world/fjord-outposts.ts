@@ -1,3 +1,6 @@
+import { lamps } from './daylight.ts'
+import { fjordSmoke } from './fjord-smoke.ts'
+import { signBoards } from './wayposts.ts'
 import * as T from 'three'
 import { regionalWorker } from '../character/residents.ts'
 import { Yard, materials, edge, oak, tar, slate } from './fjord-carpentry.ts'
@@ -99,10 +102,7 @@ function roadside(b:Yard,s:Site) {
       b.box(0,.16,-2.1,.6,.19,.55,0xff7622,'glow')
       for(let j=0;j<9;j++)b.part(new T.DodecahedronGeometry(.15).translate(Math.cos(j*.7)*.5,.1,-2.1+Math.sin(j*.7)*.5),slate,'rock')
       break
-    case 'sign':
-      b.box(0,1.32,0,.24,3,.22,oak)
-      for(const end of [-1,1])b.box(.47*end,2+.27*end,0,1.3,.3,.26,end>0?edge:tar)
-      break
+    case 'sign': return signBoards(b,s.id,regionHeight(s.x,s.z))
     case 'stone':
       for(let i=0;i<6;i++)b.part(new T.DodecahedronGeometry(1-i*.12,1).scale(1,.38,1).rotateY(i*.8).translate(0,.22+i*.39-i*i*.024,0),slate,'rock')
       b.box(0,2,0,.48,1.4,.32,0x747069,'rock')
@@ -131,12 +131,15 @@ const workers = [
 
 export function outposts() {
   const root=new T.Group(), mat=materials()
+  const smoke=fjordSmoke()
+  root.add(smoke.mesh)
   const live=new Map<string,T.Group>()
   const actors=new Map<T.Group,T.AnimationMixer[]>()
   const places=[...sites,vik,iron]
   function load(p:typeof places[number]) {
     const b=new Yard()
-    if('kind' in p) roadside(b,p)
+    let labels:T.Group|undefined
+    if('kind' in p) labels=roadside(b,p)
     else {
       houses.forEach((house,i)=>{
         if(Math.abs(house.x-p.x)<40) b.house(house,p.y,i)
@@ -145,6 +148,7 @@ export function outposts() {
       else works(b)
     }
     const group=b.finish(mat)
+    if(labels)group.add(labels)
     group.name='hrafnfjord:'+p.name
     group.traverse(node=>node.layers.set(1))
     const mixers:T.AnimationMixer[]=[]
@@ -169,6 +173,8 @@ export function outposts() {
     root.add(group)
   }
   function update(x:number,z:number,dt:number) {
+    smoke.update(x,z,dt)
+    mat.pane.color.setScalar(.057+lamps.value*1.48)
     for(const p of places) {
       const d=Math.hypot(x-p.x,z-p.z), range='kind' in p ? 82 : 144
       const group=live.get(p.name)
@@ -178,6 +184,7 @@ export function outposts() {
         for(const mesh of group.children)
           if(mesh instanceof T.Mesh)mesh.geometry.dispose()
         group.traverse(node=>{if(node instanceof T.SkinnedMesh)node.skeleton.dispose()})
+        group.clear()
         actors.delete(group)
         live.delete(p.name)
       } else if(group && d<58) for(const mixer of actors.get(group)??[])mixer.update(dt)

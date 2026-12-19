@@ -18,6 +18,10 @@ const gossip: Topic = {
   lines: ['Nothing worth repeating.'],
 }
 
+const roads:Topic={
+  id:'road-news',prompt:'Any word from the roads?',lines:['Ask again when the next cart comes in.'],
+}
+
 const written: readonly Conversation[] = [
   {
     speaker: 'ravnhavn:npc/chieftain',
@@ -501,7 +505,7 @@ const written: readonly Conversation[] = [
 
 export const conversations: readonly Conversation[] = written.map((c) => ({
   ...c,
-  topics: [...c.topics, gossip],
+  topics: [...c.topics, ...(['ravnhavn:npc/guard','ravnhavn:npc/merchant'].includes(c.speaker)?[roads]:[]), gossip],
 }))
 
 export const conversationFor = (speaker: string) =>

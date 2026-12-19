@@ -1,3 +1,4 @@
+import { directions } from '../world/wayposts.ts'
 import type { GameState } from '../save/session.ts'
 import { nearest, complete, arrivals, remaining, towns } from '../world/road-jobs.ts'
 import { weatherAt } from '../simulation/weather.ts'
@@ -5,6 +6,7 @@ import type { Pose } from '../character/motor.ts'
 
 export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
   arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void) {
+  const heading=document.querySelector('body > header h1')!
   const hint=document.createElement('div')
   hint.id='road-work'
   hint.hidden=true
@@ -27,8 +29,11 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     if(j.travel)arrive(arrivals[j.travel])
     say(message)
   })
-  return ()=>{
-    const j=current(), at=pose()
+  return (at:{x:number;z:number},outdoors:boolean)=>{
+    const j=current()
+    const nearby=towns.find(t=>Math.hypot(at.x-t.x,at.z-t.z)<59)
+    const title=outdoors?(nearby?.name??(Math.hypot(at.x,at.z)<120?'Ravnhavn':'Hrafnfjord')):'Training course'
+    if(heading.textContent!==title)heading.textContent=title
     const town=towns.find(t=>Math.hypot(at.x-t.x,at.z-t.z)<34)
     let text=''
     if(j){
@@ -36,7 +41,10 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
       text=left===0 ? (j.daily?'Back tomorrow · '+j.label:'Searched · '+j.label.slice(9)) :
         'N · '+j.label+(j.daily?' · '+left+' left today':'')
     } else if(enabled() && town)
-      text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace west · Fish buyer east':'Drying racks east · Iron buyer west · Passage at the pier')
+      text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace east · Fish buyer west':'Drying racks east · Iron buyer west · Passage at the pier')
+    const sign=enabled()?directions(at.x,at.z):undefined
+    hint.classList.toggle('directions',!!sign)
+    if(sign)text=sign+(text?'\n'+text:'')
     if(hint.textContent!==text)hint.textContent=text
     hint.hidden=!text
   }

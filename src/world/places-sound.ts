@@ -186,6 +186,7 @@ export function placesSound() {
     gull = 6,
     creak = 4,
     forge = 3
+  let song=1, rustle=0
   let blows = 0
   let gulls = 0
 
@@ -207,6 +208,17 @@ export function placesSound() {
     const gale = Math.min(1, Math.max(0, (wind - 0.6) / 1.8))
     ease(beds.whistle.gain, level.whistle * mix.heights * (0.3 + 0.7 * gale), 0.8)
 
+    // Leaves rustle after dark too. Songbirds fall quiet as a gale builds.
+    if(mix.forest>.04){
+      if((rustle-=dt)<0){
+        shot('leaves',mix.forest*(.042+.044*gale),Math.random()-.5)
+        rustle=1.8+Math.random()*3
+      }
+      if(hour>5 && hour<20 && (song-=dt)<0){
+        shot('warbler',.064*mix.forest*(1-gale),Math.random()*1.8-.9)
+        song=(hour<9?4:9)+Math.random()*12
+      }
+    }
     // Sparks and pops from the hearth, more often the nearer the fire.
     if (mix.fire > 0.04) {
       pop -= dt
@@ -221,7 +233,8 @@ export function placesSound() {
     if (mix.forge > 0.03) {
       forge -= dt
       if (forge < 0) {
-        const where = side(ears, sources.forge.x, sources.forge.z) * 0.8
+        const smith=ears.z>600?sources.furnace:sources.forge
+        const where = side(ears, smith.x, smith.z) * 0.8
         // Hammer on the hot iron is dull; the blows that ring land on the anvil.
         const ring = blows % 2 === 1 || blows === 0
         shot(ring ? 'clink' : 'thud', (ring ? level.clink : level.thud) * mix.forge ** 1.1, where, ring ? 1 : 0.95)
@@ -253,7 +266,8 @@ export function placesSound() {
     if (mix.harbour > 0.05) {
       creak -= dt
       if (creak < 0) {
-        shot('creak', level.creak * mix.harbour, side(ears, sources.harbour.x, sources.harbour.z) * 0.7)
+        const dock=ears.x>600?sources.quay:sources.harbour
+        shot('creak', level.creak * mix.harbour, side(ears, dock.x, dock.z) * 0.7)
         creak = 5 + Math.random() * 8
       }
     } else creak = Math.min(creak, 4)

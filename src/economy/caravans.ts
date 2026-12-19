@@ -125,8 +125,20 @@ export function enlist(g:GameState,l:Line,player:Spot) {
   save(g,l,{...r,escort:true,last:progress(g,l,r)})
   return true
 }
+// One or two of the three crossings have a watch. A calendar seed keeps
+// the chart, the encounter and a time-skipped delivery in agreement.
+export function watchPlan(dayNumber:number,l:Line) {
+  const lane=lines.indexOf(l)
+  let roll=Math.imul(dayNumber+13,0x45d9f3b)
+  roll=Math.imul(roll^(roll>>>16),0x45d9f3b)
+  const seed=(roll^(roll>>>16))>>>0
+  const mask=dayNumber===0?2:dayNumber===1?5:1+seed%6
+  const variation=(seed>>>(lane*8))&255
+  return {guarded:!!(mask & (1<<lane)),phase:variation*.025,
+    reach:19+variation%16,deadline:l.raid+580+variation}
+}
 export function patrolled(game:GameState,l:Line) {
-  return (date(game)+lines.indexOf(l))%2!==0
+  return watchPlan(date(game),l).guarded
 }
 export function fine(game:GameState) {
   if(!wanted(game))return 0
@@ -181,12 +193,13 @@ export function advance(g:GameState,l:Line,player?:Spot) {
       s.last=d
       changed=true
     }
-    if(!s.passed && t>=l.raid+850){
-      const when=s.day*day+l.raid+850
+    const plan=watchPlan(s.day,l)
+    if(!s.passed && t>=plan.deadline){
+      const when=s.day*day+plan.deadline
       const watched=Number(g.deltas.get(safeId(l))??0)>when
-      // Patrols cover alternate crossings. An escort must defeat the raider
+      // Patrols change at midnight. An escort must defeat the raider
       // or have cleared this camp before the wagon leaves the danger zone.
-      if(!watched && (s.day+lines.indexOf(l))%2===0){
+      if(!watched && !plan.guarded){
         loss(g,l,s,when,false)
         message=l.name+' raided. A nine-silver bounty is posted.'
         return

@@ -4,20 +4,21 @@ import { project, surface } from './grain.ts'
 import { exposed } from './weather.ts'
 import type { House } from './hrafnfjord.ts'
 
-type Finish = 'wood'|'rock'|'cloth'|'glow'
+type Finish = 'wood'|'rock'|'cloth'|'glow'|'pane'
 export function materials() {
-  const create = (finish:Exclude<Finish,'glow'>) => {
+  const create = (finish:Exclude<Finish,'glow'|'pane'>) => {
     const mat = new T.MeshStandardMaterial({...surface(finish),vertexColors:true})
     exposed(mat,{damp:finish==='rock'?.2:0,wetRoughness:.4})
     return mat
   }
   return {wood:create('wood'),rock:create('rock'),cloth:create('cloth'),
+    pane:new T.MeshBasicMaterial({vertexColors:true}),
     glow:new T.MeshBasicMaterial({vertexColors:true})}
 }
 export const tar=0x39271e, oak=0x92623e, edge=0xd1ab71, slate=0x55565a
 // Author in local metres, bake the transform and batch by surface per site.
 export class Yard {
-  parts:Record<Finish,T.BufferGeometry[]>={wood:[],rock:[],cloth:[],glow:[]}
+  parts:Record<Finish,T.BufferGeometry[]>={wood:[],rock:[],cloth:[],glow:[],pane:[]}
   frame=new T.Matrix4()
   origin(x:number,y:number,z:number,yaw=0) {
     this.frame.makeRotationY(yaw).setPosition(x,y,z)
@@ -108,11 +109,11 @@ export class Yard {
       for(const end of [-1,1]) this.box(s*half/2,h+rise/2,end*(face-.71),len+.26,.22,.21,coast?edge:tar,'wood',-s*slope)
       this.box(s*.69,1.12,face-.21,.16,2.3,.2,coast?edge:tar)
       this.box(s*half*.67,1.49,face-.2,.77,.93,.12,tar)
-      for(const k of [-1,1]) this.box(s*half*.67+k*.135,1.49,face-.27,.21,.65,.04,0xffbb59,'glow')
+      for(const k of [-1,1]) this.box(s*half*.67+k*.135,1.49,face-.27,.21,.65,.04,0xffbb59,'pane')
       this.box(s*half*.67,1.51,face-.31,.76,.076,.06,tar)
       for(let i=-1;i<=1;i++){
         this.box(s*(half+.15),1.58,i*d*.29,.16,.87,.81,tar)
-        this.box(s*(half+.24),1.58,i*d*.29,.035,.57,.54,0xf6b76a,'glow')
+        this.box(s*(half+.24),1.58,i*d*.29,.035,.57,.54,0xf6b76a,'pane')
         this.box(s*(half+.27),1.58,i*d*.29,.045,.7,.065,tar)
       }
     }
@@ -121,7 +122,8 @@ export class Yard {
     for(let i=0;i<5;i++)this.box((i-2)*.215,1.04,face-.24,.197,1.94,.052,0x714429)
     for(const t of [.48,1.6])this.box(0,t,face-.28,1.1,.09,.08,tar)
     this.beam([0,h+rise+.16,face-1],[0,h+rise+.16,-face+1],.145,tar)
-    if(!coast)this.box(1.5,h+rise-.55,1,.94,2.7,.89,slate,'rock')
+    this.box(1.5,h+rise-.55,1,.84,2.7,.78,slate,'rock')
+    this.box(1.5,h+rise+.81,1,.96,.17,.91,0x39363a,'rock')
     this.barrel(-half+.48,face-.78)
   }
   finish(mat:ReturnType<typeof materials>) {
@@ -130,7 +132,7 @@ export class Yard {
       const parts=this.parts[key]
       if(!parts.length) continue
       const mesh=new T.Mesh(mergeGeometries(parts),mat[key])
-      mesh.castShadow=mesh.receiveShadow=key!=='glow'
+      mesh.castShadow=mesh.receiveShadow=key!=='glow' && key!=='pane'
       group.add(mesh)
     }
     return group
