@@ -3,7 +3,13 @@
 ## Resume here
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
-1. First day in Ravnhavn (#108, merged). 2. First-time tips. 3. "Where can I find …?" and place names on the map. 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map. 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+
+Where can I find …?, night list item 3 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after the tips).
+- src/npc/whereabouts.ts (pure): every resident has the topic "Who else should I know here?". It names the next two people in `introductions` the player has neither met nor heard of, never the speaker, and sets `heard:<id>` flags; the topic goes once nobody is left. `known(game)` lists the met and the heard of.
+- Local map (src/ui/local-map.ts): more place names (`places`: pier, boatyard, gathering place, archery range), labels that avoid each other, the people you know at their live positions (dark: met, pale: heard of), a red ring on the first day's step, and a row of names. Clicking a person or a name sets `following` in main.ts, which puts them on the compass until you are within 3 m ("You have found …"); not saved. On screens 1000 px wide or more the names and notes sit beside the sheet, so the map fits 720 px of height.
+- Journal: people heard of are listed after those met as "not met yet", and an idea suggests asking while strangers remain. Developer tools: Meet everyone.
+Checked: typecheck, 553 unit tests (new tests/whereabouts.test.ts with 5; dev-tools.test.ts +1), build, tests/whereabouts.spec.ts, touch.spec.ts, hrafnfjord.spec.ts, first-day.spec.ts. Full Playwright suite: 34 passed locally (13.9 min).
 
 First-time tips, night list item 2 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after #108).
 - src/npc/tips.ts (pure): 14 tips with conditions, `nextTip` (one at a time, 20 s of play apart, each once per game, kept in `ravnhavn:player/tips-seen`). Danger first: wolves and the bear, then a gale, a boat, a full bag, the bow, a drawn blade, fresh cod, night, rain, winter, the smallholding, silver, and the journal and map after 4 and 8 minutes.

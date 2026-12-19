@@ -6,11 +6,44 @@ import { ownHolding } from '../world/holding-state.ts'
 import { creek, trail, type Land } from '../world/cove.ts'
 import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
 import { hall, hallLane } from '../world/hall-layout.ts'
-import { coastPath, fallsLedge, mound } from '../world/routes.ts'
+import { archeryRange, coastPath, fallsLedge, mound } from '../world/routes.ts'
 import { farmHome } from '../world/market-day.ts'
 import { deliveryId } from '../npc/market-job.ts'
 import type { Standing } from '../npc/standing.ts'
 import { distanceLabel, toggleMarker, type Spot } from './navigation.ts'
+
+/** A resident the player has met or heard of, where they are now. */
+export interface MapPerson {
+  id: string
+  name: string
+  x: number
+  z: number
+  /** Spoken to; otherwise only heard of (src/npc/whereabouts.ts). */
+  met: boolean
+  indoors?: boolean
+}
+
+/** People on the sheet, the first day's step, and whom the compass follows. */
+export interface MapPeople {
+  list(): MapPerson[]
+  goal(): { x: number; z: number; label: string } | undefined
+  following(): string | undefined
+  follow(id: string | undefined): void
+}
+
+/** Named places on the sheet: where, and which side of the mark the name goes. */
+export const places: readonly (readonly [x: number, z: number, name: string, side: 'left' | 'right' | 'above'])[] = [
+  [mooring.x, mooring.z, 'Skiff', 'right'],
+  [0, 2, 'Pier', 'left'],
+  [fishingGround.x, fishingGround.z, 'Cod grounds', 'right'],
+  [4.85, 5.5, 'Boatyard', 'left'],
+  [-14.2, 19.5, 'Smithy', 'right'],
+  [3.6, 14, 'Market', 'right'],
+  [-1.6, 20.2, 'Gathering place', 'left'],
+  [hall.x, hall.z - hall.d / 2 - 1.5, 'Longhouse', 'right'],
+  [archeryRange.mark.x, archeryRange.mark.z, 'Archery range', 'above'],
+  [farmHome.x, farmHome.z, 'Sigrid’s farm', 'right'],
+]
 
 export function localMap(
   land: Land,
@@ -21,6 +54,7 @@ export function localMap(
   markers?: { get(): Spot[]; set(list: Spot[]): void },
   notes?: () => string[],
   traffic?: () => RoadMark[],
+  people?: MapPeople,
 ) {
   const panel = document.createElement('section')
   panel.id = 'local-map'
@@ -48,10 +82,16 @@ export function localMap(
   canvas.height = 570
   canvas.setAttribute(
     'aria-label',
-    'Ravnhavn local map: pier, skiff, cod grounds, smithy, market and Sigrid’s farm',
+    'Ravnhavn local map: ' + places.map(([, , name]) => name).join(', '),
   )
   const status = document.createElement('p')
-  panel.append(tab, zoom, title, canvas, status, close)
+  // The same people as buttons: follow one on the compass without aiming a tap.
+  const crowd = document.createElement('div')
+  crowd.className = 'map-people'
+  crowd.setAttribute('role', 'group')
+  crowd.setAttribute('aria-label', 'Follow on the compass')
+  crowd.hidden = true
+  panel.append(tab, zoom, title, canvas, crowd, status, close)
   document.body.append(panel)
   const ctx = canvas.getContext('2d')!
   const paper = document.createElement('canvas')
@@ -76,6 +116,10 @@ export function localMap(
     ink.stroke()
   }
 
+  type Box = { x: number; y: number; w: number; h: number }
+  const placeBoxes: Box[] = []
+  const overlaps = (a: Box, b: Box) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   function drawTerrain() {
     for (let py = 0; py < paper.height; py += 3)
       for (let px = 0; px < paper.width; px += 3) {
@@ -135,22 +179,22 @@ export function localMap(
     ink.fillStyle = '#392c20'
     ink.textBaseline = 'middle'
     ink.fillText('↑ Inland', 24, 31)
-    for (const [x, z, name] of [
-      [mooring.x, mooring.z, 'Skiff'],
-      [fishingGround.x, fishingGround.z, 'Cod grounds'],
-      [-14.2, 19.5, 'Smithy'],
-      [3.6, 14, 'Market'],
-      [hall.x, hall.z - hall.d / 2 - 1.5, 'Longhouse'],
-      [farmHome.x, farmHome.z, 'Sigrid’s farm'],
-    ] as const) {
+    for (const [x, z, name, side] of places) {
       ink.fillStyle = '#694226'
       ink.fillRect(mapX(x) - 4, mapY(z) - 4, 8, 8)
+      ink.textAlign = side === 'left' ? 'right' : side === 'above' ? 'center' : 'left'
+      const tx = mapX(x) + (side === 'left' ? -12 : side === 'above' ? 0 : 12),
+        ty = mapY(z) + (side === 'above' ? -18 : 0)
+      const w = ink.measureText(name).width
+      const left = side === 'left' ? tx - w : side === 'above' ? tx - w / 2 : tx
+      placeBoxes.push({ x: left, y: ty - 11, w, h: 22 }, { x: mapX(x) - 5, y: mapY(z) - 5, w: 10, h: 10 })
       ink.lineWidth = 4
       ink.strokeStyle = '#e4d2a0'
-      ink.strokeText(name, mapX(x) + 12, mapY(z))
+      ink.strokeText(name, tx, ty)
       ink.fillStyle = '#33251d'
-      ink.fillText(name, mapX(x) + 12, mapY(z))
+      ink.fillText(name, tx, ty)
     }
+    ink.textAlign = 'left'
   }
   let ready = false
   let at = { x: 0, z: 0 }
@@ -213,10 +257,125 @@ export function localMap(
       draw()
       return
     }
+    const hit = drawn.find((d) => Math.hypot(d.x - px, d.y - py) < 14)
+    if (hit && people) {
+      people.follow(people.following() === hit.id ? undefined : hit.id)
+      draw()
+      return
+    }
     const spot = { x: (315 - px) / 10, z: (450 - py) / 6 }
     markers.set(toggleMarker(markers.get(), spot, 2.2).list)
     draw()
   })
+  // Where each person was drawn, for taps.
+  let drawn: { id: string; x: number; y: number }[] = []
+  let peopleTime = 0
+  let crowdKey = ''
+  function fillCrowd(list: MapPerson[], following: string | undefined) {
+    const key = list.map((p) => p.id + p.met).join() + '|' + following
+    if (key === crowdKey) return
+    crowdKey = key
+    crowd.hidden = !list.length
+    crowd.replaceChildren(
+      Object.assign(document.createElement('span'), { textContent: 'Follow' }),
+      ...list.map((p) => {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.textContent = p.name
+        button.className = p.met ? 'met' : 'heard'
+        button.setAttribute('aria-pressed', String(p.id === following))
+        button.onclick = () => {
+          people?.follow(people.following() === p.id ? undefined : p.id)
+          draw()
+        }
+        return button
+      }),
+    )
+  }
+  // People you know, where they are now, the step under way, and whom the
+  // compass follows. Anyone beyond the sheet is drawn at its edge.
+  function drawPeople() {
+    if (!people) return []
+    const list = people.list()
+    const following = people.following()
+    fillCrowd(list, following)
+    drawn = []
+    ctx.font = 'bold 14px Georgia'
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    const goal = people.goal()
+    const taken: Box[] = [...placeBoxes]
+    // Dots first, so no name is written over anyone.
+    for (const p of list) {
+      const x = Math.min(canvas.width - 8, Math.max(8, mapX(p.x))),
+        y = Math.min(canvas.height - 8, Math.max(8, mapY(p.z)))
+      taken.push({ x: x - 7, y: y - 7, w: 14, h: 14 })
+    }
+    // The one followed is named first, so it always finds room.
+    const order = [...list].sort((a, b) => +(b.id === following) - +(a.id === following))
+    const labels = new Map<string, { x: number; y: number }>()
+    for (const p of order) {
+      const x = Math.min(canvas.width - 8, Math.max(8, mapX(p.x))),
+        y = Math.min(canvas.height - 8, Math.max(8, mapY(p.z)))
+      const label = p.indoors ? p.name + ' (indoors)' : p.name
+      const w = ctx.measureText(label).width
+      const spots = [
+        { x: x + 9, y: y - 10 },
+        { x: x + 9, y: y + 10 },
+        { x: x - 9 - w, y: y - 10 },
+        { x: x - 9 - w, y: y + 10 },
+      ].filter((s) => s.x >= 2 && s.x + w <= canvas.width - 2)
+      const free = spots.find((s) => !taken.some((t) => overlaps(t, { x: s.x, y: s.y - 8, w, h: 16 })))
+      const at = free ?? (p.id === following ? spots[0] : undefined)
+      if (!at) continue
+      taken.push({ x: at.x, y: at.y - 8, w, h: 16 })
+      labels.set(p.id, at)
+    }
+    for (const p of list) {
+      const x = Math.min(canvas.width - 8, Math.max(8, mapX(p.x))),
+        y = Math.min(canvas.height - 8, Math.max(8, mapY(p.z)))
+      drawn.push({ id: p.id, x, y })
+      if (p.id === following) {
+        ctx.beginPath()
+        ctx.arc(x, y, 11, 0, Math.PI * 2)
+        ctx.strokeStyle = '#d9a23a'
+        ctx.lineWidth = 3
+        ctx.stroke()
+      }
+      ctx.beginPath()
+      ctx.arc(x, y, 6, 0, Math.PI * 2)
+      ctx.fillStyle = p.met ? '#7c3f2a' : '#efe2bb'
+      ctx.strokeStyle = p.met ? '#fff5d9' : '#7c3f2a'
+      ctx.lineWidth = 2
+      ctx.fill()
+      ctx.stroke()
+      const at = labels.get(p.id)
+      if (!at) continue
+      const label = p.indoors ? p.name + ' (indoors)' : p.name
+      ctx.lineWidth = 3
+      ctx.strokeStyle = '#e4d2a0'
+      ctx.strokeText(label, at.x, at.y)
+      ctx.fillStyle = '#4a2418'
+      ctx.fillText(label, at.x, at.y)
+    }
+    if (goal) {
+      const x = Math.min(canvas.width - 16, Math.max(16, mapX(goal.x))),
+        y = Math.min(canvas.height - 16, Math.max(16, mapY(goal.z)))
+      ctx.beginPath()
+      ctx.arc(x, y, 16, 0, Math.PI * 2)
+      ctx.strokeStyle = '#b5452b'
+      ctx.lineWidth = 3
+      ctx.stroke()
+    }
+    const name = list.find((p) => p.id === following)?.name
+    return [
+      goal ? `Red ring · ${goal.label}: your next step.` : '',
+      list.length
+        ? 'Dark dots are people you have met, pale dots people you have heard of. Tap one, or their name in the list, to follow them with the compass.'
+        : 'Ask anyone “Who else should I know here?” and the people they name appear here.',
+      name ? `Following ${name}.` : '',
+    ]
+  }
   function draw() {
     panel.dataset.region = String(region)
     tab.textContent = region ? 'Ravnhavn' : 'Hrafnfjord · Routes'
@@ -224,6 +383,8 @@ export function localMap(
     zoom.hidden = !region
     zoom.textContent = wide ? 'Routes' : '4 × 4 km'
     if (region) {
+      crowd.hidden = true
+      crowdKey = ''
       chartTime=performance.now()
       chart(ctx, at, markers?.get() ?? [],wide,traffic?.())
       status.textContent = selection + ' Select a stop to mark it on your compass. N at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
@@ -278,6 +439,8 @@ export function localMap(
       ctx.fillText(String(i + 1), x, y + 1)
     })
     ctx.textAlign = 'left'
+    peopleTime = performance.now()
+    const about = drawPeople()
     const inside =
       mapX(at.x) > 10 && mapX(at.x) < 620 && mapY(at.z) > 10 && mapY(at.z) < 560
     if (inside) marker(at.x, at.z, '#234c56', 6)
@@ -287,6 +450,7 @@ export function localMap(
         : 'Blue marker · Your position.',
       lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
       ...(notes?.() ?? []),
+      ...(about ?? []),
       inside ? '' : 'You are outside the local map.',
       markers ? 'Tap the map to set a marker, tap a marker to take it away.' : '',
     ]
@@ -331,6 +495,7 @@ export function localMap(
     update(position: { x: number; z: number }) {
       at = position
       if (!panel.hidden && region && traffic && performance.now()-chartTime>1000) draw()
+      if (!panel.hidden && !region && people && performance.now() - peopleTime > 500) draw()
       if (
         !panel.hidden &&
         standing.has(ownHolding) &&

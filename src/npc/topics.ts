@@ -20,6 +20,7 @@ import { levyPrompt, levyReply, offersLevy } from '../economy/levy.ts'
 import { longhousePrompt, longhouseReply, offersLonghouse } from '../economy/longhouse.ts'
 import { oathReply, offersOath } from '../economy/rank.ts'
 import { guideReply, offersGuide } from './first-day.ts'
+import { offersWhoElse, whoElseReply } from './whereabouts.ts'
 
 /** A system outside the game state, such as Ketil's archery contest. */
 export interface TopicSource {
@@ -33,6 +34,7 @@ export function topics(game: GameState, contest?: TopicSource) {
     respond: (speaker: string, topic: string) =>
       (topic==='road-news'?roadNews(game):undefined) ??
       gossipReply(game, speaker, topic) ??
+      whoElseReply(game, speaker, topic) ??
       contest?.reply(speaker, topic) ??
       // Before the smallholding: while the guide runs, Hallvard wants your keep earned.
       guideReply(game, speaker, topic) ??
@@ -73,6 +75,7 @@ export function topics(game: GameState, contest?: TopicSource) {
       offersLonghouse(game, speaker, topic) &&
       offersOath(game, speaker, topic) &&
       offersOutlaw(game, speaker, topic) &&
-      offersGuide(game, speaker, topic),
+      offersGuide(game, speaker, topic) &&
+      offersWhoElse(game, speaker, topic),
   }
 }

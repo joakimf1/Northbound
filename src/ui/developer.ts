@@ -4,6 +4,7 @@
 // in a dev build or with ?dev in the address. Built with textContent only.
 import {
   befriendAll,
+  meetEveryone,
   destinations,
   finishLonghouse,
   giveItem,
@@ -150,6 +151,7 @@ export function developerSection(host: DeveloperHost) {
     ),
     line(
       'Standing',
+      button('Meet everyone', () => meetEveryone(host.game)),
       button('Befriend all', () => befriendAll(host.game)),
       button('Own everything', () => ownEverything(host.game)),
       button('Longhouse', () => finishLonghouse(host.game)),

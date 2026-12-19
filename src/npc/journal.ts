@@ -1,7 +1,8 @@
 // What the journal shows: the date, the player's purse, every job they have
 // taken on, a nudge toward what to do next, and how Ravnhavn's people regard
 // them. Pure: reads the game state and returns plain text for ui/journal.ts.
-import { haunts, objective, steps } from './first-day.ts'
+import { objective, steps } from './first-day.ts'
+import { known, strangersLeft } from './whereabouts.ts'
 import { bestId } from '../combat/contest.ts'
 import { requestNotes } from '../economy/requests.ts'
 import type { GameState } from '../save/session.ts'
@@ -25,9 +26,7 @@ import { rank, rankNames } from '../economy/rank.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
-import { residents } from '../world/roster.ts'
 import { elkHunt } from './conversations.ts'
-import { metFlag } from './dialogue.ts'
 import { feastNote } from './feast.ts'
 import { deliveryId } from './market-job.ts'
 
@@ -38,6 +37,8 @@ export interface Acquaintance {
   where: string
   friendship: number
   attitude: 'friend' | 'neutral' | 'rival'
+  /** Spoken to; otherwise only heard of (src/npc/whereabouts.ts). */
+  met: boolean
 }
 
 export interface JournalView {
@@ -95,6 +96,8 @@ export function journal(game: GameState): JournalView {
 
   const ideas: string[] = []
   if (!hasHolding(game)) ideas.push('Ask Hallvard whether there is a place to make your home.')
+  if (strangersLeft(game))
+    ideas.push('Ask anyone “Who else should I know here?” to hear of people you have not met. They appear on your map (M).')
   if (standing.quest(deliveryId) === 'none')
     ideas.push('Sigrid may have something to carry to the market.')
   if (stageOf(game, missingBoat) === 'none' && game.clock.state.seconds >= 86400)
@@ -131,16 +134,16 @@ export function journal(game: GameState): JournalView {
       : 'Ketil will shoot six arrows against you at the range beyond the hall.',
   )
 
-  const people = residents
-    .filter((r) => standing.has(metFlag(r.id)))
+  const people = known(game)
     .map((r) => ({
       name: r.name,
       role: r.role,
-      where: haunts[r.id] ?? 'about the village',
+      where: r.where,
       friendship: standing.friendshipWith(r.id),
       attitude: standing.attitude(r.id),
+      met: r.met,
     }))
-    .sort((a, b) => b.friendship - a.friendship || a.name.localeCompare(b.name))
+    .sort((a, b) => +b.met - +a.met || b.friendship - a.friendship || a.name.localeCompare(b.name))
 
   const date = formatDate(dateOf(game.clock.state.seconds))
   const [day = date, year = '', time = ''] = date.split(', ')

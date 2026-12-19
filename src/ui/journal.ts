@@ -72,14 +72,14 @@ export function journalPanel(
     }
     const people = make('div', '', 'journal-people')
     for (const p of view.people) {
-      const row = make('div', '', 'journal-row journal-person ' + p.attitude)
+      const row = make('div', '', 'journal-row journal-person ' + (p.met ? p.attitude : 'heard'))
       const name = make('b', p.name)
       name.append(make('small', p.role))
       const half = Math.abs(p.friendship) / 2
       row.append(
         name,
         meter(p.friendship < 0 ? 50 - half : 50, half, true),
-        make('small', p.attitude === 'neutral' ? '' : p.attitude),
+        make('small', !p.met ? 'not met yet' : p.attitude === 'neutral' ? '' : p.attitude),
         make('small', p.where, 'journal-where'),
       )
       people.append(row)
@@ -104,7 +104,9 @@ export function journalPanel(
       ...(view.kit.length ? [section('Improvements', list(view.kit, '', 'journal-kit'))] : []),
       section(
         'People',
-        view.people.length ? people : make('p', 'You have not spoken with anyone yet.', 'journal-empty'),
+        view.people.length
+          ? people
+          : make('p', 'You have not met anyone yet. Ask anyone “Who else should I know here?”', 'journal-empty'),
       ),
     )
     columns.append(left, right)

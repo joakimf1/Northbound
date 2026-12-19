@@ -6,6 +6,7 @@ import { STEP } from '../src/core/clock.ts'
 import { Sparring, raiderTiming, type Opponent, type SparEvent } from '../src/combat/sparring.ts'
 import {
   befriendAll,
+  meetEveryone,
   defenceOf,
   destinations,
   devEnabled,
@@ -80,6 +81,12 @@ test('befriend all raises everyone and lowers no one', () => {
   befriendAll(game)
   for (const r of residents) assert.ok(game.standing.friendshipWith(r.id) >= 60, r.id)
   assert.equal(game.standing.friendshipWith(first), 90)
+})
+
+test('meet everyone marks every resident met', () => {
+  const game = newGame()
+  assert.match(meetEveryone(game), new RegExp(`all ${residents.length} people`))
+  for (const r of residents) assert.ok(game.standing.has('met:' + r.id), r.id)
 })
 
 test('property, the longhouse and the oath', () => {

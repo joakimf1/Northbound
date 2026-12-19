@@ -114,6 +114,7 @@ import { loadItemAssets } from './items/item-assets.ts'
 import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
+import { known } from './npc/whereabouts.ts'
 import { arrivalCard } from './ui/arrival.ts'
 import { objectiveLine } from './ui/objective.ts'
 import { nextTip, tipShown } from './npc/tips.ts'
@@ -438,6 +439,21 @@ async function start() {
   const arrival = arrivalCard(input.clear)
   const goalLine = objectiveLine()
   let goalStep = 0
+  // Where people are (src/npc/whereabouts.ts): live on the map, and the one
+  // the player chose to follow points the compass until they reach them.
+  let following: string | undefined
+  const whereNow = (id: string) => {
+    const agent = residents?.village.agents.find((a) => a.id === id)
+    const at = agent?.current ?? roster.find((r) => r.id === id)?.stops[0]
+    return at && { x: at.x, z: at.z, indoors: agent?.hidden ?? false }
+  }
+  /** Where the first day's step points, live for a resident. */
+  const goalSpot = () => {
+    const t = objective(game)?.target
+    if (!t || !('resident' in t)) return t
+    const at = whereNow(t.resident)
+    return at && { x: at.x, z: at.z, label: roster.find((r) => r.id === t.resident)?.name ?? 'Objective' }
+  }
   // First-time tips (src/npc/tips.ts), checked once a second of play.
   const tip = tipBox()
   let tipChecked = 0
@@ -478,6 +494,7 @@ async function start() {
         contest.reset()
         refreshBelongings()
         tip.hide()
+        following = undefined
         // A plain start (no test or review hash) comes ashore at the pier with Ragnar's letter.
         const plain = !isStart(location.hash)
         reset(plain ? 'pier' : 'trail')
@@ -499,6 +516,7 @@ async function start() {
         setFlying(false)
         goalStep = 0
         tip.hide()
+        following = undefined
         try {
           const at = restoreGame(game, file, {
             ...boats,
@@ -611,6 +629,16 @@ async function start() {
     markers,
     () => requestNotes(game),
     () => roadMarks(game),
+    {
+      list: () =>
+        known(game).flatMap((p) => {
+          const at = whereNow(p.id)
+          return at ? [{ id: p.id, name: p.name, met: p.met, ...at }] : []
+        }),
+      goal: goalSpot,
+      following: () => following,
+      follow: (id) => (following = id),
+    },
   )
   panels.register('map', () => map.active)
   if (panels.missing().length) console.error('Panels never registered:', panels.missing().join(', '))
@@ -804,13 +832,17 @@ async function start() {
         if (goalStep && goal.number > goalStep)
           menu.say(`Done: ${guideSteps[goalStep - 1]!.title}. Next: ${goal.step.title}.`)
         goalStep = goal.number
-        const t = goal.target
-        if ('resident' in t) {
-          const live = residents?.village.agents.find((a) => a.id === t.resident)?.current
-          const who = roster.find((r) => r.id === t.resident)
-          const at = live ?? who?.stops[0]
-          if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: who?.name ?? 'Objective' })
-        } else targets.push({ x: t.x, z: t.z, kind: 'quest', label: t.label })
+        const at = goalSpot()
+        if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: at.label })
+      }
+      if (following) {
+        const at = whereNow(following)
+        const name = roster.find((r) => r.id === following)?.name ?? 'them'
+        if (!at) following = undefined
+        else if (Math.hypot(at.x - pose.x, at.z - pose.z) < 3) {
+          following = undefined
+          menu.say(`You have found ${name}.`)
+        } else targets.push({ x: at.x, z: at.z, kind: 'marker', label: name })
       }
       if (finishGuide(game)) {
         goalStep = 0

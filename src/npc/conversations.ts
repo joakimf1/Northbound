@@ -18,6 +18,13 @@ const gossip: Topic = {
   lines: ['Nothing worth repeating.'],
 }
 
+/** Everyone can name the neighbours you have not met (src/npc/whereabouts.ts). */
+const whoElse: Topic = {
+  id: 'who-else',
+  prompt: 'Who else should I know here?',
+  lines: ['You know everyone here already.'],
+}
+
 const roads:Topic={
   id:'road-news',prompt:'Any word from the roads?',lines:['Ask again when the next cart comes in.'],
 }
@@ -640,7 +647,7 @@ const written: readonly Conversation[] = [
 
 export const conversations: readonly Conversation[] = written.map((c) => ({
   ...c,
-  topics: [...c.topics, ...(['ravnhavn:npc/guard','ravnhavn:npc/merchant'].includes(c.speaker)?[roads]:[]), gossip],
+  topics: [...c.topics, ...(['ravnhavn:npc/guard','ravnhavn:npc/merchant'].includes(c.speaker)?[roads]:[]), whoElse, gossip],
 }))
 
 export const conversationFor = (speaker: string) =>

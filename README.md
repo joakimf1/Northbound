@@ -9,6 +9,8 @@ New Game brings you ashore at Ravnhavn's pier with a letter from your kinsman Ra
 
 The first time something new happens, a tip appears low on the left for a few seconds: the first night, rain, a gale, a boat, a full bag, a drawn blade, the bow, wolves, winter, fresh cod, silver to spend, your smallholding, and after a few minutes the journal and the map. Each shows once per game, at most one every 20 seconds of play. Settings → Tips turns them off.
 
+To find people, ask anyone **“Who else should I know here?”**: they name two people you have not met, with their trade and where to find them. Everyone you have met or heard of is on the local map (M) where they are right now, dark dots for people you have spoken to and pale ones for people you have only heard of. Click a dot, or a name in the row under the map, and the compass follows that person until you reach them. On the first day a red ring marks the step under way. The journal lists people heard of as “not met yet”.
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.
@@ -81,7 +83,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |
-| M, then click | Local map: click the sheet to set or remove a gold marker (up to 5); the compass strip at the top of the view shows markers, the active barley delivery and your smallholding with distances. |
+| M, then click | Local map: click the sheet to set or remove a gold marker (up to 5), or click a person (or their name under the map) to follow them; the compass strip at the top of the view shows markers, the person you follow, the active barley delivery and your smallholding with distances. |
 | 2, right button, Z | Bow. At the range (#view-range) ask Ketil to "test your aim" for a six-arrow contest from the mark; arrows stay in the straw until you pull them with F. |
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |

@@ -12,6 +12,7 @@ import { residents } from '../world/roster.ts'
 import { chief, claimReply, hasHolding } from '../world/holding-state.ts'
 import { reviewViews } from '../boot/hash-starts.ts'
 import type { GameState } from '../save/session.ts'
+import { metFlag } from '../npc/dialogue.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 
 const silver = 'northbound:silver-penny'
@@ -74,6 +75,12 @@ export function befriendAll(game: GameState, level = 60) {
     if (now < level) game.standing.apply(r.id, { kind: 'friendship', delta: level - now })
   }
   return `Everyone in Ravnhavn is a friend (${level}).`
+}
+
+/** Every resident spoken to, so all of them show on the map and in the journal. */
+export function meetEveryone(game: GameState) {
+  for (const r of residents) game.standing.apply(r.id, { kind: 'flag', id: metFlag(r.id) })
+  return `You have met all ${residents.length} people of Ravnhavn.`
 }
 
 /** The smallholding, Ottar's boat found, and every improvement and piece of property. */
