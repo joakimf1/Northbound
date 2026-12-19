@@ -115,6 +115,7 @@ import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
 import { known } from './npc/whereabouts.ts'
+import { chooseBackground } from './npc/backgrounds.ts'
 import { elkAbroad, elkGround, elkQuest, ketil } from './npc/elk-hunt.ts'
 import { stageOf } from './npc/quests.ts'
 import { arrivalCard } from './ui/arrival.ts'
@@ -508,7 +509,8 @@ async function start() {
           startFrom('#view-pier')
           arrive(game)
           refreshBelongings()
-          arrival.open((guided) => {
+          arrival.open((guided, background) => {
+            chooseBackground(game, background)
             if (!guided) skipGuide(game)
             refreshBelongings()
           })
