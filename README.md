@@ -4,6 +4,9 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
+## Your first day
+New Game brings you ashore at Ravnhavn's pier with a letter from your kinsman Ragnar to Hallvard, the chieftain. A short card tells you who you are and the keys you need; **Step ashore** starts a five-step guide, or **I know Ravnhavn** skips it. The line under the compass says what to do now and the compass points to the person to see: ask Ulf the guard for Hallvard, give Hallvard the letter, carry Sigrid's barley to Asmund, catch a cod and sell it, then earn your smallholding from Hallvard. Steps can be done in any order. The journal (L) shows the step under **Now** and where everyone you have met is usually found. Settings → Objective line turns the line off. Starts with a test hash (`#market` and the rest) skip all of this. Design: docs/FIRST_DAY.md.
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.

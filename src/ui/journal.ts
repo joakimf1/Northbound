@@ -80,12 +80,18 @@ export function journalPanel(
         name,
         meter(p.friendship < 0 ? 50 - half : 50, half, true),
         make('small', p.attitude === 'neutral' ? '' : p.attitude),
+        make('small', p.where, 'journal-where'),
       )
       people.append(row)
     }
 
     const columns = make('div', '', 'journal-columns')
     const left = make('div')
+    if (view.now) {
+      const now = section('Now', make('p', view.now.heading, 'journal-now-step'), make('p', view.now.text, 'journal-now'))
+      now.className = 'journal-now-section'
+      left.append(now)
+    }
     left.append(
       section('On hand', list(view.jobs, 'Nothing promised to anyone.', 'journal-jobs')),
       section('Roads', list(roadNotes(game), '', 'journal-roads')),

@@ -112,7 +112,11 @@ import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { inventoryPanel } from './ui/inventory.ts'
-import { groundFor, hashStart as startAt } from './boot/hash-starts.ts'
+import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
+import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
+import { arrivalCard } from './ui/arrival.ts'
+import { objectiveLine } from './ui/objective.ts'
+import { residents as roster } from './world/roster.ts'
 import { defenceOf, devEnabled } from './dev/tools.ts'
 import { developerSection } from './ui/developer.ts'
 import { captureGame, restoreGame, saveStore } from './boot/saving.ts'
@@ -374,13 +378,14 @@ async function start() {
     return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
-  const hashStart = () =>
-    startAt(location.hash, {
+  const startFrom = (hash: string) =>
+    startAt(hash, {
       game,
       place: (at, y, yaw) => motor.reset(at, y, yaw),
       aim: (yaw, pitch) => view.aim(yaw, pitch),
       height: vale.land.height,
     })
+  const hashStart = () => startFrom(location.hash)
   hashStart()
   const playStep = footsteps()
   const tracks = footprints(time)
@@ -424,6 +429,11 @@ async function start() {
     reset(place, true)
   }
   const input = keyboard(travel)
+  // The first day (src/npc/first-day.ts): the arrival card of a plain new
+  // game, the objective line under the compass and a toast for each step.
+  const arrival = arrivalCard(input.clear)
+  const goalLine = objectiveLine()
+  let goalStep = 0
   // Developer tools (src/dev/tools.ts): Esc → Settings → Developer, and O
   // to fly, in a dev build or with ?dev in the address.
   const developer = devEnabled(import.meta.env.DEV, location.search)
@@ -459,12 +469,26 @@ async function start() {
         resetGame(game)
         contest.reset()
         refreshBelongings()
-        reset('trail')
+        // A plain start (no test or review hash) comes ashore at the pier with Ragnar's letter.
+        const plain = !isStart(location.hash)
+        reset(plain ? 'pier' : 'trail')
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
         hashStart()
+        goalStep = 0
+        if (plain) {
+          // Off the boat, looking up at the village.
+          startFrom('#view-pier')
+          arrive(game)
+          refreshBelongings()
+          arrival.open((guided) => {
+            if (!guided) skipGuide(game)
+            refreshBelongings()
+          })
+        }
       },
       async continueGame(file) {
         setFlying(false)
+        goalStep = 0
         try {
           const at = restoreGame(game, file, {
             ...boats,
@@ -528,6 +552,7 @@ async function start() {
     { canPause: () => !panels.anyOpen('menu') },
   )
   panels.register('menu', () => menu.active)
+  panels.register('arrival', () => arrival.active)
   if (developer)
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyO' || e.repeat || panels.anyOpen() || aboard() || boarding.active) return
@@ -764,6 +789,28 @@ async function start() {
         targets.push({ x: 3.6, z: 14, kind: 'quest', label: 'Delivery' })
       if (standing.has(ownHolding))
         targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Your smallholding' })
+      const goal = objective(game)
+      if (goal) {
+        if (goalStep && goal.number > goalStep)
+          menu.say(`Done: ${guideSteps[goalStep - 1]!.title}. Next: ${goal.step.title}.`)
+        goalStep = goal.number
+        const t = goal.target
+        if ('resident' in t) {
+          const live = residents?.village.agents.find((a) => a.id === t.resident)?.current
+          const who = roster.find((r) => r.id === t.resident)
+          const at = live ?? who?.stops[0]
+          if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: who?.name ?? 'Objective' })
+        } else targets.push({ x: t.x, z: t.z, kind: 'quest', label: t.label })
+      }
+      if (finishGuide(game)) {
+        goalStep = 0
+        menu.say('Ravnhavn is your home now. The journal (L) has ideas for what to do next.')
+      }
+      goalLine.show(
+        goal?.number,
+        guideSteps.length,
+        goal && access.settings.objectives && !panels.anyOpen() && motor === outside ? goal.text : undefined,
+      )
       compass.update(
         headingOf(Math.atan2(-listenDir.x, -listenDir.z)),
         pose,

@@ -2,6 +2,17 @@
 
 ## Resume here
 
+Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
+1. First day in Ravnhavn (this entry). 2. First-time tips. 3. "Where can I find …?" and place names on the map. 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+
+First day in Ravnhavn (Claude, claude/happy-maxwell-dldu4m from main 39d10a5, 2026-12-19). The owner said a new player gets no story, no quest and no idea whom to talk to, and approved arriving by boat with a letter to Hallvard. docs/FIRST_DAY.md has the design.
+- A plain New Game (no hash) starts on the pier facing the village with the arrival card (src/ui/arrival.ts, panel `arrival`). Step ashore starts the guide; "I know Ravnhavn" skips it. Hash starts never show it, so the other specs are unchanged; scene.spec.ts now clicks Step ashore.
+- src/npc/first-day.ts: five steps read from existing state (Ulf, Ragnar's letter to Hallvard, Sigrid's barley, a cod caught and sold, the smallholding), in any order. While the guide runs Hallvard holds the smallholding back until the barley and the cod are done. New item `northbound:letter-to-hallvard`; new topics `hallvard-letter` (Ulf) and `ragnar-letter` (Hallvard), first in the respond chain after the contest.
+- The objective line under the compass (src/ui/objective.ts), a live compass marker on the person to see, a toast per step, the journal's Now and where people are found. Settings → Objective line (default On).
+- Old saves and hash starts have no guide (`ravnhavn:guide/first-day` absent).
+
+Checked: typecheck, 541 unit tests (new tests/first-day.test.ts with 6: the steps in order and out of order, a lost letter, a save round trip, people and places; tests/keymap.test.ts covers the new setting), build, and tests/first-day.spec.ts (the card, Esc held back, the line, the journal's Now, the letter in the bag, the setting, the skip). Full Playwright suite: 32/32.
+
 Developer tools (Claude, claude/happy-maxwell-dldu4m from main b2dd71d, 2026-12-19; the owner asked for "developer tools? Flyging, cash, osv.", then "legg developer tools under settings", then "jeg har ikke f4 osv"). They are in Esc → Settings → Developer, only from the pause menu, and only in `npm run dev` or with `?dev` in the address. No F-keys: O toggles flight in play.
 - src/dev/tools.ts (pure): silver, any item (bag room only), time skips, befriend everyone, own every improvement (with the smallholding and Ottar's boat), a finished longhouse, the hersir oath, and 18 destinations from the review views. Everything goes through ordinary game state, so saves stay ordinary.
 - src/ui/developer.ts builds the section. settings-panel.ts takes an optional `extra`; menu.ts passes whether it is the pause menu, returns `close`, and lets an input or select inside the menu take typed keys.

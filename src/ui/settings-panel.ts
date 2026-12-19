@@ -60,6 +60,8 @@ export function settingsPage(panel: HTMLElement, host: SettingsHost, back: () =>
       }),
       choice('Captions for sounds', [false, true], () => host.settings.captions, (on) => (on ? 'On' : 'Off'), (on) =>
         commit({ captions: on })),
+      choice('Objective line', [false, true], () => host.settings.objectives, (on) => (on ? 'On' : 'Off'), (on) =>
+        commit({ objectives: on })),
     )
     const keys = el('section', '', 'settings-keys')
     keys.append(el('h3', 'Keys'))

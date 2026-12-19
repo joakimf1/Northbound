@@ -27,6 +27,8 @@ test('renders the fjord and handles desktop controls', async ({
   // The main menu comes first; start a new game to take control.
   await page.getByRole('button', { name: 'New Game' }).click()
   await expect(page.locator('#menu')).toBeHidden()
+  // A plain start comes ashore with the arrival card (src/ui/arrival.ts).
+  await page.getByRole('button', { name: 'Step ashore' }).click()
   await page.keyboard.press('F3')
   await frames(5)
   await expect(page.locator('output')).toContainText(/[1-9]\d* draws/, {

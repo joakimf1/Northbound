@@ -58,8 +58,10 @@ test('settings parse forgivingly', () => {
     keys: { journal: 'KeyO' },
     scale: 1.3,
     captions: true,
+    objectives: true,
   })
   assert.equal(parseSettings('{"scale":7}').scale, 1)
+  assert.equal(parseSettings('{"objectives":false}').objectives, false)
   assert.equal(parseSettings('{"captions":"yes"}').captions, false)
 })
 

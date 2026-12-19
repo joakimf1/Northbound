@@ -33,6 +33,12 @@ const written: readonly Conversation[] = [
     rival: ['You again. Say what you came to say.'],
     topics: [
       {
+        // The first day (src/npc/first-day.ts): while the letter is in the bag.
+        id: 'ragnar-letter',
+        prompt: 'I bring a letter from your kinsman Ragnar.',
+        lines: ['A letter?'],
+      },
+      {
         id: 'need',
         prompt: 'Is there anything you need?',
         lines: ['Not today.'],
@@ -181,6 +187,12 @@ const written: readonly Conversation[] = [
     again: ['You again. Staying out of trouble?'],
     rival: ['Keep your hands where I can see them.'],
     topics: [
+      {
+        // The first day (src/npc/first-day.ts): only while the guide runs.
+        id: 'hallvard-letter',
+        prompt: 'I carry a letter for Hallvard. Where do I find him?',
+        lines: ['Hallvard?'],
+      },
       {
         id: 'business',
         prompt: 'Just passing through.',

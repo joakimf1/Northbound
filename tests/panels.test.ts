@@ -38,6 +38,7 @@ const modules: Record<string, PanelName> = {
   'talk.ts': 'talking',
   'inventory.ts': 'belongings',
   'menu.ts': 'menu',
+  'arrival.ts': 'arrival',
   'local-map.ts': 'map',
   'holding.ts': 'holding',
   'trade.ts': 'trading',
