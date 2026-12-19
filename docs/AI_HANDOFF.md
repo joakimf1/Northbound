@@ -2,7 +2,24 @@
 
 ## Resume here
 
-Integration of #99, #100 and #101 into #102 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Flett alt som er grønt"). All four PRs had green CI. #100 (weapon motion) and #101 (hunting) merged cleanly into the property branch. #99 (fjord visuals) conflicted only in this file; both entries are kept below. Merging #102 with a merge commit lands all four and GitHub marks #99–#101 merged. Codex's branches are unchanged. Checked on the merged tree: typecheck, 491 unit tests, build, and the full Playwright suite (25/25, including Codex's hunt.spec). Next: the long road (docs/LONG_TERM.md, Claude), from the new main.
+The long road: rank, rent and levy, the freehold, a longhouse, feasts and winter fodder (Claude, claude/happy-maxwell-dldu4m from main c6e551c, 2026-12-19; the owner said "start på langsiktig mål"). docs/LONG_TERM.md has the design, the delta table and the soak numbers. docs/SYSTEMS.md has a short section. Every number is PROPOSED.
+- New pure modules:
+  - src/economy/rank.ts: traveller, cottar, freeholder, hersir, and the oath.
+  - src/economy/levy.ts: rent and levy each season. Day 15 is the reckoning: Hallvard cools, a `levy` rumour starts, and his sales stop until it is paid.
+  - src/economy/longhouse.ts: four stages from Eirik, and feasts once a season in a standing hall.
+- New improvements: the freehold (Hallvard, 600) and three furnishings (Eirik's high seat, Sigrid's hangings, Torstein's horns).
+- Every improvement now takes its materials from the bag first, then the chest.
+- The estate opens the levy account, runs the reckoning, announces finished stages and feeds the flock a barley a day in winter. Ten lean days mean no wool next spring.
+- Wiring:
+  - Dialogue chains in topics.ts. Topics in conversations.ts: Hallvard has levy, freehold, hold-feast, standing and hersir; Eirik has longhouse and high-seat; Sigrid has hangings; Torstein has horns.
+  - The journal shows the rank under the date, the levy first under "On hand", the hall under Estate, and a feast idea.
+- Fixed: a delivered need could push a resident's stock past its cap (src/economy/requests.ts). The year-long soak found it.
+- tools/soak.ts walks the road, and tests/soak.test.ts runs a year on each preset. On normal: freehold on day 49, the longhouse stands on day 76, Yule feast and hersir on day 90, and 2,505 silver on day 120 instead of about 4,200. The levy is never overdue and the flock never goes hungry. docs/SOAK_REPORT.md now covers a year.
+- No models: the longhouse, the furnishings and the feast have nothing drawn. LONG_TERM.md names the state to read; Codex has first call.
+
+Checked: typecheck, 508 unit tests (new: tests/long-road.test.ts with 13 tests, three year-long soaks in tests/soak.test.ts, a stores-cap test in tests/requests.test.ts; the save-fuzz battery and lived-in save include the long road), build, and the full Playwright suite: 26/26. New: tests/long-road.spec.ts imports a freeholder's save, sees the hall announced in one toast, and checks the journal's rank, overdue levy, hall and feast idea.
+
+Integration of #99, #100 and #101 into #102, **merged to main** as c6e551c (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Flett alt som er grønt"). All four PRs had green CI, and GitHub marks #99–#102 merged. #100 (weapon motion) and #101 (hunting) merged cleanly into the property branch. #99 (fjord visuals) conflicted only in this file; both entries are kept below. Merging #102 with a merge commit lands all four and GitHub marks #99–#101 merged. Codex's branches are unchanged. Checked on the merged tree: typecheck, 491 unit tests, build, and the full Playwright suite (25/25, including Codex's hunt.spec). Next: the long road (docs/LONG_TERM.md, Claude), from the new main.
 
 Property: land, a bigger boat, a ship share and hired help (Claude, claude/happy-maxwell-dldu4m from main 7aa5f18, 2026-12-19; the owner chose "Noe å bruke sølvet på … Kjør på, gjør det skikkelig"). docs/PROPERTY.md has the design, the delta table and the soak numbers; docs/SYSTEMS.md has a short section. Every number is PROPOSED.
 - New improvements in src/economy/improvements.ts: the lower field (Hallvard, 220), a storehouse (Eirik, 140 + 8 boards; chest 12 → 30 stacks via `chestSlots`), six ewes (Sigrid, 160; wool, a new trade good) and a færing (Eirik, 300 + 12 boards + 2 iron; rest ×0.75 and a 36-cod fish well in src/seafaring/fishing.ts). `src/economy/owned.ts` holds the owned list so holding-state can read it without an import cycle.

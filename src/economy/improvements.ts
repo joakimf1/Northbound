@@ -4,13 +4,15 @@
 // Each is a dialogue topic with the maker, offered until bought; the gift to
 // the hall can be given once a season. Owned improvements are a list in the
 // world deltas. The larger purchases (the field, the storehouse, the flock
-// and the færing) are here too; docs/PROPERTY.md has the plan. Prices and
-// effects are PROPOSED balance.
+// and the færing) are here too; docs/PROPERTY.md has the plan. Materials are
+// taken from the bag first, then the smallholding chest. Prices and effects
+// are PROPOSED balance.
 import type { GameState } from '../save/session.ts'
 import { dateOf } from '../simulation/calendar.ts'
 import { residents } from '../world/roster.ts'
 import { hasHolding } from '../world/holding-state.ts'
 import { sigrid } from '../world/market-day.ts'
+import { hallBuilt, holdingCount, takeGoods } from './longhouse.ts'
 import { ownedId, ownedIds } from './owned.ts'
 import { goods } from './traders.ts'
 
@@ -28,6 +30,10 @@ export type ImprovementId =
   | 'storehouse'
   | 'flock'
   | 'faering'
+  | 'freehold'
+  | 'high-seat'
+  | 'hangings'
+  | 'horns'
 
 export interface Improvement {
   id: ImprovementId
@@ -143,7 +149,54 @@ export const improvements: readonly Improvement[] = [
     requires: (game) => owns(game, 'own-boat'),
     say: 'Four oars and a well amidships with holes to the sea. Your cod swim home with you and keep until you land them.',
   },
+  // The long road (docs/LONG_TERM.md).
+  {
+    id: 'freehold',
+    name: 'The freehold of your land',
+    maker: 'ravnhavn:npc/chieftain',
+    topic: 'freehold',
+    silver: 600,
+    effect: 'The smallholding and the lower field are yours, not the hall’s: the levy instead of rent, and you may build a longhouse.',
+    requires: (game) =>
+      hasHolding(game) && owns(game, 'lower-field') && game.standing.friendshipWith('ravnhavn:npc/chieftain') >= freeholdFriendship,
+    say: 'Then it is yours, and your children’s after you. A freeholder pays the levy and stands with the hall when it calls. Do not forget either.',
+  },
+  {
+    id: 'high-seat',
+    name: 'A carved high seat',
+    maker: 'ravnhavn:npc/shipwright',
+    topic: 'high-seat',
+    silver: 220,
+    materials: [{ item: goods.board, count: 10 }],
+    effect: 'Every feast in your hall warms the village one more.',
+    requires: (game) => hallBuilt(game),
+    say: 'Two posts carved with the Raven and the fjord. Sit in it and people will look at you differently.',
+  },
+  {
+    id: 'hangings',
+    name: 'Wall hangings of woven wool',
+    maker: sigrid,
+    topic: 'hangings',
+    silver: 90,
+    materials: [{ item: goods.wool, count: 20 }],
+    effect: 'Every feast in your hall warms the village one more.',
+    requires: (game) => hallBuilt(game),
+    say: 'Woven over a winter, from your own fleece. Hang them where the draught comes in, and where people can see them.',
+  },
+  {
+    id: 'horns',
+    name: 'Silver-mounted drinking horns',
+    maker: 'ravnhavn:npc/smith',
+    topic: 'horns',
+    silver: 180,
+    materials: [{ item: goods.iron, count: 2 }],
+    effect: 'Every feast in your hall warms the village one more.',
+    requires: (game) => hallBuilt(game),
+    say: 'Twelve horns, rimmed and footed with silver. A guest who drinks from one will tell of it.',
+  },
 ]
+/** Friendship with Hallvard before he sells the freehold. */
+export const freeholdFriendship = 20
 
 const improvementFor = (maker: string, topic: string) =>
   improvements.find((i) => i.maker === maker && i.topic === topic)
@@ -173,6 +226,7 @@ export function priceText(i: Improvement) {
 const names: Record<string, string> = {
   [goods.iron]: 'iron bars',
   [goods.board]: 'pine boards',
+  [goods.wool]: 'wool',
 }
 const nameOf = (item: string) => names[item] ?? item
 
@@ -180,10 +234,11 @@ export function buy(game: GameState, i: Improvement) {
   if (!available(game, i)) return
   const bag = game.bag.inventory
   if (bag.count(silverPenny) < i.silver) return `That is ${i.silver} silver, and you are short.`
+  // Materials come from the bag first, then the smallholding chest.
   for (const m of i.materials ?? [])
-    if (bag.count(m.item) < m.count) return `Bring me ${m.count} ${nameOf(m.item)} as well.`
+    if (holdingCount(game, m.item) < m.count) return `Bring me ${m.count} ${nameOf(m.item)} as well.`
+  if (!takeGoods(game, i.materials ?? [])) return
   bag.take(silverPenny, i.silver)
-  for (const m of i.materials ?? []) bag.take(m.item, m.count)
   if (i.seasonal) {
     game.deltas.set(giftId, seasonKey(game))
     for (const r of residents) game.standing.apply(r.id, { kind: 'friendship', delta: 4 })
@@ -214,6 +269,10 @@ const prompts: Record<ImprovementId, string> = {
   storehouse: 'Would you build me a storehouse at my holding?',
   flock: 'Would you sell me a few of your sheep?',
   faering: 'Would you build me a bigger boat?',
+  freehold: 'Would you sell me the freehold of my land?',
+  'high-seat': 'Would you carve me a high seat for my hall?',
+  hangings: 'Would you weave hangings for my hall from my wool?',
+  horns: 'Would you make me drinking horns mounted in silver?',
 }
 const promptOf = (i: Improvement) => prompts[i.id]
 

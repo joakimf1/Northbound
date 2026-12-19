@@ -77,6 +77,35 @@ const written: readonly Conversation[] = [
         lines: ['Sell?'],
       },
       {
+        id: 'levy',
+        prompt: 'I have come to pay what I owe the hall.',
+        lines: ['Good.'],
+      },
+      {
+        id: 'freehold',
+        prompt: 'Would you sell me the freehold of my land?',
+        lines: ['The freehold?'],
+      },
+      {
+        id: 'hold-feast',
+        prompt: 'Proclaim a feast in my hall.',
+        lines: ['A feast?'],
+      },
+      {
+        id: 'standing',
+        prompt: 'What does a household owe the hall here?',
+        lines: [
+          'A cottar on the hall’s land pays rent each season, ten silver, by the fifteenth day. That is all.',
+          'A freeholder owns the land and pays the levy instead: for the land, for every boat, for every share in the Raven. If raiders come, the hall calls on what they have.',
+          'And a freeholder with a hall of their own, who keeps Yule in it and stands with me, I can make hersir. There has been none since my father’s time.',
+        ],
+      },
+      {
+        id: 'hersir',
+        prompt: 'I would swear to you, and hold my land as hersir.',
+        lines: ['Would you?'],
+      },
+      {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
         when: { notFlag: ownHolding },
@@ -215,6 +244,11 @@ const written: readonly Conversation[] = [
         lines: ['I could.'],
       },
       {
+        id: 'horns',
+        prompt: 'Would you make me drinking horns mounted in silver?',
+        lines: ['Horns?'],
+      },
+      {
         id: 'plough',
         prompt: 'Could you make me a plough share?',
         lines: ['I could.'],
@@ -283,6 +317,16 @@ const written: readonly Conversation[] = [
         id: 'storehouse',
         prompt: 'Would you build me a storehouse at my holding?',
         lines: ['A storehouse?'],
+      },
+      {
+        id: 'longhouse',
+        prompt: 'Would you build me a longhouse?',
+        lines: ['A longhouse?'],
+      },
+      {
+        id: 'high-seat',
+        prompt: 'Would you carve me a high seat for my hall?',
+        lines: ['A high seat?'],
       },
       {
         id: 'boat',
@@ -441,6 +485,11 @@ const written: readonly Conversation[] = [
         prompt: 'Would you sell me a few of your sheep?',
         when: { flag: ownHolding },
         lines: ['Sheep?'],
+      },
+      {
+        id: 'hangings',
+        prompt: 'Would you weave hangings for my hall from my wool?',
+        lines: ['Hangings?'],
       },
       {
         id: 'farm',

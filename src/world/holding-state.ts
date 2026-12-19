@@ -66,10 +66,11 @@ export function chestInventory(game: GameState) {
   const registry = game.bag.inventory.registry
   const slots = chestSlots(game)
   const list: unknown[] = Array.isArray(saved?.slots) ? saved.slots : []
+  // A stack must be a known item, in a sane count, and no more than one slot holds.
   const valid = (stack: unknown) => {
     try {
       checkStack(registry, stack as ItemStack)
-      return true
+      return (stack as ItemStack).count <= registry.get((stack as ItemStack).item).stack
     } catch {
       return false
     }

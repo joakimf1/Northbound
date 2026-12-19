@@ -74,6 +74,20 @@ test('the smallholding is claimable and its chest and roof survive Continue', ()
   assert.equal(repaired.bag.inventory.count('northbound:seax'), 1)
 })
 
+test('a damaged chest keeps its good stacks and drops an overfull one', () => {
+  const game = newGame()
+  claimReply(game, chief, 'take-smallholding')
+  const chest = chestInventory(game)
+  // A saved chest with one sane stack and one far beyond what a slot holds.
+  game.deltas.set('ravnhavn:property/holding-chest', {
+    capacity: chest.capacity,
+    slots: [{ item: 'northbound:seax', count: 1 }, { item: board, count: 1e15 }, ...Array(chest.capacity - 2).fill(null)],
+  })
+  const read = chestInventory(game)
+  assert.equal(read.count('northbound:seax'), 1)
+  assert.equal(read.count(board), 0)
+})
+
 test('a full bag leaves stored items and timber untouched', () => {
   const game = newGame()
   claimReply(game, chief, 'take-smallholding')

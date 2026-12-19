@@ -14,6 +14,7 @@ import {
   dayOfWork, hand, handId, handNote, handPrompt, handReply, hire, offersHand, setJob, works,
 } from '../src/economy/farmhand.ts'
 import { ledger, ledgerId, ledgerNotes, settleEstate, settledId } from '../src/economy/estate.ts'
+import { levyId } from '../src/economy/levy.ts'
 import { goods } from '../src/economy/traders.ts'
 import { catchOf } from '../src/economy/village.ts'
 import { setEconomyLevel } from '../src/economy/difficulty.ts'
@@ -423,6 +424,8 @@ test('the flock gives wool from spring to autumn, and a full chest wastes it', (
   ownAll(game, 'flock')
   setDay(game, 0)
   settleEstate(game)
+  // Rent paid far ahead, so only the flock speaks (tests/long-road.test.ts has the rent).
+  game.deltas.set(levyId, [100, 0])
   setDay(game, 5)
   assert.deepEqual(settleEstate(game), ['Your smallholding: 5 wool into the chest.'])
   assert.equal(ledger(game).at(-1)![1], '1 wool into the chest.')
@@ -430,6 +433,10 @@ test('the flock gives wool from spring to autumn, and a full chest wastes it', (
   settleEstate(game)
   const autumnWool = chestCount(game, goods.wool)
   assert.equal(autumnWool, 89)
+  // Winter fodder: a barley a day.
+  const fodder = chestInventory(game)
+  fodder.add({ item: goods.barley, count: 40 })
+  saveChest(game, fodder)
   setDay(game, 119)
   assert.deepEqual(settleEstate(game), ['Your smallholding: 1 wool into the chest.'], 'the last of autumn, then none in winter')
   assert.equal(chestCount(game, goods.wool), 90)
@@ -486,11 +493,15 @@ test('a long absence is settled in batches, and a loaded save goes on where it l
   assert.equal(resumed.deltas.get(settledId), 239)
   settleEstate(resumed)
   assert.equal(resumed.deltas.get(settledId), 299)
-  // Wool on every day of spring, summer and autumn in the first 300 days, up to what the chest holds.
+  // Wool on every day of spring, summer and autumn in the first 300 days, but
+  // none in the springs after the two winters the flock went without barley.
   let days = 0
-  for (let d = 0; d <= 299; d++) if (dateOf(d * SECONDS_PER_DAY).season !== 'winter') days++
-  const wool = chestCount(resumed, goods.wool)
-  assert.equal(wool, Math.min(days, 12 * 20))
+  for (let d = 0; d <= 299; d++) {
+    const date = dateOf(d * SECONDS_PER_DAY)
+    if (date.season !== 'winter' && !(date.season === 'spring' && date.year > 1)) days++
+  }
+  assert.equal(days, 180)
+  assert.equal(chestCount(resumed, goods.wool), days)
 })
 
 test('the play tick says what the estate brought in', () => {

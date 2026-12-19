@@ -16,6 +16,9 @@ import { fishingReply } from '../seafaring/fishing.ts'
 import { offersOutlaw, outlawReply } from '../combat/outlaw.ts'
 import { knarrPrompt, knarrReply, offersKnarr } from '../economy/knarr.ts'
 import { handPrompt, handReply, offersHand } from '../economy/farmhand.ts'
+import { levyPrompt, levyReply, offersLevy } from '../economy/levy.ts'
+import { longhousePrompt, longhouseReply, offersLonghouse } from '../economy/longhouse.ts'
+import { oathReply, offersOath } from '../economy/rank.ts'
 
 /** A system outside the game state, such as Ketil's archery contest. */
 export interface TopicSource {
@@ -32,9 +35,13 @@ export function topics(game: GameState, contest?: TopicSource) {
       contest?.reply(speaker, topic) ??
       quests.reply(game, speaker, topic) ??
       outlawReply(game, speaker, topic) ??
+      // Before any sale: Hallvard sells nothing while the hall is owed.
+      levyReply(game, speaker, topic) ??
       improvementReply(game, speaker, topic) ??
       knarrReply(game, speaker, topic) ??
       handReply(game, speaker, topic) ??
+      longhouseReply(game, speaker, topic) ??
+      oathReply(game, speaker, topic) ??
       needReply(game, speaker, topic) ??
       curingReply(game, speaker, topic) ??
       claimReply(game, speaker, topic) ??
@@ -47,6 +54,8 @@ export function topics(game: GameState, contest?: TopicSource) {
       needPrompt(game, speaker, topic) ??
       improvementPrompt(game, speaker, topic) ??
       knarrPrompt(game, speaker, topic) ??
+      levyPrompt(game, speaker, topic) ??
+      longhousePrompt(game, speaker, topic) ??
       handPrompt(game, speaker, topic),
     /** False hides the topic. */
     offers: (speaker: string, topic: string) =>
@@ -57,6 +66,9 @@ export function topics(game: GameState, contest?: TopicSource) {
       offersImprovement(game, speaker, topic) &&
       offersKnarr(game, speaker, topic) &&
       offersHand(game, speaker, topic) &&
+      offersLevy(game, speaker, topic) &&
+      offersLonghouse(game, speaker, topic) &&
+      offersOath(game, speaker, topic) &&
       offersOutlaw(game, speaker, topic),
   }
 }

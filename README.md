@@ -101,7 +101,7 @@ Alternatively, the checks workflow can publish a verified main push to an existi
 - [AI handoff](docs/AI_HANDOFF.md): current status and next action.
 - [First playable audit](docs/FIRST_PLAYABLE_AUDIT.md): acceptance checklist, evidence and gaps.
 - [Economy balance](docs/ECONOMY_BALANCE.md): generated trade loops and silver per hour.
-- [Soak report](docs/SOAK_REPORT.md): sixty game days of scripted play and what they found.
+- [Soak report](docs/SOAK_REPORT.md): a year of scripted play and what it found.
 - [Splitting main.ts](docs/MAIN_SPLIT.md): a proposed, step-by-step split of the composition root (PROPOSED).
 
 All game text, code and documentation in English; communicate with the owner in Norwegian.

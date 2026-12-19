@@ -12,7 +12,7 @@ import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { residents } from '../world/roster.ts'
-import { readState, settle, stateData } from './market.ts'
+import { capOf, readState, settle, stateData } from './market.ts'
 import { goods, traderFor } from './traders.ts'
 import { callFeast } from '../npc/feast.ts'
 import { tell } from '../npc/rumours.ts'
@@ -306,12 +306,15 @@ export function deliverNeed(game: GameState, id: string) {
     callFeast(game)
     return `The table will not look poor after all. Here are ${r.reward} silver, and come to the hall tonight: we feast.`
   }
-  // The goods reach the resident's own stores, so the market sees them.
+  // The goods reach the resident's own stores, so the market sees them, up
+  // to what the stores hold: the rest is used.
   const trader = traderFor(id)
-  if (trader?.listings.some((l) => l.item === r.item)) {
+  const listing = trader?.listings.find((l) => l.item === r.item)
+  if (trader && listing) {
     const now = game.clock.state.seconds
     const market = settle(trader, readState(trader, game.deltas.get(trader.state), now), now, (item, day) => supplyLevel(id, item, day))
-    market.stock[r.item] = (market.stock[r.item] ?? 0) + r.count
+    const before = market.stock[r.item] ?? 0
+    market.stock[r.item] = Math.max(before, Math.min(capOf(listing), before + r.count))
     game.deltas.set(trader.state, stateData(market))
   }
   return `Just what I needed. Here are ${r.reward} silver, as agreed.`
