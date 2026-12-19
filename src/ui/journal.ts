@@ -93,6 +93,7 @@ export function journalPanel(
     const right = make('div')
     right.append(
       section('Skills', skills),
+      ...(view.estate.length ? [section('Estate', list(view.estate, '', 'journal-estate'))] : []),
       ...(view.kit.length ? [section('Improvements', list(view.kit, '', 'journal-kit'))] : []),
       section(
         'People',

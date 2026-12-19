@@ -259,6 +259,14 @@ export const starterItems: ItemDefinition[] = [
     stack: 20,
   },
   {
+    // From the player's own flock (src/economy/estate.ts). PROPOSED.
+    id: 'northbound:wool',
+    name: 'Wool',
+    category: 'trade',
+    weight: 0.5,
+    stack: 20,
+  },
+  {
     id: 'northbound:iron-ore', name: 'Bog iron ore', category: 'material', weight: 1.5, stack: 12,
   },
   {

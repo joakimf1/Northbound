@@ -14,6 +14,8 @@ export const seasonal: Partial<Record<string, Partial<Record<Season, number>>>> 
   [goods.driedFish]: { winter: 1.2, summer: 0.9 },
   [goods.timber]: { winter: 1.15 },
   [goods.board]: { winter: 1.1 },
+  // Plenty after the summer shearing, wanted for winter spinning.
+  [goods.wool]: { summer: 0.9, autumn: 1.1, winter: 1.2 },
 }
 
 export const seasonFactor = (item: string, season: Season) =>

@@ -1,3 +1,4 @@
+import { ownedIds } from '../economy/owned.ts'
 import { Inventory, checkStack, type InventoryData, type ItemStack } from '../items/inventory.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingId } from './homestead-layout.ts'
@@ -10,7 +11,8 @@ export const roofCost = 6
 const woodStock = 'ravnhavn:property/holding-stormwood'
 const fixedRoof = 'ravnhavn:property/holding-shed-roof'
 const storage = 'ravnhavn:property/holding-chest'
-const slots = 12
+/** Stacks the chest holds: 12, or 30 once a storehouse stands round it (src/economy/improvements.ts). */
+export const chestSlots = (game: GameState) => (ownedIds(game).includes('storehouse') ? 30 : 12)
 
 export function claimReply(game: GameState, speaker: string, topic: string) {
   if (speaker !== chief || topic !== 'take-smallholding') return
@@ -62,6 +64,7 @@ export function fixRoof(game: GameState) {
 export function chestInventory(game: GameState) {
   const saved = game.deltas.get(storage) as Partial<InventoryData> | undefined | null
   const registry = game.bag.inventory.registry
+  const slots = chestSlots(game)
   const list: unknown[] = Array.isArray(saved?.slots) ? saved.slots : []
   const valid = (stack: unknown) => {
     try {

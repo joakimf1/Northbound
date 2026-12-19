@@ -3,18 +3,31 @@
 // has somewhere to go (docs/SOAK_REPORT.md: without them it only piles up).
 // Each is a dialogue topic with the maker, offered until bought; the gift to
 // the hall can be given once a season. Owned improvements are a list in the
-// world deltas. Prices and effects are PROPOSED balance.
+// world deltas. The larger purchases (the field, the storehouse, the flock
+// and the færing) are here too; docs/PROPERTY.md has the plan. Prices and
+// effects are PROPOSED balance.
 import type { GameState } from '../save/session.ts'
 import { dateOf } from '../simulation/calendar.ts'
 import { residents } from '../world/roster.ts'
 import { hasHolding } from '../world/holding-state.ts'
+import { sigrid } from '../world/market-day.ts'
+import { ownedId, ownedIds } from './owned.ts'
 import { goods } from './traders.ts'
 
-export const ownedId = 'ravnhavn:player/improvements'
+export { ownedId }
 const giftId = 'ravnhavn:hall/gift-season'
 const silverPenny = 'northbound:silver-penny'
 
-export type ImprovementId = 'iron-hooks' | 'plough-share' | 'salt-barrel' | 'own-boat' | 'hall-gift'
+export type ImprovementId =
+  | 'iron-hooks'
+  | 'plough-share'
+  | 'salt-barrel'
+  | 'own-boat'
+  | 'hall-gift'
+  | 'lower-field'
+  | 'storehouse'
+  | 'flock'
+  | 'faering'
 
 export interface Improvement {
   id: ImprovementId
@@ -85,15 +98,58 @@ export const improvements: readonly Improvement[] = [
     seasonal: true,
     say: 'Silver for the hall’s table and the hall’s ship. This will be remembered at every hearth.',
   },
+  {
+    id: 'lower-field',
+    name: 'The lower field',
+    maker: 'ravnhavn:npc/chieftain',
+    topic: 'field',
+    silver: 220,
+    effect: 'Four more sheaves from every barley harvest, and twice the barley from a hired hand.',
+    requires: (game) => hasHolding(game),
+    say: 'The strip below your house runs down to the stream. It has lain fallow since old Grim died. Plough it, and it is yours as long as you keep it.',
+  },
+  {
+    id: 'storehouse',
+    name: 'A storehouse',
+    maker: 'ravnhavn:npc/shipwright',
+    topic: 'storehouse',
+    silver: 140,
+    materials: [{ item: goods.board, count: 8 }],
+    effect: 'The smallholding chest holds 30 stacks instead of 12.',
+    requires: (game) => hasHolding(game),
+    say: 'Raised on posts, so the damp and the mice stay out. Your chest goes inside, and there is room for a season’s work around it.',
+  },
+  {
+    id: 'flock',
+    name: 'Six ewes',
+    maker: sigrid,
+    topic: 'flock',
+    silver: 160,
+    effect: 'A wool a day into the chest, from spring to autumn.',
+    requires: (game) => hasHolding(game),
+    say: 'Six good ewes. They know the hill above your house better than you do. Shear them when the fleece hangs, and they will keep you in wool.',
+  },
+  {
+    id: 'faering',
+    name: 'A færing with a fish well',
+    maker: 'ravnhavn:npc/shipwright',
+    topic: 'faering',
+    silver: 300,
+    materials: [
+      { item: goods.board, count: 12 },
+      { item: goods.iron, count: 2 },
+    ],
+    effect: 'Three lines out, and a well that keeps 36 cod alive when your bag is full.',
+    requires: (game) => owns(game, 'own-boat'),
+    say: 'Four oars and a well amidships with holes to the sea. Your cod swim home with you and keep until you land them.',
+  },
 ]
 
 const improvementFor = (maker: string, topic: string) =>
   improvements.find((i) => i.maker === maker && i.topic === topic)
 
 function ownedList(game: GameState): ImprovementId[] {
-  const saved = game.deltas.get(ownedId)
-  if (!Array.isArray(saved)) return []
-  return saved.filter((x): x is ImprovementId => improvements.some((i) => i.id === x && !i.seasonal))
+  return ownedIds(game).filter((x): x is ImprovementId => improvements.some((i) => i.id === x && !i.seasonal))
 }
 export const owns = (game: GameState, id: ImprovementId) => ownedList(game).includes(id)
 
@@ -154,6 +210,10 @@ const prompts: Record<ImprovementId, string> = {
   'salt-barrel': 'Do you have a salt barrel for my catch?',
   'own-boat': 'Would you build me a boat of my own?',
   'hall-gift': 'I would give a gift to the hall.',
+  'lower-field': 'Would you sell me the field below my house?',
+  storehouse: 'Would you build me a storehouse at my holding?',
+  flock: 'Would you sell me a few of your sheep?',
+  faering: 'Would you build me a bigger boat?',
 }
 const promptOf = (i: Improvement) => prompts[i.id]
 
@@ -174,6 +234,10 @@ export function improvementNotes(game: GameState) {
 export const hookBonus = (game: GameState) => (owns(game, 'iron-hooks') ? 0.8 : 0)
 /** Factor on the rest between catches. */
 export const restFactor = (game: GameState) =>
-  (owns(game, 'iron-hooks') ? 0.85 : 1) * (owns(game, 'own-boat') ? 0.6 : 1)
+  (owns(game, 'iron-hooks') ? 0.85 : 1) * (owns(game, 'own-boat') ? 0.6 : 1) * (owns(game, 'faering') ? 0.75 : 1)
 export const ploughBonus = (game: GameState) => (owns(game, 'plough-share') ? 2 : 0)
+/** Extra sheaves from every barley harvest. */
+export const fieldBonus = (game: GameState) => (owns(game, 'lower-field') ? 4 : 0)
+/** Live cod the færing's well holds; none without one. */
+export const wellSize = (game: GameState) => (owns(game, 'faering') ? 36 : 0)
 export const keepDays = (game: GameState) => (owns(game, 'salt-barrel') ? 2 : 0)

@@ -27,6 +27,7 @@ export const goods = {
   board: 'northbound:pine-board',
   line: 'northbound:fishing-line',
   arrow: 'northbound:arrow',
+  wool: 'northbound:wool',
 } as const
 
 export const fishMarket = 'vikstrand:trader/quay'
@@ -77,6 +78,7 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.salt, value: 8, target: 6, start: 6, restock: 2, sells: true },
       { item: goods.stew, value: 1.5, target: 3, start: 3, restock: 3, sells: true },
       { item: goods.seed, value: 1, target: 6, start: 6, restock: 3, sells: true },
+      { item: goods.wool, value: 3, target: 8, start: 2, restock: 4, buys: true, cap: 20 },
     ],
   },
   {
@@ -151,6 +153,7 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.driedFish, value: 4, target: 8, start: 2, restock: 3, buys: true },
       { item: goods.salt, value: 6, target: 10, start: 10, restock: 3, sells: true },
       { item: goods.iron, value: 5, target: 10, start: 10, restock: 3, sells: true },
+      { item: goods.wool, value: 5, target: 10, start: 2, restock: 4, buys: true },
     ],
   },
 ]
