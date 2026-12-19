@@ -37,7 +37,8 @@ test('jobs list requests, deliveries and the smallholding; people are sorted by 
   assert.ok(view.jobs.some((j) => j.startsWith('Sigrid · ')))
   assert.ok(view.jobs.some((j) => j.startsWith('Smallholding · The shed roof')))
   assert.ok(view.jobs.some((j) => j.startsWith('Barley plot · ')))
-  assert.ok(!view.ideas.some((i) => /Hallvard/.test(i)))
+  // The smallholding idea is gone (the Thing's idea also names Hallvard's hall).
+  assert.ok(!view.ideas.some((i) => /place to make your home/.test(i)))
 
   new Dialogue(conversationFor(eirik)!, game.standing)
   new Dialogue(conversationFor(sigrid)!, game.standing)

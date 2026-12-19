@@ -2,6 +2,7 @@ import { spoil } from '../economy/curing.ts'
 import { settleEstate } from '../economy/estate.ts'
 import { spread } from '../npc/rumours.ts'
 import { noticeRank } from '../npc/rank-talk.ts'
+import { thingCall } from '../npc/thing.ts'
 import type { GameState } from '../save/session.ts'
 
 /** How often rumours travel, fresh cod is checked and the estate settled, in seconds of play. */
@@ -36,5 +37,7 @@ export function playTick(game: GameState, step: number, hooks: PlayHooks) {
     hooks.refresh()
   }
   said.push(...settleEstate(game))
+  const thing = thingCall(game)
+  if (thing) said.push(thing)
   if (said.length) hooks.say(said.join(' '))
 }

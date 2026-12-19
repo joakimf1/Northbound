@@ -22,6 +22,7 @@ import { oathReply, offersOath } from '../economy/rank.ts'
 import { guideReply, offersGuide } from './first-day.ts'
 import { offersWhoElse, whoElseReply } from './whereabouts.ts'
 import { hailFor } from './rank-talk.ts'
+import { offersThing, thingPrompt, thingReply } from './thing.ts'
 
 /** A system outside the game state, such as Ketil's archery contest. */
 export interface TopicSource {
@@ -36,6 +37,7 @@ export function topics(game: GameState, contest?: TopicSource) {
       (topic==='road-news'?roadNews(game):undefined) ??
       gossipReply(game, speaker, topic) ??
       whoElseReply(game, speaker, topic) ??
+      thingReply(game, speaker, topic) ??
       contest?.reply(speaker, topic) ??
       // Before the smallholding: while the guide runs, Hallvard wants your keep earned.
       guideReply(game, speaker, topic) ??
@@ -61,6 +63,7 @@ export function topics(game: GameState, contest?: TopicSource) {
       improvementPrompt(game, speaker, topic) ??
       knarrPrompt(game, speaker, topic) ??
       levyPrompt(game, speaker, topic) ??
+      thingPrompt(game, speaker, topic) ??
       longhousePrompt(game, speaker, topic) ??
       handPrompt(game, speaker, topic),
     /** False hides the topic. */
@@ -77,7 +80,8 @@ export function topics(game: GameState, contest?: TopicSource) {
       offersOath(game, speaker, topic) &&
       offersOutlaw(game, speaker, topic) &&
       offersGuide(game, speaker, topic) &&
-      offersWhoElse(game, speaker, topic),
+      offersWhoElse(game, speaker, topic) &&
+      offersThing(game, speaker, topic),
     /** A line in place of the greeting: what the resident makes of your rank. */
     hail: (speaker: string) => hailFor(game, speaker),
   }

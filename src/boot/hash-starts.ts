@@ -12,6 +12,8 @@ import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { deck } from '../world/course.ts'
 import { regionHeight } from '../world/region.ts'
 import { beginElkHunt, elkGround } from '../npc/elk-hunt.ts'
+import { thingDay } from '../npc/thing-time.ts'
+import { chief, claimReply } from '../world/holding-state.ts'
 
 export interface StartHost {
   game: GameState
@@ -86,6 +88,15 @@ export const starts: Record<string, (host: StartHost) => void> = {
     game.clock.state.seconds = lines[0]!.raid - 58
   },
   elk: ({ game }) => void beginElkHunt(game),
+  // Outside the hall as the first Thing gathers (Day 10 of Spring, 12:15),
+  // holding the smallholding so the player may speak.
+  thing: ({ game, place, height, aim }) => {
+    game.clock.state.seconds = (thingDay - 1) * SECONDS_PER_DAY + 12.25 * 3600
+    claimReply(game, chief, 'take-smallholding')
+    const at = reviewViews['view-hall']!
+    place(at, height(at.x, at.z), at.yaw)
+    aim(at.yaw, at.pitch)
+  },
   uplands: ({ place }) => place({ x: 0, z: 260 }, regionHeight(0, 260)),
   market: ({ place, height }) => place({ x: 3.8, z: 18.9 }, height(3.8, 18.9)),
   yard: ({ place, height }) =>
