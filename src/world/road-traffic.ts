@@ -2,7 +2,7 @@ import { type Scene, type Group } from 'three'
 import { roadActor } from '../character/road-actor.ts'
 import { Ambush, approach, type Defence } from '../combat/ambush.ts'
 import { advance, along, bounty, camp, cargo, collect, distance, due, enlist, fine,
-  lines, patrolled, position, progress, rob, run, safe, wanted } from '../economy/caravans.ts'
+  lines, watchPlan, patrolled, position, progress, rob, run, safe, wanted } from '../economy/caravans.ts'
 import { silver } from '../economy/trade.ts'
 import type { GameState } from '../save/session.ts'
 import type { Spot } from '../ui/navigation.ts'
@@ -31,6 +31,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
   trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void){
   const mat=materials()
   const hint=document.createElement('div')
+  hint.setAttribute('role','status')
   hint.id='road-traffic'
   hint.hidden=true
   document.body.append(hint)
@@ -88,8 +89,9 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       if(!near)return
       const watched=patrolled(g,l)
       if(watched || wanted(g)){
-        const phase=g.clock.state.seconds/510
-        const post=along(l,l.attack+Math.sin(phase)*28)
+        const plan=watchPlan(g.clock.date.dayNumber,l)
+        const phase=g.clock.state.seconds/(plan.reach*18)+plan.phase
+        const post=along(l,l.attack+Math.sin(phase)*plan.reach)
         if(wanted(g) && distance(at,centre)<34 && enabled()){
           chasing??={...post}
           approach(chasing,at,3.45,dt)
@@ -166,8 +168,10 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       let text=''
       if(l){
         const state=run(g,l)!
-        const escort=state.escort?'Escorted '+Math.floor(state.walked)+'/120 m':'P · Escort for 12 silver'
-        text=l.route+'   |   Y · Trade   |   '+escort+'   |   Shift+P · Rob'
+        const metres=progress(g,l,state)
+        const escort=state.escort?(state.walked>=120?'Escorted · Stay until arrival':'Escorted '+Math.floor(state.walked)+'/120 m'):
+          metres<=l.total-120?'P · Escort for 12 silver':''
+        text=l.route+'\n'+['Y · Trade',escort,'Shift+P · Rob'].filter(Boolean).join('     ')
       }else if(enabled() && targets.some(t=>t.active() && distance(at,t.capsule)<16))
         text='Road raider   ·   9 silver bounty   ·   B to guard'
       if(hint.textContent!==text)hint.textContent=text

@@ -3,6 +3,7 @@
 // to the talk panel, and the save fuzz test runs them against damaged saves.
 // To add a system's topics, add it to each chain here, in priority order.
 import type { GameState } from '../save/session.ts'
+import { roadNews } from './road-news.ts'
 import { gossipReply, offersGossip } from './rumours.ts'
 import { quests } from './missing-boat.ts'
 import { improvementPrompt, improvementReply, offersImprovement } from '../economy/improvements.ts'
@@ -23,6 +24,7 @@ export function topics(game: GameState, contest?: TopicSource) {
   return {
     /** Lines that replace the topic's written ones, or undefined. */
     respond: (speaker: string, topic: string) =>
+      (topic==='road-news'?roadNews(game):undefined) ??
       gossipReply(game, speaker, topic) ??
       contest?.reply(speaker, topic) ??
       quests.reply(game, speaker, topic) ??

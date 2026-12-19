@@ -1,3 +1,4 @@
+import { directions } from '../world/wayposts.ts'
 import type { GameState } from '../save/session.ts'
 import { nearest, complete, arrivals, remaining, towns } from '../world/road-jobs.ts'
 import { weatherAt } from '../simulation/weather.ts'
@@ -36,7 +37,9 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
       text=left===0 ? (j.daily?'Back tomorrow · '+j.label:'Searched · '+j.label.slice(9)) :
         'N · '+j.label+(j.daily?' · '+left+' left today':'')
     } else if(enabled() && town)
-      text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace west · Fish buyer east':'Drying racks east · Iron buyer west · Passage at the pier')
+      text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace east · Fish buyer west':'Drying racks east · Iron buyer west · Passage at the pier')
+    const sign=enabled()?directions(at.x,at.z):undefined
+    if(sign)text=sign+(text?'\n'+text:'')
     if(hint.textContent!==text)hint.textContent=text
     hint.hidden=!text
   }

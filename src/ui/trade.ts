@@ -3,6 +3,8 @@
 // which moves as stock changes. Escape or F closes. While it is open the
 // keyboard belongs to the panel and the player stands still. DOM is built
 // with textContent only.
+import { roadNews } from '../npc/road-news.ts'
+import { fishMarket,pitMarket } from '../economy/traders.ts'
 import { buyGoods, sellGoods, tradeView, type Offer } from '../economy/trade.ts'
 import type { GameState } from '../save/session.ts'
 import './ledger.css'
@@ -128,6 +130,7 @@ export function tradePanel(
     }
     if (view.news) seasonLine.textContent = [seasonLine.textContent, view.news].filter(Boolean).join(' ')
 
+    if(trader===fishMarket || trader===pitMarket)seasonLine.textContent=[seasonLine.textContent,roadNews(game)].filter(Boolean).join(' ')
     const columns = make('div', '', 'trade-columns')
     for (const [label, offers, side] of [
       ['Buys from you', view.sell, 'sell'],

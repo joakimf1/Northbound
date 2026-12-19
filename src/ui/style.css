@@ -911,3 +911,14 @@ body.touch #compass {
 #local-map .chart-tab { float: right; font-size: .95rem; }
 #local-map[data-region="true"] canvas[aria-label^="Ferry route"] { visibility: hidden; }
 #road-traffic { bottom: 16%; font-size: .95rem; }
+#road-work, #road-traffic {
+  white-space: pre-wrap;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg, #111c1de8, #202720f2, #111c1de8);
+  border-bottom-color: #b8995a;
+  padding: .4rem 1rem;
+  text-shadow: 0 1px 2px #000;
+}
+#road-traffic::first-line { color: #ffe3a4; font-weight: bold; }
+#road-work:has(~ #road-traffic:not([hidden])) { bottom: 31%; }

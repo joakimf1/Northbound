@@ -10,6 +10,7 @@ import { random, creek, creekLevel } from './cove.ts'
 import { regionHeight } from './region.ts'
 import { river } from './ecology.ts'
 
+export const snowOnGround={value:false}
 export const wildlifeActivity = { value: 0 }
 export const windStrength = { value: 1 },
   skyCover = { value: 0 },
@@ -136,6 +137,7 @@ export function weather(
     windTime.value += dt * (0.61 + gust * 2.3)
     skyCover.value = cloud
     wetness.value = climate.wet
+    snowOnGround.value=snow>.28 || (selector.value==='Auto' && clock.date.season==='winter')
     const strike = target === 'Storm' && cloud > 0.7 && t > next
     if (strike) {
       flash = 1

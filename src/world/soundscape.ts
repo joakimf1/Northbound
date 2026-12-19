@@ -3,6 +3,7 @@
 // and one-shot sounds that use these levels are in places-sound.ts; the wind,
 // rain, shore, creek and bird calls that were already there stay in
 // storm-sound.ts.
+import { vik,iron,sites } from './hrafnfjord.ts'
 import { hall, insideHall } from './hall-layout.ts'
 import { forge } from './ravnhavn-layout.ts'
 import { fallsLedge } from './routes.ts'
@@ -16,6 +17,8 @@ export const sources = {
   forge: { x: forge.x, z: forge.z },
   // The head of the pier, where the skiff lies.
   harbour: { x: -1, z: -2 },
+  quay: {x:vik.x,z:0},
+  furnace: {x:iron.x-6,z:iron.z+1},
 } as const
 
 export interface Mix {
@@ -29,6 +32,7 @@ export interface Mix {
   forge: number
   /** Water against timber and rope: the pier and moorings. */
   harbour: number
+  forest: number
   /** Gulls: the harbour, in daylight. */
   gulls: number
   /** Wind over high ground. */
@@ -55,6 +59,7 @@ function during(hour: number, from: number, to: number, ease = 0.75) {
   return smooth(hour, from - ease, from + ease) * (1 - smooth(hour, to - ease, to + ease))
 }
 
+const fires=sites.filter(s=>s.kind==='camp'||s.kind==='kiln')
 export function soundscape(x: number, y: number, z: number, hour: number): Mix {
   const at = (s: { x: number; z: number }) => Math.hypot(x - s.x, z - s.z)
   const inside = insideHall(x, z)
@@ -73,13 +78,18 @@ export function soundscape(x: number, y: number, z: number, hour: number): Mix {
   const marketTalk = 0.85 * reach(at(sources.market), 12, 55) * during(hour, 8.5, 16.5)
   const work = during(hour, 8, 17)
   const daylight = during(hour, 6, 21, 1.2)
-  const harbour = reach(at(sources.harbour), 20, 90)
+  const harbour = reach(Math.min(at(sources.harbour),at(sources.quay)), 20, 90)
+  const inland = smooth(z,48,95)*(1-smooth(y,85,107))
+  const forest = inland*smooth(Math.min(at(vik),at(iron)),28,64)
+  const fireside=fires.reduce((l,f)=>Math.max(l,.72*reach(at(f),4,21)),0)
+  const trading = reach(Math.min(at(vik),at(iron)),9,39)*work
   const muffle = 1 - 0.8 * inside
   return {
     falls: reach(at(sources.falls), 24, 220, 1.7) * muffle,
-    fire: hearth,
-    murmur: Math.max(hallTalk, marketTalk * muffle),
-    forge: reach(at(sources.forge), 13, 70) * work * muffle,
+    fire: Math.max(hearth,fireside),
+    forest,
+    murmur: Math.max(hallTalk, marketTalk * muffle, trading*.57),
+    forge: reach(Math.min(at(sources.forge),at(sources.furnace)), 13, 70) * work * muffle,
     harbour: harbour * muffle,
     gulls: harbour * daylight * muffle,
     heights: smooth(y, 12, 38) * muffle,
@@ -87,9 +97,11 @@ export function soundscape(x: number, y: number, z: number, hour: number): Mix {
   }
 }
 
-export type PlaceSound = 'pop' | 'gull' | 'creak' | 'clink' | 'thud'
+export type PlaceSound = 'warbler' | 'leaves' | 'pop' | 'gull' | 'creak' | 'clink' | 'thud'
 
 export const lengths: Record<PlaceSound, number> = {
+  warbler: 1.3,
+  leaves: 2.3,
   pop: 0.12,
   gull: 1,
   creak: 1,
@@ -110,7 +122,23 @@ export function placeWave(kind: PlaceSound, rate: number, variant = 0): Float32A
   const data = new Float32Array(Math.ceil(lengths[kind] * rate))
   const random = noise(9100 + variant * 131 + kind.length * 17)
   const v = variant % 3
-  if (kind === 'pop') {
+  if (kind === 'warbler') {
+    let phase=0
+    for(let i=0;i<data.length;i++){
+      const t=i/rate, beat=.21+v*.038, note=Math.floor(t/beat), u=t/beat-note
+      const hz=1940+v*270+Math.sin(note*2.8)*390+840*Math.sin(u*3.6)
+      phase+=2*Math.PI*hz/rate
+      if(note<4 && u<.68)data[i]=Math.sin(Math.PI*u/.68)**2*(Math.sin(phase)+.16*Math.sin(2*phase))
+    }
+  } else if(kind==='leaves'){
+    let low=0,high=0
+    for(let i=0;i<data.length;i++){
+      const t=i/data.length
+      low+=.18*(random()-low)
+      high+=.05*(low-high)
+      data[i]=(low-high)*Math.sin(Math.PI*t)**2*(.75+.25*Math.sin(t*15+v))
+    }
+  } else if (kind === 'pop') {
     // A spark: one or two bursts of bright noise that die in a few ms.
     let last = 0
     const hits = v === 1 ? [0, 0.021] : [0]

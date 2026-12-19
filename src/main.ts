@@ -49,7 +49,7 @@ import { lines } from './economy/caravans.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
-import { weather, windStrength } from './world/weather.ts'
+import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
@@ -444,6 +444,8 @@ async function start() {
     string,
     { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
+    waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
+    'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
     caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
     ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },
     ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
@@ -473,6 +475,7 @@ async function start() {
     'view-houses': { x: -9.3, z: 24.6, yaw: 2.71, pitch: 0.08 },
   }
   function hashStart() {
+    if(location.hash==='#harbour-dusk')game.clock.state.seconds=20.5*3600
     if(location.hash==='#ambush')game.clock.state.seconds=lines[0]!.raid-58
     if (location.hash === '#uplands')
       motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
@@ -1221,7 +1224,7 @@ async function start() {
         pose.grounded &&
         (airborne || (pose.speed > 0.12 && contact(phase, next)))
       ) {
-        playStep(pose, motor === training, airborne)
+        playStep(pose, motor === training, airborne,wetness.value,snowOnGround.value)
       }
       airborne = preview === 'Live' && !pose.grounded
       if (!meshy)

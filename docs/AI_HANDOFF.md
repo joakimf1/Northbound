@@ -2,6 +2,10 @@
 
 ## Resume here
 
+P8.3 on codex/road-life, stacked on #92 at 21b489e. Daily watchPlan in economy/caravans.ts drives the encounter, map and deliveries. npc/road-news.ts feeds Ulf, Asmund and the outpost trade panels. world/wayposts.ts measures wagon routes at two forks. fjord-smoke and fjord-outposts share a local smoke pool and dusk windows. places-sound, soundscape and character/steps extend existing sound controls. No save migration. Local typecheck, production build and 398 tests passed. Browser checks and captures in CI include #waypost and #harbour-dusk. Patrols vary by day, camps stay fixed. Review sound balance on hardware and cart hand contact separately.
+
+### Earlier work
+
 P7.5 / P8.1–2 on codex/fjord-caravans integrates #90 and #91 without changing their branches. See economy/caravans.ts for durable daily shipments and escrow, world/road-traffic.ts for local actors and controls, combat/ambush.ts for contact timing. L journal, N local jobs/markets, Y wagon, P escort, Shift+P rob. #caravan and #ambush review starts. Tests in tests/caravans.* cover reload, inventory, prices, furnace, bounty, escort and combat. Existing rigs are temporary. Patrols protect alternate days by simulation, no guard duel. Local encounter hit counters reset on reload. Next: visual review of grips and road clearance, tune journey length and balance. Local validation: typecheck, build, 392 tests, and a Rapier walk across all 122 route waypoints passed. See CI for Chromium checks. Combined P3–8 portable build is separate from the branch.
 
 ## Earlier branches
