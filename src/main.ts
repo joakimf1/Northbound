@@ -1,3 +1,5 @@
+import { roadWork } from './ui/road-work.ts'
+import { outposts } from './world/fjord-outposts.ts'
 import { styleVillage } from './character/village-style.ts'
 import { animateFace } from './character/appearance.ts'
 import { moveCloth } from './character/cloth-motion.ts'
@@ -152,6 +154,8 @@ async function start() {
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
   const vale = addVale(scene, time)
+  const frontier = outposts()
+  scene.add(frontier.root)
   const canSeeFjord = fjordVisibility(vale.land)
   addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
@@ -455,6 +459,9 @@ async function start() {
     'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
     // At the shooting mark, facing the straw target 15 m east.
     'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
+    'vikstrand': { x: 1160, z: 7, yaw: Math.PI, pitch: .15 },
+    'ironwood': { x: 610, z: 1162, yaw: Math.PI, pitch: .17 },
+    'iron-mine': { x: 610, z: 1195, yaw: Math.PI, pitch: .13 },
     'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
     // The sheep on the slope west of the smallholding, the hens in its yard.
     'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
@@ -485,7 +492,7 @@ async function start() {
       // ledge), else the cove's.
       const ground =
         review.y ??
-        (review.z > 140
+        (Math.max(Math.abs(review.x),Math.abs(review.z)) > 140
           ? regionHeight(review.x, review.z) + 0.2
           : vale.land.height(review.x, review.z))
       motor.reset(review, ground, review.yaw)
@@ -679,6 +686,16 @@ async function start() {
     },
     menu.say,
   )
+  const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
+    panel.preview==='Live' && !menu.active && !map.active && !holding.active &&
+    !talking?.active && !belongings.active && !strike.committed && !bow.aiming,
+    () => outside.current, destination => {
+      input.clear()
+      outside.reset(destination,destination.y,Math.PI)
+      view.aim(Math.PI,.15)
+      residents?.village.syncSchedule(cycle.clock.state.seconds,true)
+      airborne=false
+    }, menu.say)
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -795,6 +812,9 @@ async function start() {
     const onBoat = aboard() || boarding.active
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
+    frontier.root.visible=outsideVisible
+    if(outsideVisible)frontier.update(pose.x,pose.z,frame)
+    work()
     {
       camera.getWorldDirection(listenDir)
       const targets: Target[] = markers

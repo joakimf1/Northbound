@@ -1,3 +1,4 @@
+import { chart, chartSpot, offChart } from './fjord-chart.ts'
 import { fishingGround, mooring } from '../seafaring/fishing.ts'
 import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
 import { ownHolding } from '../world/holding-state.ts'
@@ -23,6 +24,16 @@ export function localMap(
   panel.setAttribute('aria-label', 'Map of Ravnhavn')
   panel.hidden = true
   const title = document.createElement('h2')
+  const tab = document.createElement('button')
+  tab.className = 'chart-tab'
+  const zoom = document.createElement('button')
+  zoom.className = 'chart-tab'
+  zoom.hidden = true
+  let wide = false
+  zoom.onclick = () => { wide = !wide; draw() }
+  let region = false
+  let selection = ''
+  tab.onclick = () => { region = !region; selection = ''; draw() }
   title.textContent = 'Ravnhavn'
   const close = document.createElement('button')
   close.type = 'button'
@@ -35,7 +46,7 @@ export function localMap(
     'Ravnhavn local map: pier, skiff, cod grounds, smithy, market and Sigrid’s farm',
   )
   const status = document.createElement('p')
-  panel.append(title, canvas, status, close)
+  panel.append(tab, zoom, title, canvas, status, close)
   document.body.append(panel)
   const ctx = canvas.getContext('2d')!
   const paper = document.createElement('canvas')
@@ -188,11 +199,31 @@ export function localMap(
     const box = canvas.getBoundingClientRect()
     const px = ((event.clientX - box.left) * canvas.width) / box.width,
       py = ((event.clientY - box.top) * canvas.height) / box.height
+    if (region) {
+      const choice = chartSpot(px,py,wide)
+      const result = toggleMarker(markers.get(), {x:choice.x,z:choice.z}, 26)
+      selection = ('name' in choice ? String(choice.name) : 'Waypoint') +
+        (result.change==='added'?' marked.':' removed.')
+      markers.set(result.list)
+      draw()
+      return
+    }
     const spot = { x: (315 - px) / 10, z: (450 - py) / 6 }
     markers.set(toggleMarker(markers.get(), spot, 2.2).list)
     draw()
   })
   function draw() {
+    panel.dataset.region = String(region)
+    tab.textContent = region ? 'Ravnhavn' : 'Hrafnfjord · Routes'
+    title.textContent = region ? 'Regional chart' : 'Ravnhavn'
+    zoom.hidden = !region
+    zoom.textContent = wide ? 'Routes' : '4 × 4 km'
+    if (region) {
+      chart(ctx, at, markers?.get() ?? [],wide)
+      status.textContent = selection + ' Select a stop to mark it on your compass. L at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
+      lastPlotStatus=plotStatus?.()??''
+      return
+    }
     if (!ready) {
       drawTerrain()
       ready = true
@@ -268,6 +299,9 @@ export function localMap(
       )
         return
       if (event.code === 'KeyM' && panel.hidden && canOpen()) {
+        wide = offChart(at)
+        region = Math.abs(at.x)>140 || Math.abs(at.z)>140
+        selection = ''
         panel.hidden = false
         clearInput()
         draw()

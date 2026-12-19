@@ -893,3 +893,20 @@ body.touch #compass {
     justify-self: start;
   }
 }
+
+#road-work {
+  position: fixed;
+  bottom: 27%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  width: max-content;
+  text-align: center;
+  background: #122324e8;
+  color: #faeac4;
+  padding: .48rem .8rem;
+  border-bottom: 1px solid #b5955e;
+  pointer-events: none;
+}
+#local-map .chart-tab { float: right; font-size: .95rem; }
+#local-map[data-region="true"] canvas[aria-label^="Ferry route"] { visibility: hidden; }

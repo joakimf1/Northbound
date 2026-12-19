@@ -14,7 +14,8 @@ test('outer tiles match cove and adjacent tile edges exactly', () => {
     assert.equal(a.positions[(2550 + k) * 3 + 1], b.positions[k * 3 + 1])
   }
   assert.deepEqual(a.trees, regionTile('0,3').trees)
-  assert.equal(keysAt(999, 999, 1).length, 4)
+  assert.equal(keysAt(999, 999, 1).length, 9)
+  assert.equal(keysAt(1999, 1999, 1).length, 4)
   assert.equal(keysAt(0, 0, 1).length, 0)
 })
 test('walk from cove over two seams and unload distant collision on return', () => {

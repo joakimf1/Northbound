@@ -1,3 +1,4 @@
+import { vik, iron } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import { exposed } from './weather.ts'
@@ -78,6 +79,8 @@ export function regionView() {
                 0.9,
             ),
         )
+      const yard = Math.min(Math.hypot(x-vik.x,z-vik.z),Math.hypot(x-iron.x,z-iron.z))
+      if(yard<30) tint.lerp(earth,.62*(1-smooth((yard-14)/16)))
       tint
         .multiplyScalar(0.85 + 0.1 * Math.sin(x * 0.36 + z * 0.22))
         .toArray(colors, i * 3)
