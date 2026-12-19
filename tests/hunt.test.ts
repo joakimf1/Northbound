@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { camp } from '../src/world/hunt-camp.ts'
 import { hunt } from '../src/world/hunt.ts'
 import { createLand } from '../src/world/cove.ts'
 import { newGame, load, snapshot, resetGame } from '../src/save/session.ts'
@@ -12,7 +13,7 @@ const flat = () => 0
 
 test('the two game trails clear the cove trees and rocks', () => {
   const land = createLand()
-  for (const { site } of hunt(newGame(), land.height).herd) {
+  for (const { site } of hunt(newGame(), land.height).herd.filter(q=>q.site.kind==='stag'||q.site.kind==='boar')) {
     for (let x=site.low; x<=site.high; x+=.25) {
       assert.ok(land.trees.every(t=>Math.hypot(t.x-x,t.z-site.z) > 1))
       assert.ok(land.rocks.every(t=>Math.hypot(t.x-x,t.z-site.z) > t.size+.7))
@@ -34,23 +35,26 @@ test('walking lets the hunter approach closer than running', () => {
   assert.match(h.hint({ ...player, z: deer.z }), /East/)
 })
 
-test('arrows cross both species, a high shot misses and a downed animal cannot award XP twice', () => {
+test('arrows cross all six species, a high shot misses and a downed animal cannot award XP twice', () => {
   const game = newGame()
   const h = hunt(game,flat)
   for (const q of h.herd) {
     const start = { x:q.x, y:q.site.chest+.1, z:q.z-8 }
     const arrow = launch(start,{x:0,y:0,z:1},1)
     assert.equal(h.cast({...start,y:4},{...start,y:4,z:q.z+8}),undefined)
-    const result = fly(arrow,.2,(a,b)=>{
-      const contact=h.cast(a,b)
-      if(contact)return { kind:'animal', fraction:contact.fraction, id:contact.animal }
-    })
+    let result
+    for (let frame=0;frame<12 && !result;frame++) {
+      result = fly(arrow,1/60,(a,b)=>{
+        const contact=h.cast(a,b)
+        if(contact)return { kind:'animal', fraction:contact.fraction, id:contact.animal }
+      })
+    }
     assert.equal(result?.id,q.site.id)
-    assert.ok(h.hit(q.site.id))
+    for(let i=0;i<q.site.health;i++) assert.ok(h.hit(q.site.id))
     assert.equal(h.hit(q.site.id),undefined)
     assert.equal(h.cast(start,{...start,z:q.z+1}),undefined)
   }
-  assert.equal(experience(game).archery,4)
+  assert.equal(experience(game).archery,h.herd.length*2)
 })
 
 test('field dressing is atomic, survives Continue and pays at both traders', () => {
@@ -87,4 +91,106 @@ test('field dressing is atomic, survives Continue and pays at both traders', () 
   game.clock.state.seconds += SECONDS_PER_DAY
   h.step(.01,at)
   assert.equal(q.state,'live')
+})
+
+test('fleeing prey use the depth of their clearing without crossing rocks or trunks', () => {
+  const land = createLand()
+  const h = hunt(newGame(), land.height, land)
+  const q = h.herd[0]!
+  for(let i=0;i<120;i++){
+    h.step(1/60,{x:-6,z:108,speed:3})
+    assert.ok(land.trees.every(t=>Math.hypot(t.x-q.x,t.z-q.z)>.8))
+    assert.ok(land.rocks.every(t=>Math.hypot(t.x-q.x,t.z-q.z)>t.size+.6))
+    assert.equal(q.y,land.height(q.x,q.z))
+  }
+  assert.ok(q.z < q.site.z-2)
+  assert.ok(q.z >= q.site.z-q.site.range)
+})
+
+test('wolves work as a pair and a guarded hunter can retreat to safety', () => {
+  const land = createLand()
+  const h = hunt(newGame(),land.height,land)
+  const p = {x:-14,z:112,speed:0}
+  const wolves = h.herd.filter(q=>q.site.kind==='wolf')
+  const attackers = new Set<string>()
+  const blows = []
+  for(let frame=0;frame<360;frame++){
+    const event=h.step(1/60,p,'guard')
+    if(event) blows.push(event)
+    for(const q of wolves) if(q.windup>0) attackers.add(q.site.id)
+    assert.ok(wolves.filter(q=>q.windup>0).length<=1)
+  }
+  assert.equal(attackers.size,2)
+  assert.ok(blows.length>=2 && blows.every(e=>e==='block'))
+  for(let i=0;i<180;i++) assert.equal(h.step(1/60,{...p,x:-7}),undefined)
+  assert.ok(wolves.every(q=>!q.chasing))
+})
+
+test('a bear telegraphs strikes and three unguarded hits cause defeat', () => {
+  const land=createLand()
+  const h=hunt(newGame(),land.height,land)
+  const p={x:-11,z:139,speed:0}
+  const events=[]
+  let warned=false
+  for(let i=0;i<720;i++){
+    const event=h.step(1/60,p)
+    if(h.hint(p).includes('Guard now')) warned=true
+    if(event) events.push(event)
+  }
+  assert.ok(warned)
+  assert.deepEqual(events,['hurt','hurt','defeat'])
+})
+
+test('partial hits persist, and a blade kill grants no archery experience', () => {
+  const game=newGame()
+  const h=hunt(game,flat)
+  const wolf=h.herd.find(q=>q.site.kind==='wolf')!
+  assert.match(h.hit(wolf.site.id)!,/1 hits left/)
+  load(game,snapshot(game,undefined,'manual-1','Wounded wolf'))
+  h.step(.01,{x:0,z:0,speed:0})
+  assert.equal(wolf.health,1)
+  assert.match(h.hit(wolf.site.id,'blade')!,/down/)
+  assert.equal(experience(game).archery,0)
+  assert.match(h.dress(wolf)!,/hide/)
+  assert.equal(game.bag.inventory.count('northbound:game-meat'),0)
+})
+
+test('a saved snare catches one hare and both processed goods can be sold', () => {
+  const game=newGame()
+  const h=hunt(game,flat)
+  const p={...camp.snare,speed:0}
+  assert.match(h.dress(p)!,/Snare set/)
+  game.clock.skip(1799)
+  load(game,snapshot(game,undefined,'manual-1','Snare'))
+  h.step(.01,p)
+  assert.match(h.hint(p),/1 game min/)
+  game.clock.skip(1)
+  h.step(.01,p)
+  assert.match(h.hint(p),/Dress mountain hare/)
+  assert.match(h.dress(p)!,/Game meat/)
+  assert.match(h.dress(p)!,/empty/)
+  assert.equal(experience(game).archery,0)
+  assert.match(h.dress({...camp.smoke,speed:0})!,/Smoked game/)
+  assert.match(h.dress({...camp.tan,speed:0})!,/Tanned leather/)
+  assert.equal(game.bag.inventory.count('northbound:game-meat'),0)
+  assert.equal(game.bag.inventory.count('northbound:game-hide'),0)
+  assert.match(sellGoods(game,'ravnhavn:npc/merchant','northbound:smoked-game',1),/Sold/)
+  assert.match(sellGoods(game,'ravnhavn:npc/hunter','northbound:tanned-leather',1),/Sold/)
+  game.clock.skip(SECONDS_PER_DAY)
+  h.step(.01,p)
+  assert.match(h.hint(p),/Set hare snare/)
+})
+
+test('shooting the hare precludes a snare reward that day', () => {
+  const game=newGame()
+  const h=hunt(game,flat)
+  const p={...camp.snare,speed:0}
+  h.dress(p)
+  const hare=h.herd.find(q=>q.site.kind==='hare')!
+  h.hit(hare.site.id)
+  h.dress(hare)
+  game.clock.skip(1800)
+  h.step(.01,p)
+  assert.match(h.dress(p)!,/empty/)
+  assert.equal(game.bag.inventory.count('northbound:game-meat'),1)
 })

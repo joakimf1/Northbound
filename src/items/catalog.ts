@@ -7,6 +7,9 @@ import type { ItemDefinition } from './definitions.ts'
 const rig = ['northbound-v1']
 
 export const starterItems: ItemDefinition[] = [
+  { id: 'northbound:game-meat', name: 'Game meat', category: 'food', weight: .6, stack: 10 },
+  { id: 'northbound:smoked-game', name: 'Smoked game', category: 'food', weight: .4, stack: 10 },
+  { id: 'northbound:tanned-leather', name: 'Tanned leather', category: 'material', weight: 1, stack: 5 },
   { id: 'northbound:venison', name: 'Venison', category: 'food', weight: .8, stack: 10 },
   { id: 'northbound:boar-meat', name: 'Boar meat', category: 'food', weight: .8, stack: 10 },
   { id: 'northbound:game-hide', name: 'Game hide', category: 'material', weight: 1.4, stack: 5 },
