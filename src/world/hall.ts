@@ -1,3 +1,4 @@
+import { hallFurnishings } from './hall-furnishings.ts'
 // Ravnhavn's longhouse in the game: the Blender model (tools/longhouse_model.py)
 // with the game's own wood finish, the baked hearth light on the inside, a
 // glowing ember bed and one live point light that flickers with the fire.
@@ -94,7 +95,7 @@ export async function loadHall(scene: T.Scene) {
   })
   const fire = new T.PointLight(0xff8a3c, 0, 11, 1.8)
   fire.position.set(0, 0.8, 0)
-  root.add(fire)
+  root.add(fire, hallFurnishings())
   scene.add(root)
   let time = 0
   return {

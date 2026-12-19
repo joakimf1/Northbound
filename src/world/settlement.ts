@@ -245,7 +245,29 @@ export function settlement(land: Land) {
     }
     box(x, floor + h + d * 0.31 + 0.07, z, w + 0.62, 0.15, 0.25, 0x493122)
     const door = house.id === 'upper-barn' ? 1.65 : 0.88
-    box(x, floor + 0.88, z - d / 2 - 0.095, door, 1.76, 0.09, 0x533021)
+    const front = z - d/2
+    const stain = house.id === 'netmakers-cottage' ? 0x385d59 :
+      house.id === 'hearth-house' ? 0x853f29 : style === 'turf' ? 0x6a5336 : 0x604436
+    const boards = Math.ceil(door/.16)
+    box(x, floor+.88, front-.095, door, 1.76, .09, 0x35241e)
+    for (let i=0; i<boards; i++)
+      box(x-door/2+(i+.5)*door/boards, floor+.88, front-.15, door/boards-.008, 1.744, .035, stain)
+    for (const y of [.31,1.43]) {
+      box(x-door*.21, floor+y, front-.18, door*.61,.063,.029,0x302e28)
+      for (const t of [-.43,-.18,.035])
+        box(x+door*t,floor+y,front-.2,.024,.024,.016,0x9f855d)
+    }
+    add(new T.TorusGeometry(.062,.012,5,12).translate(x+door*.32,floor+.9,front-.212),0x88714b,wood)
+    box(x+door*.32,floor+.959,front-.19,.042,.042,.07,0x403a2e)
+    // Split shutters fold against the front wall outside the lit opening.
+    if (w > 3.5) for (const side of [-1,1]) {
+      const wx = x+side*w*.315
+      for (const edge of [-1,1]) {
+        const sx = wx+edge*.335
+        box(sx,floor+1.36,front-.134,.185,.446,.054,stain)
+        for (const y of [1.21,1.51]) box(sx,floor+y,front-.17,.203,.04,.027,0x543a28)
+      }
+    }
     box(
       x,
       floor - 0.087,
