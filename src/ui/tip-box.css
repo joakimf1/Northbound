@@ -1,0 +1,26 @@
+/* Low on the left, above the gait readout; the ledger's ink and brass. */
+#tip {
+  position: fixed;
+  left: 32px;
+  bottom: 96px;
+  max-width: min(360px, calc(100vw - 4rem));
+  padding: 0.55rem 0.85rem 0.6rem;
+  background: #0b1a22d9;
+  border-left: 2px solid #d8b77a;
+  color: #f2e7cf;
+  font: 14px/1.45 Georgia, 'Times New Roman', serif;
+  pointer-events: none;
+  z-index: 2;
+}
+#tip[hidden] { display: none; }
+#tip b {
+  display: block;
+  margin-bottom: 2px;
+  font: 600 10px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: #d8b77a;
+}
+#tip p { margin: 0; }
+body.clean #tip, body.touch-panel #tip { display: none; }
+body.touch #tip { left: 12px; bottom: 140px; font-size: 13px; }

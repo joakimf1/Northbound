@@ -62,6 +62,8 @@ export function settingsPage(panel: HTMLElement, host: SettingsHost, back: () =>
         commit({ captions: on })),
       choice('Objective line', [false, true], () => host.settings.objectives, (on) => (on ? 'On' : 'Off'), (on) =>
         commit({ objectives: on })),
+      choice('Tips', [false, true], () => host.settings.tips, (on) => (on ? 'On' : 'Off'), (on) =>
+        commit({ tips: on })),
     )
     const keys = el('section', '', 'settings-keys')
     keys.append(el('h3', 'Keys'))
