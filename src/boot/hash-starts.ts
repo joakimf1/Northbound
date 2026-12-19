@@ -26,6 +26,7 @@ export const reviewViews: Record<
   string,
   { x: number; y?: number; z: number; yaw: number; pitch: number }
 > = {
+  hunt: { x: -8, z: 115, yaw: 0, pitch: .272 },
   waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
   'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
   caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },

@@ -1,5 +1,6 @@
 import { sample } from './region.ts'
 import { moon, rotation, aurora, nightShader } from './night.ts'
+import { rainfall } from './seasons.ts'
 import { day } from './daylight.ts'
 import { skyCover, windTime, windStrength } from './weather.ts'
 import * as T from 'three'
@@ -47,7 +48,11 @@ function atmosphere(time: T.IUniform<number>) {
         vec3 sky = mix(vec3(.39,.48,.59),vec3(.021,.059,.145),smoothstep(-.04,.42,v.y));
         vec2 p=v.xz*2./max(.04,v.y+.07)+vec2(time*.014,0.);
         float clouds=noise2(p)*.5+noise2(2.7*p)*.28+noise2(p*6.)*.15+noise2(p*15.)*.07;
-        sky=mix(sky,vec3(.099,.142,.22),smoothstep(.41,.73,clouds)*smoothstep(.02,.15,v.y));
+        // A sunlit edge on the cloud bank fading into a cool underside.
+        float bank = smoothstep(.41,.73,clouds)*smoothstep(.02,.15,v.y);
+        float silver = 4.*bank*(1.-bank)*pow(d,5.)*(1.-cover);
+        sky=mix(sky,vec3(.099,.142,.22),bank);
+        sky+=vec3(.48,.35,.22)*silver*smoothstep(-.07,.14,sun.y);
         float warm=(1.-smoothstep(.01,.38,abs(sun.y)))*exp(-abs(v.y)*4.);
         vec3 horizon=mix(vec3(.87,.22,.11),vec3(.92,.45,.25),.5+.5*sin(rotation));
         sky=mix(sky,horizon,warm*(.15+.66*d));
@@ -158,6 +163,7 @@ function sea() {
   material.uniforms.swellTime = material.uniforms.time!
   material.uniforms.windStrength = windStrength
   material.uniforms.day = day
+  material.uniforms.rainfall = rainfall
   material.vertexShader =
     'attribute float bedHeight; varying float shoreDepth;\n' + swellShader +
     material.vertexShader.replace(
@@ -172,7 +178,7 @@ function sea() {
     `,
     )
   material.fragmentShader =
-    'varying float shoreDepth; uniform float day;\n' + swellShader +
+    'varying float shoreDepth; uniform float day, rainfall;\n' + swellShader +
     material.fragmentShader
       .replace(
         'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
@@ -180,7 +186,23 @@ function sea() {
       vec2 p = worldPosition.xz;
       float wave = swell(p);
       vec2 slope = vec2(swell(p+vec2(.08,0.)),swell(p+vec2(0.,.08))) - wave;
-      vec3 surfaceNormal = normalize(vec3(noise.x*.72-slope.x*12.5,1.,noise.y*.72-slope.y*12.5));
+      // Local rain impacts perturb the mirror on the actual wave surface.
+      vec2 ripple = vec2(0.);
+      float reach = 1.-smoothstep(4.,17.,length(eye.xz-p));
+      if(rainfall>.01 && reach>0.){
+        vec2 cell = p*2.45;
+        vec3 h = fract(floor(cell).xyx * vec3(.1031,.103,.0973));
+        h += dot(h,h.yzx+33.33);
+        h = fract((h.xxy+h.yzz)*h.zyx);
+        float age = fract(swellTime*1.94+h.z);
+        vec2 radial = fract(cell)-.5+.29*(h.xy-.5);
+        float r = length(radial);
+        float crest = (r-.32*age)*27.;
+        ripple = radial/max(.02,r)*crest*exp(-crest*crest)
+          * (1.-age)*rainfall*reach*.46;
+      }
+      vec2 tilt = noise.xy*(.59+.15*windStrength)-slope*12.5+ripple;
+      vec3 surfaceNormal = normalize(vec3(tilt.x,1.,tilt.y));
     `,
       )
       .replace('float rf0 = 0.3;', 'float rf0 = 0.065;')
@@ -196,7 +218,9 @@ function sea() {
          vec3 bed = mix(vec3(.019,.13,.135),vec3(.23,.21,.123),shoal*shoal);
          float swash = (1.-smoothstep(.02,.19,depth)) * smoothstep(-.38,.62,noise.y+wave*3.);
          outgoingLight = mix(outgoingLight,bed*(.07+.93*day),shoal*(1.-reflectance)*.87);
-         outgoingLight += vec3(.45,.53,.51)*swash*(.05+.95*day);`,
+         float lace = smoothstep(.06,.36,noise.x+.5*noise.y);
+         float breaker = 1.-smoothstep(.018,.096,abs(depth-.22-wave*.72-noise.y*.09));
+         outgoingLight += vec3(.45,.53,.51)*(swash+.57*breaker*lace)*(.05+.95*day);`,
       )
   water.rotation.x = -Math.PI / 2
   material.uniforms.size!.value = 4

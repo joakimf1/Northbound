@@ -59,7 +59,7 @@ interface Flying {
 /** What an arrow struck; `arrow` is the number `loose` gave it. */
 export type Shot = { arrow: number } & (
   | { kind: 'target'; score: number }
-  | { kind: 'resident'; id: string }
+  | { kind: 'resident' | 'animal'; id: string }
   | { kind: 'scenery' }
   /** Flew on without hitting anything. */
   | { kind: 'lost' }
@@ -225,7 +225,7 @@ export async function loadArchery(
       cast: (
         from: Vec,
         to: Vec,
-      ) => { fraction: number; resident?: string } | undefined,
+      ) => { fraction: number; resident?: string; animal?: string } | undefined,
     ): Shot[] {
       const shots: Shot[] = []
       for (let i = flying.length - 1; i >= 0; i--) {
@@ -238,6 +238,8 @@ export async function loadArchery(
             off = onFace.off
             return { fraction: onFace.fraction, kind: 'target' }
           }
+          if (other?.animal)
+            return { fraction: other.fraction, kind: 'animal', id: other.animal }
           if (other)
             return other.resident
               ? {
@@ -264,10 +266,9 @@ export async function loadArchery(
           shots.push({ arrow: f.id, kind: 'lost' })
           continue
         }
-        if (hit.kind === 'resident') {
-          // It glances off and falls; nobody is hurt.
+        if (hit.kind === 'resident' || hit.kind === 'animal') {
           scene.remove(f.node)
-          shots.push({ arrow: f.id, kind: 'resident', id: hit.id! })
+          shots.push({ arrow: f.id, kind: hit.kind, id: hit.id! })
           continue
         }
         stuck.push({ node: f.node, age: 0, inTarget: hit.kind === 'target' })

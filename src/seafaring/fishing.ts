@@ -3,7 +3,7 @@ import type { DeltaValue } from '../save/world-deltas.ts'
 import { landing, mooring } from './berths.ts'
 import { biteWindow, castRest, practice } from '../simulation/skills.ts'
 import { biteFactor, ottarOnWeather, weatherAt } from '../simulation/weather.ts'
-import { hookBonus, restFactor } from '../economy/improvements.ts'
+import { hookBonus, restFactor, wellSize } from '../economy/improvements.ts'
 export { landing, mooring } from './berths.ts'
 
 export const skiffId = 'ravnhavn:boat/ottar-skiff'
@@ -12,6 +12,32 @@ export const freshCod = 'northbound:fresh-cod'
 const line = 'northbound:fishing-line'
 
 export const fishingGround = { x: -7, z: -16, radius: 4.2 }
+
+/** Live cod in the færing's well (src/economy/improvements.ts): they do not spoil until landed. */
+export const wellId = 'ravnhavn:player/fish-well'
+export function inWell(game: GameState) {
+  const saved = game.deltas.get(wellId)
+  return Number.isInteger(saved) && (saved as number) > 0 ? Math.min(saved as number, wellSize(game)) : 0
+}
+function setWell(game: GameState, count: number) {
+  if (count > 0) game.deltas.set(wellId, count)
+  else game.deltas.revert(wellId)
+}
+/** Moves cod from the well into the bag as far as it has room; returns how many. */
+export function emptyWell(game: GameState) {
+  const live = inWell(game)
+  if (!live) return 0
+  const moved = Math.min(live, game.bag.inventory.room({ item: freshCod, count: live }))
+  if (!moved) return 0
+  game.bag.inventory.addAll({ item: freshCod, count: moved })
+  setWell(game, live - moved)
+  return moved
+}
+const landed = (game: GameState, moved: number) => {
+  if (!moved) return ''
+  const left = inWell(game)
+  return ` ${moved} cod from the well into your bag` + (left ? `; ${left} still swim in it.` : '.')
+}
 interface BoatPose {
   x: number
   z: number
@@ -103,27 +129,34 @@ export function fishingTrip(game: GameState, height: Height) {
   const sky = () => weatherAt(game.clock.state.seconds)
   function interact() {
     if (!aboard) {
-      if (sky().gale) return 'Ottar’s skiff stays tied up in a gale.'
+      if (sky().gale) return 'Ottar’s skiff stays tied up in a gale.' + landed(game, emptyWell(game))
       aboard = true
-      return 'Skiff untied. W/S row forward or back. A/D steer.'
+      return 'Skiff untied. W/S row forward or back. A/D steer.' + landed(game, emptyWell(game))
     }
     if (canDock()) {
       reset()
-      return 'Skiff tied up.'
+      return 'Skiff tied up.' + landed(game, emptyWell(game))
     }
     if (stage === 'waiting') {
       stopFishing()
       return 'Line reeled in.'
     }
     if (stage === 'bite' || stage === 'landed') {
-      if (!game.bag.inventory.addAll({ item: freshCod, count: 1 })) {
+      const live = inWell(game)
+      const toWell = !game.bag.inventory.addAll({ item: freshCod, count: 1 })
+      if (toWell && live >= wellSize(game)) {
         stage = 'landed'
-        return 'Your bag is full. Make room to land the cod.'
+        return wellSize(game)
+          ? 'Your bag and the well are full. Make room to land the cod.'
+          : 'Your bag is full. Make room to land the cod.'
       }
+      if (toWell) setWell(game, live + 1)
       stopFishing()
       game.deltas.set(nextCastId, game.playSeconds + castRest(game) * restFactor(game))
       practice(game, 'fishing', 1)
-      return 'Caught a fresh cod. Asmund buys it at the market.'
+      return toWell
+        ? `Your bag is full: the cod goes into the well (${live + 1} of ${wellSize(game)}).`
+        : 'Caught a fresh cod. Asmund buys it at the market.'
     }
     if (!inGround() || Math.abs(speed) >= 0.28) return
     if (sky().gale) return 'Too rough to fish. Row back to the pier.'

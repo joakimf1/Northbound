@@ -106,6 +106,12 @@ export function lighting(
      c+=mix(vec3(1.,.59,.29),vec3(.87,.88,1.),smoothstep(.1,.65,solar.w))*rays*scatter*.018*exp(-4.8*r)*smoothstep(.5,15.,d);
     }
     c+=glow(2.)*.135+glow(4.)*.20+glow(5.4)*.21;
+    // Separate cool shade from amber low-angle light without lifting black
+    // or tinting white. Keep the grading in the optional composite pass.
+    float lum=dot(c,vec3(.2126,.7152,.0722));
+    float lowSun=rays*(1.-smoothstep(.08,.54,solar.w));
+    c*=mix(vec3(.94,1.,1.068),vec3(1.),smoothstep(.015,.21,lum));
+    c+=vec3(.105,.023,-.052)*lowSun*lum*(1.-smoothstep(.3,.9,lum));
     // Filmic shoulder in linear space, then a single display conversion.
     c=max(vec3(0.),c*1.05+.001);
     c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);

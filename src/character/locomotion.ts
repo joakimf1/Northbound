@@ -46,6 +46,8 @@ export class Locomotion {
   /** Seconds since leaving the ground, and since touching down. */
   airTime = 0
   landTime = Infinity
+  /** Head yaw relative to the body, in radians. */
+  gaze = 0
   /** Forward lean and sideways bank in radians (positive: forward, right). */
   pitch = 0
   roll = 0
@@ -184,6 +186,11 @@ export class Locomotion {
       ? clamp(.009 * this.lateral - pose.turn * speed * 0.02, -0.14, 0.14)
       : 0
     const soft = 1 - Math.exp(-8 * dt)
+    // Look into the turn before the slower body bank catches up. Ease
+    // back to the clip more slowly when the feet straighten out.
+    const look = grounded ? clamp(pose.turn * .085, -.32, .32) : 0
+    const response = Math.abs(look) > Math.abs(this.gaze) ? 14 : 7
+    this.gaze += (look - this.gaze) * (1 - Math.exp(-response * dt))
     this.pitch += (pitch - this.pitch) * soft
     this.roll += (roll - this.roll) * soft
     this.plant += ((1 - inAir) - this.plant) * (1 - Math.exp(-10 * dt))

@@ -1,8 +1,9 @@
 import { spoil } from '../economy/curing.ts'
+import { settleEstate } from '../economy/estate.ts'
 import { spread } from '../npc/rumours.ts'
 import type { GameState } from '../save/session.ts'
 
-/** How often rumours travel and fresh cod is checked, in seconds of play. */
+/** How often rumours travel, fresh cod is checked and the estate settled, in seconds of play. */
 export const beat = 2
 
 export interface PlayHooks {
@@ -15,17 +16,22 @@ export interface PlayHooks {
 
 /**
  * One fixed step of play, run only while no panel is open: play time, the
- * autosave schedule, and every two seconds rumours spreading and fresh cod
- * spoiling (src/npc/rumours.ts, src/economy/curing.ts).
+ * autosave schedule, and every two seconds rumours spreading, fresh cod
+ * spoiling and the estate's days settled (src/npc/rumours.ts,
+ * src/economy/curing.ts, src/economy/estate.ts).
  */
 export function playTick(game: GameState, step: number, hooks: PlayHooks) {
   game.playSeconds += step
   hooks.tick(step)
   if (Math.floor(game.playSeconds / beat) === Math.floor((game.playSeconds - step) / beat)) return
   spread(game)
+  // One caption a beat: a second line would replace the first before it is read.
+  const said: string[] = []
   const spoiled = spoil(game)
   if (spoiled) {
-    hooks.say(spoiled)
+    said.push(spoiled)
     hooks.refresh()
   }
+  said.push(...settleEstate(game))
+  if (said.length) hooks.say(said.join(' '))
 }

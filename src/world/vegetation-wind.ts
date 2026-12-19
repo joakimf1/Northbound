@@ -29,6 +29,25 @@ export function vegetationWind(
         `,
       )
     }
+    // Shade the lower branch tiers and let the crown catch warm light.
+    // Root-based tint stays constant across the three detail levels.
+    if (evergreen && foliage) {
+      shader.vertexShader = 'varying float crown, treeTint;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         crown = smoothstep(.19, .97, position.y);
+         treeTint = .5;
+         #ifdef USE_INSTANCING
+           treeTint = fract(dot(instanceMatrix[3].xz, vec2(.137,.291)));
+         #endif`,
+      )
+      shader.fragmentShader = 'varying float crown, treeTint;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         diffuseColor.rgb *= mix(vec3(.68,.77,.86),vec3(1.31,1.19,1.02),crown)
+           * mix(vec3(.89,.98,1.06),vec3(1.14,1.035,.91),treeTint);`,
+      )
+    }
     shader.uniforms.windStrength = windStrength
     shader.uniforms.windTime = windTime
     // Short grass folds under snow. Tree trunks and crop stages stay intact.
@@ -50,7 +69,8 @@ export function vegetationWind(
         #endif
         float front = sin(dot(root,vec2(.19,.10))-windTime*1.6);
         float flutter = sin(dot(root,vec2(-.77,.89))+windTime*3.8);
-        float push = (.57+.34*front+.09*flutter)*windStrength;
+        float surge = sin(dot(root,vec2(.052,.027))-windTime*.53);
+        float push = (.53+.30*front+.09*flutter+.15*surge)*windStrength;
         transformed += wind*(${weight})*push*${flexibility.toFixed(4)};
       `,
       )

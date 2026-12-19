@@ -14,6 +14,8 @@ import { barleyReply } from '../world/barley-state.ts'
 import { marketReply } from './market-job.ts'
 import { fishingReply } from '../seafaring/fishing.ts'
 import { offersOutlaw, outlawReply } from '../combat/outlaw.ts'
+import { knarrPrompt, knarrReply, offersKnarr } from '../economy/knarr.ts'
+import { handPrompt, handReply, offersHand } from '../economy/farmhand.ts'
 
 /** A system outside the game state, such as Ketil's archery contest. */
 export interface TopicSource {
@@ -31,6 +33,8 @@ export function topics(game: GameState, contest?: TopicSource) {
       quests.reply(game, speaker, topic) ??
       outlawReply(game, speaker, topic) ??
       improvementReply(game, speaker, topic) ??
+      knarrReply(game, speaker, topic) ??
+      handReply(game, speaker, topic) ??
       needReply(game, speaker, topic) ??
       curingReply(game, speaker, topic) ??
       claimReply(game, speaker, topic) ??
@@ -41,7 +45,9 @@ export function topics(game: GameState, contest?: TopicSource) {
     prompt: (speaker: string, topic: string) =>
       contest?.prompt(speaker, topic) ??
       needPrompt(game, speaker, topic) ??
-      improvementPrompt(game, speaker, topic),
+      improvementPrompt(game, speaker, topic) ??
+      knarrPrompt(game, speaker, topic) ??
+      handPrompt(game, speaker, topic),
     /** False hides the topic. */
     offers: (speaker: string, topic: string) =>
       offersTopic(game, speaker, topic) &&
@@ -49,6 +55,8 @@ export function topics(game: GameState, contest?: TopicSource) {
       quests.offers(game, speaker, topic) &&
       offersGossip(game, speaker, topic) &&
       offersImprovement(game, speaker, topic) &&
+      offersKnarr(game, speaker, topic) &&
+      offersHand(game, speaker, topic) &&
       offersOutlaw(game, speaker, topic),
   }
 }

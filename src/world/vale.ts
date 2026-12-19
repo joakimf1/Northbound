@@ -34,6 +34,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     trees = forest(land),
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
+  const quay = waterfront(land)
   const fauna = wildlife(time)
   const evening = nightLights(land, time)
   const holding = homestead(land)
@@ -50,7 +51,7 @@ export function addVale(scene: Scene, time: { value: number }) {
   // on the ground: they never show in the small, rippled reflection either.
   for (const far of [holding.root, barley.root]) mainViewOnly(far)
   vale.add(
-    waterfront(land),
+    quay.root,
     settlement(land),
     holding.root,
     barley.root,
@@ -106,6 +107,7 @@ export function addVale(scene: Scene, time: { value: number }) {
           position.distanceToSquared(patch.userData.center) < reach ** 2
       trees.update(x, z, settings.trees)
       fauna.update(x, z)
+      quay.update(time.value, windStrength.value)
       air.update(time.value, windStrength.value)
       cabin.update(time.value)
     },

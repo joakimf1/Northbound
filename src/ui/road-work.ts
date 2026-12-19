@@ -5,7 +5,8 @@ import { weatherAt } from '../simulation/weather.ts'
 import type { Pose } from '../character/motor.ts'
 
 export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
-  arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void) {
+  arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void,
+  hunting: Pick<ReturnType<typeof import('../world/hunt.ts').hunt>, 'dress' | 'hint'>) {
   const heading=document.querySelector('body > header h1')!
   const hint=document.createElement('div')
   hint.id='road-work'
@@ -20,7 +21,12 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code!=='KeyN' ||
       e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
     const j=current()
-    if(!j)return
+    if(!j){
+      if(!enabled() || !pose().grounded)return
+      const message=hunting.dress(pose())
+      if(message){e.preventDefault();refresh();say(message)}
+      return
+    }
     e.preventDefault()
     if(j.market) return trade(j.market)
     if(j.travel && weatherAt(game.clock.state.seconds).gale) return say('No passage in a gale.')
@@ -42,6 +48,7 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
         'N · '+j.label+(j.daily?' · '+left+' left today':'')
     } else if(enabled() && town)
       text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace east · Fish buyer west':'Drying racks east · Iron buyer west · Passage at the pier')
+    if(!text && enabled())text=hunting.hint(pose())
     const sign=enabled()?directions(at.x,at.z):undefined
     hint.classList.toggle('directions',!!sign)
     if(sign)text=sign+(text?'\n'+text:'')

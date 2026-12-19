@@ -4,6 +4,11 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
+## Hunting
+Follow the trail inland beyond the smallholding. Check the east side for paired hoofprints and a direction hint. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. Allow for arrow drop. New Game at `#hunt` starts near the stag.
+
+Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight. Hunting is limited to these two wild animals.
+
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
 
@@ -53,7 +58,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View | Toggle footsteps or enter fullscreen where supported |
 | Create character | Open the preview from the main menu before starting a new game. Choose the original fur, a leather shoulder piece or one of three cloth cloaks. Scout, Voyager and Herald move with the wind, your stride and your rowing pose. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
-| X / Z or click / B | Toggle readiness for the three new weapons / play the attack / guard. They stay in hand when lowered. |
+| X / Z or click / B | Toggle readiness for the three new weapons / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Weapons stay in hand when lowered. |
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |

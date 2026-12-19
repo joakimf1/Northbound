@@ -12,6 +12,12 @@ import { outlawNotes } from '../combat/outlaw.ts'
 import { missingBoat, quests } from './missing-boat.ts'
 import { stageOf } from './quests.ts'
 import { improvementNotes, improvements, available } from '../economy/improvements.ts'
+import { ledgerNotes } from '../economy/estate.ts'
+import { contractDays, hand, handNote, wage } from '../economy/farmhand.ts'
+import { knarrAt, knarrNotes, maxShares, sharePrice, shares } from '../economy/knarr.ts'
+import { inWell } from '../seafaring/fishing.ts'
+import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
+import { chestInventory } from '../world/holding-state.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
@@ -38,6 +44,8 @@ export interface JournalView {
   weather: string
   /** Improvements the player owns (src/economy/improvements.ts). */
   kit: string[]
+  /** The hired hand, the knarr, the fish well, the chest and the recent ledger (src/economy/estate.ts). */
+  estate: string[]
   silver: number
   jobs: string[]
   /** Suggestions when there is little on hand. */
@@ -75,6 +83,7 @@ export function journal(game: GameState): JournalView {
     ideas.push('Eirik at the boatyard looks troubled.')
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
+  ideas.push('Look east of the trail beyond the smallholding for deer and boar tracks. Walk quietly (C), hunt with the bow (2) and dress game before midnight (N).')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
   if (game.bag.inventory.count('northbound:fresh-cod') && !onRacks(game))
     ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')
@@ -89,6 +98,12 @@ export function journal(game: GameState): JournalView {
     .forEach((i, n) => {
       if (purse >= i.silver) ideas.push(offered[n]!)
     })
+  const today = Math.floor(game.clock.state.seconds / SECONDS_PER_DAY)
+  if (purse >= sharePrice && shares(game).length < maxShares && knarrAt(today).at !== 'building')
+    ideas.push(`Hallvard · A share in the hall’s knarr, the Raven (${sharePrice} silver): she pays out each time she comes home, if the storms spare her.`)
+  const working = hand(game)
+  if (hasHolding(game) && purse >= wage * contractDays && !(working && working.through >= today))
+    ideas.push(`Gunnar · His nephew Arne would work for you (${wage * contractDays} silver for ${contractDays} days) and leave what he makes in your chest.`)
   const best = game.deltas.get(bestId)
   ideas.push(
     typeof best === 'number'
@@ -115,10 +130,30 @@ export function journal(game: GameState): JournalView {
     time,
     weather: weatherNote(game.clock.state.seconds),
     kit: improvementNotes(game).owned,
+    estate: estateNotes(game),
     silver: game.bag.inventory.count('northbound:silver-penny'),
     jobs,
     ideas,
     people,
     skills: skillViews(game),
   }
+}
+
+/** The estate's state for the journal, then the recent ledger. */
+function estateNotes(game: GameState) {
+  const notes: string[] = []
+  const arne = handNote(game)
+  if (arne) notes.push(arne)
+  notes.push(...knarrNotes(game))
+  const live = inWell(game)
+  if (live) notes.push(`Your færing · ${live} cod alive in the well.`)
+  if (hasHolding(game) && notes.length + ledgerNotes(game).length) {
+    try {
+      const chest = chestInventory(game)
+      notes.push(`Smallholding chest · ${chest.capacity - chest.freeSlots()} of ${chest.capacity} stacks used.`)
+    } catch {
+      // An unreadable chest says so in the holding panel.
+    }
+  }
+  return [...notes, ...ledgerNotes(game)]
 }

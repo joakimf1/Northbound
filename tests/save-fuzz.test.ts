@@ -24,6 +24,10 @@ import { wellFed } from '../src/npc/market-job.ts'
 import { fjordCrossing } from '../src/seafaring/fjord-crossing.ts'
 import { ferryStops } from '../src/seafaring/crossing-layout.ts'
 import { skillViews } from '../src/simulation/skills.ts'
+import { settleEstate, ledgerNotes } from '../src/economy/estate.ts'
+import { handNote, dayOfWork, hand } from '../src/economy/farmhand.ts'
+import { knarrNotes } from '../src/economy/knarr.ts'
+import { emptyWell, inWell } from '../src/seafaring/fishing.ts'
 
 /** A small seeded generator (mulberry32), so failures can be replayed. */
 function random(seed: number) {
@@ -58,6 +62,13 @@ function battery(game: GameState) {
   barleyStatus(game)
   wellFed(game)
   skillViews(game)
+  settleEstate(game)
+  ledgerNotes(game)
+  handNote(game)
+  dayOfWork(game, hand(game)?.job ?? 'fish', 1)
+  knarrNotes(game)
+  inWell(game)
+  emptyWell(game)
   const chat = topics(game)
   for (const c of conversations) {
     for (const { id: topic } of c.topics) {
@@ -80,6 +91,14 @@ function livedIn() {
   const { game } = soak(6)
   game.deltas.set('ravnhavn:quest/missing-boat', 'cross')
   game.standing.apply('ravnhavn:npc/chieftain', { kind: 'flag', id: ownHolding })
+  // Property, so its saved state is there to damage (docs/PROPERTY.md).
+  game.deltas.set('ravnhavn:player/improvements', ['own-boat', 'faering', 'flock', 'storehouse'])
+  game.deltas.set('ravnhavn:player/hand', [5, 14, 'fish'])
+  game.deltas.set('ravnhavn:hall/knarr-shares', [1, 2])
+  game.deltas.set('ravnhavn:hall/knarr-owed', 30)
+  game.deltas.set('ravnhavn:player/fish-well', 4)
+  game.deltas.set('ravnhavn:player/estate-day', Math.floor(game.clock.state.seconds / 86400) - 3)
+  assert.ok(settleEstate(game).length, 'the estate settled something to save')
   return encodeSave(snapshot(game, { position: [1, 2, 3], facing: 0.5 }, 'auto', 'Autosave'))
 }
 

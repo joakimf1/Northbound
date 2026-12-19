@@ -70,18 +70,55 @@ export function propPose(root: Object3D) {
       // Hand local X spans the curled fingers. Local Y runs down the palm.
       prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
       prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
-      const t = strike?.playing ? strike.time : 0
+      // Blend a follow-up directly out of and back to ready. Replaying
+      // the opener underneath would push the hand forward on recovery.
+      const t = strike?.playing && !strike.followUp ? strike.time : 0
       const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
       const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
       // The shared body clip gets a separate silhouette for each prop.
       const arc = axe ? .28 : spear ? .08 : .2
-      const tilt = (spear ? -.14 : -.52) - (axe ? 1.27 : spear ? 1.38 : 1.05) * reach
+      let tilt = (spear ? -.14 : -.52) - (axe ? 1.27 : spear ? 1.38 : 1.05) * reach
         + lift * (spear ? .22 : .64)
-      rotation.setFromEuler(angles.set(tilt, -.18 + .2 * reach, 0, 'YXZ'))
+      let yaw = -.18 + .2 * reach
+      let x = .17 - reach * .13 + (axe ? .09 * lift : 0)
+      let y = -.37 + .075 * ready + .32 * reach + lift * arc
+      let z = -.24 - .06 * ready - .35 * reach
+      if (strike?.followUp && strike.playing) {
+        // The whole body still supplies the step and weight transfer. Build
+        // the second stroke from shoulder-relative targets in metres, then
+        // solve the arm once. Return to the same grip before another chain.
+        const time = strike.time
+        const [start, end] = strike.stroke.hit
+        const draw = MathUtils.smoothstep(time, strike.stroke.from, start)
+        const cut = MathUtils.smoothstep(time, start, end)
+        const blend = draw * (1 - MathUtils.smoothstep(time, end, strike.stroke.commit))
+        const through = Math.sin(Math.PI * cut)
+        if (spear) {
+          // High thrust from beside the ear, withdrawing along the shaft.
+          x = MathUtils.lerp(x, .14 - .15 * through, blend)
+          y = MathUtils.lerp(y, .14 - .13 * through, blend)
+          z = MathUtils.lerp(z, -.13 - .55 * through, blend)
+          tilt = MathUtils.lerp(tilt, -1.7 + .12 * through, blend)
+          yaw = MathUtils.lerp(yaw, .14, blend)
+        } else if (axe) {
+          // Lift past the right shoulder, drive down and finish below the ribs.
+          x = MathUtils.lerp(x, .23 - .33 * cut, blend)
+          y = MathUtils.lerp(y, .43 - .86 * cut, blend)
+          z = MathUtils.lerp(z, -.16 - .41 * through - .16 * cut, blend)
+          tilt = MathUtils.lerp(tilt, .26 - 2.55 * cut, blend)
+          yaw = MathUtils.lerp(yaw, .05 + .21 * cut, blend)
+        } else {
+          // Sword crosses the centreline on a descending diagonal.
+          x = MathUtils.lerp(x, .42 - .82 * cut, blend)
+          y = MathUtils.lerp(y, .19 - .44 * cut, blend)
+          z = MathUtils.lerp(z, -.26 - .35 * through, blend)
+          tilt = MathUtils.lerp(tilt, -.85 - 1.21 * cut, blend)
+          yaw = MathUtils.lerp(yaw, -1.15 + 2.52 * cut, blend)
+        }
+      }
+      rotation.setFromEuler(angles.set(tilt, yaw, 0, 'YXZ'))
       rotation.multiply(palm)
-      poseArm(0, .17 - reach * .13 + (axe ? .09 * lift : 0),
-        -.37 + .075 * ready + .32 * reach + lift * arc,
-        -.24 - .06 * ready - .35 * reach, rotation)
+      poseArm(0, x, y, z, rotation)
     }
     if (shield) {
       const scale = left.hand.getWorldScale(axis).x

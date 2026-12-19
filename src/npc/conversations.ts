@@ -48,6 +48,35 @@ const written: readonly Conversation[] = [
         lines: ['A gift?'],
       },
       {
+        id: 'field',
+        prompt: 'Would you sell me the field below my house?',
+        lines: ['The lower field?'],
+      },
+      {
+        id: 'knarr',
+        prompt: 'Tell me about the hall’s ship.',
+        lines: [
+          'The Raven. A knarr, broad in the beam, twelve shares. The hall holds most of them.',
+          'Five days down the coast with fish and wool, home with salt, iron and news. Storms take a share of every voyage, and now and then all of it.',
+          'If you have silver lying idle, a share of her is a better place for it than a hole under your floor. Up to three, for a friend of the hall.',
+        ],
+      },
+      {
+        id: 'knarr-share',
+        prompt: 'I would buy a share in the hall’s knarr.',
+        lines: ['A share?'],
+      },
+      {
+        id: 'knarr-pay',
+        prompt: 'What did the Raven bring home for me?',
+        lines: ['Let me look.'],
+      },
+      {
+        id: 'knarr-sell',
+        prompt: 'Would you buy back a share of the Raven?',
+        lines: ['Sell?'],
+      },
+      {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
         when: { notFlag: ownHolding },
@@ -246,6 +275,16 @@ const written: readonly Conversation[] = [
         lines: ['Perhaps.'],
       },
       {
+        id: 'faering',
+        prompt: 'Would you build me a bigger boat?',
+        lines: ['Bigger?'],
+      },
+      {
+        id: 'storehouse',
+        prompt: 'Would you build me a storehouse at my holding?',
+        lines: ['A storehouse?'],
+      },
+      {
         id: 'boat',
         prompt: 'What are you building?',
         lines: [
@@ -398,6 +437,12 @@ const written: readonly Conversation[] = [
         lines: ['Take a little seed barley for your plot.'],
       },
       {
+        id: 'flock',
+        prompt: 'Would you sell me a few of your sheep?',
+        when: { flag: ownHolding },
+        lines: ['Sheep?'],
+      },
+      {
         id: 'farm',
         prompt: 'Do you farm nearby?',
         lines: [
@@ -455,15 +500,15 @@ const written: readonly Conversation[] = [
         id: 'woods',
         prompt: 'What is in the woods?',
         lines: [
-          'Elk and deer, hares, grouse in the heather. A lynx on the far ridge, if you are patient and lucky.',
-          'Bears keep to the high valleys. Keep it that way.',
+          'Follow the inland trail past the smallholding. Look east for hoofprints. Red deer feed there, and boar a little farther uphill.',
+          'Walk quietly. Bring me the hides and sell the meat to Asmund before his stall fills up.',
         ],
       },
       {
         id: 'trade',
-        prompt: 'Could you spare some arrows?',
+        prompt: 'Trade hides and arrows?',
         effects: [{ kind: 'trade' }],
-        lines: ['For silver, yes. I fletch more than I shoot.'],
+        lines: ['I buy sound hides. There are fresh arrows in the bundle, too.'],
       },
     ],
     farewell: 'Keep downwind.',
@@ -503,6 +548,27 @@ const written: readonly Conversation[] = [
         prompt: 'Could I buy some timber?',
         effects: [{ kind: 'trade' }],
         lines: ['Pine from the stormfall. I carry it, you pay for the carrying.'],
+      },
+      {
+        id: 'hand',
+        prompt: 'Do you know anyone who would work for me?',
+        when: { flag: ownHolding },
+        lines: ['Work?'],
+      },
+      {
+        id: 'hand-field',
+        prompt: 'Have Arne work my field.',
+        lines: ['The field it is.'],
+      },
+      {
+        id: 'hand-fish',
+        prompt: 'Have Arne fish with my boat.',
+        lines: ['Fishing it is.'],
+      },
+      {
+        id: 'hand-timber',
+        prompt: 'Have Arne fell timber.',
+        lines: ['Timber it is.'],
       },
     ],
     farewell: 'Mind the woodpile.',

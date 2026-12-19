@@ -35,3 +35,42 @@ export function birchSpray() {
   map.colorSpace = T.SRGBColorSpace
   return map
 }
+
+// A single wrap around each trunk. The trees' different rotations expose
+// different strips of the same bark without adding batches to streamed tiles.
+export function birchBark() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 2048
+  const ctx = canvas.getContext('2d')!
+  const rng = random(317)
+  const ground = ctx.createLinearGradient(0, 0, 0, canvas.height)
+  ground.addColorStop(0, '#afa599')
+  ground.addColorStop(.44, '#e2ded1')
+  ground.addColorStop(.85, '#ccc5b4')
+  ground.addColorStop(1, '#6d685a')
+  ctx.fillStyle = ground
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  // Wrap horizontal lenticels across the UV seam. Older bark splits
+  // vertically near the soil and carries darker, wider scars.
+  for (let i = 0; i < 4400; i++) {
+    const x = rng() * canvas.width, y = rng() * canvas.height
+    const split = y > 1740 + rng() * 290 && rng() < .48
+    const scar = i % 13 === 0
+    const width = split ? 1 + rng() * 7 : 2 + rng() * (scar ? 29 : 16)
+    const height = split ? 4 + rng() * 28 : .5 + rng() * (scar ? 4 : 1.3)
+    const angle = (rng() - .5) * .24
+    ctx.globalAlpha = scar || split ? .46 + rng() * .5 : .04 + rng() * .17
+    ctx.fillStyle = scar || split ? '#292521' : i % 2 ? '#615749' : '#fffdf4'
+    for (const offset of [0, -canvas.width, canvas.width]) {
+      ctx.beginPath()
+      ctx.ellipse(x + offset, y, width, height, angle, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.wrapS = T.RepeatWrapping
+  map.anisotropy = 2
+  return map
+}
