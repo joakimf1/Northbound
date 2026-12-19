@@ -463,7 +463,9 @@ body.clean canvas {
 }
 #toast {
   position: fixed;
-  top: 16px;
+  top: 54px;
+  text-align: center;
+  max-width: 85vw;
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 16px;
@@ -922,3 +924,8 @@ body.touch #compass {
 }
 #road-traffic::first-line { color: #ffe3a4; font-weight: bold; }
 #road-work:has(~ #road-traffic:not([hidden])) { bottom: 31%; }
+#road-work.directions {
+  bottom: auto;
+  top: clamp(86px, 17vh, 136px);
+}
+#toast:not([hidden]) ~ #road-work.directions { top: 114px; }

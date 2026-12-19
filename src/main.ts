@@ -870,7 +870,7 @@ async function start() {
     map.update(pose)
     frontier.root.visible=outsideVisible
     if(outsideVisible)frontier.update(pose.x,pose.z,frame)
-    work()
+    work(pose,outsideVisible)
     if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,guard.parrying?'parry':guard.up?'up':'none')
     {
       camera.getWorldDirection(listenDir)

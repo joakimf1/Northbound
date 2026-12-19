@@ -2,7 +2,7 @@
 
 ## Resume here
 
-P8.3 on codex/road-life, stacked on #92 at 21b489e. Daily watchPlan in economy/caravans.ts drives the encounter, map and deliveries. npc/road-news.ts feeds Ulf, Asmund and the outpost trade panels. world/wayposts.ts measures wagon routes at two forks. fjord-smoke and fjord-outposts share a local smoke pool and dusk windows. places-sound, soundscape and character/steps extend existing sound controls. No save migration. Local typecheck, production build and 398 tests passed. Browser checks and captures in CI include #waypost and #harbour-dusk. Patrols vary by day, camps stay fixed. Review sound balance on hardware and cart hand contact separately.
+P8.3 on codex/road-life, stacked on #92 at 21b489e. Daily watchPlan in economy/caravans.ts drives the encounter, map and deliveries. npc/road-news.ts feeds Ulf, Asmund and the outpost trade panels. world/wayposts.ts measures wagon routes at two forks. fjord-smoke and fjord-outposts share a local smoke pool and dusk windows. places-sound, soundscape and character/steps extend existing sound controls. No save migration. Local typecheck, production build and 398 tests passed. 13 Chromium checks passed before the final HUD pass. Screenshots prompted a dynamic area title, directions above the sign, and notices below the compass. See CI for #waypost and #harbour-dusk. Patrols vary by day, camps stay fixed. Review sound balance on hardware and cart hand contact separately.
 
 ### Earlier work
 

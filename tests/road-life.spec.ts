@@ -13,6 +13,11 @@ for(const view of ['waypost','harbour-dusk'])test('Road life · '+view,async({pa
   await page.clock.fastForward(100)
   await page.getByRole('button',{name:'New Game'}).click()
   for(let i=0;i<6;i++)await page.clock.fastForward(100)
+  await expect(page.locator('body > header h1')).toHaveText(view==='waypost'?'Hrafnfjord':'Vikstrand')
+  if(view==='waypost'){
+    const hint=await page.locator('#road-work').boundingBox()
+    expect(hint!.y+hint!.height).toBeLessThan(210)
+  }
   await page.screenshot({path:info.outputPath(view+'.png')})
   await expect(page.locator('#road-work')).toContainText(view==='waypost'?'Ironwood 810 m':'Vikstrand')
   expect(errors).toEqual([])
