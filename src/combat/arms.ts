@@ -231,7 +231,9 @@ export function arms(host: ArmsHost) {
     },
     /**
      * The frame's weapon work: keys, hit-stop, the blade, stroke, guard and
-     * bow, and arrows in flight. Returns the fighters' slowed time step.
+     * bow, and arrows in flight. Returns the fighters' slowed time step
+     * (`fight`), and whether the main hand holds a carried prop or a
+     * sheathable blade, for the grips.
      */
     update({ pose, frame, onBoat, busy, live: liveView, outside, input }: ArmsFrame) {
       const { meshy, worn } = host

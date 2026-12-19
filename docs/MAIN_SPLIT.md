@@ -1,6 +1,20 @@
 # Splitting main.ts: a proposal
 
-Status: **PROPOSED**. Nothing here is approved. Step 0 has been done, because it only moved Claude's own dialogue wiring. Every other step waits for the owner and for Codex, who owns rendering and most of the frame loop.
+Status: **steps 0–5 done** (Claude, approved by the owner); step 6 is Codex's and not started. main.ts went from 1,490 to 871 lines over steps 1–5. Each step is one commit on `claude/happy-maxwell-dldu4m`.
+
+| Step | Commit | Module | Tests |
+|---|---|---|---|
+| 1 | 3f6c658 | `src/ui/panels.ts` | `tests/panels.test.ts` |
+| 2 | c3d9a1f | `src/simulation/play-tick.ts` | `tests/play-tick.test.ts` |
+| 3 | c3d9a1f | `src/boot/hash-starts.ts` | `tests/hash-starts.test.ts` |
+| 4 | e61bc6e | `src/boot/saving.ts` | `tests/saving.test.ts` |
+| 5 | 565fdbd | `src/combat/arms.ts`, `src/combat/foes.ts` | `tests/arms.test.ts`, `tests/foes.test.ts` |
+
+Behaviour is unchanged except in two places in step 1, where two copies of the "is a panel open?" test had drifted apart:
+- The smallholding prompt now hides while the trade panel or the journal is open. Before, F there could act on the holding.
+- F pays the outlaw only when no panel is open. Before, only the menu and a conversation blocked it.
+
+The rest of this document is the plan as proposed, with notes where the result differs.
 
 ## Where it stands
 
@@ -18,11 +32,11 @@ Status: **PROPOSED**. Nothing here is approved. Step 0 has been done, because it
 | Module | Holds | Pure? | Suggested owner |
 |---|---|---|---|
 | `src/npc/topics.ts` | The dialogue respond, prompt and offers chains | yes | Claude, **done** |
-| `src/ui/panels.ts` | A registry of modal panels: `register(panel)`, `anyOpen(except?)`, `blocksPlay()` | DOM-free | Claude |
-| `src/simulation/play-tick.ts` | Per-step game time: play seconds, autosave tick, the 2 s spoil and rumour beat | yes | Claude |
-| `src/boot/hash-starts.ts` | `#market`, `#sailboat`, `#yard` and the rest; today lines 435–495 | mostly | either |
-| `src/boot/saving.ts` | Store choice, `Saver`, the capture lambda, and `continueGame` restore order as a function with tests | mostly | Claude |
-| `src/combat/wiring.ts` | Blade, strike, guard, bow, impact, hit-stop, sweep hits, dummy, and the bouts with Brand and the outlaw | no | Claude, who wrote the sparring wiring; Codex agrees |
+| `src/ui/panels.ts` | A registry of modal panels: `register(name, isOpen)`, `anyOpen(...except)`, `missing()` | DOM-free | Claude, **done** |
+| `src/simulation/play-tick.ts` | Per-step game time: play seconds, autosave tick, the 2 s spoil and rumour beat | yes | Claude, **done** |
+| `src/boot/hash-starts.ts` | `#market`, `#sailboat`, `#yard` and the rest | mostly | Claude, **done** |
+| `src/boot/saving.ts` | Store choice, the capture function, and the restore order as `restoreGame`, with tests | mostly | Claude, **done** |
+| `src/combat/arms.ts` and `src/combat/foes.ts` (proposed as one `wiring.ts`) | Arms: blade, strike, guard, bow, impact, hit-stop, sweep hits, the dummy target. Foes: the bouts with Brand and the outlaw, the toll, the score and the view lock | no, but both run under node with fakes | Claude, **done** |
 | `src/boot/loaders.ts` | Background loads: longhouse, residents, animals, archery and the sparring partner | no | Codex |
 | `src/boot/frame.ts` | The per-frame half of the loop: animation, cloth, shadows, camera, residents' clearance | no | Codex |
 
@@ -35,10 +49,10 @@ Each step is one PR with no behaviour change. Each runs the typecheck, unit test
 2. **Play tick.** Move the `else { game.playSeconds += step; saver.tick(step); … }` block into `playTick(game, step, { saver, say, refresh })`, with unit tests for the 2 s beat.
 3. **Hash starts.** Move them into a table of `{ hash, run }`. Small and mechanical.
 4. **Saving and restore order.** `restoreInto(game, file, parts)` returns the outside pose to reset to. A unit test drives it with fake boats, which locks down the order bugs already fixed (the ferry restored only when not sailing, the skiff only when not aboard).
-5. **Combat wiring.** For Claude, with Codex's agreement. It is the largest step, because blade, strike, bow and the foes share `aimAt`, `hitStop` and the sweep log. The per-foe part already sits in two helpers in main.ts: `duel` (the bout and the axe sweep) and `aftermath` (sounds, flinches and remarks). Brand and the outlaw both use them.
+5. **Combat wiring.** Done as two modules: `arms` (the traveller's weapons) and `foes` (Brand and the outlaw), because the foes only need the blade's state, its target list and the hit-stop. main.ts calls them where the code stood, so scene, DOM and listener order are unchanged. The outlaw and the road ambushes (`src/world/road-traffic.ts`) stay separate systems until the owner decides whether to merge them. Originally: For Claude, with Codex's agreement. It is the largest step, because blade, strike, bow and the foes share `aimAt`, `hitStop` and the sweep log. The per-foe part already sits in two helpers in main.ts: `duel` (the bout and the axe sweep) and `aftermath` (sounds, flinches and remarks). Brand and the outlaw both use them.
 6. **Loaders and frame.** For Codex. These are rendering-heavy, and Codex has first priority on graphics.
 
-Steps 1–4 shrink main.ts by about 250 lines and remove the most common conflict sites. Steps 5–6 matter less for conflicts and touch Codex's work, so they should wait until #85–#89 are merged.
+Steps 1–4 shrank main.ts by 155 lines (the estimate was about 250), and step 5 by 464 more. The original note: steps 1–4 shrink main.ts by about 250 lines and remove the most common conflict sites. Steps 5–6 matter less for conflicts and touch Codex's work, so they should wait until #85–#89 are merged.
 
 ## Rules while it happens
 
