@@ -63,6 +63,8 @@ export class Strike {
   weight = 0
   /** Counts strokes, so a target is hit at most once per stroke. */
   count = 0
+  /** Alternate only on buffered attacks. A fresh press always opens normally. */
+  followUp = false
   /** A press waiting to play. */
   queued = false
   readonly stroke: Readonly<Stroke>
@@ -85,6 +87,7 @@ export class Strike {
   /** Stops at once (sheathed, unequipped, reset). */
   reset() {
     this.playing = false
+    this.followUp = false
     this.queued = false
     this.time = 0
     this.weight = 0
@@ -116,6 +119,7 @@ export class Strike {
     const step = Math.max(0, dt)
     const s = this.stroke
     if (sheath.state !== 'drawn' && sheath.state !== 'drawing') this.reset()
+    const chaining = this.playing
     if (this.playing) {
       this.time += step * s.rate
       if (this.time >= s.to) {
@@ -127,6 +131,7 @@ export class Strike {
       this.queued = false
       this.playing = true
       this.time = s.from
+      this.followUp = chaining && !this.followUp
       this.count++
     }
     const target = this.playing ? 1 : 0

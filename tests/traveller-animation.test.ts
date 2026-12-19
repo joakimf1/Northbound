@@ -3,6 +3,14 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { Group, Quaternion, Vector3, AnimationMixer, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { loadMeshyTraveller } from '../src/character/meshy.ts'
+import { propPose } from '../src/character/prop-pose.ts'
+import { Strike } from '../src/character/strike.ts'
+import { Sheath } from '../src/character/draw.ts'
+import { gear } from '../src/character/gear.ts'
+import { registry } from '../src/items/kit.ts'
+import { Equipment } from '../src/items/equipment.ts'
+import { sweepHit } from '../src/combat/sweep.ts'
 import { rowingPose } from '../src/character/rowing.ts'
 import type { Rig } from '../src/character/rig.ts'
 import curl from '../src/character/oar-grip.json' with { type: 'json' }
@@ -110,6 +118,49 @@ test('both palm centres track the moving handles through the idle scan and fishi
         .add(bone.getWorldPosition(new Vector3()))
       const gap = at.distanceTo(view.handTargets[1 - j]!)
       assert.ok(gap < .003, bone.name + ' at frame ' + i + ' missed by ' + gap)
+    }
+  }
+})
+
+test('buffered weapon arcs cross a target in front of the shipped traveller', async (t) => {
+  // Keep the production mixer, socket placement, IK and sweep. Only skip
+  // image decoding and the network load.
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, side: 0, forward: 0,
+    vy: 0, grounded: true, turn: 0 }
+  for (const id of ['sword', 'broad-axe', 'spear']) {
+    const actor = await loadMeshyTraveller()
+    const held = gear(actor.model, actor.rigId!, () => new Group())
+    held.sync(Equipment.from(registry, {
+      'mainHand/0': { item: 'northbound:' + id, count: 1 },
+    }))
+    const layer = propPose(actor.root)
+    const blade = new Sheath(), strike = new Strike()
+    blade.ready(true)
+    const target = { x: 0, y0: .85, y1: 1.55, radius: .3, z: id === 'spear' ? -2.4 : -1.7 }
+    const base = new Vector3(), tip = new Vector3()
+    const hits = new Set<number>()
+    const path: Vector3[] = []
+    for (let i = 0; i < 190; i++) {
+      if (i === 20 || i === 48) strike.press(blade)
+      layer.restore()
+      blade.update(1 / 60)
+      strike.update(1 / 60, blade)
+      actor.update(pose, 1 / 60, () => 0, blade, strike)
+      layer.update(strike, 0, blade.guard)
+      const a = base.toArray(), b = tip.toArray()
+      assert.ok(held.bladeSegment('mainHand', base, tip))
+      if (!strike.cutting) continue
+      if (strike.followUp) path.push(tip.clone())
+      if (sweepHit(a, b, base.toArray(), tip.toArray(), target)) hits.add(strike.count)
+    }
+    assert.deepEqual([...hits], [1, 2], id)
+    const start = path[0]!, end = path.at(-1)!
+    if (id === 'sword') assert.ok(start.x > 1 && end.x < -.6)
+    if (id === 'broad-axe') assert.ok(start.y > 2 && end.y < .75)
+    if (id === 'spear') {
+      const far = Math.min(...path.map(p => p.z))
+      assert.ok(start.z - far > .7 && end.z - far > .25)
     }
   }
 })

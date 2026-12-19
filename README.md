@@ -53,7 +53,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View | Toggle footsteps or enter fullscreen where supported |
 | Create character | Open the preview from the main menu before starting a new game. Choose the original fur, a leather shoulder piece or one of three cloth cloaks. Scout, Voyager and Herald move with the wind, your stride and your rowing pose. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
-| X / Z or click / B | Toggle readiness for the three new weapons / play the attack / guard. They stay in hand when lowered. |
+| X / Z or click / B | Toggle readiness for the three new weapons / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Weapons stay in hand when lowered. |
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |
