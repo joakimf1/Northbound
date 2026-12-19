@@ -2,6 +2,9 @@
 
 ## Resume here
 
+Fjord visuals (Codex, codex/fjord-visuals from 822bbc2, 2026-12-19). locomotion/meshy add turn gaze and bank compensation. birch/wilds and vegetation-wind cover bark, crown colour and gusts. fjord/weather/lighting add rain ripples, shore foam, precipitation drift and colour grading. vale/waterfront attach quayside.ts (perched gull, scales and forge sign, cosmetic only). See docs/review/2026-12-19 for close-ups and Low gameplay captures.
+- Typecheck, production build and 458 unit tests passed. Chromium/SwiftShader final build, Low with effects at 720×432, no console or page errors at #view-cascade, #view-sailboat with Downpour or #market with W+A. Earlier Playwright cascade passed, stopped during market after model and bark edits. Next check full smoke CI and hardware GPU performance. No main.ts changes.
+
 main.ts split, steps 1–5 (Claude, claude/happy-maxwell-dldu4m from main 8b2a34c, 2026-12-19; the owner said "Ja, start med oppdelingen av main.ts"). main.ts is 871 lines, down from 1,490. One commit per step; docs/MAIN_SPLIT.md has the table. Where things live now:
 - A new modal panel: add its name to `panelNames` in src/ui/panels.ts and call `panels.register(name, () => panel.active)` once in main.ts. Use `panels.anyOpen(...except)` instead of listing panels. tests/panels.test.ts fails if a panel module in src/ui has no name, or the name is never registered.
 - Per-step play time, autosave tick, and the 2 s rumour and spoilage beat: src/simulation/play-tick.ts.
