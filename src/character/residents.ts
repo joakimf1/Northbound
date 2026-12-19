@@ -301,3 +301,9 @@ export async function loadResidents(
     },
   }
 }
+
+// Regional workers share the loaded Ravnhavn rigs and textures.
+export function regionalWorker(file: string) {
+  const source = residents.find(r => r.file === 'npc-'+file+'.glb')!
+  return models.instantiate(source.id)
+}

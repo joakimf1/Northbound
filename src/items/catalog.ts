@@ -257,6 +257,9 @@ export const starterItems: ItemDefinition[] = [
     stack: 20,
   },
   {
+    id: 'northbound:iron-ore', name: 'Bog iron ore', category: 'material', weight: 1.5, stack: 12,
+  },
+  {
     id: 'northbound:iron-bar',
     name: 'Iron bar',
     category: 'material',

@@ -1,4 +1,6 @@
 import { birchSpray } from './birch.ts'
+
+import { reserved } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
 import { forestFloor } from './forest-floor.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
@@ -167,7 +169,7 @@ export function wilds() {
         const x = tile.positions[0]! + rng() * 50,
           z = tile.positions[2]! + rng() * 50
         if (
-          Math.abs(x - trail(z)) < 1.28 ||
+          reserved(x,z) || Math.abs(x - trail(z)) < 1.28 ||
           routeDistance(x, z) < 1.1 ||
           (z < spring && Math.abs(x - creek(z)) < 1.85)
         )

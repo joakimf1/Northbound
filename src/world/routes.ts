@@ -4,6 +4,7 @@
 // ledge above the waterfall. Kept apart from the settled paths in cove.ts so
 // adding a route never reshuffles the forest's random sequence: trees and
 // rocks on these routes are removed after they are placed.
+import { road } from './hrafnfjord.ts'
 import { hallLaneDistance, hallDoors, hall } from './hall-layout.ts'
 
 type Line = readonly (readonly [number, number])[]
@@ -82,7 +83,7 @@ export const rangePath: Line = [
 
 /** Distance to the nearest of the newer routes (metres). */
 export function routeDistance(x: number, z: number) {
-  let best = hallLaneDistance(x, z)
+  let best = Math.min(hallLaneDistance(x, z), z>365 || x>175 ? road(x,z).distance : Infinity)
   if (x > 20 && x < 85 && z > -6 && z < 14)
     best = Math.min(best, lineDistance(coastPath, x, z))
   if (x > 11 && x < 36 && z > 14 && z < 25)

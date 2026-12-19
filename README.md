@@ -23,7 +23,13 @@ M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight 
 M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
 
 M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto changes about every 85 seconds. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
-The M2 regional prototype covers 2 × 2 km including sea. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
+Hrafnfjord now covers 4 × 4 km including sea. Open M and select Hrafnfjord · Routes to pin a stop on the compass, or 4 × 4 km for the whole region. Follow the trail past the falls to the fork. The higher road links the two new settlements.
+
+Press L near the shore end of Ravnhavn’s pier to work a 45-minute passage to Vikstrand. Use L there for the return trip. For manual sailing, head offshore to z = −86, sail west along the charted lane and bring the sailboat alongside the west face of the Vikstrand pier with its bow facing out. Use F to tie up. The original skiff and East Landing ferry keep their local routes.
+
+Use L at the drying racks, market counters, sawyers, mine and furnace. Carry dried fish to Ironwood and iron bars back to Vikstrand. Work and trade reset each game day. Roadside finds can be searched once. For review, start a new game at `#vikstrand`, `#ironwood` or `#iron-mine`.
+
+The original cove remains at the centre. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
 M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller is a temporary Meshy-generated character (add #procedural to the URL for the original fixture); the exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
