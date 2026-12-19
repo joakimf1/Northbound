@@ -1,3 +1,5 @@
+import { footprints } from './world/footprints.ts'
+import { sprayBudget } from './world/watercourse.ts'
 import { styleVillage } from './character/village-style.ts'
 import { animateFace } from './character/appearance.ts'
 import { moveCloth } from './character/cloth-motion.ts'
@@ -131,6 +133,7 @@ async function start() {
   let settings = quality(preset.value)
   function resize() {
     settings = quality(preset.value)
+    sprayBudget.value = settings.spray
     water.userData.hz = settings.hz
     if (light.shadow.mapSize.x !== settings.shadow) {
       light.shadow.map?.dispose()
@@ -455,6 +458,7 @@ async function start() {
     'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
     // At the shooting mark, facing the straw target 15 m east.
     'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
+    'view-cascade': { x: 10.25, z: 220.6, yaw: -2.75, pitch: -0.09 },
     'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
     // The sheep on the slope west of the smallholding, the hens in its yard.
     'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
@@ -494,6 +498,8 @@ async function start() {
   }
   hashStart()
   const playStep = footsteps()
+  const tracks = footprints(time)
+  scene.add(tracks.mesh)
   let airborne = false
   let descent = 0
   const animation = new Animator()
@@ -825,6 +831,7 @@ async function start() {
     vale.barley.update(barleyStage(game))
     cycle.sync()
     changeWeather(frame, pose, motor === training)
+    tracks.update(motor === outside)
     backdrop.position.set(pose.x, 0, pose.z)
     const hour = (cycle.clock.state.seconds % 86400) / 3600
     vale.update(pose.x, pose.z, settings, hour)
@@ -1143,6 +1150,7 @@ async function start() {
         ((airborne && descent > 1.7) || (pose.speed > 0.12 && contact(phase, next)))
       ) {
         playStep(pose, motor === training, airborne ? descent : 0)
+        if (!onBoat && motor === outside) tracks.step(pose, next)
       }
       airborne = preview === 'Live' && !onBoat && !pose.grounded
       descent = airborne ? Math.max(0, -pose.vy) : 0

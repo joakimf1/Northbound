@@ -1,3 +1,4 @@
+import { cover } from './seasons.ts'
 import * as T from 'three'
 import { windStrength, windTime } from './weather.ts'
 
@@ -6,17 +7,39 @@ export function vegetationWind(
   flexibility: number,
   weight = 'pow(max(0.,position.y),2.)',
 ) {
+  const foliage = material instanceof T.MeshLambertMaterial && material.vertexColors &&
+    (flexibility !== .034 || !!material.map)
+  const evergreen = flexibility === .034
   const previous = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     previous.call(material, shader, renderer)
+    if (foliage) {
+      shader.uniforms.cover = cover
+      shader.fragmentShader = 'uniform vec3 cover;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        vec3 leaf = diffuseColor.rgb;
+        leaf *= mix(vec3(1.),vec3(.82,1.12,.89),cover.x);
+        float pigment = clamp(dot(leaf,vec3(.3,.62,.08)),.018,.62);
+        vec3 amber = pigment * mix(vec3(1.46,.44,.12),vec3(1.74,1.02,.21),smoothstep(.05,.33,pigment));
+        leaf = mix(leaf,amber,cover.y * ${evergreen ? '.13' : '.89'});
+        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));
+        diffuseColor.rgb = mix(leaf,winter,cover.z);
+        `,
+      )
+    }
     shader.uniforms.windStrength = windStrength
     shader.uniforms.windTime = windTime
-    shader.vertexShader =
+    // Short grass folds under snow. Tree trunks and crop stages stay intact.
+    const flatten = foliage && flexibility === .056
+    shader.vertexShader = (flatten ? 'uniform vec3 cover;\n' : '') +
       'uniform float windStrength,windTime;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
         #include <begin_vertex>
+        ${flatten ? 'transformed.y -= uv.y*.085*cover.z;' : ''}
         vec2 root = position.xz;
         vec3 wind = vec3(.89,0.,.46);
         #ifdef USE_INSTANCING
@@ -33,7 +56,7 @@ export function vegetationWind(
       )
   }
   material.customProgramCacheKey = () =>
-    `vegetation:${material.type}:${flexibility}:${weight}`
+    `vegetation:${previous.toString()}:${foliage}:${material.type}:${flexibility}:${weight}`
 }
 
 export function vegetationDepth(flexibility: number, map?: T.Texture) {

@@ -1,3 +1,4 @@
+import { sample } from './region.ts'
 import { moon, rotation, aurora, nightShader } from './night.ts'
 import { day } from './daylight.ts'
 import { skyCover, windTime, windStrength } from './weather.ts'
@@ -144,14 +145,21 @@ function sea() {
       3,
     ),
   )
+  // Planar water rotates by -90 degrees around X. Sample the bed once,
+  // using negative local Y for world Z. The distant skirt stays deep.
+  const bed = new Float32Array(positions.length / 3).fill(-8)
+  for (let i = 0; i < a.count; i++)
+    bed[i] = sample(a.getX(i), -a.getY(i))
+  water.geometry.setAttribute('bedHeight', new T.BufferAttribute(bed, 1))
   water.geometry.setIndex(indices)
   near.dispose()
   far.dispose()
   const { material } = water
   material.uniforms.swellTime = material.uniforms.time!
   material.uniforms.windStrength = windStrength
+  material.uniforms.day = day
   material.vertexShader =
-    swellShader +
+    'attribute float bedHeight; varying float shoreDepth;\n' + swellShader +
     material.vertexShader.replace(
       'vec4 mvPosition =  modelViewMatrix * vec4( position, 1.0 );',
       `
@@ -159,11 +167,12 @@ function sea() {
       vec2 edge = abs(position.xy - vec2(0.,71.));
       float mask = (1.-smoothstep(80.,107.,edge.x))*(1.-smoothstep(99.,127.,edge.y));
       displaced.z += swell(worldPosition.xz) * mask;
+      shoreDepth = displaced.z - bedHeight;
       vec4 mvPosition = modelViewMatrix * vec4(displaced,1.);
     `,
     )
   material.fragmentShader =
-    swellShader +
+    'varying float shoreDepth; uniform float day;\n' + swellShader +
     material.fragmentShader
       .replace(
         'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
@@ -181,7 +190,13 @@ function sea() {
       )
       .replace(
         'vec3 outgoingLight = albedo;',
-        'vec3 outgoingLight = albedo + specularLight*.3*getShadowMask();',
+        `vec3 outgoingLight = albedo + specularLight*.3*getShadowMask();
+         float depth = max(shoreDepth + noise.x*.052,0.);
+         float shoal = 1.-smoothstep(.05,1.56,depth);
+         vec3 bed = mix(vec3(.019,.13,.135),vec3(.23,.21,.123),shoal*shoal);
+         float swash = (1.-smoothstep(.02,.19,depth)) * smoothstep(-.38,.62,noise.y+wave*3.);
+         outgoingLight = mix(outgoingLight,bed*(.07+.93*day),shoal*(1.-reflectance)*.87);
+         outgoingLight += vec3(.45,.53,.51)*swash*(.05+.95*day);`,
       )
   water.rotation.x = -Math.PI / 2
   material.uniforms.size!.value = 4
