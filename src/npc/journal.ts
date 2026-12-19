@@ -75,6 +75,7 @@ export function journal(game: GameState): JournalView {
     ideas.push('Eirik at the boatyard looks troubled.')
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
+  ideas.push('Look east of the trail beyond the smallholding for deer and boar tracks. Walk quietly (C), hunt with the bow (2) and dress game before midnight (N).')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
   if (game.bag.inventory.count('northbound:fresh-cod') && !onRacks(game))
     ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')

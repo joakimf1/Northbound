@@ -14,6 +14,10 @@ Behaviour is unchanged except in two places in step 1, where the copies of "is a
 
 Merged to main (Claude, 2026-12-19; the owner said "Du kan merge alt hvis du mener det er ok"). Claude merged #94 (85a2d60) and then #95 (8ac772b). GitHub marked #85–#92 and #90 as merged. #93 was closed by hand with a comment: its base was codex/fjord-caravans, and GitHub refuses to retarget it to main once main already holds every commit. CI on main 8ac772b passed: `check` and all four smoke shards. Publish was skipped as before, because `NORTHBOUND_PAGES_PROJECT` is not set and Cloudflare is not in use yet. The codex/* and claude/* branches are kept but no longer needed.
 
+Hunting (Codex, codex/hunting, 2026-12-19, from 7aa5f18). In src/world/hunt*.ts a stag and a boar graze and flee in two clearings east of the inland trail. main, arms, archery-view and road-work connect tracks, bow hits, archery practice and N to dress game. Daily world deltas preserve downed and collected animals. Catalog, traders, Ketil, journal and README cover yields and sales. New Game at #hunt faces the stag. Model review in docs/review/2026-12-19/hunt.jpg.
+- Checks: build, typecheck, 460 unit tests and tests/hunt.spec.ts passed. The spec skips WebGL draws. Local full rendering confirmed the shot but timed out during retrieval (320 s). Reviewed the models and in-game aim separately. Full browser suite left to CI.
+- Limits and next step: provisional procedural models and balance, one arrow hit per animal, reset at midnight. The animals run along surveyed strips and can be cornered. Test the approach from the smallholding with the owner before expanding to terrain-aware escape paths.
+
 Integration (Claude, claude/integrate-roads-and-access, 2026-12-19; the owner said "Ja kjør på"). One branch from main 1c25b28 merges, in this order: #94 (CI shards), #86, #87, #88, #85, #89, #91, #92, #93 at 4596ff6 and #90 at 801a3c6. Codex's branches are unchanged.
 
 Resolutions:
