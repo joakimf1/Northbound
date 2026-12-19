@@ -284,6 +284,10 @@
 .journal-row.rival .journal-meter i { background: var(--rival); }
 .journal-row.friend > small:last-child { color: var(--friend); }
 .journal-row.rival > small:last-child { color: var(--rival); }
+/* Heard of but not met yet (src/npc/whereabouts.ts). */
+.journal-row.heard > b,
+.journal-row.heard > small { opacity: 0.72; }
+.journal-row.heard .journal-meter { visibility: hidden; }
 
 /* The smallholding chest and workbench (src/ui/holding.ts) and the map
    (src/ui/local-map.ts) keep their markup and take the same skin. Their ids
@@ -321,6 +325,56 @@
 }
 #holding-panel.ledger .holding-item:last-child { border-bottom: 0; }
 #local-map.ledger canvas { border: 1px solid var(--rule); }
+/* People you know, to follow on the compass (src/npc/whereabouts.ts). */
+#local-map .map-people {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 632px;
+  margin-top: 10px;
+}
+#local-map .map-people[hidden] { display: none; }
+#local-map .map-people > span {
+  margin-right: 4px;
+  font: 11px/1 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+#local-map .map-people button { padding: 3px 9px; }
+#local-map .map-people button.heard { opacity: 0.7; }
+#local-map .map-people button[aria-pressed='true'] {
+  border-color: #e8b84c;
+  color: #e8b84c;
+}
+/* A wide desktop screen: the sheet on the left, names, notes and the close
+   button beside it, so the whole map fits a 720-pixel-high screen. The sheet
+   sits in the ferry overlay's wrapper (src/seafaring/crossing-map.ts). */
+@media (min-width: 1000px) {
+  body:not(.touch) #local-map:not([hidden]) {
+    width: min(54rem, calc(100vw - 2rem));
+    display: grid;
+    grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto 1fr auto;
+    column-gap: 24px;
+  }
+  body:not(.touch) #local-map > h2 { grid-column: 1; grid-row: 1; }
+  body:not(.touch) #local-map > .chart-tab {
+    float: none;
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    justify-self: end;
+  }
+  body:not(.touch) #local-map > .chart-tab + .chart-tab { justify-self: start; }
+  body:not(.touch) #local-map > :is(canvas, div:not(.map-people)) { grid-column: 1; grid-row: 2 / span 4; }
+  body:not(.touch) #local-map > .map-people { grid-column: 2; grid-row: 2; align-self: start; margin-top: 0; }
+  body:not(.touch) #local-map > p { grid-column: 2; grid-row: 3; margin-top: 12px; }
+  body:not(.touch) #local-map > button:not(.chart-tab) { grid-column: 2; grid-row: 5; justify-self: start; align-self: end; }
+}
+/* Touch, short and wide: the names go with the notes, not under the sheet. */
+body.touch #local-map > .map-people { grid-column: auto; grid-row: auto; width: auto; }
 #local-map.ledger > p {
   margin: 12px 0;
   font: 12px/1.5 system-ui, sans-serif;
