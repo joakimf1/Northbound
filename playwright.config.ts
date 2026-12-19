@@ -5,6 +5,9 @@ export default defineConfig({
   testMatch: '**/*.spec.ts',
   timeout: 320000,
   expect: { timeout: 32000 },
+  // SwiftShader renders on the CPU; in CI one page at a time gets every core.
+  workers: process.env.CI ? 1 : undefined,
+  reporter: 'list',
   use: {
     baseURL: 'http://127.0.0.1:4173',
     viewport: { width: 1080, height: 680 },
