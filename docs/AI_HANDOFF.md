@@ -3,13 +3,13 @@
 ## Resume here
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
-1. First day in Ravnhavn (this entry). 2. First-time tips. 3. "Where can I find …?" and place names on the map. 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+1. First day in Ravnhavn (#108, merged). 2. First-time tips. 3. "Where can I find …?" and place names on the map. 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
 
 First-time tips, night list item 2 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after #108).
 - src/npc/tips.ts (pure): 14 tips with conditions, `nextTip` (one at a time, 20 s of play apart, each once per game, kept in `ravnhavn:player/tips-seen`). Danger first: wolves and the bear, then a gale, a boat, a full bag, the bow, a drawn blade, fresh cod, night, rain, winter, the smallholding, silver, and the journal and map after 4 and 8 minutes.
 - src/ui/tip-box.ts: low on the left for 9 s, hidden with the interface. Settings → Tips (default On). main.ts builds the context once a second of play, only outside, live, with no panel open.
 
-Checked: typecheck, unit tests (new tests/tips.test.ts with 6; keymap.test.ts covers the setting), build, and tests/tips.spec.ts (a quiet morning has no tip; with Tips Off the evening passes without one; On again, the night tip shows). Full Playwright suite: PENDING.
+Checked: typecheck, unit tests (new tests/tips.test.ts with 6; keymap.test.ts covers the setting), build, and tests/tips.spec.ts (a quiet morning has no tip; with Tips Off the evening passes without one; On again, the night tip shows). Full Playwright suite: 33/33 passed locally. Unit tests: 547 passed.
 
 First day in Ravnhavn (Claude, claude/happy-maxwell-dldu4m from main 39d10a5, 2026-12-19). The owner said a new player gets no story, no quest and no idea whom to talk to, and approved arriving by boat with a letter to Hallvard. docs/FIRST_DAY.md has the design.
 - A plain New Game (no hash) starts on the pier facing the village with the arrival card (src/ui/arrival.ts, panel `arrival`). Step ashore starts the guide; "I know Ravnhavn" skips it. Hash starts never show it, so the other specs are unchanged; scene.spec.ts now clicks Step ashore.
