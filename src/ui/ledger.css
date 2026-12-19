@@ -1,0 +1,360 @@
+/* Ledger panels: trade (src/ui/trade.ts) and the journal (src/ui/journal.ts).
+   Same dark fjord glass, hairlines and tracked small caps as the inventory and
+   the Northbound title, so the panels read as part of the world rather than
+   as boxes on top of it. Numbers are tabular so columns of prices line up. */
+.ledger {
+  --ink: #f2e7cf;
+  --quiet: #f2e7cf99;
+  --faint: #f2e7cf59;
+  --rule: #e8dcc21f;
+  --brass: #d8b77a;
+  --friend: #9fcb98;
+  --rival: #e3916f;
+  position: fixed;
+  z-index: 14;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 22px 28px 16px;
+  background: #0b1a22eb;
+  -webkit-backdrop-filter: blur(8px) saturate(0.9);
+  backdrop-filter: blur(8px) saturate(0.9);
+  border: 1px solid #e8dcc23d;
+  border-radius: 3px;
+  box-shadow: 0 18px 50px #00000080;
+  color: var(--ink);
+  font: 15px/1.45 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  scrollbar-width: thin;
+  scrollbar-color: #e8dcc233 transparent;
+}
+.ledger[hidden] { display: none; }
+.ledger:focus { outline: none; }
+/* style.css gives header, footer, p and small fixed HUD positions; undo
+   that inside a ledger. */
+.ledger :is(header, footer, p, small) {
+  position: static;
+  inset: auto;
+  width: auto;
+  padding: 0;
+  background: none;
+  text-align: left;
+  pointer-events: auto;
+}
+.ledger p { margin: 0; }
+.ledger h2 {
+  margin: 2px 0 0;
+  font: 400 30px/1.1 Georgia, serif;
+  letter-spacing: 0.01em;
+}
+.ledger .eyebrow,
+.ledger h3,
+.ledger dt {
+  display: block;
+  position: static;
+  margin: 0;
+  font: 600 10.5px/1.6 system-ui, sans-serif;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+.ledger h3 {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--brass);
+}
+
+/* Head: who and what, with the two purses on the right. */
+.ledger-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding-bottom: 14px;
+}
+.ledger-purses {
+  display: flex;
+  gap: 28px;
+  margin: 0;
+  text-align: right;
+}
+.ledger-purses dd {
+  margin: 2px 0 0;
+  font-size: 26px;
+  line-height: 1;
+}
+.ledger-purses div + div dd { color: var(--quiet); }
+.ledger-sub {
+  margin-top: 4px !important;
+  font-style: italic;
+  color: var(--quiet);
+}
+.ledger .friend { color: var(--friend); }
+.ledger .rival { color: var(--rival); }
+
+/* A silver penny after an amount. */
+.coin::after {
+  content: '';
+  display: inline-block;
+  width: 0.46em;
+  height: 0.46em;
+  margin-left: 0.28em;
+  vertical-align: 0.1em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fbfaf6, #a3aaae 70%);
+  box-shadow: 0 0 0 1px #00000040;
+}
+.ledger-purses .coin::after { width: 0.34em; height: 0.34em; vertical-align: 0.2em; }
+@keyframes ledger-tick {
+  from { color: var(--brass); }
+}
+.ledger .changed { animation: ledger-tick 0.9s ease-out; }
+
+/* Small square actions: quiet until pointed at. */
+.ledger button {
+  padding: 4px 9px;
+  border: 1px solid #e8dcc233;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 10px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
+}
+.ledger button:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #0b1a22;
+}
+.ledger button:focus-visible {
+  outline: 1px solid var(--brass);
+  outline-offset: 2px;
+}
+.ledger button:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+.ledger kbd {
+  margin-left: 6px;
+  font: inherit;
+  opacity: 0.55;
+}
+
+.ledger-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.ledger-foot p {
+  font: 12px/1.45 system-ui, sans-serif;
+  color: var(--faint);
+}
+.ledger-foot p.said {
+  font: italic 14px/1.4 Georgia, serif;
+  color: var(--ink);
+}
+
+/* Trade. */
+#trade-panel { width: min(56rem, calc(100vw - 2rem)); }
+.trade-season {
+  margin: -6px 0 20px !important;
+  font-style: italic;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.trade-season:empty { display: none; }
+.trade-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 32px;
+}
+.trade-columns > section + section {
+  padding-left: 32px;
+  border-left: 1px solid var(--rule);
+}
+.trade-item {
+  display: grid;
+  grid-template-columns: 1fr 4.2rem auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.trade-item:last-child { border-bottom: 0; }
+.trade-item > span { min-width: 0; }
+.trade-item small {
+  display: block;
+  position: static;
+  font: 11px/1.3 system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+.trade-price {
+  text-align: right;
+  font-weight: 400;
+  font-size: 17px;
+}
+.trade-price.none {
+  font: italic 13px Georgia, serif;
+  color: var(--faint);
+}
+.trade-actions { display: flex; gap: 4px; }
+.trade-actions button { min-width: 3.2rem; }
+
+/* Journal. */
+#journal { width: min(58rem, calc(100vw - 2rem)); }
+.journal-columns {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 0 32px;
+}
+.journal-columns > div + div {
+  padding-left: 32px;
+  border-left: 1px solid var(--rule);
+}
+#journal h3 { margin: 6px 0 8px; }
+#journal section + section h3 { margin-top: 18px; }
+#journal ul { list-style: none; margin: 0; padding: 0; }
+#journal li {
+  position: relative;
+  margin: 0 0 7px;
+  padding-left: 18px;
+}
+#journal li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.72em;
+  width: 8px;
+  height: 1px;
+  background: var(--brass);
+}
+#journal .journal-jobs li { color: var(--ink); }
+#journal .journal-ideas li { color: #f2e7cfcc; }
+.journal-empty { font-style: italic; color: var(--faint); }
+.ledger .journal-weather { margin-top: 0 !important; font-size: 13px; }
+.journal-row {
+  display: grid;
+  grid-template-columns: 6.2rem 1fr 4.2rem;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 9px;
+}
+.journal-row small {
+  position: static;
+  font: 11px system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+  text-align: right;
+}
+.journal-row b { font-weight: 400; }
+.journal-row b small { display: block; text-align: left; margin-top: 1px; }
+.journal-meter {
+  position: relative;
+  height: 3px;
+  background: #e8dcc21a;
+}
+.journal-meter i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--brass);
+}
+.journal-meter.bipolar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: #e8dcc266;
+}
+.journal-row.friend .journal-meter i { background: var(--friend); }
+.journal-row.rival .journal-meter i { background: var(--rival); }
+.journal-row.friend > small:last-child { color: var(--friend); }
+.journal-row.rival > small:last-child { color: var(--rival); }
+
+/* The smallholding chest and workbench (src/ui/holding.ts) and the map
+   (src/ui/local-map.ts) keep their markup and take the same skin. Their ids
+   carry the old panel colours in style.css, hence the id selectors here. */
+#holding-panel.ledger,
+#local-map.ledger {
+  padding: 22px 28px 16px;
+  background: #0b1a22eb;
+  border: 1px solid #e8dcc23d;
+  color: var(--ink);
+}
+#holding-panel.ledger h2,
+#local-map.ledger h2 { margin-bottom: 14px; }
+#holding-panel.ledger h3 { margin-bottom: 4px; }
+#holding-panel.ledger p {
+  margin: 12px 0;
+  font: 12px/1.5 system-ui, sans-serif;
+  color: var(--quiet);
+}
+#holding-panel.ledger > p:last-of-type {
+  font: italic 14px/1.4 Georgia, serif;
+  color: var(--ink);
+}
+#holding-panel.ledger > p:last-of-type:empty { display: none; }
+#holding-panel.ledger .holding-columns { gap: 0 32px; }
+#holding-panel.ledger .holding-columns > section + section {
+  padding-left: 32px;
+  border-left: 1px solid var(--rule);
+}
+#holding-panel.ledger .holding-item {
+  gap: 6px;
+  margin: 0;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#holding-panel.ledger .holding-item:last-child { border-bottom: 0; }
+#local-map.ledger canvas { border: 1px solid var(--rule); }
+#local-map.ledger > p {
+  margin: 12px 0;
+  font: 12px/1.5 system-ui, sans-serif;
+  color: var(--quiet);
+  white-space: pre-line;
+}
+
+@media (max-width: 700px) {
+  .ledger { padding: 18px 18px 14px; }
+  .ledger h2 { font-size: 25px; }
+  .ledger-head { flex-wrap: wrap; gap: 12px 20px; }
+  .ledger-purses { gap: 18px; }
+  .ledger-purses dd { font-size: 22px; }
+  .trade-columns,
+  .journal-columns { grid-template-columns: 1fr; }
+  .trade-columns > section + section,
+  .journal-columns > div + div {
+    padding-left: 0;
+    border-left: 0;
+    margin-top: 18px;
+  }
+  .ledger-foot { flex-direction: column; align-items: stretch; }
+}
+/* Touch (src/ui/touch.ts): clear of the menu row, finger-sized actions, no
+   key hints. Buttons keep their small caps (16 px is for fields only). */
+body.touch .ledger {
+  top: calc(50% + 22px);
+  max-height: calc(100vh - 64px);
+  touch-action: pan-y;
+}
+body.touch .ledger button {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+body.touch .trade-actions button { min-width: 3.6rem; }
+body.touch .ledger kbd { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ledger .changed { animation: none; }
+  .ledger button { transition: none; }
+}

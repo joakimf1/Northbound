@@ -1,3 +1,5 @@
+import { shortage } from '../economy/caravans.ts'
+import { fishMarket, pitMarket } from '../economy/traders.ts'
 import type { GameState } from '../save/session.ts'
 import { iron, vik, sites, type Site } from './hrafnfjord.ts'
 
@@ -10,6 +12,7 @@ export interface Job {
   reply: string
   cost?: Stack
   reward?: Stack
+  market?: string
   daily?: number
   travel?: 'vik'|'home'
 }
@@ -30,16 +33,13 @@ export const jobs:Job[] = [
     reply:'The skipper drops you at Ravnhavn after a watch on the oars.'},
   {id:'curing',x:1155,z:14,label:'Run the drying racks · collect 2 dried fish',daily:3,
     reward:['dried-fish',2],reply:'Eydis pays your share in dried fish. The miners pay well for it.'},
-  {id:'salt-house',x:1165,z:15,label:'Sell 1 iron bar for 6 silver',cost:['iron-bar',1],
-    reward:['silver-penny',6],daily:4,reply:'Torleif needs iron for the boat rivets.'},
-  {id:'fish-salt',x:1156,z:24,label:'Buy a sack of salt for 2 silver',cost:['silver-penny',2],
-    reward:['salt',1],daily:3,reply:'Keep the sack dry on the pass.'},
+  {id:'salt-house',x:1165,z:15,label:'Trade with Torleif',market:fishMarket,reply:''},
+  {id:'fish-salt',x:1156,z:24,label:'Vikstrand market',market:fishMarket,reply:''},
   {id:'mine',x:610,z:1196,label:'Mine 2 iron ore',reward:['iron-ore',2],daily:4,
     reply:'You work the seam with the pit tools. Take two ore to the glowing furnace.'},
   {id:'bloom',x:604,z:1171,label:'Smelt 2 ore into 1 iron bar',cost:['iron-ore',2],
     reward:['iron-bar',1],daily:5,reply:'The bloom is hammered into a bar. Vikstrand needs rivets.'},
-  {id:'mess',x:616,z:1171,label:'Sell 2 dried fish for 5 silver',cost:['dried-fish',2],
-    reward:['silver-penny',5],daily:4,reply:'Runa buys the fish for the night shift.'},
+  {id:'mess',x:616,z:1171,label:'Trade with Runa',market:pitMarket,reply:''},
   {id:'saw',x:604,z:1160,label:'Saw timber into 3 boards',cost:['pine-timber',1],
     reward:['pine-board',3],daily:4,reply:'Three boards, cut to boat length.'},
   {id:'timber',x:616,z:1158,label:'Haul a pine log',reward:['pine-timber',1],
@@ -49,14 +49,18 @@ export const jobs:Job[] = [
 export function nearest(at:{x:number;z:number}) {
   return jobs.find(j=>Math.hypot(at.x-j.x,at.z-j.z)<(j.travel ? 2.3 : 3.4))
 }
+function capacity(game:GameState,job:Job) {
+  return job.id==='bloom' && shortage(game,'fish') ? 2 : job.daily!
+}
 export function remaining(game:GameState,job:Job) {
   const saved=game.deltas.get('hrafnfjord:job/'+job.id)
-  if(job.travel) return Infinity
+  if(job.travel || job.market) return Infinity
   if(!job.daily) return saved ? 0 : 1
-  return job.daily-(Array.isArray(saved) && saved[0]===game.clock.date.dayNumber ?
-    Number(saved[1]) : 0)
+  return Math.max(0,capacity(game,job)-(Array.isArray(saved) && saved[0]===game.clock.date.dayNumber ?
+    Number(saved[1]) : 0))
 }
 export function complete(game:GameState,job:Job) {
+  if(job.market) return job.label
   if(job.travel) {
     game.clock.skip(45*60)
     return job.reply
@@ -71,7 +75,7 @@ export function complete(game:GameState,job:Job) {
     return 'Make room in your pack first.'
   inventory.adopt(next)
   game.deltas.set('hrafnfjord:job/'+job.id,job.daily ?
-    [game.clock.date.dayNumber,job.daily-left+1] : true)
+    [game.clock.date.dayNumber,capacity(game,job)-left+1] : true)
   const gain=job.reward ? '  +'+job.reward[1]+' '+job.reward[0].replaceAll('-',' ') : ''
   return job.reply+gain
 }

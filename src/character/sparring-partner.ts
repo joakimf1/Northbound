@@ -169,3 +169,4 @@ export async function loadSparringPartner(
     },
   }
 }
+export const roadRaider = () => models.instantiate("sparring-partner")

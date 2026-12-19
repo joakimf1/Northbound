@@ -5,6 +5,8 @@ import {
   Saver,
   autosaveEvery,
   autosaveSlot,
+  backupEvery,
+  backupSlot,
   formatPlayTime,
   load,
   manualSlot,
@@ -178,4 +180,49 @@ test('a game can share the daylight clock; a new game starts at 07:45 at the sam
   assert.equal(game.clock, shared)
   assert.equal(shared.state.seconds, startSeconds)
   assert.equal(shared.state.timeScale, 4)
+})
+
+test('every ten minutes the previous autosave becomes the backup', async () => {
+  const store = new MemorySaveStore()
+  const game = played()
+  game.playSeconds = 0
+  const saver = new Saver(store, (slot, label) => snapshot(game, at, slot, label))
+  for (let minute = 1; minute <= backupEvery / 60; minute++) {
+    game.playSeconds += 60
+    saver.tick(60)
+    await new Promise((done) => setImmediate(done))
+  }
+  const backup = await store.read(backupSlot)
+  const auto = await store.read(autosaveSlot)
+  assert.equal(backup?.label, 'Backup')
+  assert.ok(backup!.playSeconds < auto!.playSeconds, 'the backup is older than the autosave')
+  assert.equal(auto!.playSeconds - backup!.playSeconds, 60)
+})
+
+test('latest passes over a save that will not restore and says so', async () => {
+  const store = new MemorySaveStore()
+  const game = played()
+  const saver = new Saver(store, (slot, label) =>
+    snapshot(game, at, slot, label, new Date(slot === autosaveSlot ? '2026-12-12T10:00:00Z' : '2026-12-12T09:00:00Z')))
+  await saver.manual()
+  await saver.autosave()
+  // The autosave now holds an item this version does not know.
+  const broken = (await store.read(autosaveSlot))!
+  broken.data.player.inventory.slots[0] = { item: 'northbound:lost-item', count: 1 }
+  await store.write(broken)
+  const file = await saver.latest()
+  assert.equal(file?.id, manualSlot)
+  assert.equal(saver.notice, 'One save could not be loaded; Continue uses the manual save instead.')
+  await store.remove(manualSlot)
+  assert.equal(await saver.latest(), undefined)
+  assert.equal(saver.notice, 'One save could not be loaded.')
+})
+
+test('the running game exports as a readable file', () => {
+  const game = played()
+  const saver = new Saver(new MemorySaveStore(), (slot, label) => snapshot(game, at, slot, label))
+  const { name, text } = saver.exported()
+  assert.match(name, /^northbound-day-\d+-of-[a-z]+-year-\d+-\d\d-\d\d\.json$/)
+  assert.match(text, /^\{\n  "format": "northbound-save"/)
+  assert.equal(parseSave(JSON.parse(text)).playSeconds, game.playSeconds)
 })

@@ -6,7 +6,6 @@ export const crate = 'northbound:barley-basket'
 export const silver = 'northbound:silver-penny'
 export const meal = 'northbound:barley-stew'
 const supper = 'ravnhavn:player/well-fed'
-const stockId = 'ravnhavn:market/barley-stew'
 
 export function marketReply(game: GameState, speaker: string, topic: string) {
   const status = game.standing.quest(deliveryId)
@@ -37,18 +36,6 @@ export function marketReply(game: GameState, speaker: string, topic: string) {
       state: 'done',
     })
     return 'Good barley. That’s four silver pennies, as promised.'
-  }
-  if (topic === 'trade') {
-    const saved = game.deltas.get(stockId)
-    const stock = typeof saved === 'number' ? saved : 3
-    if (stock < 1) return 'The pot is empty.'
-    const next = inventory.clone()
-    if (!next.take(silver, 2)) return 'The stew costs two silver pennies.'
-    if (!next.addAll({ item: meal, count: 1 }))
-      return 'Make room in your bag for the stew.'
-    inventory.adopt(next)
-    game.deltas.set(stockId, stock - 1)
-    return 'Barley stew, still warm. Eat it from your belongings when you’re ready.'
   }
 }
 

@@ -6,12 +6,19 @@ import { ownHolding } from '../world/holding-state.ts'
 // costs more than kindness earns. Names and places are working names from
 // docs/WORLD_LORE.md and the roster; none of it is approved lore.
 import { deliveryId } from './market-job.ts'
-import type { Conversation } from './dialogue.ts'
+import type { Conversation, Topic } from './dialogue.ts'
 
 /** Proposed quest id: the hunter's elk, for when hunting exists. */
 export const elkHunt = 'ravnhavn:quest/elk-hunt'
 
-export const conversations: readonly Conversation[] = [
+/** Everyone can pass on what they have heard (src/npc/rumours.ts). */
+const gossip: Topic = {
+  id: 'gossip',
+  prompt: 'What is the talk in the village?',
+  lines: ['Nothing worth repeating.'],
+}
+
+const written: readonly Conversation[] = [
   {
     speaker: 'ravnhavn:npc/chieftain',
     greeting: [
@@ -21,6 +28,21 @@ export const conversations: readonly Conversation[] = [
     friend: ['Ah, our traveller. Sit with us a while, if you have the time.'],
     rival: ['You again. Say what you came to say.'],
     topics: [
+      {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
+        id: 'gift',
+        prompt: 'I would give a gift to the hall.',
+        lines: ['A gift?'],
+      },
       {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
@@ -114,6 +136,11 @@ export const conversations: readonly Conversation[] = [
         ],
       },
       {
+        id: 'boat-night',
+        prompt: 'Did anyone come by the boatyard last night?',
+        lines: ['Nobody I did not know.'],
+      },
+      {
         id: 'danger',
         prompt: 'Is it dangerous here?',
         lines: [
@@ -129,6 +156,31 @@ export const conversations: readonly Conversation[] = [
     greeting: ['Careful, sparks. What do you want? I have a fire to keep.'],
     topics: [
       {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
+        id: 'burner',
+        prompt: 'Who burns your charcoal up in Ironwood?',
+        lines: ['Burners. Why?'],
+      },
+      {
+        id: 'hooks',
+        prompt: 'Could you forge me iron hooks?',
+        lines: ['I could.'],
+      },
+      {
+        id: 'plough',
+        prompt: 'Could you make me a plough share?',
+        lines: ['I could.'],
+      },
+      {
         id: 'work',
         prompt: 'What are you making?',
         lines: [
@@ -143,6 +195,12 @@ export const conversations: readonly Conversation[] = [
           'Bog ore from Ironwood, carried down the valley. Good iron, if you burn the bad out of it.',
         ],
       },
+      {
+        id: 'trade',
+        prompt: 'Do you buy or sell anything?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Pine for the charcoal clamp. Iron bars, if you can pay.'],
+      },
     ],
     farewell: 'Mind the anvil on your way out.',
   },
@@ -152,6 +210,31 @@ export const conversations: readonly Conversation[] = [
       'Hello there. Do not lean on that strake, it is not pegged yet.',
     ],
     topics: [
+      {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
+        id: 'lost-boat',
+        prompt: 'You look troubled.',
+        lines: ['I am.'],
+      },
+      {
+        id: 'boat-back',
+        prompt: 'Ottar’s boat is coming back on the ferry.',
+        lines: ['Is she?'],
+      },
+      {
+        id: 'own-boat',
+        prompt: 'Would you build me a boat of my own?',
+        lines: ['Perhaps.'],
+      },
       {
         id: 'boat',
         prompt: 'What are you building?',
@@ -167,6 +250,12 @@ export const conversations: readonly Conversation[] = [
           'Not on anything of mine yet. Traders call in when the weather allows; ask on the pier.',
         ],
       },
+      {
+        id: 'trade',
+        prompt: 'Do you need any materials?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Boards, timber and iron for nails. Always.'],
+      },
     ],
     farewell: 'Fair winds.',
   },
@@ -176,6 +265,31 @@ export const conversations: readonly Conversation[] = [
       'Shh. No, go on, they are not biting anyway. Ottar. You came in on the morning boat?',
     ],
     topics: [
+      {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
+        id: 'boat-dawn',
+        prompt: 'Did you see a boat go out this morning?',
+        lines: ['Only my own.'],
+      },
+      {
+        id: 'hang-cod',
+        prompt: 'Could I hang cod on your racks?',
+        lines: ['Hang it high where the wind gets at it.'],
+      },
+      {
+        id: 'collect-fish',
+        prompt: 'Is my fish dry?',
+        lines: ['Let me look.'],
+      },
       {
         id: 'borrow-line',
         prompt: 'Can I take the skiff out?',
@@ -195,6 +309,12 @@ export const conversations: readonly Conversation[] = [
           'See the cloud sitting on the western peaks? While it sits, it holds. When it starts to move, so do I.',
         ],
       },
+      {
+        id: 'trade',
+        prompt: 'Do you buy or sell anything?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Salt, if you have it. Fish needs salt and I never have enough.'],
+      },
     ],
     farewell: 'Watch your step. The boards are slick.',
   },
@@ -205,11 +325,26 @@ export const conversations: readonly Conversation[] = [
     ],
     topics: [
       {
+        id: 'need',
+        prompt: 'Is there anything you need?',
+        lines: ['Not today.'],
+      },
+      {
+        id: 'deliver-need',
+        prompt: 'I have what you asked for.',
+        lines: ['Let’s see.'],
+      },
+      {
+        id: 'barrel',
+        prompt: 'Do you have a salt barrel for my catch?',
+        lines: ['I do.'],
+      },
+      {
         id: 'goods',
-        prompt: 'Where are your goods?',
+        prompt: 'What do you deal in?',
         lines: [
-          'On a knarr somewhere between Saltvik and here, I hope, and not at the bottom of the fjord.',
-          'Come back when she has docked. Salt, cloth, good knives. Fair prices, mostly.',
+          'Salt, dried fish, seed barley and a pot of stew. The rest is on a knarr somewhere between Saltvik and here, I hope.',
+          'I buy fish landed today and good barley, until my stores are full. Fair prices, mostly.',
         ],
       },
       {
@@ -219,27 +354,10 @@ export const conversations: readonly Conversation[] = [
         lines: ['Let’s see the basket.'],
       },
       {
-        id: 'sell-cod',
-        prompt: 'Do you buy fresh cod?',
-        lines: ['A fair price for fish landed today.'],
-      },
-      {
-        id: 'sell-barley',
-        prompt: 'Sell a measure of my barley (2 silver).',
-        when: { flag: seedGift },
-        lines: ['I’ll buy a measure of barley for two silver pennies.'],
-      },
-      {
-        id: 'sell-all-barley',
-        prompt: 'Sell all my harvested barley.',
-        when: { flag: seedGift },
-        lines: ['I can buy the whole lot.'],
-      },
-      {
         id: 'trade',
-        prompt: 'Buy barley stew (2 silver).',
+        prompt: 'Let’s trade.',
         effects: [{ kind: 'trade' }],
-        lines: ['Two silver for a bowl.'],
+        lines: ['Fish, barley, salt and stew. Let’s see what you have.'],
       },
       {
         id: 'news',
@@ -331,6 +449,12 @@ export const conversations: readonly Conversation[] = [
           'Bears keep to the high valleys. Keep it that way.',
         ],
       },
+      {
+        id: 'trade',
+        prompt: 'Could you spare some arrows?',
+        effects: [{ kind: 'trade' }],
+        lines: ['For silver, yes. I fletch more than I shoot.'],
+      },
     ],
     farewell: 'Keep downwind.',
   },
@@ -364,10 +488,21 @@ export const conversations: readonly Conversation[] = [
         effects: [{ kind: 'friendship', delta: 10 }],
         lines: ['Hm. Nobody has said that in a while. Thank you, traveller.'],
       },
+      {
+        id: 'trade',
+        prompt: 'Could I buy some timber?',
+        effects: [{ kind: 'trade' }],
+        lines: ['Pine from the stormfall. I carry it, you pay for the carrying.'],
+      },
     ],
     farewell: 'Mind the woodpile.',
   },
 ]
+
+export const conversations: readonly Conversation[] = written.map((c) => ({
+  ...c,
+  topics: [...c.topics, gossip],
+}))
 
 export const conversationFor = (speaker: string) =>
   conversations.find((c) => c.speaker === speaker)

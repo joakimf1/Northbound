@@ -13,6 +13,14 @@ export interface MenuActions {
   /** Saves, then returns to the main menu. */
   toMain: () => Promise<void>
   latest: () => Promise<SaveFile | undefined>
+  /** The economy preset of the current game: its name, and a way to change it. */
+  economy?: { label(): string; cycle(): string }
+  /** The running game as a file to keep (pause menu). */
+  exportSave?: () => { name: string; text: string }
+  /** Reads a chosen file into a save; throws with a message fit to show. */
+  readSave?: (text: string) => SaveFile
+  /** A note about the saves, such as a damaged one passed over. */
+  notice?: () => string | undefined
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -92,6 +100,7 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
       }))
     }
     list.append(fresh)
+    if (actions.readSave) list.append(importer(actions.readSave))
     screen.append(list)
     if (latest)
       screen.append(
@@ -101,8 +110,43 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
           'note',
         ),
       )
+    const notice = actions.notice?.()
+    if (notice) screen.append(make('p', notice, 'note'))
     if (note) screen.append(make('p', note, 'note'))
     resume.focus()
+  }
+
+  /** "Import save": a file from the player's disk, loaded and kept as the manual save. */
+  function importer(read: (text: string) => SaveFile) {
+    const picker = make('input')
+    picker.type = 'file'
+    picker.accept = '.json,application/json'
+    picker.hidden = true
+    const open = button('Import save', () => picker.click())
+    const status = make('p', '', 'note')
+    picker.addEventListener('change', async () => {
+      const chosen = picker.files?.[0]
+      picker.value = ''
+      if (!chosen) return
+      let file: SaveFile
+      try {
+        file = read(await chosen.text())
+      } catch (error) {
+        status.textContent = (error as Error).message + '.'
+        screen.append(status)
+        return
+      }
+      if (!(await actions.continueGame(file))) {
+        status.textContent = 'That save could not be loaded.'
+        screen.append(status)
+        return
+      }
+      await actions.save()
+      close()
+      say('Save imported')
+    })
+    screen.append(picker)
+    return open
   }
 
   function pause() {
@@ -121,11 +165,31 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
         saved.textContent = ok ? 'Game saved.' : 'Saving failed.'
         if (ok) say('Game saved')
       }),
+      ...(actions.exportSave
+        ? [button('Export save', () => {
+            const { name, text } = actions.exportSave!()
+            const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+            const link = make('a')
+            link.href = url
+            link.download = name
+            link.click()
+            setTimeout(() => URL.revokeObjectURL(url), 1000)
+            saved.textContent = 'Exported ' + name
+          })]
+        : []),
       button('Main menu', async () => {
         await actions.toMain()
         void main()
       }),
     )
+    if (actions.economy) {
+      const economy = actions.economy
+      const level = button(`Economy: ${economy.label()}`, () => {
+        level.textContent = `Economy: ${economy.cycle()}`
+      })
+      level.title = 'Easy: better margins and request pay. Hard: thinner margins, less pay.'
+      screen.children[1]!.append(level)
+    }
     ;(screen.querySelector('button') as HTMLButtonElement).focus()
   }
 

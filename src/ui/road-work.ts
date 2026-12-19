@@ -1,9 +1,10 @@
 import type { GameState } from '../save/session.ts'
 import { nearest, complete, arrivals, remaining, towns } from '../world/road-jobs.ts'
+import { weatherAt } from '../simulation/weather.ts'
 import type { Pose } from '../character/motor.ts'
 
 export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
-  arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void) {
+  arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void) {
   const hint=document.createElement('div')
   hint.id='road-work'
   hint.hidden=true
@@ -14,12 +15,15 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     return nearest(at)
   }
   window.addEventListener('keydown',e=>{
-    if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code!=='KeyL' ||
+    if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code!=='KeyN' ||
       e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
     const j=current()
     if(!j)return
     e.preventDefault()
+    if(j.market) return trade(j.market)
+    if(j.travel && weatherAt(game.clock.state.seconds).gale) return say('No passage in a gale.')
     const message=complete(game,j)
+    refresh()
     if(j.travel)arrive(arrivals[j.travel])
     say(message)
   })
@@ -30,7 +34,7 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     if(j){
       const left=remaining(game,j)
       text=left===0 ? (j.daily?'Back tomorrow · '+j.label:'Searched · '+j.label.slice(9)) :
-        'L · '+j.label+(j.daily?' · '+left+' left today':'')
+        'N · '+j.label+(j.daily?' · '+left+' left today':'')
     } else if(enabled() && town)
       text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace west · Fish buyer east':'Drying racks east · Iron buyer west · Passage at the pier')
     if(hint.textContent!==text)hint.textContent=text

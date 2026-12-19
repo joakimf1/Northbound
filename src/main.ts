@@ -19,8 +19,6 @@ import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import {
-  fishingPrompt,
-  fishingReply,
   fishingTrip,
   landing,
   skiffId,
@@ -34,15 +32,25 @@ import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
-  barleyPrompt,
-  barleyReply,
   barleyStage,
   barleyStatus,
 } from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
-import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
+import { tradePanel } from './ui/trade.ts'
+import { journalPanel } from './ui/journal.ts'
+import { joinFeast } from './npc/feast.ts'
+import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficulty.ts'
+import { eastLandingHarbour } from './economy/traders.ts'
+import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
+import { requestNotes } from './economy/requests.ts'
+import { spoil } from './economy/curing.ts'
+import { topics } from './npc/topics.ts'
+import { spread } from './npc/rumours.ts'
+import { roofFixed, timberLeft } from './world/holding-state.ts'
+import { roadTraffic, roadMarks } from './world/road-traffic.ts'
+import { lines } from './economy/caravans.ts'
 import { localMap } from './ui/local-map.ts'
-import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
+import { eatStew, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
 import { weather, windStrength } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
@@ -91,7 +99,8 @@ import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
-import { Saver, load, newGame, resetGame, snapshot } from './save/session.ts'
+import { Saver, load, manualSlot, newGame, resetGame, snapshot } from './save/session.ts'
+import { importSave } from './save/transfer.ts'
 import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
@@ -182,7 +191,8 @@ async function start() {
   const skiff = skiffView(scene)
   const sailing = sailingTrip(game, vale.land.height)
   const sailingBoat = sailingBoatView(scene)
-  const ferry = fjordCrossing(game)
+  // K at the East Landing pier trades with the harbour there.
+  const ferry = fjordCrossing(game, () => trading.open(eastLandingHarbour))
   const ferryBoat = ferryView(scene)
   const landingPier = eastLandingView(scene, vale.land.height)
   const aboard = () => sailing.aboard || trip.aboard || ferry.aboard
@@ -305,7 +315,7 @@ async function start() {
       syncGear()
     },
     canOpen: () =>
-      !talking?.active && !menu.active && !map.active && !holding.active,
+      !talking?.active && !menu.active && !map.active && !(holding.active || trading.active || notebook.active),
     use: (slot) => eatStew(game, slot),
   })
   scene.add(body)
@@ -394,20 +404,8 @@ async function start() {
         villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
-        talking = talk(
-          loaded.village,
-          standing,
-          (speaker, topic) =>
-            contest.reply(speaker, topic) ??
-            claimReply(game, speaker, topic) ??
-            barleyReply(game, speaker, topic) ??
-            marketReply(game, speaker, topic) ??
-            fishingReply(game, speaker, topic),
-          (speaker, topic) =>
-            contest.prompt(speaker, topic) ??
-            barleyPrompt(game, speaker, topic) ??
-            fishingPrompt(game, speaker, topic),
-        )
+        const chat = topics(game, contest)
+        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers)
         loaded.setVisible(motor === outside)
       })
       .catch((error) => console.warn('Residents unavailable', error))
@@ -443,12 +441,15 @@ async function start() {
   const solidBodies = () => [
     ...(residents?.bodies() ?? []),
     ...(partner ? [partner.body()] : []),
+    ...traffic.bodies(),
   ]
   // Test starts by URL hash; New Game keeps them.
   const reviewViews: Record<
     string,
     { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
+    caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
+    ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },
     ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
     'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
     sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
@@ -478,6 +479,7 @@ async function start() {
     'view-houses': { x: -9.3, z: 24.6, yaw: 2.71, pitch: 0.08 },
   }
   function hashStart() {
+    if(location.hash==='#ambush')game.clock.state.seconds=lines[0]!.raid-58
     if (location.hash === '#uplands')
       motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
     if (location.hash === '#market')
@@ -581,6 +583,7 @@ async function start() {
   })
   function refreshBelongings() {
     bow.reset()
+    bow.drawSeconds = drawTime(game)
     mainItem = bag.equipment.mainHand()?.id
     blade.reset()
     strike.reset()
@@ -629,16 +632,46 @@ async function start() {
         await saver.autosave()
       },
       latest: () => saver.latest(),
+      notice: () => saver.notice,
+      exportSave: () => saver.exported(),
+      readSave: (text) => importSave(text, manualSlot),
+      economy: {
+        label: () => levelNames[economyLevel(game)],
+        cycle: () => levelNames[cycleEconomyLevel(game)],
+      },
     },
     {
       canPause: () =>
         !talking?.active &&
         !belongings.active &&
         !map.active &&
-        !holding.active,
+        !(holding.active || trading.active || notebook.active),
     },
   )
   const holding = holdingPanel(game, input.clear, refreshBelongings)
+  // A trader's "trade" topic leaves the conversation for the trade panel.
+  const trading = tradePanel(game, input.clear, refreshBelongings)
+  onImprove((skill, title) =>
+    menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
+  )
+  const notebook = journalPanel(
+    game,
+    () =>
+      !menu.active &&
+      !talking?.active &&
+      !belongings.active &&
+      !map.active &&
+      !holding.active &&
+      !trading.active,
+    input.clear,
+  )
+  window.addEventListener('northbound:trade', (event) => {
+    const speaker = (event as CustomEvent<{ speaker: string }>).detail.speaker
+    queueMicrotask(() => {
+      talking?.close()
+      trading.open(speaker)
+    })
+  })
   // Markers the player sets on the map are kept with the game's other
   // changes to the world, so a save carries them.
   const markersId = 'ravnhavn:map/markers'
@@ -662,11 +695,13 @@ async function start() {
       !menu.active &&
       !talking?.active &&
       !belongings.active &&
-      !holding.active &&
+      !(holding.active || trading.active || notebook.active) &&
       motor === outside,
     input.clear,
     () => barleyStatus(game),
     markers,
+    () => requestNotes(game),
+    () => roadMarks(game),
   )
   const compass = createCompass()
   addCrossingMapOverlay()
@@ -680,7 +715,7 @@ async function start() {
       !menu.active &&
       !belongings.active &&
       !talking?.active &&
-      !holding.active &&
+      !(holding.active || trading.active || notebook.active) &&
       !map.active,
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
@@ -696,7 +731,7 @@ async function start() {
     menu.say,
   )
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
-    panel.preview==='Live' && !menu.active && !map.active && !holding.active &&
+    panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active && !holding.active &&
     !talking?.active && !belongings.active && !strike.committed && !bow.aiming,
     () => outside.current, destination => {
       input.clear()
@@ -704,7 +739,16 @@ async function start() {
       view.aim(Math.PI,.15)
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
-    }, menu.say)
+    }, menu.say, trading.open, refreshBelongings)
+  const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
+    panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active &&
+    !holding.active && !talking?.active && !belongings.active,()=>outside.current,trading.open,
+    menu.say,()=>belongings.refresh(),sound=>{
+      playCombat(sound==='hurt'?'hit':sound)
+      if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
+      if(sound==='hurt')meshy?.flinch()
+    })
+  targets.push(...traffic.targets)
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -722,7 +766,7 @@ async function start() {
     last = now
     const preview = panel.preview
     const alpha = clock.advance(dt, (step) => {
-      cycle.clock.step(step)
+      if(!trading.active)cycle.clock.step(step)
       physics.step(step)
       // In a conversation the player stands still.
       const held =
@@ -730,11 +774,20 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        holding.active
+        (holding.active || trading.active || notebook.active)
       if (held) input.clear()
       else {
         game.playSeconds += step
         saver.tick(step)
+        // Fresh fish keeps a few days (src/economy/curing.ts).
+        if (Math.floor(game.playSeconds / 2) !== Math.floor((game.playSeconds - step) / 2)) {
+          spread(game)
+          const spoiled = spoil(game)
+          if (spoiled) {
+            menu.say(spoiled)
+            refreshBelongings()
+          }
+        }
       }
       const command = input.read(aboard() ? 0 : view.yaw)
       // Committed to a stroke: stand and turn to where it was aimed.
@@ -780,7 +833,7 @@ async function start() {
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
-        if (residents || partner) outside.setResidents(solidBodies())
+        outside.setResidents(solidBodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -824,6 +877,7 @@ async function start() {
     frontier.root.visible=outsideVisible
     if(outsideVisible)frontier.update(pose.x,pose.z,frame)
     work()
+    if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,guard.parrying?'parry':guard.up?'up':'none')
     {
       camera.getWorldDirection(listenDir)
       const targets: Target[] = markers
@@ -892,6 +946,8 @@ async function start() {
       if (meshy) animateFace(meshy.model, expressionTime)
       heldPose?.restore()
       if (motor === outside) {
+        const honour = joinFeast(game, pose)
+        if (honour) menu.say(honour)
         villageGear?.restore()
         residents?.update(alpha, pose, frame)
         villageGear?.update()
@@ -919,7 +975,7 @@ async function start() {
           motor === outside &&
           preview === 'Live' &&
           !map.active &&
-          !holding.active &&
+          !(holding.active || trading.active || notebook.active) &&
           !menu.active &&
           !belongings.active,
       )
@@ -933,7 +989,7 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        holding.active
+        (holding.active || trading.active || notebook.active)
       const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
       const attack = input.takeAttack()
       const draw = input.takeDraw()
@@ -989,13 +1045,17 @@ async function start() {
         motor === outside ? motor.castSegment(a, b) : undefined,
       ) ?? []) {
         contest.shot(shot)
+        if (shot.kind === 'target') {
+          practice(game, 'archery', 1 + shot.score / 5)
+          bow.drawSeconds = drawTime(game)
+        }
         if (shot.kind === 'target')
           menu.say(
             shot.score === 10
               ? 'Bullseye! 10 points.'
               : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
           )
-        else if (shot.kind === 'resident')
+        else if (shot.kind === 'resident' && !traffic.arrow(shot.id))
           menu.say('The arrow glances off. "Watch where you shoot!"')
       }
       archery?.near(pose.x, pose.z)
@@ -1234,7 +1294,7 @@ async function start() {
         const root =
           body.id === 'sparring-partner'
             ? partner?.root
-            : residents?.group.getObjectByName(body.id)
+            : traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

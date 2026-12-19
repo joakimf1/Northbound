@@ -1,4 +1,5 @@
-import { chart, chartSpot, offChart } from './fjord-chart.ts'
+import { type RoadMark, chart, chartSpot, offChart } from './fjord-chart.ts'
+import './ledger.css'
 import { fishingGround, mooring } from '../seafaring/fishing.ts'
 import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
 import { ownHolding } from '../world/holding-state.ts'
@@ -18,9 +19,12 @@ export function localMap(
   clearInput: () => void,
   plotStatus?: () => string,
   markers?: { get(): Spot[]; set(list: Spot[]): void },
+  notes?: () => string[],
+  traffic?: () => RoadMark[],
 ) {
   const panel = document.createElement('section')
   panel.id = 'local-map'
+  panel.className = 'ledger'
   panel.setAttribute('aria-label', 'Map of Ravnhavn')
   panel.hidden = true
   const title = document.createElement('h2')
@@ -32,6 +36,7 @@ export function localMap(
   let wide = false
   zoom.onclick = () => { wide = !wide; draw() }
   let region = false
+  let chartTime = 0
   let selection = ''
   tab.onclick = () => { region = !region; selection = ''; draw() }
   title.textContent = 'Ravnhavn'
@@ -219,8 +224,9 @@ export function localMap(
     zoom.hidden = !region
     zoom.textContent = wide ? 'Routes' : '4 × 4 km'
     if (region) {
-      chart(ctx, at, markers?.get() ?? [],wide)
-      status.textContent = selection + ' Select a stop to mark it on your compass. L at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
+      chartTime=performance.now()
+      chart(ctx, at, markers?.get() ?? [],wide,traffic?.())
+      status.textContent = selection + ' Select a stop to mark it on your compass. N at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
       lastPlotStatus=plotStatus?.()??''
       return
     }
@@ -280,6 +286,7 @@ export function localMap(
         ? 'Barley delivery · Take the basket to Asmund at the market.'
         : 'Blue marker · Your position.',
       lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
+      ...(notes?.() ?? []),
       inside ? '' : 'You are outside the local map.',
       markers ? 'Tap the map to set a marker, tap a marker to take it away.' : '',
     ]
@@ -323,6 +330,7 @@ export function localMap(
     },
     update(position: { x: number; z: number }) {
       at = position
+      if (!panel.hidden && region && traffic && performance.now()-chartTime>1000) draw()
       if (
         !panel.hidden &&
         standing.has(ownHolding) &&

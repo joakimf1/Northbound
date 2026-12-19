@@ -1,0 +1,124 @@
+{
+  "format": "northbound-save",
+  "version": 2,
+  "id": "auto",
+  "label": "Autosave",
+  "savedAt": "2026-12-18T12:00:00.000Z",
+  "playSeconds": 4210,
+  "gameDate": "Day 3 of Summer, Year 1, 14:20",
+  "data": {
+    "calendar": {
+      "seconds": 2816400,
+      "timeScale": 1
+    },
+    "player": {
+      "inventory": {
+        "capacity": 24,
+        "slots": [
+          {
+            "item": "northbound:seax",
+            "count": 1
+          },
+          {
+            "item": "northbound:hand-axe",
+            "count": 1
+          },
+          {
+            "item": "northbound:round-shield",
+            "count": 1
+          },
+          {
+            "item": "northbound:iron-helmet",
+            "count": 1
+          },
+          {
+            "item": "northbound:wool-cloak",
+            "count": 1
+          },
+          {
+            "item": "northbound:dried-fish",
+            "count": 4
+          },
+          {
+            "item": "northbound:iron-bar",
+            "count": 2
+          },
+          {
+            "item": "northbound:fishing-line",
+            "count": 1
+          },
+          {
+            "item": "northbound:hunting-bow",
+            "count": 1
+          },
+          {
+            "item": "northbound:arrow",
+            "count": 20
+          },
+          {
+            "item": "northbound:spear",
+            "count": 1
+          },
+          {
+            "item": "northbound:sword",
+            "count": 1
+          },
+          {
+            "item": "northbound:broad-axe",
+            "count": 1
+          },
+          {
+            "item": "northbound:fresh-cod",
+            "count": 4
+          },
+          {
+            "item": "northbound:silver-penny",
+            "count": 37
+          },
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      },
+      "equipment": {},
+      "standing": {
+        "friendship": {
+          "ravnhavn:npc/merchant": 12
+        },
+        "flags": [
+          "owns:ravnhavn:property/player-smallholding"
+        ],
+        "quests": {}
+      },
+      "character": {
+        "model": "meshy-traveller"
+      },
+      "transform": {
+        "position": [
+          12.5,
+          3.25,
+          -40
+        ],
+        "facing": 1.25
+      }
+    },
+    "world": {
+      "ravnhavn:market/asmund": {
+        "at": 2816400,
+        "stock": {
+          "northbound:fresh-cod": 9
+        },
+        "purse": 140
+      },
+      "ravnhavn:tree/0042": {
+        "felled": true
+      }
+    }
+  }
+}

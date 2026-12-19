@@ -906,7 +906,7 @@ body.touch #compass {
   }
 }
 
-#road-work {
+#road-work, #road-traffic {
   position: fixed;
   bottom: 27%;
   left: 50%;
@@ -922,3 +922,4 @@ body.touch #compass {
 }
 #local-map .chart-tab { float: right; font-size: .95rem; }
 #local-map[data-region="true"] canvas[aria-label^="Ferry route"] { visibility: hidden; }
+#road-traffic { bottom: 16%; font-size: .95rem; }
