@@ -95,19 +95,23 @@ export const starts: Record<string, (host: StartHost) => void> = {
   },
 }
 
+/**
+ * Where to stand at a view: its set height, else the region's ground beyond
+ * the cove (the falls ledge), else the cove's (`height`).
+ */
+export function groundFor(at: { x: number; y?: number; z: number }, height: (x: number, z: number) => number) {
+  return (
+    at.y ??
+    (Math.max(Math.abs(at.x), Math.abs(at.z)) > 140 ? regionHeight(at.x, at.z) + 0.2 : height(at.x, at.z))
+  )
+}
+
 /** Runs the start for `hash` ('#market'), if there is one. */
 export function hashStart(hash: string, host: StartHost) {
   const name = hash.slice(1)
   starts[name]?.(host)
   const review = reviewViews[name]
   if (!review) return
-  // A set height, else the region's ground beyond the cove (the falls
-  // ledge), else the cove's.
-  const ground =
-    review.y ??
-    (Math.max(Math.abs(review.x), Math.abs(review.z)) > 140
-      ? regionHeight(review.x, review.z) + 0.2
-      : host.height(review.x, review.z))
-  host.place(review, ground, review.yaw)
+  host.place(review, groundFor(review, host.height), review.yaw)
   host.aim(review.yaw, review.pitch)
 }

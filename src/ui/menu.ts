@@ -21,8 +21,11 @@ export interface MenuActions {
   readSave?: (text: string) => SaveFile
   /** A note about the saves, such as a damaged one passed over. */
   notice?: () => string | undefined
-  /** Builds the Settings page into `panel`; `back` returns to the menu. */
-  settings?: (panel: HTMLElement, back: () => void) => void
+  /**
+   * Builds the Settings page into `panel`; `back` returns to the menu,
+   * `paused` is true in the pause menu (a game is running).
+   */
+  settings?: (panel: HTMLElement, back: () => void, paused: boolean) => void
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -124,8 +127,9 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     return button('Settings', () => {
       const page = make('div', '', 'settings subpage')
       page.setAttribute('role', 'document')
+      const paused = mode === 'pause'
       screen.replaceChildren(page)
-      actions.settings?.(page, back)
+      actions.settings?.(page, back, paused)
     })
   }
 
@@ -220,6 +224,11 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     (e) => {
       if (mode === 'closed' || e.ctrlKey || e.metaKey || e.altKey) return
       if (/^(Escape|Tab|Enter|Space|F\d+)$/.test(e.code)) return
+      // A field in the menu (the Developer tools' count) types as usual.
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+        e.stopImmediatePropagation()
+        return
+      }
       e.preventDefault()
       e.stopImmediatePropagation()
     },
@@ -248,5 +257,7 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     say,
     /** Shows the main menu (after a failed start, for instance). */
     main,
+    /** Closes whichever menu is open and returns to play. */
+    close,
   }
 }
