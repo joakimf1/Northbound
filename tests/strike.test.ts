@@ -143,3 +143,19 @@ test('combat sounds are finite, bounded and repeatable', () => {
     assert.ok(peak > 0.05 && peak <= 2, kind + ' peak ' + peak)
   }
 })
+
+test('only a buffered attack plays a follow-up, alternating during a long chain', () => {
+  const sheath = drawn(), strike = new Strike()
+  strike.press(sheath)
+  strike.update(0, sheath)
+  for (const expected of [false, true, false, true]) {
+    assert.equal(strike.followUp, expected)
+    if (strike.count < 4) strike.press(sheath)
+    tick(sheath, strike, 1.36)
+  }
+  assert.equal(strike.playing, false)
+  strike.press(sheath)
+  strike.update(0, sheath)
+  assert.equal(strike.followUp, false)
+  assert.equal(strike.count, 5)
+})
