@@ -1,5 +1,6 @@
 // The Developer section of Settings, in the pause menu (src/dev/tools.ts):
-// flight, silver, any item, time, travel, friendship and property. Offered
+// flight, speed, immortality, silver, any item, time, travel, friendship and
+// property. Offered
 // in a dev build or with ?dev in the address. Built with textContent only.
 import {
   befriendAll,
@@ -10,6 +11,7 @@ import {
   itemList,
   makeHersir,
   ownEverything,
+  paces,
   skipTime,
   type Destination,
 } from '../dev/tools.ts'
@@ -20,6 +22,12 @@ export interface DeveloperHost {
   game: GameState
   flying(): boolean
   setFlying(on: boolean): void
+  /** Walking and flying speed, ×1 to ×10. */
+  pace(): number
+  setPace(n: number): void
+  /** Hostile blows never wound. */
+  immortal(): boolean
+  setImmortal(on: boolean): void
   /** Closes the menu and puts the traveller there; a reason when it cannot. */
   travel(to: Destination): string | undefined
   /** Redraws the bag and anything showing silver. */
@@ -58,19 +66,41 @@ export function developerSection(host: DeveloperHost) {
     return row
   }
 
-  const fly = el('button', '')
-  fly.type = 'button'
-  fly.setAttribute('aria-label', 'Flight')
-  const syncFly = () => {
-    fly.textContent = host.flying() ? 'On' : 'Off'
-    fly.setAttribute('aria-pressed', String(host.flying()))
+  /** An On/Off button named `name`, kept in step with `get`. */
+  const toggle = (name: string, get: () => boolean, set: (on: boolean) => void, on: string, off: string) => {
+    const b = el('button', '')
+    b.type = 'button'
+    b.setAttribute('aria-label', name)
+    const sync = () => {
+      b.textContent = get() ? 'On' : 'Off'
+      b.setAttribute('aria-pressed', String(get()))
+    }
+    b.addEventListener('click', () => {
+      set(!get())
+      sync()
+      report(get() ? on : off)
+    })
+    sync()
+    return b
   }
-  fly.addEventListener('click', () => {
-    host.setFlying(!host.flying())
-    syncFly()
-    report(host.flying() ? 'Flying. Space rises, C sinks, Shift is fast.' : 'Back on your feet.')
+  const fly = toggle('Flight', () => host.flying(), (on) => host.setFlying(on), 'Flying. Space rises, C sinks, Shift is fast.', 'Back on your feet.')
+  const immortal = toggle('Immortal', () => host.immortal(), (on) => host.setImmortal(on),
+    'Immortal: wolves, the bear, the draug, raiders and the outlaw cannot wound you.', 'Mortal again.')
+
+  const paceButtons = paces.map((n) => {
+    const b = el('button', `×${n}`)
+    b.type = 'button'
+    b.setAttribute('aria-label', `Speed ×${n}`)
+    b.addEventListener('click', () => {
+      host.setPace(n)
+      syncPace()
+      report(n === 1 ? 'Ordinary speed.' : `Walking and flying ×${n}.`)
+    })
+    return b
   })
-  syncFly()
+  const syncPace = () =>
+    paceButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(paces[i] === host.pace())))
+  syncPace()
 
   const items = el('select', '', 'developer-select')
   items.setAttribute('aria-label', 'Item')
@@ -97,6 +127,8 @@ export function developerSection(host: DeveloperHost) {
   section.append(
     el('h3', 'Developer'),
     line('Flight', fly, el('span', 'O in play', 'developer-hint')),
+    line('Speed', ...paceButtons),
+    line('Immortal', immortal),
     line(
       'Silver',
       button('+100', () => giveSilver(host.game, 100)),

@@ -386,7 +386,7 @@ export class Motor {
   private fly(dt: number, input: Command) {
     const p = this.current
     this.previous = p
-    const speed = flightSpeeds[input.pace]
+    const speed = flightSpeeds[input.pace] * (input.speedScale ?? 1)
     const norm = Math.max(1, Math.hypot(input.x, input.z))
     const edge = this.regional ? limit - 1 : 148
     const clamp = (v: number) => Math.max(-edge, Math.min(edge, v))

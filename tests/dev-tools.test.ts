@@ -3,8 +3,10 @@ import assert from 'node:assert/strict'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { Motor, flightSpeeds, type Command } from '../src/character/motor.ts'
 import { STEP } from '../src/core/clock.ts'
+import { Sparring, raiderTiming, type Opponent, type SparEvent } from '../src/combat/sparring.ts'
 import {
   befriendAll,
+  defenceOf,
   destinations,
   devEnabled,
   finishLonghouse,
@@ -13,8 +15,10 @@ import {
   itemList,
   makeHersir,
   ownEverything,
+  paces,
   skipTime,
 } from '../src/dev/tools.ts'
+import { hunt } from '../src/world/hunt.ts'
 import { improvements, owns } from '../src/economy/improvements.ts'
 import { feasts, hallBuilt, isHersir } from '../src/economy/longhouse.ts'
 import { newGame } from '../src/save/session.ts'
@@ -143,4 +147,61 @@ test('landing from under the ground comes up onto it', () => {
   m.setFlying(false)
   assert.ok(Math.abs(m.current.y - ground) < 0.3, `on ${m.current.y}, ground ${ground}`)
   m.dispose()
+})
+
+test('speed runs from ordinary to ten times', () => {
+  assert.equal(paces[0], 1)
+  assert.ok(paces.includes(5) && Math.max(...paces) >= 10)
+})
+
+test('walking and flying go faster by the chosen pace', () => {
+  const top = (scale: number) => {
+    const m = new Motor()
+    m.reset(spawn, deck)
+    let fastest = 0
+    for (let i = 0; i < 120; i++) {
+      m.step(STEP, { ...fly(0, 1, 0), speedScale: scale })
+      fastest = Math.max(fastest, m.current.speed)
+    }
+    m.dispose()
+    return fastest
+  }
+  const ordinary = top(1)
+  assert.ok(top(3) > 2.5 * ordinary, `${top(3)} against ${ordinary}`)
+  const m = new Motor()
+  m.reset(spawn, deck)
+  m.setFlying(true)
+  for (let i = 0; i < 30; i++) m.step(STEP, { ...fly(0, 0, 1), speedScale: 2 })
+  assert.ok(Math.abs(m.current.y - (deck + 0.015 + 2 * flightSpeeds.jog * 30 * STEP)) < 0.01)
+  m.dispose()
+})
+
+test('immortality holds a guard up only when the player has none', () => {
+  assert.equal(defenceOf({ up: false, parrying: false }, false), 'none')
+  assert.equal(defenceOf({ up: false, parrying: false }, true), 'up')
+  assert.equal(defenceOf({ up: true, parrying: true }, true), 'parry')
+  assert.equal(defenceOf({ up: true, parrying: false }, false), 'up')
+})
+
+test('an immortal hunter is never wounded by the bear', () => {
+  const land = createLand()
+  const h = hunt(newGame(), land.height, land)
+  const p = { x: -11, z: 139, speed: 0 }
+  const events: string[] = []
+  const stance = defenceOf({ up: false, parrying: false }, true)
+  for (let i = 0; i < 720; i++) {
+    const event = h.step(1 / 60, p, stance === 'up' ? 'guard' : stance)
+    if (event) events.push(event)
+  }
+  assert.ok(events.length > 0 && events.every((e) => e === 'block'), events.join())
+})
+
+test('the outlaw cannot touch an untouchable player, even from behind', () => {
+  const s = new Sparring({ x: 0, z: 0, yaw: 0 }, raiderTiming, () => 0)
+  const who: Opponent = { x: 0, z: -1.5, armed: true, strikes: false, striking: false, yaw: 0, untouchable: true }
+  const events: SparEvent['kind'][] = []
+  for (let t = 0; t < 20; t += 1 / 30) for (const e of s.update(1 / 30, who)) events.push(e.kind)
+  assert.ok(events.includes('guarded'))
+  assert.ok(!events.includes('touch-player') && !events.includes('parried'))
+  assert.equal(s.score.partner, 0)
 })

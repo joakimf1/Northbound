@@ -2,8 +2,9 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Developer tools (src/dev/tools.ts) with ?dev in the address: not in the
 // main menu's Settings, but in the pause menu's. Silver reaches the journal,
-// flight turns on there and lands with O in play, and Travel closes the menu
-// at East Landing. Fails on any page or console error.
+// flight turns on there and lands with O in play, speed and immortality stay
+// set, and Travel closes the menu at East Landing. Fails on any page or
+// console error.
 const toast = (page: Page) =>
   page.evaluate(() => {
     const element = document.querySelector<HTMLElement>('#toast')
@@ -48,6 +49,14 @@ test('the developer section gives silver, flies and travels', async ({ page }) =
   await flight.click()
   await expect(flight).toHaveAttribute('aria-pressed', 'true')
   await expect(flight).toHaveText('On')
+  await developer.getByRole('button', { name: 'Speed ×3' }).click()
+  await expect(developer.getByRole('button', { name: 'Speed ×3' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(developer.getByRole('button', { name: 'Speed ×1', exact: true })).toHaveAttribute('aria-pressed', 'false')
+  await expect(developer.getByRole('status')).toHaveText('Walking and flying ×3.')
+  const immortal = developer.getByRole('button', { name: 'Immortal' })
+  await immortal.click()
+  await expect(immortal).toHaveAttribute('aria-pressed', 'true')
+  await expect(developer.getByRole('status')).toHaveText(/^Immortal: /)
   await developer.getByRole('combobox', { name: 'Place' }).selectOption('east-landing')
   await developer.getByRole('button', { name: 'Go' }).click()
   await expect(menu).toBeHidden()
@@ -62,5 +71,11 @@ test('the developer section gives silver, flies and travels', async ({ page }) =
   await page.keyboard.press('KeyL')
   await expect(page.locator('#journal')).toBeVisible()
   await expect(page.locator('#journal .ledger-purses .coin').first()).toHaveText(/^\d{4,}$/)
+  // The settings outlast closing the menu.
+  await page.keyboard.press('KeyL')
+  await page.keyboard.press('Escape')
+  await menu.getByRole('button', { name: 'Settings' }).click()
+  await expect(developer.getByRole('button', { name: 'Speed ×3' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(developer.getByRole('button', { name: 'Immortal' })).toHaveAttribute('aria-pressed', 'true')
   expect(errors).toEqual([])
 })

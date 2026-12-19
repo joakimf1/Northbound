@@ -18,6 +18,17 @@ const silver = 'northbound:silver-penny'
 const missingBoat = 'ravnhavn:quest/missing-boat'
 const eirik = 'ravnhavn:npc/shipwright'
 
+/** Walking (and flying) speed multipliers offered in the panel. */
+export const paces = [1, 2, 3, 4, 5, 10] as const
+
+/**
+ * The defence the hostile fights see: immortality (a developer setting)
+ * holds a guard up when the player has none, so blows glance off.
+ */
+export function defenceOf(guard: { up: boolean; parrying: boolean }, immortal: boolean) {
+  return guard.parrying ? 'parry' : guard.up || immortal ? 'up' : 'none'
+}
+
 /** Whether the tools are offered: a dev build, or ?dev in the address. */
 export function devEnabled(dev: boolean, search: string) {
   return dev || new URLSearchParams(search).has('dev')
