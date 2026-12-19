@@ -222,7 +222,7 @@ async function start() {
     }
   }
   // The seax, the bow and what the blade can hit (src/combat/arms.ts).
-  const hunting = hunt(game, vale.land.height)
+  const hunting = hunt(game, vale.land.height, vale.land)
   const drawHunt = huntView(scene, hunting.herd, vale.land.height)
   const arms = armsOf({
     hunting,
@@ -569,6 +569,27 @@ async function start() {
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),combatFeedback)
   arms.targets.push(...traffic.targets)
+  for (const q of hunting.herd.filter(q => q.site.danger)) {
+    arms.targets.push({
+      id: q.site.id,
+      active: () => motor === outside && q.state === 'live',
+      capsule: {
+        get x() { return q.x },
+        get z() { return q.z },
+        get y0() { return q.y + .36 },
+        get y1() { return q.y + q.site.chest + .15 },
+        radius: q.site.kind === 'bear' ? .47 : .34,
+      },
+      struck: () => {
+        const result = hunting.hit(q.site.id, 'blade')
+        if (result) {
+          playCombat('hit', .8)
+          impact.hit(.65)
+          menu.say(result)
+        }
+      },
+    })
+  }
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -618,7 +639,23 @@ async function start() {
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
-        if (!held && preview === 'Live' && !aboard()) hunting.step(step, motor.current)
+        if (!held && preview === 'Live' && !aboard() && !boarding.active) {
+          const event = hunting.step(step, motor.current, guard.parrying ? 'parry' : guard.up ? 'guard' : 'none')
+          if (event === 'block' || event === 'miss') playCombat(event === 'block' ? 'block' : 'swing', .7)
+          if (event === 'hurt' || event === 'defeat') {
+            playCombat('hit', .85)
+            impact.hit(.6)
+            meshy?.flinch()
+          }
+          if (event === 'defeat') {
+            arms.stow()
+            input.clear()
+            game.clock.skip(1800)
+            outside.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
+            view.reset()
+            menu.say('Hunters brought you back to Ravnhavn. Half an hour has passed.')
+          }
+        }
         outside.setResidents(solidBodies())
       }
     })

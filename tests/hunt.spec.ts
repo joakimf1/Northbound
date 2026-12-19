@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-test('a fully drawn shot at the stag leads to meat and a hide', async ({ page }) => {
+async function start(page: Page, hash: string) {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
@@ -20,10 +20,15 @@ test('a fully drawn shot at the stag leads to meat and a hide', async ({ page })
   const frames = async (n: number) => {
     for (let i = 0; i < n; i++) await page.clock.fastForward(100)
   }
-  await page.goto('/#hunt')
+  await page.goto('/#'+hash)
   await page.getByRole('button', { name: 'New Game' }).click()
   await expect(page.locator('#menu')).toBeHidden()
   await frames(2)
+  return { frames, errors }
+}
+
+test('a fully drawn shot at the stag leads to meat and a hide', async ({ page }) => {
+  const { frames, errors } = await start(page, 'hunt')
   await page.keyboard.press('2')
   await page.mouse.move(305, 180)
   await page.mouse.down({ button: 'right' })
@@ -40,5 +45,23 @@ test('a fully drawn shot at the stag leads to meat and a hide', async ({ page })
   await page.keyboard.press('n')
   await frames(2)
   await expect(page.locator('#toast')).toContainText('Venison ×3 and a hide')
+  expect(errors).toEqual([])
+})
+
+test('the wolf pack drives an unguarded traveller back to Ravnhavn', async ({ page }) => {
+  const { frames, errors } = await start(page, 'wolves')
+  await expect(page.locator('#road-work')).toContainText('Grey wolf')
+  await frames(56)
+  await expect(page.locator('#toast')).toContainText('Hunters brought you back')
+  await expect(page.locator('#road-work')).not.toContainText('Grey wolf')
+  expect(errors).toEqual([])
+})
+
+test('N sets the snare at the marked post', async ({ page }) => {
+  const { frames, errors } = await start(page, 'snare')
+  await expect(page.locator('#road-work')).toContainText('Set hare snare')
+  await page.keyboard.press('n')
+  await frames(2)
+  await expect(page.locator('#road-work')).toContainText('Snare set')
   expect(errors).toEqual([])
 })

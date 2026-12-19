@@ -17,7 +17,11 @@ Follow the cliff path from the hall to the memorial stone between 21:00 and 05:0
 ## Hunting
 Follow the trail inland beyond the smallholding. Check the east side for paired hoofprints and a direction hint. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. Allow for arrow drop. New Game at `#hunt` starts near the stag.
 
-Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight. Hunting is limited to these two wild animals.
+Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight.
+
+On the way inland, look for the smoke rack, tanning frame and red snare flag, in that order. Press N at the snare, then return in 30 game minutes to collect the hare before midnight. Shooting it uses the same daily catch. Use N at each frame to turn one raw portion into smoked game for Asmund or one hide into leather for Ketil.
+
+Hares and foxes bolt into cover. Black grouse take flight near the trail and are scenery. Foxes and wolves yield hides only. Two grey wolves hunt together east of the deer clearing. A brown bear guards the woods beyond the boar. Retreat to the trail or fight with the bow or a drawn blade. Hold B with a drawn blade to guard. Three unguarded hits send you back to Ravnhavn and cost half an hour. New Game at `#snare`, `#wolves` or `#bear` starts by each encounter.
 
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.

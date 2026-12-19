@@ -72,6 +72,8 @@ export const traders: readonly TraderDefinition[] = [
     purse: 60,
     purseRate: 40,
     listings: [
+      { item: 'northbound:game-meat', value: 3, target: 6, start: 1, restock: 4, buys: true },
+      { item: 'northbound:smoked-game', value: 7, target: 7, start: 1, restock: 5, buys: true },
       { item: 'northbound:venison', value: 4, target: 5, start: 1, restock: 4, buys: true },
       { item: 'northbound:boar-meat', value: 5, target: 4, start: 1, restock: 3, buys: true },
       { item: goods.cod, value: 4, target: 4, start: 1, restock: 6, buys: true, cap: 12 },
@@ -139,6 +141,7 @@ export const traders: readonly TraderDefinition[] = [
     purse: 30,
     purseRate: 10,
     listings: [
+      { item: 'northbound:tanned-leather', value: 9, target: 4, start: 1, restock: 3, buys: true },
       { item: 'northbound:game-hide', value: 5, target: 3, start: 0, restock: 2, buys: true },
       { item: goods.arrow, value: 1, target: 24, start: 24, restock: 12, sells: true },
     ],

@@ -2,22 +2,37 @@ import type { Vec } from '../combat/archery.ts'
 import type { GameState } from '../save/session.ts'
 import { practice } from '../simulation/skills.ts'
 
-// Two clearings east of the inland trail, surveyed against the cove grid.
-// Ranges, alert distances and yields are proposed balance.
-const clearings = [
-  { id: 'ravnhavn:game/stag', kind: 'stag', name: 'Red deer', x: -7.35, z: 104,
-    low: -16, high: -2, chest: .96, meat: 'northbound:venison', portions: 3 },
-  { id: 'ravnhavn:game/boar', kind: 'boar', name: 'Wild boar', x: -11, z: 132,
-    low: -18, high: -2, chest: .57, meat: 'northbound:boar-meat', portions: 2 },
-] as const
+import { huntingCamp } from './hunt-camp.ts'
+import { passage, predators, travel, type Cover, type Defence } from './woodland.ts'
 
-type Walker = { x: number; z: number; speed: number }
+// Proposed ranges, alert distances and yields. IDs also key the daily save.
+const smallGame = 'northbound:game-meat'
+const prey = { health:1, danger:false, portions:1, meat:smallGame }
+const wolf = { ...prey, kind:'wolf', name:'Grey wolf', low:-31, high:-8, range:10,
+  chest:.73, health:2, danger:true, portions:0 }
+const clearings = [
+  { ...prey, id:'ravnhavn:game/stag', kind:'stag', name:'Red deer', x:-7.35, z:104,
+    low:-16, high:-2, range:5, chest:.96, meat:'northbound:venison', portions:3 },
+  { ...prey, id:'ravnhavn:game/boar', kind:'boar', name:'Wild boar', x:-11, z:132,
+    low:-18, high:-2, range:5, chest:.57, meat:'northbound:boar-meat', portions:2 },
+  { ...prey, id:'ravnhavn:game/hare', kind:'hare', name:'Mountain hare', x:-4, z:94,
+    low:-10, high:-1, range:5, chest:.25 },
+  { ...prey, id:'ravnhavn:game/fox', kind:'fox', name:'Red fox', x:-7, z:118,
+    low:-13, high:-2, range:6, chest:.4, portions:0 },
+  { ...wolf, id:'ravnhavn:game/wolf-1', x:-22, z:110 },
+  { ...wolf, id:'ravnhavn:game/wolf-2', x:-24, z:114 },
+  { ...prey, id:'ravnhavn:game/bear', kind:'bear', name:'Brown bear', x:-17.5, z:139,
+    low:-26, high:-8, range:8, chest:.91, health:3, danger:true, portions:4 },
+]
+
+export type Walker = { x: number; z: number; speed: number }
 type Ground = (x: number, z: number) => number
 
 function animal(site: typeof clearings[number], ground: Ground) {
   return {
     site, x: Number(site.x), z: Number(site.z), y: ground(site.x, site.z),
-    speed: 0, direction: -1, phase: 0, time: 0, alert: false,
+    speed: 0, yaw: Math.PI, phase: 0, time: 0, alert: false,
+    health:site.health, windup:0, cooldown:0, chasing:false, escape:0, heading:Math.PI,
     state: 'live' as 'live' | 'down' | 'taken', fall: 0,
   }
 }
@@ -37,8 +52,12 @@ function entry(a: Vec, b: Vec, x: number, y: number, z: number, rx: number, ry: 
   return t <= 1 ? t : Infinity
 }
 
-export function hunt(game: GameState, ground: Ground) {
+export function hunt(game: GameState, ground: Ground, cover?: Cover) {
   const herd = clearings.map(site => animal(site, ground))
+  const clear = passage(cover,ground)
+  const hare = herd.find(q=>q.site.kind==='hare')!
+  const camp = huntingCamp(game,hare)
+  let encounter = predators(herd)
   let loaded: GameState['deltas'] | undefined
   let day = -1
   function sync() {
@@ -46,23 +65,34 @@ export function hunt(game: GameState, ground: Ground) {
     if (loaded === game.deltas && today === day) return
     loaded = game.deltas
     day = today
+    encounter = predators(herd)
     for (const q of herd) {
       Object.assign(q, animal(q.site, ground))
       const data = loaded.get(q.site.id)
       if (!data || typeof data !== 'object' || Array.isArray(data) || data.day !== day) continue
       if (typeof data.x !== 'number' || data.x < q.site.low || data.x > q.site.high) continue
       q.x = data.x
-      q.direction = data.direction === 1 ? 1 : -1
+      if (typeof data.z === 'number' && Math.abs(data.z-q.site.z)<=q.site.range) q.z=data.z
+      q.yaw = typeof data.yaw==='number' ? data.yaw : data.direction===1 ? 0 : Math.PI
       q.y = ground(q.x, q.z)
+      if (typeof data.health==='number' && data.health>0 && data.health<q.site.health) {
+        q.health=data.health
+        continue
+      }
       q.state = data.taken ? 'taken' : 'down'
       q.fall = 1
     }
   }
   function save(q: Quarry) {
-    game.deltas.set(q.site.id, { day, x: q.x, direction: q.direction, taken: q.state === 'taken' })
+    game.deltas.set(q.site.id, { day, x: q.x, z:q.z, yaw:q.yaw, health:q.health, taken: q.state === 'taken' })
   }
-  function step(dt: number, player: Walker) {
+  function step(dt: number, player: Walker, guard: Defence='none') {
     sync()
+    if (camp.check()) {
+      hare.y = ground(hare.x,hare.z)
+      hit(hare.site.id,'snare')
+    }
+    const event = encounter.step(dt,player,guard)
     for (const q of herd) {
       if (q.state !== 'live') {
         q.fall = Math.min(1, q.fall + dt * 2.6)
@@ -72,37 +102,65 @@ export function hunt(game: GameState, ground: Ground) {
       if (distance > 65) continue
       q.time += dt
       q.alert = distance < 15
-      const flee = distance < (player.speed > 2 ? 13 : 5)
-      const { low, high } = q.site
-      if (flee) q.direction = player.x < q.x ? 1 : -1
-      const atEdge = q.direction > 0 ? q.x >= high : q.x <= low
-      if (atEdge && !flee) q.direction *= -1
-      const walking = !q.alert && q.time % 11 > 7
-      q.speed = flee ? (atEdge ? 0 : 4.8) : walking ? .62 : 0
-      if (!q.speed) continue
-      q.x = Math.max(low, Math.min(high, q.x + q.direction * q.speed * dt))
-      q.y = ground(q.x, q.z)
-      q.phase += q.speed * dt * (flee ? 3.6 : 5.4)
+      const {site} = q
+      const startled = distance < (player.speed > 2 ? 13 : 5)
+      const toward = Math.atan2(player.z-q.z,player.x-q.x)
+      let speed = 0
+      if (q.chasing) {
+        // Approach from opposite sides until close enough to bite.
+        const side = site.kind==='wolf' ? (site.id.endsWith('1') ? 1 : -1) : 0
+        q.heading = toward + side*Math.min(.6, Math.max(0,distance-2)*.18)
+        if (q.windup || q.cooldown) q.yaw = toward
+        else speed = site.kind==='bear' ? 4.4 : 5.3
+      } else if (!site.danger && (startled || q.escape>0)) {
+        q.escape = startled ? .85 : q.escape-dt
+        q.heading = toward+Math.PI
+        speed = site.kind==='hare' ? 5.7 : 4.8
+      } else {
+        const home = Math.hypot(q.x-site.x,q.z-site.z)
+        if (home > 4 && (!q.alert || site.danger)) {
+          q.heading = Math.atan2(site.z-q.z,site.x-q.x)
+          speed = 1
+        } else if (!q.alert && q.time%11>7) {
+          q.heading = Math.PI + Math.sin(q.time*.37+site.z)*2.9
+          speed = .62
+        }
+      }
+      travel(q,dt,q.heading,speed,clear,ground)
     }
+    return event
   }
   function cast(a: Vec, b: Vec) {
     let closest: { fraction: number; animal: string } | undefined
     for (const q of herd) {
       if (q.state !== 'live') continue
       const stag = q.site.kind === 'stag'
-      const y = q.y + q.site.chest
+      const y = q.y + q.site.chest*(q.site.kind==='hare'?.86:1)
+      const scale = stag || q.site.kind==='boar' ? 1 : q.site.chest/.73
+      const dx = Math.cos(q.yaw), dz = Math.sin(q.yaw)
+      const local = (v:Vec) => ({
+        x: (v.x-q.x)*dx+(v.z-q.z)*dz, y:v.y-y, z:(v.z-q.z)*dx-(v.x-q.x)*dz,
+      })
+      const from=local(a), to=local(b)
       const fraction = Math.min(
-        entry(a,b,q.x,y,q.z,.66,.34,.265),
-        entry(a,b,q.x+.69*q.direction,y+(stag ? .31 : 0),q.z,.26,stag ? .39 : .22,.19),
+        entry(from,to,0,0,0,.66*scale,.34*scale,.265*scale),
+        entry(from,to,.69*scale,stag ? .31 : .1*scale,0,.26*scale,stag ? .39 : .22*scale,.19*scale),
       )
       if (fraction < (closest?.fraction ?? Infinity)) closest = { fraction, animal: q.site.id }
     }
     return closest
   }
-  function hit(id: string, weapon: 'arrow' | 'spear' = 'arrow') {
+  function hit(id: string, weapon: 'arrow' | 'spear' | 'blade' | 'snare' = 'arrow') {
     sync()
     const q = herd.find(a => a.site.id === id)
     if (!q || q.state !== 'live') return
+    q.windup=0
+    q.cooldown=.55
+    q.chasing=false
+    if (--q.health > 0) {
+      save(q)
+      return q.site.name+' · '+q.health+' hits left'
+    }
     q.state = 'down'
     q.speed = 0
     save(q)
@@ -115,22 +173,29 @@ export function hunt(game: GameState, ground: Ground) {
   function dress(p: Walker) {
     sync()
     const q = nearby(p)
-    if (!q) return
+    if (!q) return camp.work(p,true)
     const pack = game.bag.inventory.clone()
-    if (!pack.addAll({ item: q.site.meat, count: q.site.portions }) ||
+    if ((q.site.portions && !pack.addAll({ item: q.site.meat, count: q.site.portions })) ||
         !pack.addAll({ item: 'northbound:game-hide', count: 1 }))
       return 'Make room for both meat and hide, then try again.'
     game.bag.inventory.adopt(pack)
     q.state = 'taken'
     save(q)
+    if (!q.site.portions) return 'Game hide ×1 · Tan it or sell to Ketil.'
     return pack.registry.get(q.site.meat).name + ' ×' + q.site.portions + ' and a hide. Asmund buys meat, Ketil buys hides.'
   }
   function hint(p: Walker) {
+    const foe = herd.find(q=>q.chasing && q.windup) ?? herd.find(q=>q.chasing)
+    if (foe) return (foe.windup ? 'Guard now! ' : '') + foe.site.name +
+      ' · Draw blade · B to guard · '+encounter.remaining()+' hits before defeat · Retreat to the trail'
     const down = nearby(p)
     if (down) return 'N · Dress ' + down.site.name.toLowerCase()
+    const job = camp.work(p,false)
+    if (job) return job
     for (const q of herd) {
       if (q.state === 'taken' || Math.abs(p.z-q.z)>6 || p.x < q.site.low-3 || p.x > 3) continue
       if (q.state === 'down') return q.site.name + ' down · Approach to collect'
+      if (q.site.danger) return q.site.name + ' tracks · Beware of predators east of the trail'
       return q.site.name + ' tracks · ' + (p.x > q.x ? 'East' : 'West') + ' · C to walk quietly'
     }
     return ''
