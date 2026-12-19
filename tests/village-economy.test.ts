@@ -58,7 +58,9 @@ test('a long absence settles over the last month only', () => {
   const t = 5000 * SECONDS_PER_DAY
   const t0 = Date.now()
   const long = settle(eirik, start, t, level(eirik.id))
-  assert.ok(Date.now() - t0 < 200)
+  // Generous: a cold first run on a busy machine took over 200 ms once.
+  // Walking all 5000 days would take far longer.
+  assert.ok(Date.now() - t0 < 1000)
   const month = settle(eirik, { ...start, at: t - 30 * SECONDS_PER_DAY }, t, level(eirik.id))
   assert.deepEqual(long, month)
 })

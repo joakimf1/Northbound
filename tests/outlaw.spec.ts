@@ -74,7 +74,8 @@ test('the outlaw names his toll and F pays it', async ({ page }) => {
 
 test('pushing past him unarmed ends in a robbery, not death', async ({ page }) => {
   // The bout lasts many seconds of rendered frames under software WebGL;
-  // a small view keeps it quicker.
+  // a small view keeps it quicker, and CI runners are slower still.
+  test.slow()
   await page.setViewportSize({ width: 640, height: 400 })
   const errors = await start(page)
   await until(page, (s) => s.some((t) => /steps out of the trees/.test(t)), 40)
