@@ -62,6 +62,17 @@ export const reviewViews: Record<
 
 /** Starts that set a time or a place of their own; a review view may follow. */
 export const starts: Record<string, (host: StartHost) => void> = {
+  armoury: ({game,place,height,aim})=>{
+    for(const name of ['bearded-axe','dane-axe','hunting-spear','javelin'])
+      game.bag.inventory.addAll({item:'northbound:'+name,count:1})
+    place({x:74,z:3.5},height(74,3.5),-Math.PI/2)
+    aim(-Math.PI/2,.12)
+  },
+  barrow: ({game,place,height,aim})=>{
+    game.clock.state.seconds=21.15*3600
+    place({x:75,z:3},height(75,3),-Math.PI/2)
+    aim(-Math.PI/2,.12)
+  },
   'harbour-dusk': ({ game }) => {
     game.clock.state.seconds = 20.5 * 3600
   },

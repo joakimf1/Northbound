@@ -30,6 +30,8 @@ export const actions: readonly Action[] = [
   { id: 'draw', label: 'Draw or sheathe', code: 'KeyX', group: 'Fight' },
   { id: 'strike', label: 'Strike', code: 'KeyZ', group: 'Fight' },
   { id: 'guard', label: 'Guard (hold)', code: 'KeyB', group: 'Fight' },
+  { id: 'heavy', label: 'Heavy attack', code: 'Digit3', group: 'Fight' },
+  { id: 'throw', label: 'Throw or recover spear', code: 'Digit4', group: 'Fight' },
   { id: 'bow', label: 'Bow', code: 'Digit2', group: 'Fight' },
   { id: 'bag', label: 'Bag', code: 'KeyI', group: 'Panels' },
   { id: 'journal', label: 'Journal', code: 'KeyL', group: 'Panels' },

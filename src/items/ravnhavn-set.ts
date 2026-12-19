@@ -1,3 +1,4 @@
+import { armoury, twoHands } from './armoury.ts'
 import { finishNames } from './palettes.ts'
 import type { ItemDefinition } from './definitions.ts'
 
@@ -11,7 +12,12 @@ export function ravnhavnSet(items: ItemDefinition[]): ItemDefinition[] {
       ? { ...item, model: item.id, rigs: [...item.rigs ?? [], ...rigs] }
       : item,
   )
-  const all: ItemDefinition[] = [...fitted, {
+  const patterns = Object.entries(armoury).map(([id, weapon]): ItemDefinition => ({
+    id, name:weapon.name, category:'weapon', weight:weapon.weight, stack:1,
+    equip:{slot:'mainHand',family:weapon.family,twoHanded:twoHands(id)},
+    model:id, rigs,
+  }))
+  const all: ItemDefinition[] = [...fitted.filter(item=>!(item.id in armoury)), ...patterns, {
     id: 'northbound:broad-axe',
     name: 'Broad axe',
     category: 'weapon',
@@ -31,6 +37,7 @@ export function supportsFinish(id: string) {
 }
 
 export const heldProps = new Map([
+  ...Object.entries(armoury).map(([id,w]):[string,number]=>[id,w.tip]),
   ['northbound:sword', 0.88],
   ['northbound:spear', 1.38],
   ['northbound:hand-axe', 0.5],

@@ -106,6 +106,8 @@ function painted(source: MeshStandardMaterial, finish: Finish) {
     mat.map.colorSpace = base.map.colorSpace
     mat.map.wrapS = base.map.wrapS
     mat.map.wrapT = base.map.wrapT
+  } else if (wood || wrap || accent) {
+    mat.color.set(wood ? palette[2] : wrap ? palette[0] : palette[1]).multiplyScalar(1-wear)
   } else mat.color.multiplyScalar(1 - wear)
   originals.set(mat, base)
   cached.set(finish, mat)

@@ -224,7 +224,8 @@ const written: readonly Conversation[] = [
         prompt: 'What are you making?',
         lines: [
           'Nails for Eirik, mostly. A ship eats more iron than you would think.',
-          'Blades when someone can pay for one. Mending everything else.',
+          'Bearded axes, long Dane axes, hunting spears and throwing spears. Show me your silver.',
+          'For a silver raven on black iron, follow the coast path from the hall. They say a draug walks there after nine at night.',
         ],
       },
       {
@@ -238,7 +239,7 @@ const written: readonly Conversation[] = [
         id: 'trade',
         prompt: 'Do you buy or sell anything?',
         effects: [{ kind: 'trade' }],
-        lines: ['Pine for the charcoal clamp. Iron bars, if you can pay.'],
+        lines: ['I buy pine for the charcoal clamp. I sell axes, spears and iron bars.'],
       },
     ],
     farewell: 'Mind the anvil on your way out.',

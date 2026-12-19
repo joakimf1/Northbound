@@ -1,3 +1,5 @@
+import { haftPose } from './haft.ts'
+import { twoHands, javelin, ravenbite } from '../items/armoury.ts'
 import { applyFinish } from '../items/finishes.ts'
 import { residentGrip } from './resident-grip.ts'
 import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
@@ -26,6 +28,7 @@ export function propPose(root: Object3D) {
     const joint = (part: string) => root.getObjectByName('mixamorig' + side + part)!
     return { arm: joint('Arm'), fore: joint('ForeArm'), hand: joint('Hand') }
   })
+  const haft = haftPose(arms)
   const joints = arms.flatMap(({ arm, fore, hand }) => [arm, fore, hand])
   const saved = joints.map(() => new Quaternion())
   let applied = false
@@ -63,13 +66,17 @@ export function propPose(root: Object3D) {
 
     if (prop) {
       const id = prop.name.slice(5)
-      const spear = id === 'northbound:spear'
-      const axe = id === 'northbound:broad-axe' || id === 'northbound:hand-axe'
+      const spear = id === 'northbound:spear' || id===javelin
+      const axe = id===ravenbite || id==='northbound:bearded-axe' || id === 'northbound:broad-axe' || id === 'northbound:hand-axe'
       const scale = right.hand.getWorldScale(axis).x
       prop.position.set(0, .102, -.035).divideScalar(scale)
       // Hand local X spans the curled fingers. Local Y runs down the palm.
       prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
       prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
+      if (twoHands(id)) {
+        haft(basis,id==='northbound:hunting-spear',strike,guard,ready)
+        return
+      }
       // Blend a follow-up directly out of and back to ready. Replaying
       // the opener underneath would push the hand forward on recovery.
       const t = strike?.playing && !strike.followUp ? strike.time : 0
@@ -116,6 +123,30 @@ export function propPose(root: Object3D) {
           yaw = MathUtils.lerp(yaw, -1.15 + 2.52 * cut, blend)
         }
       }
+      if (!strike?.playing && !guard && !spear && strike) {
+        // Let the hand drop beside the thigh and bring the point forward as
+        // the weapon comes up. Keep it outboard of the leg during a stride.
+        tilt -= (1-ready)*1.35
+        x += (1-ready)*.04
+        z += (1-ready)*.15
+      }
+      if (strike?.playing && strike.kind==='throw') {
+        const raise=MathUtils.smoothstep(t,.15,.55)*(1-MathUtils.smoothstep(t,1.05,1.8))
+        const cast=MathUtils.smoothstep(t,.57,.94)
+        x=.21-.16*cast
+        y=MathUtils.lerp(y,.21-.29*cast,raise)
+        z=MathUtils.lerp(z,.15-.79*cast,raise)
+        tilt=MathUtils.lerp(tilt,-1.37-.21*cast,raise)
+        yaw=0
+      } else if (strike?.playing && strike.kind==='bash') {
+        x=.27; y=-.28; z=-.14; tilt=-.47; yaw=-.27
+      } else if (!strike?.playing && guard>0 && !shield) {
+        x-=.23*guard
+        y+=.36*guard
+        z-=.11*guard
+        yaw+=1.29*guard
+        tilt-=.5*guard
+      }
       rotation.setFromEuler(angles.set(tilt, yaw, 0, 'YXZ'))
       rotation.multiply(palm)
       poseArm(0, x, y, z, rotation)
@@ -124,9 +155,12 @@ export function propPose(root: Object3D) {
       const scale = left.hand.getWorldScale(axis).x
       shield.position.set(0, -.018, -.012).divideScalar(scale)
       shield.rotation.set(0, -Math.PI / 2, 0)
-      rotation.setFromEuler(angles.set(-1.1, -.24 - guard * .95, .04, 'YXZ'))
+      const bash = strike?.playing && strike.kind==='bash' ? MathUtils.smoothstep(strike.time,.15,.74)
+        *(1-MathUtils.smoothstep(strike.time,1,1.7)) : 0
+      const cover=Math.max(guard,bash)
+      rotation.setFromEuler(angles.set(-1.1, -.24 - cover * 1.33, .04, 'YXZ'))
       rotation.multiply(shieldFrame)
-      poseArm(1, -.21 + guard * .13, -.34 + .21 * guard, -.19 - .31 * guard, rotation)
+      poseArm(1, -.21 + cover * .13 + .19 * bash, -.34 + .21 * cover, -.19 - .31 * cover - .24 * bash, rotation)
     }
   }
   return { restore, update }

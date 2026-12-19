@@ -1,3 +1,5 @@
+import { armoury, type Arm } from './armoury.ts'
+import { forged } from './forged.ts'
 // Item models by the asset id an item definition names in `model`. Matches
 // the ModelResolver signature in src/character/gear.ts. Items whose model is
 // not listed fall back to their temporary blockout.
@@ -49,6 +51,7 @@ function fromAsset(source: Object3D) {
 
 export function itemModel(item: Readonly<ItemDefinition>): Object3D | undefined {
   if (!item.model) return undefined
+  if (Object.hasOwn(armoury,item.model)) return forged(item.model as Arm)
   const asset = assets.get(item.model)
   const node = asset ? fromAsset(asset) : builders[item.model]?.()
   if (node && blades[item.model]) node.userData.blade = blades[item.model]

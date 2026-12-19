@@ -164,3 +164,43 @@ test('buffered weapon arcs cross a target in front of the shipped traveller', as
     }
   }
 })
+
+test('the support palm stays on the moving haft through carry, guard and both cuts', async t=>{
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const {itemModel}=await import('../src/items/item-models.ts')
+  const pose={x:0,y:0,z:0,yaw:0,speed:0,side:0,forward:0,vy:0,grounded:true,turn:0}
+  for (const id of ['dane-axe','hunting-spear']) {
+    const actor=await loadMeshyTraveller()
+    const held=gear(actor.model,actor.rigId!,itemModel)
+    held.sync(Equipment.from(registry,{'mainHand/0':{item:'northbound:'+id,count:1}}))
+    const layer=propPose(actor.root)
+    const blade=new Sheath(), strike=new Strike()
+    blade.ready(true)
+    const base=new Vector3(), tip=new Vector3(), palm=new Vector3()
+    const hits=new Set<number>()
+    let gap=0, min=Infinity, max=0
+    const target={ x:0, y0:.76, y1:1.58, radius:.33, z:id==='dane-axe'?-1.63:-2.05 }
+    for(let i=0;i<266;i++){
+      if(i===52)strike.press(blade)
+      if(i===69)strike.press(blade,'heavy')
+      layer.restore()
+      blade.update(1/60)
+      strike.update(1/60,blade)
+      actor.update(pose,1/60,()=>0,blade,strike)
+      layer.update(strike,i<48?Math.sin(i/48*Math.PI):0,blade.guard)
+      const a=base.toArray(), b=tip.toArray()
+      assert.ok(held.bladeSegment('mainHand',base,tip))
+      const left=actor.bones.leftHand
+      palm.set(0,.102,-.035).divideScalar(left.getWorldScale(new Vector3()).x)
+      left.localToWorld(palm)
+      held.node('mainHand')!.worldToLocal(palm)
+      gap=Math.max(gap,Math.hypot(palm.x,palm.z))
+      min=Math.min(min,palm.y)
+      max=Math.max(max,palm.y)
+      if(strike.cutting && sweepHit(a,b,base.toArray(),tip.toArray(),target)) hits.add(strike.count)
+    }
+    assert.ok(gap<.006,id+' palm gap '+gap)
+    assert.ok(min>.15 && max-min>.1,id+' hand travel '+min+' to '+max)
+    assert.deepEqual([...hits],[1,2],id)
+  }
+})

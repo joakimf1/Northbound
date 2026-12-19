@@ -103,6 +103,10 @@ export const traders: readonly TraderDefinition[] = [
     purseRate: 25,
     listings: [
       { item: goods.timber, value: 3, target: 6, start: 2, restock: 3, buys: true, cap: 14 },
+      { item:'northbound:bearded-axe', value:12, target:2, start:2, restock:1, sells:true },
+      { item:'northbound:dane-axe', value:24, target:2, start:2, restock:1, sells:true },
+      { item:'northbound:hunting-spear', value:14, target:2, start:2, restock:1, sells:true },
+      { item:'northbound:javelin', value:5, target:3, start:3, restock:2, sells:true },
       { item: goods.iron, value: 6, target: 8, start: 8, restock: 2, sells: true },
     ],
   },

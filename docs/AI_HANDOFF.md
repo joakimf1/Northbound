@@ -2,6 +2,10 @@
 
 ## Resume here
 
+Ravnhavn armoury (Codex, codex/raven-armoury from c6e551c, 2026-12-19). See README for controls and New Game at `#armoury` or `#barrow`. items/armoury and forged fit five models alongside the existing sword and shield. character/haft, prop-pose, strike, guard and combat/arms add two-handed grips, heavy attacks, shield bashes and counters. combat/throw tracks one recoverable spear. world/barrow, barrow-view, animals and main connect the ravens, draug and unique axe. Inventory and equipment reject oversized saved stacks.
+- Checked typecheck, build and 497 unit tests. After aligning axe edges with hit detection, reran the build, typecheck and nine focused tests. The armoury Playwright spec skips rasterization. Separate Chromium checks rendered the grips and confirmed a three-hit sword win and pickup with N. See docs/review/2026-12-19/grips.gif and barrow.jpg.
+- The new poses layer over the existing lunge. X lowers held weapons. The draug reuses the raider rig. Prices, timing and damage are proposed. Playtest reach, night visibility and parry timing next. Check main.ts and world/hunt.ts when integrating #103. Full browser suite left to CI.
+
 Integration of #99, #100 and #101 into #102 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Flett alt som er grønt"). All four PRs had green CI. #100 (weapon motion) and #101 (hunting) merged cleanly into the property branch. #99 (fjord visuals) conflicted only in this file; both entries are kept below. Merging #102 with a merge commit lands all four and GitHub marks #99–#101 merged. Codex's branches are unchanged. Checked on the merged tree: typecheck, 491 unit tests, build, and the full Playwright suite (25/25, including Codex's hunt.spec). Next: the long road (docs/LONG_TERM.md, Claude), from the new main.
 
 Property: land, a bigger boat, a ship share and hired help (Claude, claude/happy-maxwell-dldu4m from main 7aa5f18, 2026-12-19; the owner chose "Noe å bruke sølvet på … Kjør på, gjør det skikkelig"). docs/PROPERTY.md has the design, the delta table and the soak numbers; docs/SYSTEMS.md has a short section. Every number is PROPOSED.

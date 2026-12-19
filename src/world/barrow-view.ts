@@ -1,0 +1,92 @@
+import { Mesh, MeshStandardMaterial, PointLight, type Scene } from 'three'
+import { roadActor } from '../character/road-actor.ts'
+import { Ambush, type Defence } from '../combat/ambush.ts'
+import type { GameState } from '../save/session.ts'
+import { barrow, barrowHome } from './barrow.ts'
+import type { Strike } from '../character/strike.ts'
+import { bautaStone } from './routes.ts'
+import { forged } from '../items/forged.ts'
+import { ravenbite } from '../items/armoury.ts'
+
+export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:number,z:number)=>number,
+  say:(line:string)=>void, feedback:(s:'swing'|'hurt'|'block'|'hit')=>void) {
+  const stone=barrow(game)
+  const draug=roadActor('raider')
+  const axe=forged(ravenbite)
+  const x=bautaStone.x-1,z=bautaStone.z+.35
+  axe.position.set(x,ground(x,z)+.28,z)
+  axe.rotation.set(.23,.5,-.42)
+  axe.traverse(o=>o.layers.set(1))
+  axe.visible=false
+  const glow=new PointLight(0x9bd5ec,3.8,4.5,1.7)
+  glow.visible=false
+  scene.add(draug.root,axe,glow)
+  let fight=new Ambush(barrowHome)
+  let loaded=game.deltas, tinted=false, awake=false
+  const capsule={x:0,z:0,y0:0,y1:0,radius:.36}
+  const active=()=>awake && draug.ready && draug.root.visible && fight.health>0
+  function struck(){
+    if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1))return
+    feedback('hit')
+    if(fight.health) say('Draug · '+fight.health+' hits left')
+    else {
+      stone.defeat()
+      draug.root.visible=false
+      say('The draug fades. Return to the stone and press N.')
+    }
+  }
+  function update(dt:number,at:{x:number;z:number},outside:boolean,defence:Defence){
+    if(loaded!==game.deltas){
+      loaded=game.deltas
+      fight=new Ambush(barrowHome)
+    }
+    glow.visible=false
+    const close=outside && Math.hypot(at.x-barrowHome.x,at.z-barrowHome.z)<13
+    const state=stone.state()
+    axe.visible=outside && state==='open'
+    if(!close || state!=='awake'){
+      if(awake) fight=new Ambush(barrowHome)
+      awake=false
+      draug.root.visible=false
+      return
+    }
+    awake=true
+    if(draug.ready && !tinted){
+      // Only the spirit instance gets the cold, oxidised finish.
+      draug.root.traverse(o=>{
+        if(o instanceof Mesh && o.material instanceof MeshStandardMaterial){
+          const m=o.material.clone()
+          m.color.set(0xcce7ea)
+          m.emissive.set(0x051115)
+          o.material=m
+        }
+      })
+      tinted=true
+    }
+    if(draug.ready && dt>0){
+      const result=fight.step(at,undefined,defence,dt)
+      if(result==='swing')feedback('swing')
+      if(result==='parry'||result==='block')feedback('block')
+      if(result==='hit'||result==='defeat') {
+        feedback('hurt')
+        if(result==='defeat'){
+          game.clock.skip(8*3600)
+          say('The draug drives you away. Eight hours pass before you recover.')
+          draug.root.visible=false
+          return
+        }
+        say('Draug · '+(3-fight.hits)+' hits before defeat')
+      }
+    }
+    const p=fight.at
+    const y=ground(p.x,p.z)
+    draug.root.position.set(p.x,y,p.z)
+    draug.root.rotation.y=Math.atan2(p.x-at.x,p.z-at.z)
+    glow.visible=draug.ready
+    glow.position.set(p.x+.95*Math.sin(draug.root.rotation.y+Math.PI+.65),y+2,
+      p.z+.95*Math.cos(draug.root.rotation.y+Math.PI+.65))
+    draug.show(dt,fight.clip)
+    Object.assign(capsule,{...p,y0:y+.36,y1:y+1.5})
+  }
+  return {stone,update,target:{id:'ravnhavn:barrow/draug',capsule,active,struck}}
+}

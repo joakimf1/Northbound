@@ -12,6 +12,8 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     jump = false,
     walk = false,
     draw = false,
+    heavy = false,
+    cast = false,
     attack = false,
     guard = false,
     bow = false
@@ -21,7 +23,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     auto = false
     jump = false
     draw = false
-    attack = false
+    attack = heavy = cast = false
     keys.clear()
   }
   // A left click on the game view attacks; a drag still turns the camera.
@@ -93,6 +95,8 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'Space') jump = true
     if (e.code === 'KeyX') draw = true
     if (e.code === 'Digit2') bow = true
+    if (e.code === 'Digit3') heavy = true
+    if (e.code === 'Digit4') cast = true
     // Z stabs, for players without a mouse button to spare.
     if (e.code === 'KeyZ') attack = true
     keys.add(e.code)
@@ -122,6 +126,8 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       bow = false
       return pressed
     },
+    takeHeavy() { const pressed = heavy; heavy = false; return pressed },
+    takeCast() { const pressed = cast; cast = false; return pressed },
     /** True once per click on the game view or press of Z (attack). */
     takeAttack() {
       const pressed = attack
