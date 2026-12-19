@@ -2,6 +2,8 @@
 
 ## Resume here
 
+Merged to main (Claude, 2026-12-19; the owner said "Du kan merge alt hvis du mener det er ok"). Claude merged #94 (85a2d60) and then #95 (8ac772b). GitHub marked #85–#92 and #90 as merged. #93 was closed by hand with a comment: its base was codex/fjord-caravans, and GitHub refuses to retarget it to main once main already holds every commit. CI on main 8ac772b passed: `check` and all four smoke shards. Publish was skipped as before, because `NORTHBOUND_PAGES_PROJECT` is not set and Cloudflare is not in use yet. Start new work from main 8ac772b. The codex/* and claude/* branches are kept but no longer needed.
+
 Integration (Claude, claude/integrate-roads-and-access, 2026-12-19; the owner said "Ja kjør på"). One branch from main 1c25b28 merges, in this order: #94 (CI shards), #86, #87, #88, #85, #89, #91, #92, #93 at 4596ff6 and #90 at 801a3c6. Codex's branches are unchanged.
 
 Resolutions:
