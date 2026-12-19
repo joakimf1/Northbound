@@ -2,6 +2,12 @@
 
 ## Resume here
 
+Integration of #105 (armoury) and #103 (woodland life) after the long road (#104, merged as 48354a7) (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Ja, flett alle tre"). All three had green CI. Codex's branches are unchanged. #103 was stacked on codex/hunting, which #102 had already merged, so its base was changed to main.
+- #105 conflicted only in this file; both entries are kept.
+- #103 conflicted only in src/world/hunt.ts: #105 adds a thrown spear and #103 adds blade and snare kills to `hit()`. The weapon may now be any of the four.
+- A test merge found one real problem, fixed in #104 (73f3ce8). #105 makes a restored slot over its stack size throw, and the chest reader in holding-state.ts kept such stacks, so a damaged save would have crashed the estate. The reader now drops them.
+- Checked on the merged tree: typecheck, 521 unit tests, build and the full Playwright suite (29 tests, including Codex's armoury.spec and the extended hunt.spec).
+
 The long road: rank, rent and levy, the freehold, a longhouse, feasts and winter fodder (Claude, claude/happy-maxwell-dldu4m from main c6e551c, 2026-12-19; the owner said "start på langsiktig mål"). docs/LONG_TERM.md has the design, the delta table and the soak numbers. docs/SYSTEMS.md has a short section. Every number is PROPOSED.
 - New pure modules:
   - src/economy/rank.ts: traveller, cottar, freeholder, hersir, and the oath.
