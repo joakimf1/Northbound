@@ -50,6 +50,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |
+| Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls). The browser keeps these across saves. Camera shake follows View → Camera motion. |
 
 From T, the left lane is a 22° incline, the center lane has eight steps, and the right lane is a 50° slope that should block ascent. Walk off the deck to test automatic recovery. Swimming comes later.
 

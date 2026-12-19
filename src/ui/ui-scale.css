@@ -1,0 +1,51 @@
+/* Interface size (Settings → Interface size). Applied only when the player
+   picks a size other than 100%, so the default layout is untouched. Fixed
+   panels and hints scale about the point they are anchored to, so centred
+   ones stay centred and corner ones stay in their corners; they shrink their
+   own limits to match, so nothing grows past the screen. The 3D view keeps
+   its resolution. */
+:root.ui-scaled {
+  --s: var(--ui-scale, 1);
+}
+
+/* Centred sheets. */
+:root.ui-scaled :is(#inventory, #local-map, #holding-panel, #trade-panel, #journal) {
+  transform: translate(-50%, -50%) scale(var(--s));
+  max-width: calc((100vw - 2rem) / var(--s));
+  max-height: calc((100vh - 2rem) / var(--s));
+}
+
+/* Centred lines along the top and bottom. */
+:root.ui-scaled :is(#toast, #compass, #contest) {
+  transform: translateX(-50%) scale(var(--s));
+  transform-origin: 50% 0;
+  max-width: calc((100vw - 2rem) / var(--s));
+}
+:root.ui-scaled :is(#dialogue, #talk-hint, #boat-hint, #holding-hint, #range-hint, #encounter-hint) {
+  transform: translateX(-50%) scale(var(--s));
+  transform-origin: 50% 100%;
+  max-width: calc((100vw - 2rem) / var(--s));
+}
+
+/* Corners. */
+:root.ui-scaled #bout {
+  transform: scale(var(--s));
+  transform-origin: 100% 0;
+}
+:root.ui-scaled #captions {
+  transform: scale(var(--s));
+  transform-origin: 0 100%;
+}
+:root.ui-scaled body > header {
+  transform: scale(var(--s));
+  transform-origin: 0 0;
+}
+
+/* The menus lay out in the page flow, so zoom serves there. */
+:root.ui-scaled #menu > * {
+  zoom: var(--s);
+}
+:root.ui-scaled #menu .settings {
+  width: min(820px, calc((100vw - 2rem) / var(--s)));
+  max-height: calc((100vh - 2rem) / var(--s));
+}

@@ -60,6 +60,9 @@ import { contact, footsteps } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
 import './ui/style.css'
+// Kept out of the pure settings and captions modules, which tests import.
+import './ui/ui-scale.css'
+import './ui/captions.css'
 import { WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
@@ -111,11 +114,25 @@ import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
 import { loadSparringPartner, yard } from './character/sparring-partner.ts'
 import { ambush, beaten, demand, escape, escaped, hail, lurks, nextNightOut, pay, robbed, toll } from './combat/outlaw.ts'
 import { encounterHint } from './ui/encounter-hint.ts'
+import { installKeymap } from './ui/keymap.ts'
+import { applyScale, loadSettings } from './ui/settings.ts'
+import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
+import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
+import { soundscape } from './world/soundscape.ts'
 import { SECONDS_PER_DAY } from './simulation/calendar.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
+
+// Accessibility settings, and the key layer in front of every other key
+// listener (installed before the game builds anything).
+const access: SettingsHost = {
+  settings: loadSettings(),
+  keymap: { capture() {}, cancel() {}, refresh() {} },
+}
+access.keymap = installKeymap(() => access.settings.keys)
+applyScale(access.settings.scale)
 
 async function start() {
   const canvas = document.querySelector('canvas')!
@@ -251,7 +268,13 @@ async function start() {
   const straw = strawPuff(scene)
   const score = boutScore('Brand', 3)
   const hitLog = new HitLog()
-  const playCombat = combatSounds()
+  const captions = captionBar(() => access.settings.captions)
+  const earshot = new Earshot()
+  const sound = combatSounds()
+  const playCombat: typeof sound = (kind, strength) => {
+    sound(kind, strength)
+    captions.say(blowCaptions[kind] ?? '')
+  }
   /** Brand's axe, swept against the player like the player's blade. */
   const axe = {
     base: new Vector3(),
@@ -750,6 +773,7 @@ async function start() {
       notice: () => saver.notice,
       exportSave: () => saver.exported(),
       readSave: (text) => importSave(text, manualSlot),
+      settings: (panel, back) => settingsPage(panel, access, back),
       economy: {
         label: () => levelNames[economyLevel(game)],
         cycle: () => levelNames[cycleEconomyLevel(game)],
@@ -1001,6 +1025,9 @@ async function start() {
     backdrop.position.set(pose.x, 0, pose.z)
     const hour = (cycle.clock.state.seconds % 86400) / 3600
     vale.update(pose.x, pose.z, settings, hour)
+    // Places caption as they come into earshot (every half second).
+    if (motor === outside && access.settings.captions && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500))
+      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour))) captions.say(line)
     if (motor === outside) {
       camera.getWorldDirection(listenDir)
       places(

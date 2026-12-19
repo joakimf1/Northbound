@@ -21,6 +21,8 @@ export interface MenuActions {
   readSave?: (text: string) => SaveFile
   /** A note about the saves, such as a damaged one passed over. */
   notice?: () => string | undefined
+  /** Builds the Settings page into `panel`; `back` returns to the menu. */
+  settings?: (panel: HTMLElement, back: () => void) => void
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -101,6 +103,7 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     }
     list.append(fresh)
     if (actions.readSave) list.append(importer(actions.readSave))
+    if (actions.settings) list.append(settingsButton(() => void main(note)))
     screen.append(list)
     if (latest)
       screen.append(
@@ -114,6 +117,16 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     if (notice) screen.append(make('p', notice, 'note'))
     if (note) screen.append(make('p', note, 'note'))
     resume.focus()
+  }
+
+  /** Opens the Settings page in place of the menu; Esc or Back returns. */
+  function settingsButton(back: () => void) {
+    return button('Settings', () => {
+      const page = make('div', '', 'settings subpage')
+      page.setAttribute('role', 'document')
+      screen.replaceChildren(page)
+      actions.settings?.(page, back)
+    })
   }
 
   /** "Import save": a file from the player's disk, loaded and kept as the manual save. */
@@ -177,6 +190,7 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
             saved.textContent = 'Exported ' + name
           })]
         : []),
+      ...(actions.settings ? [settingsButton(pause)] : []),
       button('Main menu', async () => {
         await actions.toMain()
         void main()
@@ -216,7 +230,10 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     if (e.code !== 'Escape' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
     // Dialogue and inventory capture Escape first, so reaching here means
     // nothing else is open.
-    if (mode === 'main' && screen.querySelector('.character-editor')) void main()
+    if (screen.querySelector('.subpage')) {
+      if (mode === 'main') void main()
+      else pause()
+    } else if (mode === 'main' && screen.querySelector('.character-editor')) void main()
     else if (mode === 'pause') close()
     else if (mode === 'closed' && options.canPause()) pause()
     else return
