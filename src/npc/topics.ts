@@ -13,6 +13,7 @@ import { claimReply } from '../world/holding-state.ts'
 import { barleyReply } from '../world/barley-state.ts'
 import { marketReply } from './market-job.ts'
 import { fishingReply } from '../seafaring/fishing.ts'
+import { offersOutlaw, outlawReply } from '../combat/outlaw.ts'
 
 /** A system outside the game state, such as Ketil's archery contest. */
 export interface TopicSource {
@@ -28,6 +29,7 @@ export function topics(game: GameState, contest?: TopicSource) {
       gossipReply(game, speaker, topic) ??
       contest?.reply(speaker, topic) ??
       quests.reply(game, speaker, topic) ??
+      outlawReply(game, speaker, topic) ??
       improvementReply(game, speaker, topic) ??
       needReply(game, speaker, topic) ??
       curingReply(game, speaker, topic) ??
@@ -46,6 +48,7 @@ export function topics(game: GameState, contest?: TopicSource) {
       offersCuring(game, speaker, topic) &&
       quests.offers(game, speaker, topic) &&
       offersGossip(game, speaker, topic) &&
-      offersImprovement(game, speaker, topic),
+      offersImprovement(game, speaker, topic) &&
+      offersOutlaw(game, speaker, topic),
   }
 }

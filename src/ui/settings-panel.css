@@ -1,0 +1,129 @@
+/* Settings, inside the menu: the ledger's ink and brass, no boxes inside
+   boxes. Keys are small chips; the one you changed is underlined in brass. */
+#menu .settings {
+  --ink: #f2e7cf;
+  --quiet: #f2e7cf99;
+  --rule: #e8dcc21f;
+  --brass: #d8b77a;
+  box-sizing: border-box;
+  width: min(820px, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  padding: 22px 28px 16px;
+  background: #0b1a22eb;
+  border: 1px solid #e8dcc23d;
+  border-radius: 3px;
+  box-shadow: 0 18px 50px #00000080;
+  color: var(--ink);
+  font: 15px/1.45 Georgia, serif;
+  text-align: left;
+  scrollbar-width: thin;
+  scrollbar-color: #e8dcc233 transparent;
+}
+#menu .settings :is(p, span) { position: static; width: auto; padding: 0; }
+#menu .settings h2 {
+  margin: 2px 0 10px;
+  font: 400 30px/1.1 Georgia, serif;
+}
+#menu .settings :is(.eyebrow, h3) {
+  display: block;
+  margin: 0;
+  font: 600 10.5px/1.6 system-ui, sans-serif;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--quiet);
+}
+#menu .settings h3 {
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--brass);
+}
+#menu .settings section + section { margin-top: 14px; }
+/* Reading: both choices on one line where there is room. */
+.settings-comfort { display: grid; grid-template-columns: auto auto; justify-content: space-between; column-gap: 28px; }
+.settings-label { white-space: nowrap; }
+.settings-line { justify-content: flex-start !important; gap: 14px !important; }
+.settings-comfort h3 { grid-column: 1 / -1; }
+@media (max-width: 760px) { .settings-comfort { grid-template-columns: 1fr; } }
+#menu .settings button {
+  padding: 4px 10px;
+  font: 600 11px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid #e8dcc240;
+  border-radius: 2px;
+  cursor: pointer;
+}
+#menu .settings button:hover { background: var(--ink); color: #0b1a22; }
+#menu .settings button:focus-visible { outline: 1px solid var(--brass); outline-offset: 2px; }
+#menu .settings button[aria-pressed='true'] {
+  border-color: var(--brass);
+  color: var(--brass);
+  background: #d8b77a14;
+}
+
+.settings-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 6px 0;
+}
+.settings-choice { display: flex; gap: 4px; }
+
+.settings-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 28px;
+}
+.settings-column { display: grid; align-content: start; gap: 14px; }
+.settings-group .eyebrow { margin-bottom: 2px !important; }
+.settings-key {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#menu .settings .settings-kbd {
+  min-width: 4.2em;
+  padding: 1px 8px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  font: 600 12px/1.5 system-ui, sans-serif;
+  color: var(--brass);
+  border-color: #d8b77a59;
+}
+#menu .settings .settings-kbd.changed-key { box-shadow: inset 0 -2px 0 var(--brass); }
+#menu .settings .settings-kbd.listening {
+  color: #0b1a22;
+  background: var(--brass);
+  animation: listening 900ms ease-in-out infinite alternate;
+}
+@keyframes listening { to { opacity: 0.6; } }
+.settings-note {
+  margin: 10px 0 0 !important;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.settings-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+#menu .settings .settings-foot kbd {
+  margin-left: 8px;
+  font: 600 9.5px/1 system-ui, sans-serif;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  #menu .settings .settings-kbd.listening { animation: none; }
+}
+body.touch #menu .settings .settings-keys { display: none; }
+body.touch #menu .settings .settings-foot kbd { display: none; }

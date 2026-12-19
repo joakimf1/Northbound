@@ -150,7 +150,13 @@ const written: readonly Conversation[] = [
         lines: [
           'In the village? Only the smith, when his iron goes wrong.',
           'Beyond the meadow, wolves in a hard winter and worse men in a good summer. I walk this path so you do not meet either.',
+          'Some nights an outlaw waits on the lane up to the old smallholding. Walk it after dark with a light purse, or a drawn blade.',
         ],
+      },
+      {
+        id: 'outlaw',
+        prompt: 'About the outlaw on the holding lane…',
+        lines: ['What about him?'],
       },
     ],
     farewell: 'Hm. Behave.',

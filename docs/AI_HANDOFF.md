@@ -2,6 +2,23 @@
 
 ## Resume here
 
+Integration (Claude, claude/integrate-roads-and-access, 2026-12-19; the owner said "Ja kjør på"). One branch from main 1c25b28 merges, in this order: #94 (CI shards), #86, #87, #88, #85, #89, #91, #92, #93 at 4596ff6 and #90 at 801a3c6. Codex's branches are unchanged.
+
+Resolutions:
+- steps.ts: #85's `onHallFloor` plus #93's dock box count as wood. playStep takes `(pose, course, descent, wet, snow)`, so #85's landing volume and #93's snow, mud and gravel both work.
+- main.ts: the step call passes descent, wetness and snow, followed by #89's `tracks.step`. solidBodies includes `traffic.bodies()` and the outlaw. `setResidents` has no condition. The camera-clearance lookup checks the outlaw first, then `traffic.actor`.
+- weather.ts keeps both #89's `advanceCover` and #93's `snowOnGround`.
+- Imports and hash starts keep both sides.
+
+Added on top of the merges:
+- The new soundscape channel `forest` gets a caption.
+- Codex's N, Y and P keys are in the keymap as `road-work`, `wagon` and `escort`, so a rebind swaps them instead of hiding them.
+
+Open for the owner:
+- #92's road `Ambush` and #90's outlaw are two hostile encounters, each with its own fight logic.
+- Visible snow comes from #89 (`cover.z`), while snowy footsteps come from #93 (`snowOnGround`: snowfall, or Auto weather in winter). The two can disagree when the weather setting is not Auto.
+- Almost every conflict was in main.ts. Do the docs/MAIN_SPLIT.md split before the next round.
+
 CI (Claude, claude/ci-shards, 2026-12-19). .github/workflows/checks.yml now has three jobs:
 - `check`: typecheck, unit tests and build.
 - `smoke`: four shards (`--shard=N/4`), each on its own runner.
@@ -20,6 +37,11 @@ P7.5 / P8.1–2 on codex/fjord-caravans integrates #90 and #91 without changing 
 ## Earlier branches
 
 P7.1–P7.4 on codex/hrafnfjord-roads, from main 1c25b28. Region, routes and motor now cover 4 × 4 km. hrafnfjord.ts defines grades, 18 stops and colliders. fjord-outposts and fjord-carpentry stream Vikstrand and Ironwood. M switches maps, L handles work and time-skipped passage. sailing-trip supports a third saved berth. road-jobs uses deltas and the existing inventory, independent of the pending market PR. Rates are provisional. Houses are exterior only, the timbered mine is walkable and workers reuse existing rigs. Local typecheck, portable build, five new unit tests and a manual Rapier traversal of all routes passed. Next check Chromium captures and hardware frame cost on town entry.
+
+Accessibility (Claude, same branch, 2026-12-19). New: src/ui/keymap.ts, settings.ts, settings-panel.ts(+css), captions.ts(+css) and ui-scale.css. main.ts installs the key layer before start(), adds the settings action to the menus, wraps combat sounds for captions and checks earshot every 0.5 s. menu.ts gains a Settings button in both menus, `.subpage` Esc handling and the optional `settings` action. input.ts and style.css are unchanged. Rebinding works by translating codes in front of every listener, so new key handlers need no changes. Add them to `actions` to make them rebindable. Checked: tests/keymap.test.ts (8), all unit tests, tests/settings.spec.ts (130% size, captions on, journal moved to O, kept across a reload, O opens and L no longer does), and screenshots of the page and the trade panel at 130%. Open: touch players get size and captions but no key table, and the footer and View panel do not scale.
+
+The outlaw, first hostile encounter (Claude, same branch, 2026-12-19). Added: the pure src/combat/outlaw.ts and src/ui/encounter-hint.ts (+css). loadSparringPartner takes `home` and `name`, and boutScore.show takes a name. In main.ts, Brand's per-frame bout became `duel` + `aftermath`, so the outlaw is a second instance of the raider with its own axe sweep, target, F-to-pay listener, solid body only while he is out, and the `#outlaw` hash. Ulf gains the `outlaw` topic, the topics chains include it, there is a new rumour kind `outlaw` and the journal shows outlawNotes. All numbers are PROPOSED: toll 1/5 of the purse (5–30), robbery 25/50/75% by preset plus the richest goods except on easy, purse 6, bounty 10, five nights lying low. Checked: tests/outlaw.test.ts (7), 387 unit tests, and tests/outlaw.spec.ts (paying the toll; pushing past him unarmed until robbed at 640×400, about 2.2 min under SwiftShader). Open: capture and ransom, a model of his own (Codex/asset intake), and whether robbery should also cost reputation.
+
 main.ts split proposal (Claude, same branch, 2026-12-18). docs/MAIN_SPLIT.md is PROPOSED and needs the owner's and Codex's agreement. It plans a short composition root and seven modules in seven no-behaviour-change steps. Codex owns combat, loaders and the frame. Step 0 is done: the dialogue respond/prompt/offers chains moved from main.ts into the pure src/npc/topics.ts, which save-fuzz now uses too. To add a system's dialogue topics, add them to the chains in topics.ts, not in main.ts. Checked: typecheck, 380 unit tests, full Playwright suite 7/7.
 
 Save robustness (Claude, same branch, 2026-12-18). New: src/save/transfer.ts with export/import. Saver gains a backup slot (the previous autosave every ten minutes), `exported()`, and `latest()` that restore-checks and sets `notice`. menu.ts gains Export save (pause), Import save (main) and the notice; these are optional MenuActions, wired in main.ts. holding-state `chestInventory` now salvages valid stacks instead of throwing. New tests: tests/save-fuzz.test.ts (about 3,000 damaged saves), tests/transfer.test.ts plus golden fixtures tests/fixtures/save-v1..3.json, 3 tests in session.test.ts, and tests/save-files.spec.ts (browser: export download, bad file refused, v1 import loads). If SaveData changes: bump CURRENT_VERSION, add a migration and a new fixture; the shape test will say so. Checked: typecheck, 380 unit tests, full Playwright suite 7/7.
