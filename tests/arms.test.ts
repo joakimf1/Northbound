@@ -1,0 +1,123 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PerspectiveCamera, Scene } from 'three'
+import type { Motor, Pose } from '../src/character/motor.ts'
+import { arms, arrowItem, arrowsLeft, bowItem, hasBow, type ArmsFrame } from '../src/combat/arms.ts'
+import { newGame } from '../src/save/session.ts'
+
+/** The traveller's weapons with no rig (the #procedural fixture) and every call to the host logged. */
+function armed() {
+  const game = newGame()
+  const scene = new Scene()
+  const log: string[] = []
+  const view = { yaw: 0, shook: 0, shake(n: number) { this.shook = n }, zoom() {} }
+  const them = arms({
+    game,
+    scene,
+    camera: new PerspectiveCamera(),
+    view: view as never,
+    meshy: undefined,
+    worn: undefined,
+    play: (kind) => log.push('play ' + kind),
+    say: (text) => log.push('say ' + text),
+    redrawBag: () => log.push('redraw'),
+    motor: () => ({ castSegment: () => undefined }) as unknown as Motor,
+    archery: () => undefined,
+    contest: () => ({ loose() {}, shot() {}, update() {} }) as never,
+    roadArrow: () => false,
+  })
+  const keys = { bow: false, attack: false, draw: false }
+  const frame = (over: Partial<ArmsFrame> = {}) =>
+    them.update({
+      pose: { x: 0, y: 0, z: 0, yaw: 0 } as Pose,
+      frame: 1 / 60,
+      onBoat: false,
+      busy: false,
+      live: true,
+      outside: true,
+      input: {
+        takeBow: () => [keys.bow, (keys.bow = false)][0],
+        takeAttack: () => [keys.attack, (keys.attack = false)][0],
+        takeDraw: () => [keys.draw, (keys.draw = false)][0],
+        guarding: false,
+      } as never,
+      ...over,
+    })
+  return { game, scene, log, view, them, keys, frame }
+}
+
+test('the bow and arrows are counted worn or carried', () => {
+  const { game } = armed()
+  assert.ok(hasBow(game.bag))
+  assert.equal(arrowsLeft(game.bag), 20)
+  game.bag.inventory.take(bowItem, 1)
+  game.bag.inventory.take(arrowItem, 5)
+  assert.ok(!hasBow(game.bag))
+  assert.equal(arrowsLeft(game.bag), 15)
+})
+
+test('2 puts a carried bow and its arrows on and raises it; not in a panel or aboard', () => {
+  const { game, them, keys, frame, log } = armed()
+  keys.bow = true
+  frame({ busy: true })
+  keys.bow = true
+  frame({ onBoat: true })
+  assert.equal(them.bow.state, 'away')
+  assert.equal(game.bag.equipment.at('ranged/0'), undefined)
+  keys.bow = true
+  frame()
+  assert.equal(game.bag.equipment.at('ranged/0')?.item, bowItem)
+  assert.equal(game.bag.equipment.at('quiver/0')?.count, 20)
+  assert.ok(log.includes('redraw'))
+  assert.notEqual(them.bow.state, 'away')
+  // Without a bow: said so.
+  const bare = armed()
+  bare.game.bag.inventory.take(bowItem, 1)
+  bare.keys.bow = true
+  bare.frame()
+  assert.ok(bare.log.includes('say You carry no bow.'))
+})
+
+test('the straw dummy is a target on the course: struck, it sways, puffs and shakes the view', () => {
+  const { them, log, frame, view } = armed()
+  let course = false
+  const pushes: number[][] = []
+  them.addDummy({ sway: { push: (dx, dz, force) => pushes.push([dx, dz, force]) } }, () => course)
+  const dummy = them.targets.find((t) => t.id === 'dummy')!
+  assert.ok(!dummy.active())
+  course = true
+  assert.ok(dummy.active())
+  dummy.struck({ point: [0, 1, -0.5], travel: 0.12 } as never, 0, -0.5)
+  assert.deepEqual(pushes, [[0, -0.5, 1]])
+  assert.ok(log.includes('play straw'))
+  // Hit-stop: the fighters' step is slowed and the view shakes.
+  const { fight } = frame()
+  assert.ok(fight < 1 / 60)
+  assert.ok(view.shook > 0)
+})
+
+test('a bag change keeps a worn bow raised; taking the bow off lowers it', () => {
+  const { game, them, keys, frame } = armed()
+  keys.bow = true
+  frame()
+  assert.notEqual(them.bow.state, 'away')
+  them.bagChanged()
+  assert.notEqual(them.bow.state, 'away')
+  game.bag.equipment.unequip(game.bag.inventory, 'ranged/0')
+  assert.equal(game.bag.equipment.at('ranged/0'), undefined)
+  them.bagChanged()
+  assert.equal(them.bow.state, 'away')
+})
+
+test('rearm and stow put everything away', () => {
+  const { them, keys, frame } = armed()
+  keys.bow = true
+  frame()
+  them.stow()
+  assert.equal(them.bow.state, 'away')
+  keys.bow = true
+  frame()
+  them.rearm()
+  assert.equal(them.bow.state, 'away')
+  assert.equal(them.blade.state, 'sheathed')
+})

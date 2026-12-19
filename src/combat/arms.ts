@@ -1,0 +1,405 @@
+// The traveller's weapons: the seax (draw, stroke, guard), the bow and its
+// arrows, hit-stop, and what the blade sweeps through. main.ts makes it once
+// and calls it from the fixed tick (steer) and the frame (update; then, after
+// the rig has moved, poseBow, closeGrip and sweep).
+
+import { Quaternion, Vector3 as V3, type PerspectiveCamera, type Scene } from 'three'
+import { Sheath } from '../character/draw.ts'
+import type { gear } from '../character/gear.ts'
+import { Guard } from '../character/guard.ts'
+import type { keyboard } from '../character/input.ts'
+import type { loadMeshyTraveller } from '../character/meshy.ts'
+import type { Command, Motor, Pose } from '../character/motor.ts'
+import { Strike } from '../character/strike.ts'
+import type { createView } from '../core/view.ts'
+import { heldProps } from '../items/ravnhavn-set.ts'
+import type { GameState } from '../save/session.ts'
+import { drawTime, practice } from '../simulation/skills.ts'
+import { dummyTarget } from '../world/dummy.ts'
+import { strawPuff } from '../world/straw-puff.ts'
+import { Bow } from './archery.ts'
+import type { loadArchery } from './archery-view.ts'
+import type { archeryContest } from './contest-session.ts'
+import { Impact } from './impact.ts'
+import type { combatSounds } from './sounds.ts'
+import { HitLog, sweepHit, type Capsule, type Contact } from './sweep.ts'
+
+export const bowItem = 'northbound:hunting-bow'
+export const arrowItem = 'northbound:arrow'
+
+type Bag = GameState['bag']
+/** Arrows in the quiver and the bag. */
+export const arrowsLeft = (bag: Bag) =>
+  (bag.equipment.at('quiver/0')?.count ?? 0) + bag.inventory.count(arrowItem)
+/** Whether the traveller has a bow, worn or carried. */
+export const hasBow = (bag: Bag) =>
+  bag.equipment.at('ranged/0')?.item === bowItem || bag.inventory.count(bowItem) > 0
+
+/** Something the blade can hit where the traveller is now. */
+export interface Target {
+  id: string
+  capsule: Capsule
+  active: () => boolean
+  struck: (contact: Contact, dx: number, dz: number) => void
+}
+
+/** A combat sound, with its caption. */
+export type Play = ReturnType<typeof combatSounds>
+type Meshy = NonNullable<Awaited<ReturnType<typeof loadMeshyTraveller>>>
+type Archery = Awaited<ReturnType<typeof loadArchery>>
+
+export interface ArmsHost {
+  game: GameState
+  scene: Scene
+  camera: PerspectiveCamera
+  view: ReturnType<typeof createView>
+  meshy: Meshy | undefined
+  worn: ReturnType<typeof gear> | undefined
+  play: Play
+  say(text: string): void
+  /** Redraws the bag panel (arrows spent, the bow put on). */
+  redrawBag(): void
+  /** The motor the traveller walks with now: the trail's or the course's. */
+  motor(): Motor
+  archery(): Archery | undefined
+  contest(): ReturnType<typeof archeryContest>
+  /** An arrow struck a resident or road traveller: true if the road took it. */
+  roadArrow(id: string): boolean
+}
+
+export interface ArmsFrame {
+  pose: Pose
+  frame: number
+  onBoat: boolean
+  /** A panel is open. */
+  busy: boolean
+  /** The view is live, not the lab's inspect poses. */
+  live: boolean
+  /** On the trail, not the course. */
+  outside: boolean
+  input: ReturnType<typeof keyboard>
+}
+
+export function arms(host: ArmsHost) {
+  const { game, camera, view } = host
+  const bag = game.bag
+  // The seax is drawn and sheathed with X; it starts in its sheath.
+  const blade = new Sheath()
+  const grip = { position: new V3(), rotation: new Quaternion() }
+  // Left click stabs with the drawn seax (drawing it first if sheathed).
+  const strike = new Strike()
+  const guard = new Guard()
+  // Press 2 for the bow: hold the right button to draw, click to loose.
+  const bow = new Bow()
+  /** Puts the bow (and arrows) on if they are only carried. */
+  function readyBow() {
+    if (bag.equipment.at('ranged/0')?.item !== bowItem) {
+      const at = bag.inventory.entries().find((e) => e.stack.item === bowItem)
+      if (!at) return false
+      bag.equipment.equip(bag.inventory, at.index)
+    }
+    if (!bag.equipment.at('quiver/0')) {
+      const at = bag.inventory.entries().find((e) => e.stack.item === arrowItem)
+      if (at) bag.equipment.equip(bag.inventory, at.index)
+    }
+    host.worn?.sync(bag.equipment)
+    host.redrawBag()
+    return bag.equipment.at('ranged/0')?.item === bowItem
+  }
+  function spendArrow() {
+    if (bag.equipment.spend('quiver/0', 1)) return
+    bag.inventory.take(arrowItem, 1)
+  }
+  const aimFrom = new V3(),
+    aimDir = new V3(),
+    shoulder = new V3(),
+    bowHand = new V3(),
+    stringHand = new V3(),
+    cheek = new V3(),
+    bodyRight = new V3()
+  // Hits stop the fighters for a moment and shake the view.
+  const impact = new Impact()
+  const straw = strawPuff(host.scene)
+  const hitLog = new HitLog()
+  const edge = {
+    base: new V3(),
+    tip: new V3(),
+    last: [new V3(), new V3()] as const,
+    valid: false,
+  }
+  const targets: Target[] = []
+  let strikeFacing = 0
+  let strikeCount = 0
+  let mainItem: string | undefined
+  /** Faces a target close by within `cone` of `yaw`, or `yaw` itself. */
+  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6) {
+    let best = yaw,
+      closest = 2.6
+    for (const target of targets) {
+      if (!target.active()) continue
+      const dx = target.capsule.x - at.x,
+        dz = target.capsule.z - at.z
+      const distance = Math.hypot(dx, dz)
+      const toward = Math.atan2(-dx, -dz)
+      const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
+      if (distance < closest && Math.abs(off) < cone) {
+        closest = distance
+        best = toward
+      }
+    }
+    return best
+  }
+
+  return {
+    blade,
+    strike,
+    guard,
+    bow,
+    impact,
+    straw,
+    targets,
+    /** The straw dummy on the course: it sways and puffs straw when struck. */
+    addDummy(dummy: { sway: { push(dx: number, dz: number, force: number): void } }, active: () => boolean) {
+      targets.push({
+        id: 'dummy',
+        capsule: dummyTarget,
+        active,
+        struck(contact, dx, dz) {
+          const force = Math.min(1, contact.travel / 0.12)
+          dummy.sway.push(dx, dz, force)
+          host.play('straw', Math.min(1, contact.travel / 0.1))
+          impact.hit(0.5 * force)
+          const [x, y, z] = contact.point
+          straw.burst(x, y, z, dx, dz, force)
+        },
+      })
+    },
+    /** The bag changed: a bow taken off is lowered, a new main hand starts sheathed. */
+    bagChanged() {
+      if (bag.equipment.at('ranged/0')?.item !== bowItem) bow.reset()
+      if (mainItem !== bag.equipment.mainHand()?.id) {
+        mainItem = bag.equipment.mainHand()?.id
+        blade.reset()
+        strike.reset()
+        guard.reset()
+      }
+    },
+    /** After a load, a trade or a new game: everything lowered, the bow's draw from the skill. */
+    rearm() {
+      bow.reset()
+      bow.drawSeconds = drawTime(game)
+      mainItem = bag.equipment.mainHand()?.id
+      blade.reset()
+      strike.reset()
+      guard.reset()
+    },
+    /** Travel: the bow lowered and any stroke or guard dropped. */
+    settle() {
+      bow.reset()
+      strike.reset()
+      guard.reset()
+    },
+    /** Boarding a boat: everything put away. */
+    stow() {
+      bow.reset()
+      guard.reset()
+      blade.reset()
+      strike.reset()
+    },
+    /** Fixed tick: a stroke, a drawn bow or a guard decides where the traveller faces. */
+    steer(command: Command, at: { x: number; z: number }) {
+      // Committed to a stroke: stand and turn to where it was aimed.
+      if (strike.committed) {
+        command.x = command.z = 0
+        command.jump = false
+        command.face = strikeFacing
+        // Not the careful-walk strafe, which only turns past a threshold.
+        command.pace = 'jog'
+      } else if (bow.aiming) {
+        // Drawing: walk slowly, facing where the view looks.
+        command.jump = false
+        command.face = view.yaw
+        command.pace = 'walk'
+      } else if (guard.held) {
+        // Guarding: face the opponent (or the view) and step carefully.
+        command.jump = false
+        // Any opponent close by, even behind the view.
+        command.face = aimAt(at, view.yaw, Math.PI + 0.1)
+        // Standing, turn at once; moving, strafe at a walk.
+        command.pace = command.x || command.z ? 'walk' : 'jog'
+      }
+    },
+    /**
+     * The frame's weapon work: keys, hit-stop, the blade, stroke, guard and
+     * bow, and arrows in flight. Returns the fighters' slowed time step
+     * (`fight`), and whether the main hand holds a carried prop or a
+     * sheathable blade, for the grips.
+     */
+    update({ pose, frame, onBoat, busy, live: liveView, outside, input }: ArmsFrame) {
+      const { meshy, worn } = host
+      const archery = host.archery()
+      const contest = host.contest()
+      const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
+      const carried = !!meshy?.armed && !onBoat &&
+        heldProps.has(bag.equipment.mainHand()?.id ?? '')
+      if (!carried && !sheathable) blade.reset()
+      const live = (sheathable || carried) && !onBoat && !busy && liveView
+      const attack = input.takeAttack()
+      const draw = input.takeDraw()
+      if (input.takeBow() && !onBoat && !busy && liveView) {
+        if (bow.state !== 'away') bow.toggle()
+        else if (blade.state !== 'sheathed')
+          host.say(sheathable ? 'Sheathe the seax first (X).' : 'Put down what you hold first (X).')
+        else if (!readyBow()) host.say('You carry no bow.')
+        else bow.toggle()
+      }
+      const bowOut = bow.state !== 'away'
+      if (carried && live && !bowOut && (attack || input.guarding) && blade.state !== 'drawn')
+        blade.ready(true)
+      if (attack && live && !bowOut && meshy?.canStrike) strike.press(blade)
+      if (draw && live && !bowOut && !strike.playing && !strike.queued) {
+        if (sheathable) blade.toggle()
+        else blade.ready(!blade.inHand)
+      }
+      // Hit-stop: the fighters' clocks slow for a moment after a blow.
+      const fight = frame * impact.update(frame)
+      view.shake(impact.shake)
+      blade.update(fight)
+      const swingBefore = strike.time
+      strike.update(fight, blade)
+      guard.update(
+        fight,
+        live && !bowOut && !!meshy?.canGuard && input.guarding,
+        blade,
+        strike,
+      )
+      const motor = host.motor()
+      for (const event of bow.update(fight, {
+        aim: bowOut && !busy && !onBoat && input.guarding,
+        loose: bowOut && attack && !busy,
+        arrows: arrowsLeft(bag),
+      })) {
+        if (event.kind === 'empty') host.say('No arrows left.')
+        if (event.kind === 'loose' && archery) {
+          // Aim where the view's centre falls, from the bow hand.
+          camera.getWorldDirection(aimDir)
+          aimFrom.copy(camera.position).addScaledVector(aimDir, 200)
+          const seen = motor.castSegment(camera.position, aimFrom)
+          if (seen) aimFrom.lerpVectors(camera.position, aimFrom, seen.fraction)
+          spendArrow()
+          host.redrawBag()
+          contest.loose(archery.loose(bowHand, aimFrom, event.power), pose)
+          host.play('swing', 0.45)
+        }
+      }
+      view.zoom(bow.aiming ? Math.min(1, bow.draw * 3) : 0)
+      archery?.showMark(bow.aiming)
+      // Arrows in flight, and what they strike.
+      for (const shot of archery?.update(fight, (a, b) =>
+        outside ? motor.castSegment(a, b) : undefined,
+      ) ?? []) {
+        contest.shot(shot)
+        if (shot.kind === 'target') {
+          practice(game, 'archery', 1 + shot.score / 5)
+          bow.drawSeconds = drawTime(game)
+        }
+        if (shot.kind === 'target')
+          host.say(
+            shot.score === 10
+              ? 'Bullseye! 10 points.'
+              : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
+          )
+        else if (shot.kind === 'resident' && !host.roadArrow(shot.id))
+          host.say('The arrow glances off. "Watch where you shoot!"')
+      }
+      archery?.near(pose.x, pose.z)
+      contest.update(frame, pose)
+      if (strike.count !== strikeCount) {
+        // A new stroke aims where the camera looks, or at a target close
+        // by and roughly ahead.
+        strikeCount = strike.count
+        strikeFacing = aimAt(pose, view.yaw)
+      }
+      if (
+        strike.playing &&
+        swingBefore < strike.stroke.hit[0] &&
+        strike.time >= strike.stroke.hit[0]
+      )
+        host.play('swing')
+      return { fight, carried, sheathable }
+    },
+    /** The bow on the back, or in hand: the bow arm toward the aim, the drawing hand to the cheek. */
+    poseBow(pose: Pose) {
+      const { meshy, worn } = host
+      const archery = host.archery()
+      if (!meshy) return
+      const back = worn?.node('ranged')
+      if (back) back.visible = bow.inHand <= .5
+      if (bow.inHand > 0 && archery) {
+        const { leftShoulder, head } = meshy.bones
+        const raise = Math.min(1, bow.draw * 3)
+        bodyRight.set(Math.cos(pose.yaw), 0, -Math.sin(pose.yaw))
+        // At rest the bow is held low and forward; drawn, along the view.
+        aimDir.set(-Math.sin(pose.yaw), -0.75, -Math.cos(pose.yaw)).normalize()
+        if (raise > 0) {
+          camera.getWorldDirection(aimFrom)
+          aimDir.lerp(aimFrom, raise).normalize()
+        }
+        leftShoulder.getWorldPosition(shoulder)
+        bowHand.copy(shoulder).addScaledVector(aimDir, 0.6)
+        head.getWorldPosition(cheek)
+        cheek.addScaledVector(bodyRight, 0.07).add(new V3(0, -0.06, 0))
+        stringHand
+          .copy(bowHand)
+          .addScaledVector(aimDir, -0.12)
+          .lerp(cheek, bow.draw)
+        meshy.aim(bowHand, stringHand, bow.inHand)
+        meshy.bones.leftHand.getWorldPosition(bowHand)
+        meshy.bones.rightHand.getWorldPosition(stringHand)
+      }
+      archery?.pose(
+        bow.inHand,
+        bowHand,
+        stringHand,
+        aimDir,
+        bow.nocking === 0 && arrowsLeft(bag) > 0,
+      )
+    },
+    /** Closes the hand on the sheathed grip as it draws or lets go. */
+    closeGrip() {
+      const { meshy, worn } = host
+      if (
+        meshy &&
+        blade.reach > 0 &&
+        worn?.gripTarget('mainHand', grip.position, grip.rotation)
+      )
+        meshy.reach(grip.position, grip.rotation, blade.reach)
+    },
+    /** The blade sweeps from last frame's place to this one's; each target is hit once a stroke. */
+    sweep(pose: Pose) {
+      const held = !!host.worn?.bladeSegment('mainHand', edge.base, edge.tip)
+      if (held && edge.valid && strike.cutting)
+        for (const target of targets) {
+          if (!target.active()) continue
+          const contact = sweepHit(
+            edge.last[0].toArray(),
+            edge.last[1].toArray(),
+            edge.base.toArray(),
+            edge.tip.toArray(),
+            target.capsule,
+          )
+          if (contact && hitLog.first(strike.count, target.id))
+            target.struck(
+              contact,
+              contact.point[0] - pose.x,
+              contact.point[2] - pose.z,
+            )
+        }
+      edge.valid = held
+      edge.last[0].copy(edge.base)
+      edge.last[1].copy(edge.tip)
+    },
+  }
+}
+
+export type Arms = ReturnType<typeof arms>
