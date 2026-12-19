@@ -21,7 +21,7 @@ Claude checked main plus the trade branch (`claude/happy-maxwell-dldu4m`) agains
 
 | Goal | State |
 |---|---|
-| Authored jobs | Sigrid's barley basket, Hallvard's smallholding (roof, plot), Ketil's archery contest and the elk hunt (offered only; hunting does not exist yet). |
+| Authored jobs | Sigrid's barley basket, Hallvard's smallholding (roof, plot), Ketil's archery contest and the elk hunt (offered only; hunting does not exist yet). Update 2026-12-19: hunting exists, and the elk hunt is playable (src/npc/elk-hunt.ts). |
 | Dynamic jobs | Daily shortage requests from five residents, daily two-way freight across the fjord, and a feast after Hallvard's request. |
 | Save/load, map, settings | Done (see above). |
 | Progression | Silver, friendship (now with price effects), and four skills that improve with use. No global level, as designed. |
