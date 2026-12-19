@@ -11,6 +11,7 @@ import { dateOf, formatDate } from '../simulation/calendar.ts'
 import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
 import { outlawNotes } from '../combat/outlaw.ts'
+import { ransomNotes } from '../combat/ransom.ts'
 import { missingBoat, quests } from './missing-boat.ts'
 import { asmundTally, bogIron, gunnarTrade } from './village-quests.ts'
 import { stageOf } from './quests.ts'
@@ -78,6 +79,7 @@ export function journal(game: GameState): JournalView {
     ...requestNotes(game),
     ...curingNotes(game),
     ...outlawNotes(game),
+    ...ransomNotes(game),
   ]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')

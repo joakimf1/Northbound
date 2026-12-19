@@ -6,13 +6,16 @@
 // anything he took from you; Ulf pays a bounty and the village hears of it.
 // Lose and he robs you: a share of your silver (by economy preset) and, on
 // normal and hard, your most valuable trade goods. You come to at the foot
-// of the village trail. Defeat is never death (docs/GAME_DESIGN.md).
+// of the village trail. With too little on you to be worth robbing, he holds
+// you for ransom overnight instead (src/combat/ransom.ts). Defeat is never
+// death (docs/GAME_DESIGN.md).
 // Pure: main.ts shows him with the sparring partner's model and fight.
 import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { economyLevel, type EconomyLevel } from '../economy/difficulty.ts'
 import { goods, traders } from '../economy/traders.ts'
 import { tell } from '../npc/rumours.ts'
+import { heldForRansom, hostageBelow, ransoms, releasedLine } from './ransom.ts'
 
 export const outlawId = 'ravnhavn:wilds/outlaw'
 export const guard = 'ravnhavn:npc/guard'
@@ -155,10 +158,16 @@ export function robbed(game: GameState) {
   const goodsTaken = level === 'easy' ? undefined : richest(game)
   if (taken) game.bag.inventory.take(silver, taken)
   if (goodsTaken) game.bag.inventory.take(goodsTaken[0], goodsTaken[1])
+  // Too little to be worth robbing: he takes the player instead, and the hall
+  // pays (src/combat/ransom.ts). The night is settled before the clock moves on.
+  const value = taken + (goodsTaken ? goodsTaken[1] * worth(goodsTaken[0]) : 0)
+  const hostage = value < hostageBelow
   settle(game, (s) => {
     if (goodsTaken) s.stash.push(goodsTaken)
     if (taken) s.stash.push([silver, taken])
+    if (hostage) s.stash.push([silver, ransoms[level]])
   })
+  if (hostage) return releasedLine(heldForRansom(game))
   const name = goodsTaken ? game.bag.inventory.registry.get(goodsTaken[0]).name.toLowerCase() : ''
   const what = [taken ? `${taken} silver` : '', goodsTaken ? `${name} ×${goodsTaken[1]}` : ''].filter(Boolean).join(' and ')
   return `You come to at the foot of the village trail, aching all over. ${what ? `The outlaw took ${what}.` : 'He found nothing worth taking.'} Ulf will want to hear of it.`
