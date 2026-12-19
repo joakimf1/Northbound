@@ -116,6 +116,10 @@ import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
 import { arrivalCard } from './ui/arrival.ts'
 import { objectiveLine } from './ui/objective.ts'
+import { nextTip, tipShown } from './npc/tips.ts'
+import { tipBox } from './ui/tip-box.ts'
+import { dateOf, SECONDS_PER_DAY as daySeconds } from './simulation/calendar.ts'
+import { weatherAt } from './simulation/weather.ts'
 import { residents as roster } from './world/roster.ts'
 import { defenceOf, devEnabled } from './dev/tools.ts'
 import { developerSection } from './ui/developer.ts'
@@ -434,6 +438,10 @@ async function start() {
   const arrival = arrivalCard(input.clear)
   const goalLine = objectiveLine()
   let goalStep = 0
+  // First-time tips (src/npc/tips.ts), checked once a second of play.
+  const tip = tipBox()
+  let tipChecked = 0
+  let tipAt = -Infinity
   // Developer tools (src/dev/tools.ts): Esc → Settings → Developer, and O
   // to fly, in a dev build or with ?dev in the address.
   const developer = devEnabled(import.meta.env.DEV, location.search)
@@ -469,6 +477,7 @@ async function start() {
         resetGame(game)
         contest.reset()
         refreshBelongings()
+        tip.hide()
         // A plain start (no test or review hash) comes ashore at the pier with Ragnar's letter.
         const plain = !isStart(location.hash)
         reset(plain ? 'pier' : 'trail')
@@ -489,6 +498,7 @@ async function start() {
       async continueGame(file) {
         setFlying(false)
         goalStep = 0
+        tip.hide()
         try {
           const at = restoreGame(game, file, {
             ...boats,
@@ -805,6 +815,34 @@ async function start() {
       if (finishGuide(game)) {
         goalStep = 0
         menu.say('Ravnhavn is your home now. The journal (L) has ideas for what to do next.')
+      }
+      if (game.playSeconds - tipChecked >= 1 || game.playSeconds < tipChecked) {
+        tipChecked = game.playSeconds
+        if (game.playSeconds < tipAt) tipAt = -Infinity
+        const seconds = cycle.clock.state.seconds
+        const sky = weatherAt(seconds)
+        const shown =
+          access.settings.tips && motor === outside && panel.preview === 'Live' && !panels.anyOpen()
+            ? nextTip(game, {
+                hour: (seconds % daySeconds) / 3600,
+                season: dateOf(seconds).season,
+                wet: sky.wet,
+                gale: sky.gale,
+                aboard: aboard(),
+                bagFull: bag.inventory.freeSlots() === 0,
+                freshCod: bag.inventory.count('northbound:fresh-cod'),
+                silver: bag.inventory.count('northbound:silver-penny'),
+                holding: standing.has(ownHolding),
+                drawn: blade.state === 'drawn',
+                aiming: bow.aiming,
+                hunted: hunting.herd.some((q) => q.chasing),
+                played: game.playSeconds,
+              }, game.playSeconds - tipAt)
+            : undefined
+        if (shown) {
+          tipAt = game.playSeconds
+          tip.show(shown.text, tipShown)
+        }
       }
       goalLine.show(
         goal?.number,

@@ -59,9 +59,11 @@ test('settings parse forgivingly', () => {
     scale: 1.3,
     captions: true,
     objectives: true,
+    tips: true,
   })
   assert.equal(parseSettings('{"scale":7}').scale, 1)
   assert.equal(parseSettings('{"objectives":false}').objectives, false)
+  assert.equal(parseSettings('{"tips":false}').tips, false)
   assert.equal(parseSettings('{"captions":"yes"}').captions, false)
 })
 
