@@ -15,6 +15,7 @@ import {
   requesters,
   thanks,
 } from '../src/economy/requests.ts'
+import { capOf, readState, stateData } from '../src/economy/market.ts'
 import { tradeView } from '../src/economy/trade.ts'
 import { goods, traders } from '../src/economy/traders.ts'
 import { registry } from '../src/items/kit.ts'
@@ -104,6 +105,23 @@ test('asking takes the job on; delivering pays, thanks and stocks the trader', (
   assert.ok(tradeView(game, eirik)!.sell.find((o) => o.item === need.item)!.price <= before)
   // One request a day: none again until tomorrow.
   assert.equal(openNeed(game, eirik), undefined)
+})
+
+test('a delivered need fills the stores only up to what they hold', () => {
+  const game = newGame()
+  const need = dayWithNeed(game, eirik)
+  const trader = traders.find((t) => t.id === eirik)!
+  const listing = trader.listings.find((l) => l.item === need.item)!
+  // His stores are full already.
+  const now = game.clock.state.seconds
+  const state = readState(trader, game.deltas.get(trader.state), now)
+  state.stock[need.item] = capOf(listing)
+  game.deltas.set(trader.state, stateData(state))
+  needReply(game, eirik, 'need')
+  game.bag.inventory.addAll({ item: need.item, count: need.count })
+  assert.match(needReply(game, eirik, 'deliver-need')!, /Just what I needed/)
+  const after = readState(trader, game.deltas.get(trader.state), now).stock[need.item]!
+  assert.ok(after <= capOf(listing) + 1e-9, `${after} > ${capOf(listing)}`)
 })
 
 test('a missed deadline costs a little friendship once and closes the request', () => {
