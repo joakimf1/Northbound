@@ -131,6 +131,7 @@ import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
+import { Panels } from './ui/panels.ts'
 
 // Accessibility settings, and the key layer in front of every other key
 // listener (installed before the game builds anything).
@@ -219,6 +220,8 @@ async function start() {
   let boardingType: 'ferry' | 'sailboat' | 'skiff' = 'skiff'
   const boarding = boardingMotion()
   const sit = rowingPose(body, rig, meshy?.model)
+  // The modal panels register as they are made (src/ui/panels.ts).
+  const panels = new Panels()
   const bag = game.bag
   const standing = game.standing
   const heldPose = meshy && propPose(body)
@@ -347,10 +350,10 @@ async function start() {
       }
       syncGear()
     },
-    canOpen: () =>
-      !talking?.active && !menu.active && !map.active && !(holding.active || trading.active || notebook.active),
+    canOpen: () => !panels.anyOpen('belongings'),
     use: (slot) => eatStew(game, slot),
   })
+  panels.register('belongings', () => belongings.active)
   scene.add(body)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
@@ -408,6 +411,7 @@ async function start() {
   // Ravnhavn's residents load in the background; the game never waits for them.
   let residents: Residents | undefined
   let talking: ReturnType<typeof talk> | undefined
+  panels.register('talking', () => !!talking?.active)
   // Ketil's challenge at the archery range.
   const contestBoard = document.createElement('div')
   contestBoard.id = 'contest'
@@ -507,7 +511,7 @@ async function start() {
   addEventListener(
     'keydown',
     (event) => {
-      if (event.code !== 'KeyF' || event.repeat || encounter !== 'demand' || menu.active || talking?.active) return
+      if (event.code !== 'KeyF' || event.repeat || encounter !== 'demand' || panels.anyOpen()) return
       if (motor !== outside) return
       event.preventDefault()
       event.stopImmediatePropagation()
@@ -804,31 +808,19 @@ async function start() {
         cycle: () => levelNames[cycleEconomyLevel(game)],
       },
     },
-    {
-      canPause: () =>
-        !talking?.active &&
-        !belongings.active &&
-        !map.active &&
-        !(holding.active || trading.active || notebook.active),
-    },
+    { canPause: () => !panels.anyOpen('menu') },
   )
+  panels.register('menu', () => menu.active)
   const holding = holdingPanel(game, input.clear, refreshBelongings)
+  panels.register('holding', () => holding.active)
   // A trader's "trade" topic leaves the conversation for the trade panel.
   const trading = tradePanel(game, input.clear, refreshBelongings)
+  panels.register('trading', () => trading.active)
   onImprove((skill, title) =>
     menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
   )
-  const notebook = journalPanel(
-    game,
-    () =>
-      !menu.active &&
-      !talking?.active &&
-      !belongings.active &&
-      !map.active &&
-      !holding.active &&
-      !trading.active,
-    input.clear,
-  )
+  const notebook = journalPanel(game, () => !panels.anyOpen('notebook'), input.clear)
+  panels.register('notebook', () => notebook.active)
   window.addEventListener('northbound:trade', (event) => {
     const speaker = (event as CustomEvent<{ speaker: string }>).detail.speaker
     queueMicrotask(() => {
@@ -855,32 +847,21 @@ async function start() {
   const map = localMap(
     vale.land,
     standing,
-    () =>
-      !menu.active &&
-      !talking?.active &&
-      !belongings.active &&
-      !(holding.active || trading.active || notebook.active) &&
-      motor === outside,
+    () => !panels.anyOpen('map') && motor === outside,
     input.clear,
     () => barleyStatus(game),
     markers,
     () => requestNotes(game),
     () => roadMarks(game),
   )
+  panels.register('map', () => map.active)
+  if (panels.missing().length) console.error('Panels never registered:', panels.missing().join(', '))
   const compass = createCompass()
   addCrossingMapOverlay()
   const boatInteraction = boatControls(
     [trip, sailing, ferry],
     () => outside.current,
-    () =>
-      motor === outside &&
-      !boarding.active &&
-      panel.preview === 'Live' &&
-      !menu.active &&
-      !belongings.active &&
-      !talking?.active &&
-      !(holding.active || trading.active || notebook.active) &&
-      !map.active,
+    () => motor === outside && !boarding.active && panel.preview === 'Live' && !panels.anyOpen(),
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
       input.clear()
@@ -895,8 +876,7 @@ async function start() {
     menu.say,
   )
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
-    panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active && !holding.active &&
-    !talking?.active && !belongings.active && !strike.committed && !bow.aiming,
+    panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming,
     () => outside.current, destination => {
       input.clear()
       outside.reset(destination,destination.y,Math.PI)
@@ -905,8 +885,7 @@ async function start() {
       airborne=false
     }, menu.say, trading.open, refreshBelongings)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
-    panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active &&
-    !holding.active && !talking?.active && !belongings.active,()=>outside.current,trading.open,
+    panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),sound=>{
       playCombat(sound==='hurt'?'hit':sound)
       if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
@@ -933,12 +912,7 @@ async function start() {
       if(!trading.active)cycle.clock.step(step)
       physics.step(step)
       // In a conversation the player stands still.
-      const held =
-        talking?.active ||
-        belongings.active ||
-        menu.active ||
-        map.active ||
-        (holding.active || trading.active || notebook.active)
+      const held = panels.anyOpen()
       if (held) input.clear()
       else {
         game.playSeconds += step
@@ -1058,15 +1032,7 @@ async function start() {
         motor === outside && !menu.active,
       )
     }
-    holding.update(
-      pose,
-      motor === outside &&
-        preview === 'Live' &&
-        !talking?.active &&
-        !menu.active &&
-        !map.active &&
-        !belongings.active,
-    )
+    holding.update(pose, motor === outside && preview === 'Live' && !panels.anyOpen('holding'))
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
     vale.barley.update(barleyStage(game))
     cycle.sync()
@@ -1137,26 +1103,14 @@ async function start() {
       talking?.update(
         pose,
         view.yaw,
-        !onBoat &&
-          !boatPrompt &&
-          motor === outside &&
-          preview === 'Live' &&
-          !map.active &&
-          !(holding.active || trading.active || notebook.active) &&
-          !menu.active &&
-          !belongings.active,
+        !onBoat && !boatPrompt && motor === outside && preview === 'Live' && !panels.anyOpen('talking'),
       )
       const phase = meshy ? meshy.phase : animation.phase
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
       const carried = !!meshy?.armed && !onBoat &&
         heldProps.has(bag.equipment.mainHand()?.id ?? '')
       if (!carried && !sheathable) blade.reset()
-      const busy =
-        talking?.active ||
-        belongings.active ||
-        menu.active ||
-        map.active ||
-        (holding.active || trading.active || notebook.active)
+      const busy = panels.anyOpen()
       const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
       const attack = input.takeAttack()
       const draw = input.takeDraw()
