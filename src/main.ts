@@ -85,6 +85,8 @@ import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { loadAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
+import { hunt } from './world/hunt.ts'
+import { huntView } from './world/hunt-view.ts'
 import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
@@ -218,7 +220,10 @@ async function start() {
     }
   }
   // The seax, the bow and what the blade can hit (src/combat/arms.ts).
+  const hunting = hunt(game, vale.land.height)
+  const drawHunt = huntView(scene, hunting.herd, vale.land.height)
   const arms = armsOf({
+    hunting,
     game,
     scene,
     camera,
@@ -546,7 +551,7 @@ async function start() {
       view.aim(Math.PI,.15)
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
-    }, menu.say, trading.open, refreshBelongings)
+    }, menu.say, trading.open, refreshBelongings, hunting)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),sound=>{
@@ -604,6 +609,7 @@ async function start() {
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
+        if (!held && preview === 'Live' && !aboard()) hunting.step(step, motor.current)
         outside.setResidents(solidBodies())
       }
     })
@@ -647,6 +653,7 @@ async function start() {
     map.update(pose)
     frontier.root.visible=outsideVisible
     if(outsideVisible)frontier.update(pose.x,pose.z,frame)
+    drawHunt(pose, outsideVisible)
     work(pose,outsideVisible)
     if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,guard.parrying?'parry':guard.up?'up':'none')
     {

@@ -4,6 +4,11 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
+## Hunting
+Follow the trail inland beyond the smallholding. Check the east side for paired hoofprints and a direction hint. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. Allow for arrow drop. New Game at `#hunt` starts near the stag.
+
+Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight. Hunting is limited to these two wild animals.
+
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
 

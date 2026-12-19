@@ -17,7 +17,7 @@ import type { GameState } from '../save/session.ts'
 import { drawTime, practice } from '../simulation/skills.ts'
 import { dummyTarget } from '../world/dummy.ts'
 import { strawPuff } from '../world/straw-puff.ts'
-import { Bow } from './archery.ts'
+import { Bow, type Vec } from './archery.ts'
 import type { loadArchery } from './archery-view.ts'
 import type { archeryContest } from './contest-session.ts'
 import { Impact } from './impact.ts'
@@ -65,6 +65,7 @@ export interface ArmsHost {
   contest(): ReturnType<typeof archeryContest>
   /** An arrow struck a resident or road traveller: true if the road took it. */
   roadArrow(id: string): boolean
+  hunting?: Pick<ReturnType<typeof import('../world/hunt.ts').hunt>, 'cast' | 'hit'>
 }
 
 export interface ArmsFrame {
@@ -274,6 +275,12 @@ export function arms(host: ArmsHost) {
         strike,
       )
       const motor = host.motor()
+      // The reticle and the arrow must agree on the nearest obstruction.
+      function cast(a: Vec, b: Vec) {
+        const blocker = motor.castSegment(a, b)
+        const animal = outside ? host.hunting?.cast(a, b) : undefined
+        return animal && (!blocker || animal.fraction < blocker.fraction) ? animal : blocker
+      }
       for (const event of bow.update(fight, {
         aim: bowOut && !busy && !onBoat && input.guarding,
         loose: bowOut && attack && !busy,
@@ -284,7 +291,7 @@ export function arms(host: ArmsHost) {
           // Aim where the view's centre falls, from the bow hand.
           camera.getWorldDirection(aimDir)
           aimFrom.copy(camera.position).addScaledVector(aimDir, 200)
-          const seen = motor.castSegment(camera.position, aimFrom)
+          const seen = cast(camera.position, aimFrom)
           if (seen) aimFrom.lerpVectors(camera.position, aimFrom, seen.fraction)
           spendArrow()
           host.redrawBag()
@@ -295,9 +302,12 @@ export function arms(host: ArmsHost) {
       view.zoom(bow.aiming ? Math.min(1, bow.draw * 3) : 0)
       archery?.showMark(bow.aiming)
       // Arrows in flight, and what they strike.
-      for (const shot of archery?.update(fight, (a, b) =>
-        outside ? motor.castSegment(a, b) : undefined,
-      ) ?? []) {
+      for (const shot of archery?.update(fight, (a, b) => outside ? cast(a, b) : undefined) ?? []) {
+        if (shot.kind === 'animal') {
+          const result = host.hunting?.hit(shot.id)
+          if (result) host.say(result)
+          bow.drawSeconds = drawTime(game)
+        }
         contest.shot(shot)
         if (shot.kind === 'target') {
           practice(game, 'archery', 1 + shot.score / 5)
