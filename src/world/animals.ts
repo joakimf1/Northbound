@@ -151,9 +151,9 @@ export async function loadAnimals(
     henBody: new Batch(part('chicken-body'), hens.beasts.length, false),
     henHead: new Batch(part('chicken-head'), hens.beasts.length, false),
     henLeg: new Batch(part('chicken-leg'), hens.beasts.length * 2, false),
-    ravenBody: new Batch(part('raven-body'), rooks.birds.length, true),
-    wingLeft: new Batch(part('raven-wing-left'), rooks.birds.length, true),
-    wingRight: new Batch(part('raven-wing-right'), rooks.birds.length, true),
+    ravenBody: new Batch(part('raven-body'), rooks.birds.length+2, true),
+    wingLeft: new Batch(part('raven-wing-left'), rooks.birds.length+2, true),
+    wingRight: new Batch(part('raven-wing-right'), rooks.birds.length+2, true),
   }
   const group = new T.Group()
   group.name = 'ravnhavn:animals'
@@ -236,7 +236,7 @@ export async function loadAnimals(
     return matrix.multiplyMatrices(parent, local)
   }
 
-  let last = -1
+  let last = -1, circle=0, following=0
   return {
     group,
     /** Puts everyone where they belong at this hour (a load or a time skip). */
@@ -250,6 +250,7 @@ export async function loadAnimals(
       seconds: number,
       player: { x: number; y: number; z: number; speed: number },
       listener: Listener,
+      omen=false,
     ) {
       const hour = (seconds % SECONDS_PER_DAY) / 3600
       if (last < 0 || Math.abs(seconds - last) > 900) {
@@ -331,6 +332,22 @@ export async function loadAnimals(
         })
         if (r.tookOff) hear('wings', r.x, r.y, r.z, listener)
         if (r.cawed) hear('caw', r.x, r.y, r.z, listener)
+      }
+      const byStone = Math.hypot(player.x-bautaStone.x, player.z-bautaStone.z)<28
+      if(omen && byStone) following=4
+      else following=Math.max(0,following-dt)
+      circle+=dt
+      if(following && byStone) for(const offset of [0,Math.PI]){
+        const a=circle*.93+offset
+        const x=bautaStone.x+4*Math.sin(a), z=bautaStone.z+4*Math.cos(a)
+        const h=height(bautaStone.x,bautaStone.z)+3.6+.35*Math.sin(2*a)+Math.max(0,3-following)*3
+        v.set(x,h,z)
+        q.setFromEuler(e.set(0,a+Math.PI/2,-.24,'YXZ'))
+        const parent=body.compose(v,q,s.setScalar(ravenSize)).clone()
+        batches.ravenBody.add(parent)
+        const beat=Math.sin(circle*18+offset)*.45
+        batches.wingLeft.add(joint(parent,ravenShoulders[0]!,0,0,beat))
+        batches.wingRight.add(joint(parent,ravenShoulders[1]!,0,0,-beat))
       }
       for (const b of Object.values(batches)) b.end()
     },

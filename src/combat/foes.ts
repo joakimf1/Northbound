@@ -199,6 +199,7 @@ export function foes(host: FoesHost) {
         if (teaches && ++guardedRun % 3 === 0) say(`${name}: ${remark('guarded-often')}`)
       }
       if (event.kind === 'parried') {
+        guard.parried()
         play('block', 1.25)
         impact.hit(0.6)
         say(`Parried! ${name} is off balance.${said('parried')}`)

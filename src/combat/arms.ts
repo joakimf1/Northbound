@@ -1,3 +1,5 @@
+import { throwingSpear } from './throw.ts'
+import { javelin, ravenbite } from '../items/armoury.ts'
 // The traveller's weapons: the seax (draw, stroke, guard), the bow and its
 // arrows, hit-stop, and what the blade sweeps through. main.ts makes it once
 // and calls it from the fixed tick (steer) and the frame (update; then, after
@@ -92,6 +94,8 @@ export function arms(host: ArmsHost) {
   const guard = new Guard()
   // Press 2 for the bow: hold the right button to draw, click to loose.
   const bow = new Bow()
+  const thrown = throwingSpear(host)
+  let released = -1
   /** Puts the bow (and arrows) on if they are only carried. */
   function readyBow() {
     if (bag.equipment.at('ranged/0')?.item !== bowItem) {
@@ -241,11 +245,16 @@ export function arms(host: ArmsHost) {
       const archery = host.archery()
       const contest = host.contest()
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
-      const carried = !!meshy?.armed && !onBoat &&
-        heldProps.has(bag.equipment.mainHand()?.id ?? '')
-      if (!carried && !sheathable) blade.reset()
+      const id = bag.equipment.mainHand()?.id
+      const shield = bag.equipment.at('offHand/0')?.item === 'northbound:round-shield'
+      const shieldOnly = shield && !id
+      const carried = !!meshy?.armed && !onBoat && (heldProps.has(id ?? '') || shieldOnly)
+      if (!carried && !sheathable && !(strike.playing && strike.kind==='throw')) blade.reset()
       const live = (sheathable || carried) && !onBoat && !busy && liveView
       const attack = input.takeAttack()
+      const heavy = input.takeHeavy?.()
+      const castKey = input.takeCast?.()
+      guard.bonus = id===ravenbite ? .09 : 0
       const draw = input.takeDraw()
       if (input.takeBow() && !onBoat && !busy && liveView) {
         if (bow.state !== 'away') bow.toggle()
@@ -255,9 +264,22 @@ export function arms(host: ArmsHost) {
         else bow.toggle()
       }
       const bowOut = bow.state !== 'away'
-      if (carried && live && !bowOut && (attack || input.guarding) && blade.state !== 'drawn')
+      let throwing = false
+      if (castKey && liveView && !busy && !onBoat && !bowOut && !strike.committed) {
+        if (!outside) host.say('Throw spears outdoors in Hrafnfjord.')
+        else if (!thrown.recover(pose)) {
+          if (id===javelin) throwing=true
+          else host.say('Equip a throwing spear first.')
+        }
+      }
+      if (carried && live && !bowOut && (attack || heavy || throwing || input.guarding) && blade.state !== 'drawn')
         blade.ready(true)
-      if (attack && live && !bowOut && meshy?.canStrike) strike.press(blade)
+      if ((attack || heavy || throwing) && live && !bowOut && meshy?.canStrike) {
+        const kind = shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
+          guard.counter>0 ? 'counter' : input.guarding && shield ? 'bash' : 'light'
+        const pace = id==='northbound:dane-axe' ? .84 : id===javelin ? 1.15 : 1
+        strike.press(blade,kind,pace)
+      }
       if (draw && live && !bowOut && !strike.playing && !strike.queued) {
         if (sheathable) blade.toggle()
         else blade.ready(!blade.inHand)
@@ -281,6 +303,12 @@ export function arms(host: ArmsHost) {
         const animal = outside ? host.hunting?.cast(a, b) : undefined
         return animal && (!blocker || animal.fraction < blocker.fraction) ? animal : blocker
       }
+      thrown.step(busy || !liveView ? 0 : fight,outside,(a,b)=>{
+        const hit=cast(a,b)
+        if(!hit)return
+        if('animal' in hit)return {kind:'animal',id:hit.animal,fraction:hit.fraction}
+        return {kind:hit.resident?'resident':'scenery',id:hit.resident,fraction:hit.fraction}
+      })
       for (const event of bow.update(fight, {
         aim: bowOut && !busy && !onBoat && input.guarding,
         loose: bowOut && attack && !busy,
@@ -387,7 +415,21 @@ export function arms(host: ArmsHost) {
     },
     /** The blade sweeps from last frame's place to this one's; each target is hit once a stroke. */
     sweep(pose: Pose) {
-      const held = !!host.worn?.bladeSegment('mainHand', edge.base, edge.tip)
+      if (strike.playing && strike.kind==='throw' && strike.time>=.83 && released!==strike.count) {
+        const item=host.worn?.node('mainHand')
+        if (item?.visible && item.name==='gear:'+javelin) {
+          released=strike.count
+          thrown.release(item)
+        }
+      }
+      const shield = strike.playing && strike.kind==='bash' && host.worn?.node('offHand')
+      let held = false
+      if (shield && shield.visible) {
+        shield.localToWorld(edge.base.set(-.095,-.12,0))
+        shield.localToWorld(edge.tip.set(-.095,.36,0))
+        held=true
+      } else if (strike.kind!=='bash' || !strike.playing)
+        held=!!host.worn?.bladeSegment('mainHand', edge.base, edge.tip)
       if (held && edge.valid && strike.cutting)
         for (const target of targets) {
           if (!target.active()) continue

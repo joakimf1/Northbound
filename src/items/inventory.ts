@@ -36,7 +36,9 @@ export class Inventory {
     }
     data.slots.forEach((stack, index) => {
       if (stack) {
+        // Incoming batches may span slots, a restored slot never can.
         checkStack(registry, stack)
+        if (stack.count > registry.get(stack.item).stack) throw new Error('Overfull inventory slot')
         inventory.slots[index] = { ...stack }
       }
     })

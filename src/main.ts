@@ -1,3 +1,5 @@
+import { barrowWatch } from './world/barrow-view.ts'
+import { ravenbite, twoHands } from './items/armoury.ts'
 import { footprints } from './world/footprints.ts'
 import { sprayBudget } from './world/watercourse.ts'
 
@@ -543,6 +545,14 @@ async function start() {
     },
     menu.say,
   )
+  const combatFeedback = (sound:'hurt'|'hit'|'swing'|'block')=>{
+    if (sound==='block' && guard.parrying) guard.parried()
+    playCombat(sound==='hurt'?'hit':sound)
+    if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
+    if(sound==='hurt')meshy?.flinch()
+  }
+  const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
+  arms.targets.push(watch.target)
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming,
     () => outside.current, destination => {
@@ -551,14 +561,13 @@ async function start() {
       view.aim(Math.PI,.15)
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
-    }, menu.say, trading.open, refreshBelongings, hunting)
+    }, menu.say, trading.open, refreshBelongings, {
+      dress: at=>watch.stone.claim(at) ?? hunting.dress(at),
+      hint: at=>watch.stone.hint(at) || hunting.hint(at),
+    })
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),sound=>{
-      playCombat(sound==='hurt'?'hit':sound)
-      if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
-      if(sound==='hurt')meshy?.flinch()
-    })
+    menu.say,()=>belongings.refresh(),combatFeedback)
   arms.targets.push(...traffic.targets)
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
@@ -654,6 +663,8 @@ async function start() {
     frontier.root.visible=outsideVisible
     if(outsideVisible)frontier.update(pose.x,pose.z,frame)
     drawHunt(pose, outsideVisible)
+    watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
+      guard.parrying?'parry':guard.up?'up':'none')
     work(pose,outsideVisible)
     if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,guard.parrying?'parry':guard.up?'up':'none')
     {
@@ -736,7 +747,8 @@ async function start() {
             z: camera.position.z,
             yaw: Math.atan2(-listenDir.x, -listenDir.z),
           }
-          animals.update(frame, cycle.clock.state.seconds, pose, listener)
+          animals.update(frame, cycle.clock.state.seconds, pose, listener,
+            watch.stone.state()==='awake' || (bag.equipment.mainHand()?.id===ravenbite && strike.playing))
           for (const s of vale.splashes) animals.splash(s.x, s.z, s.size, listener)
         }
       }
@@ -782,8 +794,9 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      const rightGrip = carried ? 1 : sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : 0
-      const leftGrip = worn?.node('offHand')?.visible ? 1 : bow.inHand
+      const rightGrip = carried && bag.equipment.mainHand() ? 1 : sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : 0
+      const supporting = carried && twoHands(bag.equipment.mainHand()?.id)
+      const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
         onBoat ? 0 : rightGrip * (1 - bow.inHand), onBoat ? 0 : leftGrip)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)

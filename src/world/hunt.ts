@@ -99,14 +99,14 @@ export function hunt(game: GameState, ground: Ground) {
     }
     return closest
   }
-  function hit(id: string) {
+  function hit(id: string, weapon: 'arrow' | 'spear' = 'arrow') {
     sync()
     const q = herd.find(a => a.site.id === id)
     if (!q || q.state !== 'live') return
     q.state = 'down'
     q.speed = 0
     save(q)
-    practice(game, 'archery', 2)
+    if (weapon==='arrow') practice(game, 'archery', 2)
     return q.site.name + ' down. Approach and press N to dress it before midnight.'
   }
   function nearby(p: Walker) {
