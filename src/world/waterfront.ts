@@ -1,3 +1,4 @@
+import { dressQuay } from './quayside.ts'
 import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -258,5 +259,5 @@ export function waterfront(land: Land) {
     }
     for (const part of [...parts, ...masonry]) part.dispose()
   }
-  return root
+  return { root, update: dressQuay(root.children[0]!, root.children[1]!) }
 }

@@ -49,7 +49,7 @@ export function weather(
   const flakes = new T.Points(
     rainGeo,
     new T.PointsMaterial({
-      size: 0.048,
+      size: 0.038,
       color: 0xf6fcff,
       transparent: true,
       depthWrite: false,
@@ -215,21 +215,27 @@ export function weather(
     rings.visible = rain > 0.08
     if (amount <= 0.015) return
     const count = Math.floor(2100 * amount)
+    drops.material.opacity = (.18 + .31 * day.value) * Math.min(1, amount * 4)
+    flakes.material.opacity = .36 + .56 * day.value
     rainGeo.setDrawRange(0, count * 2)
     fall += dt * (snowy ? 1.35 : 15)
     drift += dt * gust * 5
     for (let i = 0; i < count; i++) {
       const [a, b, c] = seeds[i]!
-      const x = p.x + wrap(a + drift - p.x, 20) - 10,
+      // Smaller flakes tumble independently. Rain streaks follow the same
+      // horizontal wind direction as the trees, with varied exposure lengths.
+      const sway = snowy ? .34 * Math.sin(t * 1.8 + b) : 0
+      const x = p.x + wrap(a + drift * .89 + sway - p.x, 20) - 10,
         y = p.y + wrap(b - fall, 15) - 2,
-        z = p.z + wrap(c - p.z, 20) - 10
+        z = p.z + wrap(c + drift * .46 - sway - p.z, 20) - 10
+      const streak = .16 + .014 * b
       const j = i * 6
       points[j] = x
       points[j + 1] = y
       points[j + 2] = z
-      points[j + 3] = snowy ? x + 0.03 : x - 0.1 * gust
-      points[j + 4] = y + (snowy ? 0.02 : 0.32)
-      points[j + 5] = z
+      points[j + 3] = snowy ? x + .78 - sway : x - streak * gust * .89 / 3
+      points[j + 4] = y + (snowy ? .5 + .35 * sway : streak)
+      points[j + 5] = snowy ? z + .46 + sway : z - streak * gust * .46 / 3
     }
     rainGeo.attributes.position!.needsUpdate = true
     if (rings.visible) {

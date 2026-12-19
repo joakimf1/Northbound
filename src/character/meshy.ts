@@ -92,7 +92,8 @@ function boneNamed(model: Object3D, name: string) {
 
 export type MeshyTraveller = Awaited<ReturnType<typeof loadMeshyTraveller>>
 
-const right = new Vector3(),
+const up = new Vector3(0, 1, 0),
+  right = new Vector3(),
   ahead = new Vector3(),
   spineWorld = new Quaternion(),
   bend = new Quaternion()
@@ -306,6 +307,15 @@ export async function loadMeshyTraveller() {
         .setFromAxisAngle(right, -loco.pitch / spine.length)
         .multiply(tmp.setFromAxisAngle(ahead, loco.roll / spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
+    }
+    // The neck partly stabilises the horizon while the torso banks.
+    // Leave the weapon and impact clips in control during combat.
+    const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, flinched)
+    if (floor && free > .001) {
+      bones.head.getWorldQuaternion(spineWorld)
+      bend.setFromAxisAngle(up, loco.gaze * free)
+        .multiply(tmp.setFromAxisAngle(ahead, -.58 * loco.roll * free))
+      setWorldRotation(bones.head, spineWorld.premultiply(bend))
     }
     // Jump_Air holds a tucked pose. Ease the feet under the pelvis on the
     // descent before the landing clip absorbs the impact.
