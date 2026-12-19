@@ -13,11 +13,16 @@ import {
   type SaveData,
 } from './format.ts'
 import type { SaveStore } from './store.ts'
+import { exportName, exportText } from './transfer.ts'
 
 export const autosaveSlot = 'auto'
 export const manualSlot = 'manual-1'
 /** Real seconds of play between autosaves. */
 export const autosaveEvery = 60
+/** Holds an older autosave, so a damaged or regretted one has a save behind it. */
+export const backupSlot = 'backup'
+/** Real seconds of play between backups. */
+export const backupEvery = 10 * 60
 
 export interface GameState {
   clock: WorldClock
@@ -117,9 +122,14 @@ export function formatPlayTime(seconds: number) {
 
 export class Saver {
   private sinceAutosave = 0
+  private sinceBackup = 0
+  /** The last autosave written, which becomes the next backup. */
+  private previous: SaveFile | undefined
   private writing: Promise<unknown> = Promise.resolve()
   /** The last failure, for a quiet notice; cleared by the next success. */
   error: string | undefined
+  /** Set by `latest` when it had to pass over saves it could not load. */
+  notice: string | undefined
 
   private readonly store: SaveStore
   private readonly capture: (slot: string, label: string) => SaveFile
@@ -135,10 +145,19 @@ export class Saver {
   /** Call with the seconds of play that passed; autosaves on schedule. */
   tick(seconds: number) {
     this.sinceAutosave += seconds
+    this.sinceBackup += seconds
     if (this.sinceAutosave >= autosaveEvery) void this.autosave()
   }
 
+  /**
+   * Every ten minutes of play the previous autosave also goes to the backup
+   * slot, so the backup is always one to eleven minutes older than `auto`.
+   */
   autosave() {
+    if (this.previous && this.sinceBackup >= backupEvery) {
+      this.sinceBackup = 0
+      void this.write({ ...this.previous, id: backupSlot, label: 'Backup' })
+    }
     return this.save(autosaveSlot, 'Autosave')
   }
 
@@ -146,10 +165,23 @@ export class Saver {
     return this.save(manualSlot, 'Manual save')
   }
 
-  /** Saves are queued so two writes never overlap. */
+  /** The running game as a file to keep. */
+  exported() {
+    const file = this.capture(manualSlot, 'Exported save')
+    return { name: exportName(file), text: exportText(file) }
+  }
+
   private save(slot: string, label: string) {
     this.sinceAutosave = 0
     const file = this.capture(slot, label)
+    return this.write(file).then((ok) => {
+      if (ok && slot === autosaveSlot) this.previous = file
+      return ok
+    })
+  }
+
+  /** Writes are queued so two never overlap. */
+  private write(file: SaveFile) {
     const run = this.writing.then(async () => {
       try {
         await this.store.write(file)
@@ -164,8 +196,13 @@ export class Saver {
     return run
   }
 
-  /** The newest readable save, or undefined. */
+  /**
+   * The newest save that loads, or undefined. A save that is listed but
+   * cannot be read, or reads but does not restore (an item this version no
+   * longer knows, say), is passed over for the next one, and `notice` says so.
+   */
   async latest(): Promise<SaveFile | undefined> {
+    this.notice = undefined
     let list
     try {
       list = await this.store.list()
@@ -173,15 +210,30 @@ export class Saver {
       this.error = (error as Error).message
       return undefined
     }
+    let skipped = 0
     for (const entry of list) {
-      if (!('savedAt' in entry)) continue
+      if (!('savedAt' in entry)) {
+        skipped++
+        continue
+      }
       try {
         const file = await this.store.read(entry.id)
-        if (file) return file
+        if (!file) continue
+        restoreSave(file, registry)
+        if (skipped) this.notice = skippedNote(skipped, file)
+        return file
       } catch {
-        // Try the next one.
+        skipped++
       }
     }
+    if (skipped) this.notice = skippedNote(skipped)
     return undefined
   }
+}
+
+function skippedNote(skipped: number, file?: SaveFile) {
+  const what = skipped === 1 ? 'One save' : `${skipped} saves`
+  return file
+    ? `${what} could not be loaded; Continue uses the ${file.label.toLowerCase()} instead.`
+    : `${what} could not be loaded.`
 }

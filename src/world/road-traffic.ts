@@ -1,0 +1,173 @@
+import { type Scene, type Group } from 'three'
+import { roadActor } from '../character/road-actor.ts'
+import { Ambush, approach, type Defence } from '../combat/ambush.ts'
+import { advance, along, bounty, camp, cargo, collect, distance, due, enlist, fine,
+  lines, patrolled, position, progress, rob, run, safe, wanted } from '../economy/caravans.ts'
+import { silver } from '../economy/trade.ts'
+import type { GameState } from '../save/session.ts'
+import type { Spot } from '../ui/navigation.ts'
+import type { RoadMark } from '../ui/fjord-chart.ts'
+import { materials } from './fjord-carpentry.ts'
+import { handcart, hideout } from './road-props.ts'
+import { regionHeight } from './region.ts'
+
+export function roadMarks(game:GameState) {
+  const marks:RoadMark[]=[]
+  for(const l of lines){
+    const p=position(game,l)
+    if(p)marks.push({...p,kind:'wagon'})
+    if(patrolled(game,l))marks.push({...camp(l),kind:'watch'})
+    else if(!safe(game,l))marks.push({...camp(l),kind:'raider'})
+  }
+  return marks
+}
+function place(group:Group,p:Spot,yaw:number){
+  group.position.set(p.x,regionHeight(p.x,p.z),p.z)
+  group.rotation.y=yaw
+}
+const face=(p:Spot,q:Spot)=>Math.atan2(p.x-q.x,p.z-q.z)
+type Sound='hurt'|'hit'|'swing'|'block'
+export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:()=>Spot,
+  trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void){
+  const mat=materials()
+  const hint=document.createElement('div')
+  hint.id='road-traffic'
+  hint.hidden=true
+  document.body.append(hint)
+  function report(text:string){say(text);refresh()}
+  const routes=lines.map((l,i)=>{
+    const origin=camp(l),centre=along(l,l.attack)
+    const tent=hideout(mat),wagon=handcart(mat,[0x41666b,0x944934,0x616048][i]!)
+    const guard=roadActor('guard'),bandit=roadActor('raider'),merchant=roadActor('merchant')
+    const id='hrafnfjord:raider/'+l.id
+    tent.name='Watch fire · '+l.name
+    wagon.root.name=l.name
+    const home={x:(origin.x+centre.x)/2,z:(origin.z+centre.z)/2}
+    place(tent,origin,face(centre,origin))
+    let encounter=new Ambush(home), memory=g.deltas, chasing:Spot|undefined
+    scene.add(tent,wagon.root,guard.root,bandit.root,merchant.root)
+    const capsule={x:home.x,z:home.z,y0:0,y1:0,radius:.34}
+    const active=()=>bandit.root.visible && bandit.ready && enabled() && !safe(g,l)
+    function struck(){
+      if(!active() || !encounter.strike())return
+      feedback('hit')
+      if(!encounter.health && bounty(g,l)){
+        bandit.root.visible=false
+        report(l.name+' clear for one day. Bounty: 9 silver.'+(due(g)?' Make room and press Y.':''))
+      }else say('Road raider · '+encounter.health+' hits left')
+    }
+    function update(dt:number,at:Spot,outside:boolean,defence:Defence,tick:boolean){
+      if(memory!==g.deltas){
+        memory=g.deltas
+        encounter=new Ambush(home)
+        chasing=undefined
+      }
+      if(tick){
+        const message=advance(g,l,outside?at:undefined)
+        if(message)report(message)
+      }
+      const p=position(g,l)
+      const near=outside && distance(at,origin)<88
+      tent.visible=near
+      wagon.root.visible=!!p && outside && distance(p,at)<85
+      guard.root.visible=bandit.root.visible=merchant.root.visible=false
+      if(p && wagon.root.visible){
+        const metres=progress(g,l,run(g,l)!)
+        const nose=along(l,metres+1.6),tail=along(l,metres-.75)
+        const yaw=face(tail,nose)
+        place(wagon.root,p,yaw)
+        wagon.root.rotation.order='YXZ'
+        wagon.root.rotation.x=Math.atan2(regionHeight(nose.x,nose.z)-regionHeight(tail.x,tail.z),2.35)
+        wagon.wheels.rotation.x=-metres/.47
+        wagon.goods.visible=cargo(g,l)>0
+        place(merchant.root,nose,yaw)
+        merchant.show(dt,'Walking',g.clock.rate/l.secondsPerMetre/1.5)
+      }
+      if(!near)return
+      const watched=patrolled(g,l)
+      if(watched || wanted(g)){
+        const phase=g.clock.state.seconds/510
+        const post=along(l,l.attack+Math.sin(phase)*28)
+        if(wanted(g) && distance(at,centre)<34 && enabled()){
+          chasing??={...post}
+          approach(chasing,at,3.45,dt)
+          if(distance(at,chasing)<1.55){
+            const paid=fine(g)
+            report('Robbery fine: '+paid+' silver. The watch lets you go.')
+          }
+        }else if(!wanted(g))chasing=undefined
+        const patrol=chasing??post
+        place(guard.root,patrol,chasing?face(patrol,at):post.yaw+(Math.cos(phase)<0?Math.PI:0))
+        guard.show(dt,'Walking',chasing?1.55:1)
+      }
+      if(watched || safe(g,l))return
+      if(!encounter.health)encounter=new Ambush(home)
+      const foe=encounter.at
+      if(enabled() && bandit.ready && distance(at,centre)<49){
+        const event=encounter.step(at,p,defence,dt)
+        if(event==='swing')feedback('swing')
+        if(event==='block'||event==='parry'){
+          feedback('block')
+          if(event==='parry')say('Parried! Strike now.')
+        }
+        if(event==='hit'||event==='defeat'){
+          feedback('hurt')
+          if(event==='defeat'){
+            const lost=Math.min(6,g.bag.inventory.count(silver))
+            if(lost)g.bag.inventory.take(silver,lost)
+            report('The raider takes '+lost+' silver. You have a moment to escape.')
+          }else say('Ambush! '+(3-encounter.hits)+' hits before defeat. B to guard.')
+        }
+      }
+      place(bandit.root,foe,face(foe,distance(at,foe)<17?at:p??centre))
+      bandit.show(dt,encounter.clip,encounter.clip==='Walking'?1.28:1)
+      const y=bandit.root.position.y
+      Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})
+    }
+    return {update,target:{id,capsule,active,struck},actors:[
+      {id,actor:bandit},{id:l.cart,actor:merchant},{id:'hrafnfjord:watchman/'+l.id,actor:guard},
+    ]}
+  })
+  const targets=routes.map(r=>r.target)
+  const actors=routes.flatMap(r=>r.actors)
+  function nearest(){
+    const at=player()
+    return lines.find(l=>{const p=position(g,l);return p && distance(p,at)<=4})
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!['KeyY','KeyP'].includes(e.code)||
+      e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||!enabled())return
+    if(e.code==='KeyY' && due(g))return report(collect(g)?'Road pay collected.':'Make room for the silver.')
+    const l=nearest()
+    if(!l)return
+    e.preventDefault()
+    if(e.code==='KeyY')return trade(l.cart)
+    if(e.shiftKey)return report(rob(g,l,player())?'Cargo stolen. Wanted for a day.':'No cargo or no room in your pack.')
+    say(enlist(g,l,player())?'Stay within 13 m for at least 120 m and see the load home. Clear unguarded camps.':'Already escorting or too near the end.')
+  })
+  let last=-Infinity,world=g.deltas
+  return {targets,
+    bodies:()=>actors.filter(a=>a.actor.root.visible && distance(a.actor.root.position,player())<45)
+      .map(({actor,id})=>{const {x,y,z}=actor.root.position;return {id,x,y,z,stature:1.79}}),
+    arrow(id:string){
+      const target=targets.find(t=>t.id===id && t.active())
+      target?.struck()
+      return !!target
+    },
+    update(dt:number,at:Spot,outside:boolean,defence:Defence){
+      const now=g.clock.state.seconds
+      const tick=world!==g.deltas || Math.abs(now-last)>=3
+      if(tick){last=now;world=g.deltas}
+      for(const route of routes)route.update(dt,at,outside,defence,tick)
+      const l=enabled()?nearest():undefined
+      let text=''
+      if(l){
+        const state=run(g,l)!
+        const escort=state.escort?'Escorted '+Math.floor(state.walked)+'/120 m':'P · Escort for 12 silver'
+        text=l.route+'   |   Y · Trade   |   '+escort+'   |   Shift+P · Rob'
+      }else if(enabled() && targets.some(t=>t.active() && distance(at,t.capsule)<16))
+        text='Road raider   ·   9 silver bounty   ·   B to guard'
+      if(hint.textContent!==text)hint.textContent=text
+      hint.hidden=!text
+    }}
+}

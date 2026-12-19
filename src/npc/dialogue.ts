@@ -59,16 +59,21 @@ export class Dialogue {
   private readonly promptFor:
     ((speaker: string, topic: string) => string | undefined) | undefined
   readonly standing: Standing
+  private readonly offers:
+    ((speaker: string, topic: string) => boolean) | undefined
 
   constructor(
     conversation: Conversation,
     standing = new Standing(),
     respond?: (speaker: string, topic: string) => string | undefined,
     promptFor?: (speaker: string, topic: string) => string | undefined,
+    /** Hides topics that depend on game state beyond standing (e.g. today's need). */
+    offers?: (speaker: string, topic: string) => boolean,
   ) {
     this.conversation = conversation
     this.respond = respond
     this.promptFor = promptFor
+    this.offers = offers
     this.standing = standing
     const { speaker } = conversation
     const attitude = standing.attitude(speaker)
@@ -86,6 +91,7 @@ export class Dialogue {
     return topics.filter(
       (t) =>
         this.standing.meets(speaker, t.when) &&
+        (this.offers?.(speaker, t.id) ?? true) &&
         !(t.once && this.standing.has(askedFlag(speaker, t.id))),
     )
   }

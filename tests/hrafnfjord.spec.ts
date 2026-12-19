@@ -17,7 +17,7 @@ for(const view of ['view-pier','ironwood'])test('Hrafnfjord from '+view,async({p
   const hint=page.locator('#road-work')
   if(view==='view-pier'){
     await expect(hint).toContainText('to Vikstrand')
-    await page.keyboard.press('l')
+    await page.keyboard.press('n')
     await frames(10)
     await expect(hint).toContainText('to Ravnhavn')
   }else {
@@ -30,7 +30,7 @@ for(const view of ['view-pier','ironwood'])test('Hrafnfjord from '+view,async({p
   await page.screenshot({path:info.outputPath(view+'-chart.png')})
   await page.keyboard.press('m')
   if(view==='view-pier'){
-    await page.keyboard.press('l')
+    await page.keyboard.press('n')
     await frames(6)
     await expect(hint).toContainText('to Vikstrand')
   }

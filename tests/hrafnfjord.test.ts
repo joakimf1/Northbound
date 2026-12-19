@@ -1,3 +1,5 @@
+import { sellGoods, silver } from '../src/economy/trade.ts'
+import { goods,fishMarket,pitMarket } from '../src/economy/traders.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { keysAt, regionHeight, limit } from '../src/world/region.ts'
@@ -63,11 +65,14 @@ test('local production and trade consume inputs, settle in silver and reset dail
   const start=inv.count('northbound:iron-bar')
   run('bloom')
   assert.equal(inv.count('northbound:iron-bar'),start)
-  run('mine');run('bloom');run('salt-house')
+  const before=inv.count(silver)
+  run('mine');run('bloom');sellGoods(game,fishMarket,goods.iron,1)
   assert.equal(inv.count('northbound:iron-bar'),start)
   assert.equal(inv.count('northbound:iron-ore'),0)
-  run('curing');run('mess')
-  assert.equal(inv.count('northbound:silver-penny'),11)
+  assert.ok(inv.count(silver)>before)
+  const paid=inv.count(silver)
+  run('curing');sellGoods(game,pitMarket,goods.driedFish,2)
+  assert.ok(inv.count(silver)>paid)
   run('curing');run('curing')
   assert.equal(run('curing'),'Come back tomorrow.')
   game.clock.skip(86400)

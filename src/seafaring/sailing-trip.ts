@@ -2,6 +2,7 @@ import { berth, landing, dock } from '../world/hrafnfjord.ts'
 import { regionHeight } from '../world/region.ts'
 import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
+import { weatherAt } from '../simulation/weather.ts'
 import { mooring as skiffBerth, sailingBerth, sailingLanding } from './berths.ts'
 import { deck } from '../world/course.ts'
 import { beside, eastSailingBerth, eastSailingLanding, hitsEastPier, type Landing } from './crossing-layout.ts'
@@ -122,6 +123,7 @@ export function sailingTrip(game: GameState, height: Height) {
     },
     interact() {
       if (!aboard) {
+        if (weatherAt(game.clock.state.seconds).gale) return 'Not in this gale. The sailboat stays tied up.'
         aboard = true
         return 'Sailboat untied. W/S row, A/D steer, J sets the sail.'
       }
@@ -135,7 +137,8 @@ export function sailingTrip(game: GameState, height: Height) {
       return sail ? 'Sail raised.' : 'Sail lowered. W/S to row.'
     },
     prompt() {
-      if (!aboard) return 'F · Board the sailboat'
+      if (!aboard)
+        return weatherAt(game.clock.state.seconds).gale ? 'Sailboat tied up · Gale' : 'F · Board the sailboat'
       if (dockingPort() !== undefined) return 'F · Tie up   W/S · Row   A/D · Steer   J · Raise sail'
       if (!sail) return 'W/S · Row   A/D · Steer   J · Raise sail'
       return drive < 0.1

@@ -1,0 +1,123 @@
+// What the journal shows: the date, the player's purse, every job they have
+// taken on, a nudge toward what to do next, and how Ravnhavn's people regard
+// them. Pure: reads the game state and returns plain text for ui/journal.ts.
+import { bestId } from '../combat/contest.ts'
+import { requestNotes } from '../economy/requests.ts'
+import type { GameState } from '../save/session.ts'
+import { freightId, freightJobId } from '../seafaring/fjord-crossing.ts'
+import { dateOf, formatDate } from '../simulation/calendar.ts'
+import { weatherNote } from '../simulation/weather.ts'
+import { curingNotes, onRacks } from '../economy/curing.ts'
+import { missingBoat, quests } from './missing-boat.ts'
+import { stageOf } from './quests.ts'
+import { improvementNotes, improvements, available } from '../economy/improvements.ts'
+import { skillViews, type SkillView } from '../simulation/skills.ts'
+import { barleyStatus } from '../world/barley-state.ts'
+import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
+import { residents } from '../world/roster.ts'
+import { elkHunt } from './conversations.ts'
+import { metFlag } from './dialogue.ts'
+import { feastNote } from './feast.ts'
+import { deliveryId } from './market-job.ts'
+
+export interface Acquaintance {
+  name: string
+  role: string
+  friendship: number
+  attitude: 'friend' | 'neutral' | 'rival'
+}
+
+export interface JournalView {
+  date: string
+  /** The same date in parts, for a heading: "Day 3 of Summer", "Year 1", "14:05". */
+  day: string
+  year: string
+  time: string
+  /** The sky now and tomorrow's outlook (src/simulation/weather.ts). */
+  weather: string
+  /** Improvements the player owns (src/economy/improvements.ts). */
+  kit: string[]
+  silver: number
+  jobs: string[]
+  /** Suggestions when there is little on hand. */
+  ideas: string[]
+  people: Acquaintance[]
+  skills: SkillView[]
+}
+
+export function journal(game: GameState): JournalView {
+  const { standing } = game
+  const feast = feastNote(game)
+  const jobs = [...quests.notes(game), ...(feast ? [feast] : []), ...requestNotes(game), ...curingNotes(game)]
+  if (standing.quest(deliveryId) === 'active')
+    jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
+  if (standing.quest(freightId) === 'active') {
+    const job = game.deltas.get(freightJobId)
+    const toRavnhavn = Array.isArray(job) && job[1] === 1
+    jobs.push(
+      toRavnhavn
+        ? 'Ferryman · Deliver the Ironwood iron at Ravnhavn’s ferry pier (K, 6 silver).'
+        : 'Ferryman · Deliver the sealed freight at the East Landing pier (K, 6 silver).',
+    )
+  }
+  if (hasHolding(game)) {
+    if (!roofFixed(game))
+      jobs.push(`Smallholding · The shed roof needs ${roofCost} pine boards (workbench).`)
+    jobs.push('Barley plot · ' + barleyStatus(game) + '.')
+  }
+
+  const ideas: string[] = []
+  if (!hasHolding(game)) ideas.push('Ask Hallvard whether there is a place to make your home.')
+  if (standing.quest(deliveryId) === 'none')
+    ideas.push('Sigrid may have something to carry to the market.')
+  if (stageOf(game, missingBoat) === 'none' && game.clock.state.seconds >= 86400)
+    ideas.push('Eirik at the boatyard looks troubled.')
+  ideas.push('Ask people whether they need anything; needs change from day to day.')
+  ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
+  ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
+  if (game.bag.inventory.count('northbound:fresh-cod') && !onRacks(game))
+    ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')
+  ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
+  if (standing.quest(elkHunt) === 'offered')
+    ideas.push('Ketil will take you after elk once the first snow lies.')
+  // Improvements the player could afford now.
+  const purse = game.bag.inventory.count('northbound:silver-penny')
+  const offered = improvementNotes(game).offered
+  improvements
+    .filter((i) => available(game, i))
+    .forEach((i, n) => {
+      if (purse >= i.silver) ideas.push(offered[n]!)
+    })
+  const best = game.deltas.get(bestId)
+  ideas.push(
+    typeof best === 'number'
+      ? `Your best score at Ketil’s archery mark is ${best}.`
+      : 'Ketil will shoot six arrows against you at the range beyond the hall.',
+  )
+
+  const people = residents
+    .filter((r) => standing.has(metFlag(r.id)))
+    .map((r) => ({
+      name: r.name,
+      role: r.role,
+      friendship: standing.friendshipWith(r.id),
+      attitude: standing.attitude(r.id),
+    }))
+    .sort((a, b) => b.friendship - a.friendship || a.name.localeCompare(b.name))
+
+  const date = formatDate(dateOf(game.clock.state.seconds))
+  const [day = date, year = '', time = ''] = date.split(', ')
+  return {
+    date,
+    day,
+    year,
+    time,
+    weather: weatherNote(game.clock.state.seconds),
+    kit: improvementNotes(game).owned,
+    silver: game.bag.inventory.count('northbound:silver-penny'),
+    jobs,
+    ideas,
+    people,
+    skills: skillViews(game),
+  }
+}

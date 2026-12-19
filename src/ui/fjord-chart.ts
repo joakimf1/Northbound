@@ -11,7 +11,8 @@ export function chartSpot(px:number,py:number,wide=false) {
   const spot=chartPoint(px,py,wide)
   return [...ports,...sites].find(p=>Math.hypot(p.x-spot.x,p.z-spot.z)<27)??spot
 }
-export function chart(ctx:CanvasRenderingContext2D,at:Spot,markers:Spot[],wide=false) {
+export interface RoadMark extends Spot { kind:'wagon'|'raider'|'watch' }
+export function chart(ctx:CanvasRenderingContext2D,at:Spot,markers:Spot[],wide=false,traffic:RoadMark[]=[]) {
   const X=(x:number)=>wide ? 315-x*.1575 : 556-x*.39
   const Y=(z:number)=>wide ? 285-z*.1425 : 499-z*.376
   ctx.save()
@@ -66,6 +67,8 @@ export function chart(ctx:CanvasRenderingContext2D,at:Spot,markers:Spot[],wide=f
   ctx.fillStyle='#f8eacc'
   ctx.font='italic 17px Georgia'
   ctx.fillText(wide?'Hrafnfjord    4 × 4 km':'Coastal passage',246,555)
+  for(const m of traffic)dot(m,m.kind==='wagon'?6:4,m.kind==='wagon'?'#107964':m.kind==='watch'?'#416395':'#be2717')
+  if(traffic.length)label('Green: cart    Red: raiders    Blue: watch',16,65,14)
   markers.forEach((m,i)=>{
     dot(m,8,'#c3861c')
     label(String(i+1),X(m.x)+7,Y(m.z)-5)
