@@ -17,7 +17,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className 
   return node
 }
 
-export function settingsPage(panel: HTMLElement, host: SettingsHost, back: () => void) {
+/** `extra` builds a section shown after the keys (the Developer tools in a dev build). */
+export function settingsPage(panel: HTMLElement, host: SettingsHost, back: () => void, extra?: () => HTMLElement) {
   const commit = (next: Partial<Settings>) => {
     host.settings = { ...host.settings, ...next }
     saveSettings(host.settings)
@@ -92,7 +93,7 @@ export function settingsPage(panel: HTMLElement, host: SettingsHost, back: () =>
       back()
     })
     foot.append(reset, done)
-    panel.replaceChildren(head, comfort, keys, foot)
+    panel.replaceChildren(head, comfort, keys, ...(extra ? [extra()] : []), foot)
     panel.scrollTop = 0
     done.focus({ preventScroll: true })
   }

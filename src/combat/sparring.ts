@@ -56,6 +56,8 @@ export interface Opponent extends Spot {
   yaw?: number
   /** The player's guard: up, or up and just raised (a parry). */
   guard?: 'none' | 'up' | 'parry'
+  /** Developer immortality (src/dev/tools.ts): every blow is taken on the guard. */
+  untouchable?: boolean
 }
 
 export type SparEvent =
@@ -188,8 +190,8 @@ export class Sparring {
       player.yaw !== undefined &&
       Math.abs(wrap(Math.atan2(player.x - this.x, player.z - this.z) - player.yaw)) <
         guardCone
-    if (guard !== 'none' && facing) {
-      if (guard === 'parry') {
+    if ((guard !== 'none' && facing) || player.untouchable) {
+      if (guard === 'parry' && facing) {
         this.enter('stagger')
         this.nextPause()
         return [{ kind: 'parried' }]

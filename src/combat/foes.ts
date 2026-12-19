@@ -53,6 +53,8 @@ export interface FoesHost {
   blocked(): boolean
   /** After a robbery: the traveller comes to at the foot of the trail. */
   wake(): void
+  /** Developer immortality (src/dev/tools.ts): the outlaw's blows never land. Brand's bouts stay fair. */
+  spared?(): boolean
 }
 
 export function foes(host: FoesHost) {
@@ -154,6 +156,7 @@ export function foes(host: FoesHost) {
       striking: strike.playing && strike.time <= strike.stroke.hit[1],
       yaw: at.yaw,
       guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
+      untouchable: foe === outlaw && !!host.spared?.(),
     }
     const events = foe.bout.update(fight, opponent)
     foe.update(fight)

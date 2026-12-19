@@ -91,7 +91,8 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'KeyS' || e.code === 'KeyW' || e.code === 'Escape')
       auto = false
     if (e.code === 'KeyG') auto = !auto
-    if (e.code === 'KeyC') walk = !walk
+    // In developer flight C sinks instead.
+    if (e.code === 'KeyC' && !api.flying) walk = !walk
     if (e.code === 'Space') jump = true
     if (e.code === 'KeyX') draw = true
     if (e.code === 'Digit2') bow = true
@@ -102,7 +103,9 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     keys.add(e.code)
   })
   window.addEventListener('keyup', (e) => keys.delete(e.code))
-  return {
+  const api = {
+    /** Developer flight (src/dev/tools.ts): Space rises and C sinks while held. */
+    flying: false,
     clear,
     get auto() {
       return auto
@@ -158,7 +161,9 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
         // Careful walking (C) keeps facing the view: A/D sidestep, S backs up.
         // A walk on the stick turns toward where it points.
         face: pace === 'walk' && !thumb ? yaw : undefined,
+        rise: Number(keys.has('Space')) - Number(keys.has('KeyC')),
       }
     },
   }
+  return api
 }

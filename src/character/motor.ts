@@ -47,8 +47,12 @@ export interface Command {
    * and backward input sidesteps and backs up instead of turning around.
    */
   face?: number
+  /** In flight only: up (1) or down (−1). */
+  rise?: number
 }
 export const speeds = { walk: 1.55, jog: 3.35, sprint: 5.6 }
+/** Developer flight speeds (m/s; src/dev/tools.ts). */
+export const flightSpeeds = { walk: 4, jog: 14, sprint: 45 }
 /** Proposed strafe speeds (m/s) while facing a fixed direction. */
 export const strafeSpeeds = { side: 1.2, back: 1.1 }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -109,6 +113,8 @@ export class Motor {
   private vz = 0
   current = initial(spawn)
   previous = initial(spawn)
+  /** Developer flight: no gravity, no collisions (src/dev/tools.ts). */
+  private flight = false
 
   private regional = false
   private cell = ''
@@ -356,7 +362,49 @@ export class Motor {
     this.body.setTranslation({ ...at, y: this.current.y + halfHeight }, true)
     this.world.step()
   }
+  get flying() {
+    return this.flight
+  }
+  /**
+   * Starts or ends developer flight. Ending it lets the traveller fall to
+   * whatever is below; from under the ground, they come up onto it first.
+   */
+  setFlying(on: boolean) {
+    if (on === this.flight) return
+    this.flight = on
+    this.vx = this.vz = 0
+    if (on) return
+    const p = this.current
+    const down = (from: number, reach: number) =>
+      this.world.castRay(new RAPIER.Ray({ x: p.x, y: from, z: p.z }, { x: 0, y: -1, z: 0 }), reach, true, undefined, sceneryOnly, this.capsule)
+    if (down(p.y + 0.5, 5000)) return
+    const top = 2000
+    const ground = down(top, top + 100)
+    if (ground) this.reset(p, top - ground.timeOfImpact, p.yaw)
+  }
+  /** One step of flight: along the view, up and down, through anything. */
+  private fly(dt: number, input: Command) {
+    const p = this.current
+    this.previous = p
+    const speed = flightSpeeds[input.pace] * (input.speedScale ?? 1)
+    const norm = Math.max(1, Math.hypot(input.x, input.z))
+    const edge = this.regional ? limit - 1 : 148
+    const clamp = (v: number) => Math.max(-edge, Math.min(edge, v))
+    const x = clamp(p.x + (input.x / norm) * speed * dt)
+    const z = clamp(p.z + (input.z / norm) * speed * dt)
+    const y = Math.max(-0.5, Math.min(600, p.y + (input.rise ?? 0) * speed * dt))
+    const yaw = Math.hypot(input.x, input.z) > 0.01 ? Math.atan2(-input.x, -input.z) : p.yaw
+    // Standing still in the air: no stride, no fall, no landing.
+    this.current = { x, y, z, yaw, speed: 0, grounded: true, vy: 0, forward: 0, side: 0, turn: 0 }
+    this.body.setTranslation({ x, y: y + halfHeight, z }, true)
+    this.stream(x, z)
+    // Keeps the scene queries current, so landing finds the streamed ground.
+    this.world.timestep = dt
+    this.world.step()
+    return false
+  }
   step(dt: number, input: Command) {
+    if (this.flight) return this.fly(dt, input)
     const p = this.current
     this.previous = p
     const norm = Math.hypot(input.x, input.z)

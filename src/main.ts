@@ -112,7 +112,9 @@ import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { inventoryPanel } from './ui/inventory.ts'
-import { hashStart as startAt } from './boot/hash-starts.ts'
+import { groundFor, hashStart as startAt } from './boot/hash-starts.ts'
+import { defenceOf, devEnabled } from './dev/tools.ts'
+import { developerSection } from './ui/developer.ts'
 import { captureGame, restoreGame, saveStore } from './boot/saving.ts'
 import { Panels } from './ui/panels.ts'
 
@@ -341,6 +343,10 @@ async function start() {
   // Brand in the yard and, some nights, the outlaw on the holding lane
   // (src/combat/foes.ts), with the line naming the outlaw's terms.
   const terms = encounterHint()
+  // Developer settings (src/dev/tools.ts): never wounded, and a faster stride.
+  let immortal = false
+  let pace = 1
+  const defence = () => defenceOf(guard, immortal)
   const foes = foesOf({
     load:
       location.hash === '#procedural'
@@ -360,6 +366,7 @@ async function start() {
     outside: () => motor === outside,
     blocked: () => panels.anyOpen(),
     wake: () => reset('trail', true),
+    spared: () => immortal,
   })
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
@@ -417,6 +424,17 @@ async function start() {
     reset(place, true)
   }
   const input = keyboard(travel)
+  // Developer tools (src/dev/tools.ts): Esc → Settings → Developer, and O
+  // to fly, in a dev build or with ?dev in the address.
+  const developer = devEnabled(import.meta.env.DEV, location.search)
+  let flight = false
+  const setFlying = (on: boolean) => {
+    flight = on
+    outside.setFlying(on)
+    training.setFlying(on)
+    input.flying = on
+    airborne = false
+  }
   const panel = labPanel(
     () => travel(motor === training ? 'trail' : 'course'),
     input.clear,
@@ -437,6 +455,7 @@ async function start() {
     {
       appearance,
       newGame() {
+        setFlying(false)
         resetGame(game)
         contest.reset()
         refreshBelongings()
@@ -445,6 +464,7 @@ async function start() {
         hashStart()
       },
       async continueGame(file) {
+        setFlying(false)
         try {
           const at = restoreGame(game, file, {
             ...boats,
@@ -475,7 +495,31 @@ async function start() {
       notice: () => saver.notice,
       exportSave: () => saver.exported(),
       readSave: (text) => importSave(text, manualSlot),
-      settings: (panel, back) => settingsPage(panel, access, back),
+      settings: (panel, back, paused) =>
+        settingsPage(panel, access, back, developer && paused ? () => developerSection({
+          game,
+          flying: () => flight,
+          setFlying,
+          pace: () => pace,
+          setPace: (n) => (pace = n),
+          immortal: () => immortal,
+          setImmortal: (on) => (immortal = on),
+          refresh() {
+            refreshBelongings()
+            residents?.village.syncSchedule(cycle.clock.state.seconds, true)
+          },
+          travel(to) {
+            if (aboard() || boarding.active) return 'Tie up at the pier before travelling.'
+            if (motor !== outside) reset('trail', true)
+            outside.reset(to, groundFor(to, vale.land.height), to.yaw)
+            view.aim(to.yaw, to.pitch)
+            input.clear()
+            airborne = false
+            menu.close()
+            menu.say(`Travelled to ${to.name}.`)
+            return undefined
+          },
+        }) : undefined),
       economy: {
         label: () => levelNames[economyLevel(game)],
         cycle: () => levelNames[cycleEconomyLevel(game)],
@@ -484,6 +528,12 @@ async function start() {
     { canPause: () => !panels.anyOpen('menu') },
   )
   panels.register('menu', () => menu.active)
+  if (developer)
+    window.addEventListener('keydown', (e) => {
+      if (e.code !== 'KeyO' || e.repeat || panels.anyOpen() || aboard() || boarding.active) return
+      setFlying(!flight)
+      menu.say(flight ? 'Flying: Space rises, C sinks, Shift is fast. O lands.' : 'Landed.')
+    })
   const holding = holdingPanel(game, input.clear, refreshBelongings)
   panels.register('holding', () => holding.active)
   // A trader's "trade" topic leaves the conversation for the trade panel.
@@ -625,7 +675,7 @@ async function start() {
       } else if (
         motor.step(step, {
           ...command,
-          speedScale: motor === outside && wellFed(game) ? 1.08 : 1,
+          speedScale: (motor === outside && wellFed(game) ? 1.08 : 1) * pace,
         })
       ) {
         input.clear()
@@ -640,7 +690,8 @@ async function start() {
           cycle.clock.state.seconds,
         )
         if (!held && preview === 'Live' && !aboard() && !boarding.active) {
-          const event = hunting.step(step, motor.current, guard.parrying ? 'parry' : guard.up ? 'guard' : 'none')
+          const stance = defence()
+          const event = hunting.step(step, motor.current, stance === 'up' ? 'guard' : stance)
           if (event === 'block' || event === 'miss') playCombat(event === 'block' ? 'block' : 'swing', .7)
           if (event === 'hurt' || event === 'defeat') {
             playCombat('hit', .85)
@@ -701,9 +752,9 @@ async function start() {
     if(outsideVisible)frontier.update(pose.x,pose.z,frame)
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
-      guard.parrying?'parry':guard.up?'up':'none')
+      defence())
     work(pose,outsideVisible)
-    if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,guard.parrying?'parry':guard.up?'up':'none')
+    if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,defence())
     {
       camera.getWorldDirection(listenDir)
       const targets: Target[] = markers

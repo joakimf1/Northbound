@@ -2,6 +2,15 @@
 
 ## Resume here
 
+Developer tools (Claude, claude/happy-maxwell-dldu4m from main b2dd71d, 2026-12-19; the owner asked for "developer tools? Flyging, cash, osv.", then "legg developer tools under settings", then "jeg har ikke f4 osv"). They are in Esc → Settings → Developer, only from the pause menu, and only in `npm run dev` or with `?dev` in the address. No F-keys: O toggles flight in play.
+- src/dev/tools.ts (pure): silver, any item (bag room only), time skips, befriend everyone, own every improvement (with the smallholding and Ottar's boat), a finished longhouse, the hersir oath, and 18 destinations from the review views. Everything goes through ordinary game state, so saves stay ordinary.
+- src/ui/developer.ts builds the section. settings-panel.ts takes an optional `extra`; menu.ts passes whether it is the pause menu, returns `close`, and lets an input or select inside the menu take typed keys.
+- Flight is a motor mode (src/character/motor.ts `setFlying`, `flightSpeeds` 4/14/45 m/s): no gravity or collisions, clamped to the map and 0–600 m. Landing drops onto the ground below, or comes up onto it from underneath. input.ts sends `rise` (Space up, C down) and leaves C's walk toggle alone in flight. groundFor in src/boot/hash-starts.ts gives a destination's height.
+- Speed ×1–×10 and Immortal (the owner then asked: "velge gangfart, f.ks x1, x2, x3, x4, x5+. Samt være udødelig"). Speed multiplies `speedScale` and the flight speeds; acceleration is unchanged, so ×10 takes a couple of seconds to reach. Immortality: `defenceOf` in src/dev/tools.ts gives the wolves, the bear, the draug and road raiders a raised guard to hit, and the outlaw's bout (src/combat/sparring.ts `untouchable`, via FoesHost `spared`) takes every blow on the guard. Brand's sparring stays fair. Both last until the page closes; neither is saved.
+- Not a balance change. New Game and Continue land you. Nothing is saved about flight; a save made in the air loads in the air and you fall.
+
+Checked: typecheck, 535 unit tests (new: tests/dev-tools.test.ts with 14: flight and speed on a real Rapier motor, a bear that never wounds an immortal hunter, an outlaw who cannot touch them from behind), build, and tests/developer.spec.ts (not in the main menu's Settings; in the pause menu silver, an item, flight on, speed ×3, immortal, travel to East Landing, O lands and flies, silver in the journal, speed and immortality still set when the menu opens again). Full Playwright suite: 30/30.
+
 Integration of #105 (armoury) and #103 (woodland life) after the long road (#104, merged as 48354a7) (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Ja, flett alle tre"). All three had green CI. Codex's branches are unchanged. #103 was stacked on codex/hunting, which #102 had already merged, so its base was changed to main.
 - #105 conflicted only in this file; both entries are kept.
 - #103 conflicted only in src/world/hunt.ts: #105 adds a thrown spear and #103 adds blade and snare kills to `hit()`. The weapon may now be any of the four.
