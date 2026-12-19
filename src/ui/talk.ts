@@ -28,6 +28,7 @@ export function talk(
   standing: Standing,
   respond?: (speaker: string, topic: string) => string | undefined,
   promptFor?: (speaker: string, topic: string) => string | undefined,
+  offers?: (speaker: string, topic: string) => boolean,
 ) {
   const hint = element('div', 'talk-hint')
   hint.hidden = true
@@ -103,7 +104,7 @@ export function talk(
   function open(id: string) {
     const conversation = conversationFor(id)
     if (!conversation) return
-    dialogue = new Dialogue(conversation, standing, respond, promptFor)
+    dialogue = new Dialogue(conversation, standing, respond, promptFor, offers)
     speaker = id
     hint.hidden = true
     sync()

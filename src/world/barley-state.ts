@@ -1,7 +1,9 @@
 import type { GameState } from '../save/session.ts'
 import { hasHolding } from './holding-state.ts'
-import { asmund, sigrid } from './market-day.ts'
-import { silver } from '../npc/market-job.ts'
+import { sigrid } from './market-day.ts'
+import { dateOf } from '../simulation/calendar.ts'
+import { extraYield, practice } from '../simulation/skills.ts'
+import { ploughBonus } from '../economy/improvements.ts'
 
 export const seed = 'northbound:barley-seed'
 export const grain = 'northbound:barley'
@@ -10,7 +12,6 @@ const field = 'ravnhavn:property/holding-barley-plot'
 export const sproutAfter = 2 * 3600
 export const harvestAfter = 6 * 3600
 export const cropYield = 3
-export const barleyPrice = 2
 export type BarleyStage = 'empty' | 'sown' | 'sprout' | 'ripe' | 'cut'
 
 function sowTime(game: GameState) {
@@ -53,29 +54,22 @@ export function barleyStatus(game: GameState) {
     case 'ripe':
       return 'Ready to harvest'
     case 'cut':
-      return 'Harvested · Ready to sow'
+      return frozen(game) ? 'Harvested · Frozen until spring' : 'Harvested · Ready to sow'
     default:
-      return 'Ready to sow'
+      return frozen(game) ? 'Frozen ground · Sow in spring' : 'Ready to sow'
   }
 }
 
-export function barleyPrompt(game: GameState, speaker: string, topic: string) {
-  if (
-    speaker !== asmund ||
-    (topic !== 'sell-barley' && topic !== 'sell-all-barley')
-  )
-    return
-  const count = game.bag.inventory.count(grain)
-  if (topic === 'sell-all-barley')
-    return `Sell all barley (${count} measures · ${count * barleyPrice} silver).`
-  return `Sell one measure (2 silver · ${count} in your bag).`
-}
+/** Barley cannot be sown in frozen ground. */
+export const frozen = (game: GameState) =>
+  dateOf(game.clock.state.seconds).season === 'winter'
 
 export function tendBarley(game: GameState) {
   if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
   const stage = barleyStage(game)
   const inventory = game.bag.inventory
   if (stage === 'empty' || stage === 'cut') {
+    if (frozen(game)) return 'The ground is frozen. Sow again in spring.'
     if (!inventory.take(seed, 1))
       return 'You need seed barley. Ask Sigrid at her farm or the market.'
     game.deltas.set(field, game.clock.state.seconds)
@@ -91,15 +85,17 @@ export function tendBarley(game: GameState) {
   }
 
   // Only commit the crop and reserve seed if the complete harvest fits.
+  const crop = cropYield + extraYield(game) + ploughBonus(game)
   const next = inventory.clone()
   if (
-    !next.addAll({ item: grain, count: cropYield }) ||
+    !next.addAll({ item: grain, count: crop }) ||
     !next.addAll({ item: seed, count: 1 })
   )
     return 'Make room for the barley and the next sowing’s seed.'
   inventory.adopt(next)
   game.deltas.set(field, 'cut')
-  return 'Harvested three barley and kept enough seed to sow again.'
+  practice(game, 'farming', 1)
+  return `Harvested ${crop === 3 ? 'three' : crop === 4 ? 'four' : crop} barley and kept enough seed to sow again.`
 }
 
 export function barleyReply(game: GameState, speaker: string, topic: string) {
@@ -112,22 +108,5 @@ export function barleyReply(game: GameState, speaker: string, topic: string) {
       return 'Make room in your bag, then come back for the seed.'
     game.standing.apply(speaker, { kind: 'flag', id: seedGift })
     return 'Take this seed barley. Sow it in the plot beside your house and let it stand for six hours.'
-  }
-  if (
-    speaker === asmund &&
-    (topic === 'sell-barley' || topic === 'sell-all-barley')
-  ) {
-    if (!inventory.count(grain))
-      return 'Bring me harvested barley and I’ll pay two silver pennies per measure.'
-    const count = topic === 'sell-all-barley' ? inventory.count(grain) : 1
-    const payout = count * barleyPrice
-    const next = inventory.clone()
-    next.take(grain, count)
-    if (!next.addAll({ item: silver, count: payout }))
-      return 'Make room for the silver and I’ll buy it.'
-    inventory.adopt(next)
-    return count === 1
-      ? 'One measure of your barley for two silver pennies.'
-      : `Sold ${count} measures of barley for ${payout} silver pennies.`
   }
 }

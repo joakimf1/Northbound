@@ -1,0 +1,30 @@
+/* The outlaw's terms, set low and centred like the boat hint, but in the
+   ledger's ink and brass so a threat reads differently from a chore. */
+#encounter-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 0.7em;
+  align-items: baseline;
+  padding: 0.5rem 0.9rem;
+  background: #120f0de6;
+  border-top: 1px solid #e3916f66;
+  color: #f2e7cf;
+  font: 15px/1.3 Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#encounter-hint[hidden] { display: none; }
+#encounter-hint kbd {
+  font: 600 10.5px/1 system-ui, sans-serif;
+  letter-spacing: 0.08em;
+  padding: 0.25em 0.45em;
+  border: 1px solid #d8b77a99;
+  border-radius: 2px;
+  color: #d8b77a;
+}
+#encounter-hint .sep { color: #f2e7cf55; }
+body.touch #encounter-hint kbd { display: none; }

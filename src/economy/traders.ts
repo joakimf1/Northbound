@@ -1,0 +1,158 @@
+// Who trades in Ravnhavn, what they buy and sell, and at what local value.
+// ALL NUMBERS ARE PROPOSED BALANCE for playtesting, not approved values.
+//
+// The listings are set up so that carrying goods between people pays a
+// little while stock is out of balance:
+// - salt from Asmund's stall to Ottar, who salts his catch;
+// - iron bars from Torstein's forge to Eirik, who needs nails;
+// - pine timber planed into boards is worth more to Eirik than the timber;
+// - fresh cod and barley sell best before a buyer's stock fills up;
+// - Gunnar sells stormfall pine, so timber and boards can always be had.
+// Each trader's demand recovers over a game day and their purse refills.
+// Across the fjord, East Landing pays more for fish and grain and sells salt
+// and iron cheaper, which pays for the crossing.
+import type { TraderDefinition } from './market.ts'
+
+export const eastLandingHarbour = 'eastlanding:trader/harbour'
+
+export const goods = {
+  cod: 'northbound:fresh-cod',
+  driedFish: 'northbound:dried-fish',
+  barley: 'northbound:barley',
+  seed: 'northbound:barley-seed',
+  stew: 'northbound:barley-stew',
+  salt: 'northbound:salt',
+  iron: 'northbound:iron-bar',
+  timber: 'northbound:pine-timber',
+  board: 'northbound:pine-board',
+  line: 'northbound:fishing-line',
+  arrow: 'northbound:arrow',
+} as const
+
+export const fishMarket = 'vikstrand:trader/quay'
+export const pitMarket = 'ironwood:trader/foundry'
+export const wagons = [
+  { id:'salt', name:'Salt road', item:goods.salt, value:7, from:'ravnhavn:npc/merchant', to:fishMarket },
+  { id:'fish', name:'High road', item:goods.driedFish, value:3, from:fishMarket, to:pitMarket },
+  { id:'iron', name:'Iron road', item:goods.iron, value:7, from:pitMarket, to:'ravnhavn:npc/shipwright' },
+] as const
+export const cartId = (id:string) => 'hrafnfjord:caravan/'+id
+
+export const traders: readonly TraderDefinition[] = [
+  {
+    id:fishMarket, name:'Torleif', role:'Vikstrand · Salt house', port:'vikstrand',
+    state:'vikstrand:market/quay', purse:75, purseRate:38,
+    listings:[
+      {item:goods.driedFish,value:2,target:14,start:16,restock:7,sells:true},
+      {item:goods.iron,value:10,target:5,start:2,restock:2,buys:true},
+      {item:goods.salt,value:11,target:8,start:4,restock:2,buys:true,sells:true},
+      {item:goods.cod,value:3,target:6,start:4,restock:3,buys:true},
+    ],
+  },
+  {
+    id:pitMarket, name:'Runa', role:'Ironwood · Pit stores', port:'ironwood',
+    state:'ironwood:market/pit', purse:82, purseRate:44,
+    listings:[
+      {item:goods.driedFish,value:6,target:9,start:6,restock:2,buys:true,sells:true},
+      {item:goods.iron,value:5,target:10,start:11,restock:5,sells:true},
+      {item:goods.timber,value:2,target:10,start:8,restock:4,sells:true},
+      {item:goods.board,value:3,target:6,start:2,restock:2,buys:true},
+    ],
+  },
+  ...wagons.map((w):TraderDefinition=>({
+    id:cartId(w.id),name:w.name,role:'Caravan · goods in transit',port:'road',
+    state:'hrafnfjord:load/'+w.id,purse:12,purseRate:0,
+    listings:[{item:w.item,value:w.value,target:3,start:0,restock:0,sells:true}],
+  })),
+  {
+    id: 'ravnhavn:npc/merchant',
+    port: 'ravnhavn',
+    state: 'ravnhavn:market/asmund',
+    purse: 60,
+    purseRate: 40,
+    listings: [
+      { item: goods.cod, value: 4, target: 4, start: 1, restock: 6, buys: true, cap: 12 },
+      { item: goods.barley, value: 2, target: 10, start: 4, restock: 6, buys: true, cap: 30 },
+      { item: goods.driedFish, value: 3, target: 8, start: 8, restock: 4, buys: true, sells: true },
+      { item: goods.salt, value: 8, target: 6, start: 6, restock: 2, sells: true },
+      { item: goods.stew, value: 1.5, target: 3, start: 3, restock: 3, sells: true },
+      { item: goods.seed, value: 1, target: 6, start: 6, restock: 3, sells: true },
+    ],
+  },
+  {
+    id: 'ravnhavn:npc/fisherman',
+    port: 'ravnhavn',
+    state: 'ravnhavn:market/ottar',
+    purse: 40,
+    purseRate: 20,
+    listings: [
+      { item: goods.salt, value: 14, target: 4, start: 1, restock: 2, buys: true, cap: 8 },
+      { item: goods.driedFish, value: 2, target: 10, start: 10, restock: 4, sells: true },
+      { item: goods.line, value: 4, target: 2, start: 2, restock: 1, sells: true },
+    ],
+  },
+  {
+    id: 'ravnhavn:npc/smith',
+    port: 'ravnhavn',
+    state: 'ravnhavn:market/torstein',
+    purse: 50,
+    purseRate: 25,
+    listings: [
+      { item: goods.timber, value: 3, target: 6, start: 2, restock: 3, buys: true, cap: 14 },
+      { item: goods.iron, value: 6, target: 8, start: 8, restock: 2, sells: true },
+    ],
+  },
+  {
+    id: 'ravnhavn:npc/shipwright',
+    port: 'ravnhavn',
+    state: 'ravnhavn:market/eirik',
+    purse: 70,
+    purseRate: 30,
+    listings: [
+      { item: goods.board, value: 3.2, target: 20, start: 6, restock: 8, buys: true, cap: 40 },
+      { item: goods.timber, value: 3, target: 8, start: 3, restock: 4, buys: true },
+      { item: goods.iron, value: 10, target: 3, start: 0, restock: 1.5, buys: true, cap: 8 },
+    ],
+  },
+  {
+    id: 'ravnhavn:npc/labourer',
+    port: 'ravnhavn',
+    state: 'ravnhavn:market/gunnar',
+    purse: 20,
+    purseRate: 10,
+    listings: [
+      { item: goods.timber, value: 3, target: 10, start: 10, restock: 6, sells: true },
+    ],
+  },
+  {
+    id: 'ravnhavn:npc/hunter',
+    port: 'ravnhavn',
+    state: 'ravnhavn:market/ketil',
+    purse: 30,
+    purseRate: 10,
+    listings: [
+      { item: goods.arrow, value: 1, target: 24, start: 24, restock: 12, sells: true },
+    ],
+  },
+  {
+    // The harbour at East Landing: inland buyers pay well for fish and grain,
+    // and Saltvik salt and Ironwood iron land here cheaper than in Ravnhavn.
+    // Traded with K at the pier (fjord-crossing.ts) until a trader model exists.
+    id: eastLandingHarbour,
+    name: 'East Landing harbour',
+    role: 'Trading post',
+    port: 'east-landing',
+    state: 'eastlanding:market/harbour',
+    purse: 80,
+    purseRate: 40,
+    listings: [
+      { item: goods.cod, value: 6, target: 6, start: 1, restock: 5, buys: true, cap: 14 },
+      { item: goods.barley, value: 3.5, target: 10, start: 2, restock: 5, buys: true },
+      { item: goods.driedFish, value: 4, target: 8, start: 2, restock: 3, buys: true },
+      { item: goods.salt, value: 6, target: 10, start: 10, restock: 3, sells: true },
+      { item: goods.iron, value: 5, target: 10, start: 10, restock: 3, sells: true },
+    ],
+  },
+]
+
+export const traderFor = (id: string) => traders.find((t) => t.id === id)

@@ -1,3 +1,4 @@
+import { plantedTime, workMotion } from './work-motion.ts'
 import { deck, onPierDeck } from '../world/course.ts'
 import { walkingHeight } from '../world/hall-layout.ts'
 import { sigrid } from '../world/market-day.ts'
@@ -127,13 +128,15 @@ async function spawn(resident: Resident) {
     clips.find((c) => c.name === 'Idle') ??
     clips.find((c) => /^Idle/.test(c.name))
   const walk = clips.find((c) => c.name === 'Walking')
+  const work = workMotion(root, resident.id.split('/').at(-1)!)
   const mixer = new AnimationMixer(model)
   const actions = new Map<string, AnimationAction>()
   const action = (name: string) => {
     let a = actions.get(name)
     if (!a) {
       const clip: AnimationClip | undefined =
-        clips.find((c) => c.name === name) ?? idle
+        name === 'Hammer' && work && idle ? idle.clone() :
+          clips.find((c) => c.name === name) ?? idle
       if (!clip) throw new Error(resident.id + ' has no clip ' + name)
       a = mixer.clipAction(clip)
       a.setLoop(LoopRepeat, Infinity)
@@ -160,7 +163,7 @@ async function spawn(resident: Resident) {
       root.rotation.y = s.yaw
     },
     /** Poses the model from a sample; `player` turns the head. */
-    update(s: AgentSample, dt: number, player: Point & { y: number }) {
+    update(s: AgentSample, dt: number, player: Point & { y: number }, talking: boolean) {
       this.place(s)
       const name = s.walking && walk ? walk.name : s.clip
       const wanted = action(name)
@@ -168,6 +171,9 @@ async function spawn(resident: Resident) {
       wanted.time = s.walking
         ? s.walked * clip.duration
         : ((s.clipTime % clip.duration) + clip.duration) % clip.duration
+      if ((name === 'Hammer' && work && idle) ||
+          (name === 'Kneel' && resident.id === sigrid))
+        wanted.time = plantedTime(s.clipTime)
       const step = first ? 1 : dt / fade
       first = false
       for (const [n, a] of actions) {
@@ -179,7 +185,9 @@ async function spawn(resident: Resident) {
         // Fading clips keep moving so the blend does not freeze a pose.
         if (n !== name && next > 0 && !s.walking) a.time += dt
       }
+      work?.restore()
       mixer.update(0)
+      work?.update(s, dt, talking)
       root.updateMatrixWorld(true)
       if (basket && rightHand) {
         basket.visible = s.walking || s.clip === 'Kneel'
@@ -280,7 +288,7 @@ export async function loadResidents(
         npc.root.visible = distance < hideBeyond && !s.hidden
         // Far residents still move with the simulation; only their
         // animation sleeps.
-        if (distance < awake) npc.update(s, dt, player)
+        if (distance < awake) npc.update(s, dt, player, village.get(s.id)?.talking ?? false)
         else npc.place(s)
       }
     },
@@ -292,4 +300,10 @@ export async function loadResidents(
       group.visible = visible
     },
   }
+}
+
+// Regional workers share the loaded Ravnhavn rigs and textures.
+export function regionalWorker(file: string) {
+  const source = residents.find(r => r.file === 'npc-'+file+'.glb')!
+  return models.instantiate(source.id)
 }

@@ -31,6 +31,7 @@ import {
   regionTile,
 } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
+import { solids } from '../world/hrafnfjord.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
 import { furniture, furnitureSize } from '../world/roster.ts'
@@ -154,6 +155,14 @@ export class Motor {
                 .setTranslation(p.x, p.y - 0.12 * p.size, p.z),
             ),
           )
+      for (const box of solids) {
+        if (Math.floor(box.x/span)+','+Math.floor(box.z/span) !== key) continue
+        colliders.push(this.world.createCollider(
+          shape.cuboid(box.w/2,box.h/2,box.d/2)
+            .setTranslation(box.x,box.y,box.z)
+            .setRotation({x:0,y:Math.sin(box.yaw/2),z:0,w:Math.cos(box.yaw/2)}),
+        ))
+      }
       this.active.set(key, colliders)
     }
   }

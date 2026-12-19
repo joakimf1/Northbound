@@ -3,6 +3,7 @@
 // the original values.
 export const profiles = {
   Low: {
+    spray: 30,
     scale: 0.75,
     shadow: 512,
     hz: 8,
@@ -12,6 +13,7 @@ export const profiles = {
     ao: 0.45,
   },
   Medium: {
+    spray: 70,
     scale: 1,
     shadow: 1024,
     hz: 15,
@@ -21,6 +23,7 @@ export const profiles = {
     ao: 0.5,
   },
   High: {
+    spray: 128,
     scale: 1.5,
     shadow: 1536,
     hz: 30,
@@ -30,6 +33,7 @@ export const profiles = {
     ao: 0.6,
   },
   Ultra: {
+    spray: 224,
     scale: 2,
     shadow: 2048,
     hz: 60,

@@ -1,0 +1,144 @@
+// The journal (L): today's date, silver, every job on hand, ideas for what to
+// do next and how the people of Ravnhavn regard the player. Escape or L
+// closes. DOM is built with textContent only.
+import { roadNotes } from '../economy/caravans.ts'
+import { journal } from '../npc/journal.ts'
+import type { GameState } from '../save/session.ts'
+import './ledger.css'
+
+export function journalPanel(
+  game: GameState,
+  canOpen: () => boolean,
+  clearInput: () => void,
+) {
+  const panel = document.createElement('section')
+  panel.id = 'journal'
+  panel.hidden = true
+  panel.className = 'ledger'
+  panel.tabIndex = -1
+  panel.setAttribute('aria-label', 'Journal')
+  document.body.append(panel)
+
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') => {
+    const node = document.createElement(tag)
+    if (text) node.textContent = text
+    if (className) node.className = className
+    return node
+  }
+  const list = (items: string[], empty: string, className: string) => {
+    if (!items.length) return make('p', empty, 'journal-empty')
+    const ul = make('ul', '', className)
+    for (const item of items) ul.append(make('li', item))
+    return ul
+  }
+  const meter = (from: number, width: number, bipolar = false) => {
+    const bar = make('span', '', bipolar ? 'journal-meter bipolar' : 'journal-meter')
+    const fill = make('i')
+    fill.style.left = `${from}%`
+    fill.style.width = `${width}%`
+    bar.append(fill)
+    return bar
+  }
+  const section = (title: string, ...body: HTMLElement[]) => {
+    const part = make('section')
+    part.append(make('h3', title), ...body)
+    return part
+  }
+
+  function render() {
+    const view = journal(game)
+    panel.replaceChildren()
+
+    const head = make('header', '', 'ledger-head')
+    const when = make('div')
+    when.append(
+      make('small', ['Journal', view.time].filter(Boolean).join(' · '), 'eyebrow'),
+      make('h2', view.day),
+      make('p', view.year, 'ledger-sub journal-facts'),
+      make('p', view.weather, 'ledger-sub journal-weather'),
+    )
+    const purses = make('dl', '', 'ledger-purses')
+    const purse = make('div')
+    purse.append(make('dt', 'Silver'), make('dd', String(view.silver), 'coin'))
+    purses.append(purse)
+    head.append(when, purses)
+
+    const skills = make('div', '', 'journal-skills')
+    for (const k of view.skills) {
+      const row = make('div', '', 'journal-row')
+      row.append(make('b', k.name), meter(0, Math.round(k.rank * 100)), make('small', k.title))
+      skills.append(row)
+    }
+    const people = make('div', '', 'journal-people')
+    for (const p of view.people) {
+      const row = make('div', '', 'journal-row journal-person ' + p.attitude)
+      const name = make('b', p.name)
+      name.append(make('small', p.role))
+      const half = Math.abs(p.friendship) / 2
+      row.append(
+        name,
+        meter(p.friendship < 0 ? 50 - half : 50, half, true),
+        make('small', p.attitude === 'neutral' ? '' : p.attitude),
+      )
+      people.append(row)
+    }
+
+    const columns = make('div', '', 'journal-columns')
+    const left = make('div')
+    left.append(
+      section('On hand', list(view.jobs, 'Nothing promised to anyone.', 'journal-jobs')),
+      section('Roads', list(roadNotes(game), '', 'journal-roads')),
+      section('Ideas', list(view.ideas, 'No ideas just now.', 'journal-ideas')),
+    )
+    const right = make('div')
+    right.append(
+      section('Skills', skills),
+      ...(view.kit.length ? [section('Improvements', list(view.kit, '', 'journal-kit'))] : []),
+      section(
+        'People',
+        view.people.length ? people : make('p', 'You have not spoken with anyone yet.', 'journal-empty'),
+      ),
+    )
+    columns.append(left, right)
+
+    const foot = make('footer', '', 'ledger-foot')
+    const close = make('button', 'Close')
+    close.type = 'button'
+    close.append(make('kbd', 'L'))
+    close.onclick = hide
+    foot.append(make('p', 'Jobs, people and skills change as you live in Ravnhavn.'), close)
+    panel.append(head, columns, foot)
+  }
+
+  function show() {
+    panel.hidden = false
+    clearInput()
+    render()
+    panel.focus({ preventScroll: true })
+  }
+  function hide() {
+    panel.hidden = true
+    clearInput()
+  }
+
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+      if (event.code === 'KeyL' && !event.repeat && panel.hidden && canOpen()) show()
+      else if (!panel.hidden && (event.code === 'KeyL' || event.code === 'Escape')) hide()
+      else if (panel.hidden || !/^(Key[A-Z]|Shift|Digit)/.test(event.code)) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    { capture: true },
+  )
+
+  return {
+    get active() {
+      return !panel.hidden
+    },
+    close: hide,
+  }
+}

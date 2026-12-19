@@ -95,7 +95,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     ) {
       if (!vale.visible) return
       evening.update(hour, lamps.value)
-      region.update(x, z)
+      region.update(x, z, settings.trees)
       position.set(x, z)
       grassExtent.value = settings.grass
       // A 14 m patch is drawn while any part of it (half-diagonal 9.9 m)

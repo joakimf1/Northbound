@@ -3,6 +3,7 @@ import { boardingMotion } from '../src/seafaring/boarding-motion.ts'
 import { test } from 'node:test'
 import { STEP } from '../src/core/clock.ts'
 import { silver } from '../src/npc/market-job.ts'
+import { sellGoods } from '../src/economy/trade.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
 import {
   fishingGround,
@@ -83,10 +84,12 @@ test('a bite lands one cod; movement cancels the cast and the rest period surviv
   assert.equal(boat.stage, 'idle')
   assert.match(boat.prompt(), /rest/)
   assert.equal(resumed.bag.inventory.count(freshCod), 1)
-  assert.match(fishingReply(resumed, asmund, 'sell-cod')!, /3 silver/)
-  assert.equal(resumed.bag.inventory.count(silver), 3)
-  fishingReply(resumed, asmund, 'sell-cod')
-  assert.equal(resumed.bag.inventory.count(silver), 3)
+  const sale = sellGoods(resumed, asmund, freshCod, 1)
+  const paid = Number(/for (\d+) silver/.exec(sale)?.[1])
+  assert.ok(paid >= 3, sale)
+  assert.equal(resumed.bag.inventory.count(silver), paid)
+  assert.match(sellGoods(resumed, asmund, freshCod, 1), /carry no/)
+  assert.equal(resumed.bag.inventory.count(silver), paid)
   assert.equal(resumed.bag.inventory.count(freshCod), 0)
   boat.restore([0, 2, 0])
   assert.equal(boat.aboard, false)

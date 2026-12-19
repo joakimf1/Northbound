@@ -68,13 +68,19 @@ const axeSpan = [0.35, 1.18] as const
 const once = new Set(['attack', 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
 const fade = 0.2
 
+/**
+ * `home` and `name` let the same raider stand elsewhere as someone else
+ * (the outlaw on the holding lane, src/combat/outlaw.ts).
+ */
 export async function loadSparringPartner(
   parent: Object3D,
   height: (x: number, z: number) => number,
+  home: { x: number; z: number; yaw: number } = yard,
+  name = 'sparring-partner',
 ) {
   const { root: model, clips } = await models.instantiate('sparring-partner')
   const root = new Group()
-  root.name = 'sparring-partner'
+  root.name = name
   // Meshy characters face +Z; the game's forward is -Z.
   model.rotation.y = Math.PI
   root.add(model)
@@ -97,7 +103,7 @@ export async function loadSparringPartner(
     }
     actions.set(key, action)
   }
-  const bout = new Sparring(yard, undefined, Math.random, walled)
+  const bout = new Sparring(home, undefined, Math.random, walled)
   let hand: Object3D | undefined
   model.traverse((node) => {
     if (!hand && /RightHand$/.test(node.name)) hand = node
@@ -113,7 +119,7 @@ export async function loadSparringPartner(
     if (previous) next.crossFadeFrom(previous, fade, false)
     showing = key
   }
-  const target: Capsule = { x: yard.x, z: yard.z, y0: 0, y1: 0, radius: 0.32 }
+  const target: Capsule = { x: home.x, z: home.z, y0: 0, y1: 0, radius: 0.32 }
 
   return {
     root,
@@ -160,7 +166,7 @@ export async function loadSparringPartner(
     /** For the player's motor: he is solid. */
     body() {
       return {
-        id: 'sparring-partner',
+        id: name,
         x: bout.x,
         y: height(bout.x, bout.z),
         z: bout.z,
@@ -169,3 +175,4 @@ export async function loadSparringPartner(
     },
   }
 }
+export const roadRaider = () => models.instantiate("sparring-partner")

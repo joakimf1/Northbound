@@ -20,6 +20,7 @@ import {
   wellFed,
 } from '../src/npc/market-job.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
+import { buyGoods } from '../src/economy/trade.ts'
 
 test('Sigrid works at the farm and walks to the market when the clock crosses eleven', () => {
   const land = createLand()
@@ -63,7 +64,7 @@ test('delivery survives a save, pays only once and buys a temporary movement bon
   assert.equal(restored.standing.quest(deliveryId), 'done')
   assert.equal(restored.bag.inventory.count(crate), 0)
   assert.equal(restored.bag.inventory.count(silver), 4)
-  marketReply(restored, asmund, 'trade')
+  assert.match(buyGoods(restored, asmund, meal, 1), /for 2 silver/)
   assert.equal(restored.bag.inventory.count(silver), 2)
   const stew = restored.bag.inventory
     .entries()
@@ -92,7 +93,7 @@ test('space failures do not consume a basket or payment', () => {
   marketReply(game, asmund, 'deliver-barley')
   assert.equal(inventory.count(silver), 4)
   assert.equal(inventory.freeSlots(), 0)
-  assert.match(marketReply(game, asmund, 'trade')!, /Make room/)
+  assert.match(buyGoods(game, asmund, meal, 1), /Make room/)
   assert.equal(inventory.count(silver), 4)
   const other = newGame()
   for (let i = 0; i < other.bag.inventory.capacity; i++)

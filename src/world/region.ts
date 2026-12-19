@@ -1,7 +1,8 @@
+import { graded, reserved } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
 import { sculpt, habitat } from './ecology.ts'
 import { elevation, n, smooth, random, radius, creek } from './cove.ts'
-export const limit = 1000,
+export const limit = 2000,
   span = 50
 export function sample(x: number, z: number) {
   const d = Math.max(Math.abs(x), Math.abs(z)) - radius
@@ -16,11 +17,11 @@ export function sample(x: number, z: number) {
   const outer =
     coast < 0 ? Math.max(-8, coast * 0.24) : Math.min(coast * 0.23, inland)
   const blend = smooth(d / 110)
-  return sculpt(
+  return graded(x,z,sculpt(
     x,
     z,
     blend === 1 ? outer : elevation(x, z) * (1 - blend) + outer * blend,
-  )
+  ))
 }
 export function regionHeight(x: number, z: number) {
   const i = Math.floor(x),
@@ -42,7 +43,7 @@ export function keysAt(x: number, z: number, reach: number) {
     for (let i = cx - r; i <= cx + r; i++)
       for (let j = cz - r; j <= cz + r; j++) {
         if (Math.max(Math.abs(i - cx), Math.abs(j - cz)) !== r) continue
-        if (i < -20 || i >= 20 || j < -20 || j >= 20) continue
+        if (i < -limit/span || i >= limit/span || j < -limit/span || j >= limit/span) continue
         if (i >= -3 && i < 3 && j >= -3 && j < 3) continue
         keys.push(i + ',' + j)
       }
@@ -92,7 +93,7 @@ function buildTile(key: string) {
     const x = x0 + 1 + rng() * 48,
       z = z0 + 1 + rng() * 48,
       y = regionHeight(x, z)
-    if (y < 0.6 || Math.abs(x - creek(z)) < 3 || Math.abs(x) < 2) continue
+    if (reserved(x,z) || y < 0.6 || Math.abs(x - creek(z)) < 3 || Math.abs(x) < 2) continue
     if (a < 24) rocks.push({ x, y, z, size: 0.22 + rng() * 0.78 })
     else if (
       y < 103 &&

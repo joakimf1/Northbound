@@ -5,13 +5,15 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
 ## Development status
-Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Asmund buys fresh cod at the market. A save made aboard resumes aboard.
+Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
 
 Take the sailboat from the east side of the pier with F. Row with W/S, steer with A/D, and raise or lower the square sail with J. Wind drives the boat while the sail is raised. Lower it to row back to the east berth, line up with the bow facing the fjord, slow down and press F to tie up. Saves preserve your position and sail setting aboard. Use `#sailboat` to start beside the east berth in a new game.
 
-At the seaward end of Ravnhavn’s pier, press K to accept the East Landing freight job and collect a two-silver fare advance. Press F when the ferry is alongside to pay one silver for the crossing, then F to step ashore. You can also take your own sailboat. Approach the west side of the East Landing pier with the sail down and the bow facing the fjord, then press F to tie up. Walk to the seaward end and press K to deliver the freight. M shows the ferry route and the East Landing marker. For a new game beside the ferry, open `#ferry`.
+Each game day one freight job waits at a ferry pier: on even days at the seaward end of Ravnhavn’s pier, on odd days at East Landing’s. Press K there to accept it and collect a two-silver fare advance. Press F when the ferry is alongside to pay one silver for the crossing, then F to step ashore. You can also take your own sailboat. Approach the west side of the East Landing pier with the sail down and the bow facing the fjord, then press F to tie up. Walk to the seaward end and press K to deliver the freight (or deliver iron from East Landing at Ravnhavn’s pier). M shows the ferry route and the East Landing marker. For a new game beside the ferry, open `#ferry`.
 
 After claiming the smallholding, ask Sigrid for seed barley. Use F by the plot to sow and harvest, then sell the crop to Asmund at the market.
+
+Trade by talking to Asmund (market), Ottar (pier), Torstein (forge), Eirik (boatyard) or Ketil (hunter) and choosing their trade topic. The trade panel lists what they buy and sell at today’s price. Every trader has finite stock and a purse that refills slowly, so prices fall as their stores fill and recover over the game day. Carrying goods pays while stocks are out of balance. For example, buy salt from Asmund for Ottar, iron bars from Torstein for Eirik, or plane timber into boards for Eirik. Prices also follow the season, and friends trade on better terms. Residents sometimes run short of something; ask them whether they need anything and deliver by the next evening for better pay. At the end of the East Landing pier, K trades with the harbour, which pays more for fish and grain and sells salt and iron cheaper. The village works to the weather: after a gale no boat has been out, so cod is short and dear and Asmund asks for it; Gunnar fells little in a storm; Eirik wants boards in dry building weather. Traders say so in the trade panel. What you do gets talked about: a returned boat, a resident helped or let down, or a sharp word to Ulf spreads from household to household and nudges how people regard you. Ask anyone “What is the talk in the village?”. From the second day, Eirik at the boatyard looks troubled: “The new boat” is the first story quest. Ask around the village, cross the fjord, and find out who took Ottar’s new boat. Silver buys improvements from the people who make them: iron hooks from Torstein (25), a plough share for your plot (30 and two iron bars), a salt barrel from Asmund (20), a boat of your own from Eirik once Ottar’s boat is home (120 and ten boards), or a gift to Hallvard’s hall once a season (50). Walk the lane up to the smallholding after dark and, some nights, an outlaw steps out of the trees and names his toll: F pays it, a drawn blade or pushing past him starts a bout to three touches, and running past the fork gets you away. Beat him and he drops his purse and anything he took, and Ulf pays a bounty. Lose and he robs you: a share of your silver (a quarter on Easy, half on Normal, three quarters on Hard) and, except on Easy, your most valuable goods. You come to at the foot of the village trail. Nobody dies. Fresh cod keeps three game days (two on Hard, forever on Easy). Ask Ottar to hang it on his racks, and it dries into dried fish over a dry day and night, or half that with a sack of salt per ten cod. Rain stops the drying, and Ottar keeps one fish in six. L opens the journal with your jobs, ideas and how people regard you. Prices are proposed balance for playtesting.
 Speak to Hallvard to claim the smallholding above the farms. Follow the mark on M. Its chest, workbench and repairable shed use F.
 
 You can take Sigrid’s barley to Ravnhavn’s market. Use F to speak with residents and M to see the local map and active delivery.
@@ -20,10 +22,24 @@ M3.1 extends Ravnhavn with three houses, two farmsteads and a walk-in smithy. Fo
 
 M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.
 
+The game autosaves every minute of play. Every ten minutes the previous autosave is also kept as a backup. If the newest save will not load, Continue uses the next one and says so. In the pause menu (Esc), Export save downloads the game as a JSON file. Import save on the main menu loads such a file, including saves from earlier versions, and keeps it as your manual save.
+
 M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
 
-M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto changes about every 85 seconds. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
-The M2 regional prototype covers 2 × 2 km including sea. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
+The watch covers one or two crossings each day. The calendar fixes the patrol route and ambush timing, including on reload. Ask Ulf or Asmund for road news, or check the counters at Vikstrand and Ironwood. The Three Oars and Wind Gate show distances along the wagon roads. Use #waypost or #harbour-dusk with New Game to review the signs and dusk lights. Nature and weather controls woodland birds, leaves, the quay and forge. The separate footsteps setting covers wood, earth, stone, gravel, mud and snow.
+
+Three daily handcarts link the settlements. Salt leaves Ravnhavn at 07:45, dried fish leaves Vikstrand at 08:15 and iron leaves Ironwood at 09:30. L lists road conditions. On the regional chart green marks a wagon, blue a patrol and red an unguarded camp. Approach within four metres. Press Y to trade, P to escort or Shift+P to rob. Escort pay requires walking within 13 m for at least 120 m and arriving within 16 m of the destination with goods remaining. A robbery costs standing at the source and the watch pursues the player near crossings for one day. Press Y to claim deferred pay with space in the pack.
+
+Use a blade or arrows against raiders. B guards with a drawn blade. Defeating a raider before the load leaves the crossing earns nine silver and protects the road for a day. Three hits cost the traveller up to six silver. A lost fish shipment cuts Ironwood's smelting allowance from five to two. Sell dried fish to Runa until there are six in stock to restore the full shift. Review starts: #caravan and #ambush with New Game.
+
+Hrafnfjord now covers 4 × 4 km including sea. Open M and select Hrafnfjord · Routes to pin a stop on the compass, or 4 × 4 km for the whole region. Follow the trail past the falls to the fork. The higher road links the two new settlements.
+
+Press N near the shore end of Ravnhavn’s pier to work a 45-minute passage to Vikstrand. Use N there for the return trip. For manual sailing, head offshore to z = −86, sail west along the charted lane and bring the sailboat alongside the west face of the Vikstrand pier with its bow facing out. Use F to tie up. The original skiff and East Landing ferry keep their local routes.
+
+Use N at the drying racks, market counters, sawyers, mine and furnace. Carry dried fish to Ironwood and iron bars back to Vikstrand. Work resets daily. Prices follow inventory, season and reputation. Roadside finds can be searched once. For review, start a new game at `#vikstrand`, `#ironwood` or `#iron-mine`.
+
+The original cove remains at the centre. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
+M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto now follows the world clock: each game day has its own weather, fair, misty, changeable, wet or a gale, changing every three game hours. A gale stops the ferry, Ottar’s skiff and the sailboat. Rain brings the cod to the line sooner. Ask Ottar whether the weather will hold, or look at the journal (L) for tomorrow’s outlook. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
 M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller is a temporary Meshy-generated character (add #procedural to the URL for the original fixture); the exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
@@ -46,6 +62,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |
+| Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls). The browser keeps these across saves. Camera shake follows View → Camera motion. |
 
 From T, the left lane is a 22° incline, the center lane has eight steps, and the right lane is a 50° slope that should block ascent. Walk off the deck to test automatic recovery. Swimming comes later.
 
@@ -77,5 +94,9 @@ Alternatively, the checks workflow can publish a verified main push to an existi
 - [Asset pipeline](docs/ASSET_PIPELINE.md): modular characters, equipment and animation requirements.
 - [World design](docs/WORLD_LORE.md): starting settlement and expansion.
 - [AI handoff](docs/AI_HANDOFF.md): current status and next action.
+- [First playable audit](docs/FIRST_PLAYABLE_AUDIT.md): acceptance checklist, evidence and gaps.
+- [Economy balance](docs/ECONOMY_BALANCE.md): generated trade loops and silver per hour.
+- [Soak report](docs/SOAK_REPORT.md): sixty game days of scripted play and what they found.
+- [Splitting main.ts](docs/MAIN_SPLIT.md): a proposed, step-by-step split of the composition root (PROPOSED).
 
 All game text, code and documentation in English; communicate with the owner in Norwegian.

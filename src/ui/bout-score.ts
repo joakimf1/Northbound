@@ -10,10 +10,10 @@ export function boutScore(opponent: string, touches: number) {
   const pips = (n: number) =>
     Array.from({ length: touches }, (_, i) => (i < n ? '●' : '○')).join('')
   return {
-    /** Shows the score, or hides it with undefined. */
-    show(score: { player: number; partner: number } | undefined) {
+    /** Shows the score, or hides it with undefined; `against` names another foe. */
+    show(score: { player: number; partner: number } | undefined, against = opponent) {
       const text = score
-        ? `You ${pips(score.player)} · ${pips(score.partner)} ${opponent}`
+        ? `You ${pips(score.player)} · ${pips(score.partner)} ${against}`
         : ''
       if (text === shown) return
       shown = text

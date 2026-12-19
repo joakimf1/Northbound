@@ -36,3 +36,22 @@ export function blocksCamera(
 ) {
   return pillarGap(eye, pillar, radius) < margin
 }
+
+/** Contract immediately to a safe distance. Wait for a stable opening. */
+export function cameraReach() {
+  let actual = 0
+  let hold = 0
+  return (requested: number, limit: number, dt: number, reset = false) => {
+    if (reset) {
+      hold = 0
+      return actual = limit
+    }
+    if (limit < actual) {
+      if (requested > limit + .025) hold = .10
+      return actual = limit
+    }
+    hold = Math.max(0, hold - dt)
+    if (hold === 0) actual += (limit - actual) * (1 - Math.exp(-dt * 10))
+    return actual
+  }
+}

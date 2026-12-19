@@ -1,14 +1,17 @@
+import { advanceCover, cover, rainfall, soilShader, poolShader } from './seasons.ts'
 import { mistBanks, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
 import * as T from 'three'
 import { WorldClock } from '../simulation/calendar.ts'
-import { Climate, forecast, conditions, type Sky } from './climate.ts'
+import { Climate, conditions, type Sky } from './climate.ts'
+import { skyAbove } from '../simulation/weather.ts'
 import { stormSound } from './storm-sound.ts'
 import { random, creek, creekLevel } from './cove.ts'
 import { regionHeight } from './region.ts'
 import { river } from './ecology.ts'
 
+export const snowOnGround={value:false}
 export const wildlifeActivity = { value: 0 }
 export const windStrength = { value: 1 },
   skyCover = { value: 0 },
@@ -119,7 +122,7 @@ export function weather(
     sun.copy(celestialDirection(solar.direction))
     const target =
       selector.value === 'Auto'
-        ? forecast(t, clock.date.season, p.y)
+        ? skyAbove(clock.state.seconds, p.y)
         : (selector.value as Sky)
     climate.advance(target, dt, selector.value !== 'Auto')
     const [cloud, mist, rain, snow, wind] = climate.values as [
@@ -135,6 +138,8 @@ export function weather(
     windTime.value += dt * (0.61 + gust * 2.3)
     skyCover.value = cloud
     wetness.value = climate.wet
+    advanceCover(clock.date.season, snow, rain, dt)
+    snowOnGround.value=snow>.28 || (selector.value==='Auto' && clock.date.season==='winter')
     const strike = target === 'Storm' && cloud > 0.7 && t > next
     if (strike) {
       flash = 1
@@ -255,6 +260,7 @@ export function weather(
 // Reuse one program for instanced stones and soil. World coordinates avoid
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
 interface SurfaceExposure {
+  terrain?: boolean
   absorption?: number
   damp?: number
   wetRoughness?: number
@@ -263,6 +269,7 @@ interface SurfaceExposure {
 export function exposed(
   material: T.MeshStandardMaterial,
   {
+    terrain = false,
     absorption = 1,
     damp = 0,
     wetRoughness = 0.085,
@@ -270,6 +277,9 @@ export function exposed(
   }: SurfaceExposure = {},
 ) {
   material.onBeforeCompile = (s) => {
+    s.uniforms.cover = cover
+    s.uniforms.rainfall = rainfall
+    s.uniforms.sunlight = day
     s.uniforms.wet = wetness
     s.uniforms.clouds = skyCover
     s.uniforms.blow = windTime
@@ -289,7 +299,7 @@ export function exposed(
  #include <project_vertex>`,
       )
     s.fragmentShader =
-      `varying vec3 place;uniform float wet,clouds,blow;uniform vec4 surfaceExposure;
+      `varying vec3 place;uniform vec3 cover;uniform float wet,clouds,blow,sunlight,rainfall;uniform vec4 surfaceExposure;
  float cloudHash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
  float cloudNoise(vec2 p){
  vec2 a=floor(p),f=fract(p);
@@ -302,13 +312,21 @@ export function exposed(
  #include <roughnessmap_fragment>
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
+ ${terrain ? soilShader : `
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float moisture=max(wet, surfaceExposure.y);
  float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
  roughnessFactor=mix(roughnessFactor,surfaceExposure.z,film);
  diffuseColor.rgb*=1.-.36*film-(.08+.23*clouds)*shade;
  diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
+ `}
  `,
       )
+    if (terrain)
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        poolShader + '\n#include <opaque_fragment>',
+      )
   }
+  material.customProgramCacheKey = () => 'exposed:' + terrain + ':' + material.onBeforeCompile.toString()
 }

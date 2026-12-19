@@ -46,10 +46,11 @@ const menus: Action[] = [
   { id: 'back', label: 'Back', code: 'Escape' },
   { id: 'map', label: 'Map', code: 'KeyM' },
   { id: 'bag', label: 'Bag', code: 'KeyI' },
+  { id: 'journal', label: 'Journal', code: 'KeyL' },
 ]
 
 /** Panels that take the screen: the controls step aside while one is open. */
-const panels = ['#inventory', '#local-map', '#menu', '#holding-panel', '#settings', '#dialogue']
+const panels = ['#inventory', '#local-map', '#menu', '#holding-panel', '#settings', '#dialogue', '#trade-panel', '#journal']
 const shown = (selector: string) => {
   const el = document.querySelector<HTMLElement>(selector)
   return !!el && !el.hidden && el.getClientRects().length > 0

@@ -1,15 +1,15 @@
-import { silver } from '../npc/market-job.ts'
 import type { GameState } from '../save/session.ts'
-import { asmund } from '../world/market-day.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { landing, mooring } from './berths.ts'
+import { biteWindow, castRest, practice } from '../simulation/skills.ts'
+import { biteFactor, ottarOnWeather, weatherAt } from '../simulation/weather.ts'
+import { hookBonus, restFactor } from '../economy/improvements.ts'
 export { landing, mooring } from './berths.ts'
 
 export const skiffId = 'ravnhavn:boat/ottar-skiff'
 const nextCastId = 'ravnhavn:fishing/inner-fjord'
 export const freshCod = 'northbound:fresh-cod'
 const line = 'northbound:fishing-line'
-const price = 3
 
 export const fishingGround = { x: -7, z: -16, radius: 4.2 }
 interface BoatPose {
@@ -74,7 +74,7 @@ export function fishingTrip(game: GameState, height: Height) {
       if (remaining <= 0) {
         if (stage === 'waiting') {
           stage = 'bite'
-          remaining = 2.7
+          remaining = biteWindow(game) + hookBonus(game)
         } else stopFishing()
       }
     }
@@ -100,8 +100,10 @@ export function fishingTrip(game: GameState, height: Height) {
       speed = 0
     }
   }
+  const sky = () => weatherAt(game.clock.state.seconds)
   function interact() {
     if (!aboard) {
+      if (sky().gale) return 'Ottar’s skiff stays tied up in a gale.'
       aboard = true
       return 'Skiff untied. W/S row forward or back. A/D steer.'
     }
@@ -119,26 +121,29 @@ export function fishingTrip(game: GameState, height: Height) {
         return 'Your bag is full. Make room to land the cod.'
       }
       stopFishing()
-      game.deltas.set(nextCastId, game.playSeconds + 9)
+      game.deltas.set(nextCastId, game.playSeconds + castRest(game) * restFactor(game))
+      practice(game, 'fishing', 1)
       return 'Caught a fresh cod. Asmund buys it at the market.'
     }
     if (!inGround() || Math.abs(speed) >= 0.28) return
+    if (sky().gale) return 'Too rough to fish. Row back to the pier.'
     if (!game.bag.inventory.count(line))
       return 'You need a fishing line. Ask Ottar on the pier.'
     if (wait() > 0) return
     speed = 0
     stage = 'waiting'
-    remaining = 3.2 + (castCount++ % 3) * 0.7
+    remaining = (3.2 + (castCount++ % 3) * 0.7) * biteFactor(sky())
     return 'Line cast.'
   }
   function prompt() {
-    if (!aboard) return 'F · Board Ottar’s skiff'
+    if (!aboard) return sky().gale ? 'Skiff tied up · Gale' : 'F · Board Ottar’s skiff'
     if (canDock()) return 'F · Tie up and step ashore'
     if (stage === 'bite' || stage === 'landed') return 'F · Reel in the cod'
     if (stage === 'waiting') return 'Watch the float · F to reel in early'
     if (!inGround())
       return 'W/S · Row forward or back    A/D · Steer    M · Map'
     if (Math.abs(speed) >= 0.28) return 'Let the skiff slow to cast'
+    if (sky().gale) return 'Too rough to fish · Row back to the pier'
     if (!game.bag.inventory.count(line)) return 'Fishing line required'
     if (wait() > 0) return 'Let the fishing ground rest'
     return 'F · Cast fishing line'
@@ -208,22 +213,5 @@ export function fishingReply(game: GameState, speaker: string, topic: string) {
       ? 'Take this spare line. My skiff is on the west side of the pier. Look for the cork buoy.'
       : 'Make room for a line and come back.'
   }
-  if (speaker !== asmund || topic !== 'sell-cod') return
-  const count = inventory.count(freshCod)
-  if (!count) return 'Bring me fresh cod from the fjord and I’ll buy it.'
-  const next = inventory.clone()
-  if (
-    !next.take(freshCod, count) ||
-    !next.addAll({ item: silver, count: count * price })
-  )
-    return 'Make room in your bag for the silver.'
-  inventory.adopt(next)
-  return `I’ll take the fish. Here are ${count * price} silver pennies.`
-}
-export function fishingPrompt(game: GameState, speaker: string, topic: string) {
-  if (speaker !== asmund || topic !== 'sell-cod') return
-  const count = game.bag.inventory.count(freshCod)
-  return count
-    ? `Sell fresh cod ×${count} (${count * price} silver).`
-    : 'Do you buy fresh cod?'
+  if (speaker === ottar && topic === 'weather') return ottarOnWeather(game.clock.state.seconds)
 }

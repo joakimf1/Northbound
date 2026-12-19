@@ -1,3 +1,6 @@
+import { coarseGrid, regionRanges } from './terrain-lod.ts'
+
+import { vik, iron } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import { exposed } from './weather.ts'
@@ -21,7 +24,7 @@ export function regionView() {
     ...surface('rock'),
     color: 0x756f63,
   })
-  exposed(soil)
+  exposed(soil, { terrain: true })
   exposed(stone)
   const needles = new T.MeshLambertMaterial({
     map: shoots(),
@@ -43,6 +46,11 @@ export function regionView() {
     distant = canopy(5, 4),
     rock = new T.IcosahedronGeometry(1, 1)
   const dummy = new T.Object3D()
+  const coarse = coarseGrid(span)
+  const fullCount = span * span * 6
+  const indices = new Uint16Array(fullCount + coarse.length)
+  indices.set(coarse, fullCount)
+  let ranges = regionRanges(42)
   function load(key: string) {
     const tile = regionTile(key)
     const group = new T.Group(),
@@ -78,10 +86,16 @@ export function regionView() {
                 0.9,
             ),
         )
+      const yard = Math.min(Math.hypot(x-vik.x,z-vik.z),Math.hypot(x-iron.x,z-iron.z))
+      if(yard<30) tint.lerp(earth,.62*(1-smooth((yard-14)/16)))
       tint
         .multiplyScalar(0.85 + 0.1 * Math.sin(x * 0.36 + z * 0.22))
         .toArray(colors, i * 3)
     }
+    // Calculate normals only from the original topology. A single GPU
+    // index buffer per tile makes LOD changes allocation-free.
+    indices.set(tile.indices)
+    geo.setIndex(new T.BufferAttribute(indices, 1))
     geo.setAttribute('color', new T.BufferAttribute(colors, 3))
     const ground = new T.Mesh(project(geo), soil)
     ground.receiveShadow = true
@@ -110,16 +124,18 @@ export function regionView() {
     root.add(group)
     return {
       update(distance: number) {
-        plantsInTile.update(distance)
+        plantsInTile.update(distance, ranges)
+        if (distance > ranges.terrain) geo.setDrawRange(fullCount, coarse.length)
+        else geo.setDrawRange(0, fullCount)
         for (const mesh of [trunks, crowns, stones])
-          mesh.visible = distance < 115
-        const lod = distance < 48 ? branches : distant
+          mesh.visible = distance < ranges.forest
+        const lod = distance < ranges.fine ? branches : distant
         if (crowns.geometry !== lod) {
           crowns.geometry = lod
           crowns.boundingSphere = null
         }
         for (const mesh of [trunks, crowns, stones])
-          mesh.castShadow = mesh.receiveShadow = distance < 45
+          mesh.castShadow = mesh.receiveShadow = distance < ranges.floor
       },
       dispose() {
         root.remove(group)
@@ -134,7 +150,13 @@ export function regionView() {
     lastZ = Infinity
   // Outer tiles wait here with their edge distance, built one per frame.
   let pending: [string, number][] = []
-  function update(x: number, z: number) {
+  let lastTrees = 0
+  function update(x: number, z: number, trees: number) {
+    if (trees !== lastTrees) {
+      lastTrees = trees
+      ranges = regionRanges(trees)
+      lastX = Infinity
+    }
     if (Math.hypot(x - lastX, z - lastZ) > 8) {
       lastX = x
       lastZ = z

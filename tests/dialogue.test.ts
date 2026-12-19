@@ -40,11 +40,19 @@ test('every resident has a well-formed conversation', () => {
 })
 
 test('a conversation runs greeting, topics, farewell, then closes', () => {
-  const d = new Dialogue(conversationFor('ravnhavn:npc/smith')!)
+  // The game hides topics that depend on the day through `offers` (needs,
+  // quests, talk, improvements); here only the smith's standing topics show.
+  const d = new Dialogue(
+    conversationFor('ravnhavn:npc/smith')!,
+    undefined,
+    undefined,
+    undefined,
+    (_, topic) => ['work', 'iron', 'trade'].includes(topic),
+  )
   assert.equal(see(d).kind, 'line')
   assert.ok(d.speaking)
   skipLines(d)
-  assert.deepEqual(menu(d), ['work', 'iron', farewellId])
+  assert.deepEqual(menu(d), ['work', 'iron', 'trade', farewellId])
   assert.ok(!d.speaking)
   d.choose('work')
   assert.equal(see(d).kind, 'line')

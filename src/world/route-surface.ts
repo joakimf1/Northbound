@@ -41,7 +41,7 @@ export function coveSurface() {
     normalScale: new T.Vector2(0.72, 0.72),
     roughness: 0.94,
   })
-  exposed(material, { absorption: 0.86, poolLight: 0.13, wetRoughness: 0.38 })
+  exposed(material, { terrain: true })
   const weather = material.onBeforeCompile
   const tracks = trackMask()
   material.onBeforeCompile = (shader, renderer) => {
@@ -61,14 +61,6 @@ export function coveSurface() {
         vec3 gravel = mix(vec3(.139,.086,.052),vec3(.36,.295,.218),smoothstep(.70,.97,grit));
         diffuseColor.rgb = mix(diffuseColor.rgb,gravel*grit,path*.72);
         diffuseColor.rgb *= 1. - .28 * (1. - smoothstep(.02,.22,abs(wear-.38)));
-      `,
-        )
-        .replace(
-          '#include <metalnessmap_fragment>',
-          `
-        #include <metalnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor,.18,path*wet*pools);
-        diffuseColor.rgb += vec3(.038,.062,.094)*path*wet*pools;
       `,
         )
   }

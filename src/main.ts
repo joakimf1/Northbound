@@ -1,3 +1,8 @@
+import { footprints } from './world/footprints.ts'
+import { sprayBudget } from './world/watercourse.ts'
+
+import { roadWork } from './ui/road-work.ts'
+import { outposts } from './world/fjord-outposts.ts'
 import { styleVillage } from './character/village-style.ts'
 import { animateFace } from './character/appearance.ts'
 import { moveCloth } from './character/cloth-motion.ts'
@@ -14,8 +19,6 @@ import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import {
-  fishingPrompt,
-  fishingReply,
   fishingTrip,
   landing,
   skiffId,
@@ -29,17 +32,27 @@ import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
 import {
-  barleyPrompt,
-  barleyReply,
   barleyStage,
   barleyStatus,
 } from './world/barley-state.ts'
 import { holdingPanel } from './ui/holding.ts'
-import { claimReply, roofFixed, timberLeft } from './world/holding-state.ts'
+import { tradePanel } from './ui/trade.ts'
+import { journalPanel } from './ui/journal.ts'
+import { joinFeast } from './npc/feast.ts'
+import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficulty.ts'
+import { eastLandingHarbour } from './economy/traders.ts'
+import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
+import { requestNotes } from './economy/requests.ts'
+import { spoil } from './economy/curing.ts'
+import { topics } from './npc/topics.ts'
+import { spread } from './npc/rumours.ts'
+import { roofFixed, timberLeft } from './world/holding-state.ts'
+import { roadTraffic, roadMarks } from './world/road-traffic.ts'
+import { lines } from './economy/caravans.ts'
 import { localMap } from './ui/local-map.ts'
-import { eatStew, marketReply, wellFed } from './npc/market-job.ts'
+import { eatStew, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
-import { weather, windStrength } from './world/weather.ts'
+import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
 import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
@@ -54,6 +67,9 @@ import { contact, footsteps } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
 import './ui/style.css'
+// Kept out of the pure settings and captions modules, which tests import.
+import './ui/ui-scale.css'
+import './ui/captions.css'
 import { WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
@@ -86,7 +102,8 @@ import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
-import { Saver, load, newGame, resetGame, snapshot } from './save/session.ts'
+import { Saver, load, manualSlot, newGame, resetGame, snapshot } from './save/session.ts'
+import { importSave } from './save/transfer.ts'
 import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
@@ -98,14 +115,31 @@ import { strawPuff } from './world/straw-puff.ts'
 import { boutScore } from './ui/bout-score.ts'
 import { remark } from './combat/remarks.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
-import type { Opponent } from './combat/sparring.ts'
+import type { Opponent, SparEvent } from './combat/sparring.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
 import { loadSparringPartner, yard } from './character/sparring-partner.ts'
+import { ambush, beaten, demand, escape, escaped, hail, lurks, nextNightOut, pay, robbed, toll } from './combat/outlaw.ts'
+import { encounterHint } from './ui/encounter-hint.ts'
+import { installKeymap } from './ui/keymap.ts'
+import { applyScale, loadSettings } from './ui/settings.ts'
+import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
+import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
+import { soundscape } from './world/soundscape.ts'
+import { SECONDS_PER_DAY } from './simulation/calendar.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
+
+// Accessibility settings, and the key layer in front of every other key
+// listener (installed before the game builds anything).
+const access: SettingsHost = {
+  settings: loadSettings(),
+  keymap: { capture() {}, cancel() {}, refresh() {} },
+}
+access.keymap = installKeymap(() => access.settings.keys)
+applyScale(access.settings.scale)
 
 async function start() {
   const canvas = document.querySelector('canvas')!
@@ -131,6 +165,7 @@ async function start() {
   let settings = quality(preset.value)
   function resize() {
     settings = quality(preset.value)
+    sprayBudget.value = settings.spray
     water.userData.hz = settings.hz
     if (light.shadow.mapSize.x !== settings.shadow) {
       light.shadow.map?.dispose()
@@ -152,6 +187,8 @@ async function start() {
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
   const vale = addVale(scene, time)
+  const frontier = outposts()
+  scene.add(frontier.root)
   const canSeeFjord = fjordVisibility(vale.land)
   addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
@@ -174,7 +211,8 @@ async function start() {
   const skiff = skiffView(scene)
   const sailing = sailingTrip(game, vale.land.height)
   const sailingBoat = sailingBoatView(scene)
-  const ferry = fjordCrossing(game)
+  // K at the East Landing pier trades with the harbour there.
+  const ferry = fjordCrossing(game, () => trading.open(eastLandingHarbour))
   const ferryBoat = ferryView(scene)
   const landingPier = eastLandingView(scene, vale.land.height)
   const aboard = () => sailing.aboard || trip.aboard || ferry.aboard
@@ -240,9 +278,22 @@ async function start() {
   const straw = strawPuff(scene)
   const score = boutScore('Brand', 3)
   const hitLog = new HitLog()
-  const playCombat = combatSounds()
+  const captions = captionBar(() => access.settings.captions)
+  const earshot = new Earshot()
+  const sound = combatSounds()
+  const playCombat: typeof sound = (kind, strength) => {
+    sound(kind, strength)
+    captions.say(blowCaptions[kind] ?? '')
+  }
   /** Brand's axe, swept against the player like the player's blade. */
   const axe = {
+    base: new Vector3(),
+    tip: new Vector3(),
+    last: [new Vector3(), new Vector3()] as const,
+    valid: false,
+  }
+  /** The outlaw's axe, swept the same way. */
+  const outlawAxe = {
     base: new Vector3(),
     tip: new Vector3(),
     last: [new Vector3(), new Vector3()] as const,
@@ -297,7 +348,7 @@ async function start() {
       syncGear()
     },
     canOpen: () =>
-      !talking?.active && !menu.active && !map.active && !holding.active,
+      !talking?.active && !menu.active && !map.active && !(holding.active || trading.active || notebook.active),
     use: (slot) => eatStew(game, slot),
   })
   scene.add(body)
@@ -386,25 +437,14 @@ async function start() {
         villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
-        talking = talk(
-          loaded.village,
-          standing,
-          (speaker, topic) =>
-            contest.reply(speaker, topic) ??
-            claimReply(game, speaker, topic) ??
-            barleyReply(game, speaker, topic) ??
-            marketReply(game, speaker, topic) ??
-            fishingReply(game, speaker, topic),
-          (speaker, topic) =>
-            contest.prompt(speaker, topic) ??
-            barleyPrompt(game, speaker, topic) ??
-            fishingPrompt(game, speaker, topic),
-        )
+        const chat = topics(game, contest)
+        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers)
         loaded.setVisible(motor === outside)
       })
       .catch((error) => console.warn('Residents unavailable', error))
   // Brand spars in the yard: draw a blade near him to start a bout.
-  let partner: Awaited<ReturnType<typeof loadSparringPartner>> | undefined
+  type Foe = Awaited<ReturnType<typeof loadSparringPartner>>
+  let partner: Foe | undefined
   let partnerSaw = 0
   /** His swings the player has guarded in a row, for a remark. */
   let guardedRun = 0
@@ -431,16 +471,140 @@ async function start() {
         })
       })
       .catch((error) => console.warn('Sparring partner unavailable', error))
-  /** Residents and Brand are solid; the fixed tick moves their colliders. */
+  // Some nights an outlaw blocks the lane to the smallholding
+  // (src/combat/outlaw.ts): Brand's model and bout, somewhere darker.
+  let outlaw: Foe | undefined
+  let outlawSaw = 0
+  /** Hidden; stepped out with his demand; or fighting. */
+  let encounter: 'hidden' | 'demand' | 'fight' = 'hidden'
+  const terms = encounterHint()
+  if (location.hash !== '#procedural')
+    loadSparringPartner(scene, vale.land.height, ambush, 'outlaw')
+      .then((loaded) => {
+        outlaw = loaded
+        loaded.root.visible = false
+        targets.push({
+          id: 'outlaw',
+          capsule: loaded.target,
+          active: () => motor === outside && loaded.bout.fighting,
+          struck() {
+            const result = loaded.bout.struck()
+            const { player, partner: his } = loaded.bout.score
+            if (result === 'blocked') playCombat('block')
+            else if (result) playCombat('hit')
+            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
+            if (result === 'touched') menu.say(`Touch! ${player}–${his}.`)
+            if (result === 'yielded') {
+              encounter = 'hidden'
+              menu.say(beaten(game))
+              refreshBelongings()
+            }
+          },
+        })
+      })
+      .catch((error) => console.warn('Outlaw unavailable', error))
+  // F while he waits for an answer: pay his toll.
+  addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code !== 'KeyF' || event.repeat || encounter !== 'demand' || menu.active || talking?.active) return
+      if (motor !== outside) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      encounter = 'hidden'
+      menu.say(pay(game))
+      refreshBelongings()
+    },
+    { capture: true },
+  )
+  /**
+   * A foe's turn this frame: his bout against the player's strokes and guard,
+   * and his axe swept from last frame's place to this one's.
+   */
+  function duel(
+    foe: Foe,
+    swing: typeof axe,
+    saw: number,
+    armed: boolean,
+    at: { x: number; y: number; z: number; yaw: number },
+    fight: number,
+  ): SparEvent[] {
+    const opponent: Opponent = {
+      x: at.x,
+      z: at.z,
+      armed,
+      strikes: strike.count !== saw && strike.playing,
+      striking: strike.playing && strike.time <= strike.stroke.hit[1],
+      yaw: at.yaw,
+      guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
+    }
+    const events = foe.bout.update(fight, opponent)
+    foe.update(fight)
+    const axeHeld = foe.axe(swing.base, swing.tip)
+    if (axeHeld && swing.valid && foe.bout.cutting) {
+      playerCapsule.x = at.x
+      playerCapsule.z = at.z
+      playerCapsule.y0 = at.y + 0.3
+      playerCapsule.y1 = at.y + 1.5
+      if (
+        sweepHit(
+          swing.last[0].toArray(),
+          swing.last[1].toArray(),
+          swing.base.toArray(),
+          swing.tip.toArray(),
+          playerCapsule,
+        )
+      )
+        events.push(...foe.bout.axeLanded(opponent))
+    }
+    swing.valid = axeHeld
+    swing.last[0].copy(swing.base)
+    swing.last[1].copy(swing.tip)
+    return events
+  }
+  /** Sounds, flinches and remarks every foe's bout shares. */
+  function aftermath(events: SparEvent[], foe: Foe, name: string, teaches = true) {
+    // Brand teaches as he fights; the outlaw only fights.
+    const said = (kind: Parameters<typeof remark>[0]) => (teaches ? ' ' + remark(kind) : '')
+    for (const event of events) {
+      const { player, partner: his } = foe.bout.score
+      if (event.kind === 'swing') playCombat('swing', 0.8)
+      if (event.kind === 'touch-player') {
+        meshy?.flinch()
+        playCombat('hit')
+        impact.hit(0.9)
+        menu.say(`${name} touches you, ${player}–${his}.${said('touch-player')}`)
+        guardedRun = 0
+      }
+      if (event.kind === 'guarded') {
+        playCombat('block')
+        impact.hit(0.35)
+        if (teaches && ++guardedRun % 3 === 0) menu.say(`${name}: ${remark('guarded-often')}`)
+      }
+      if (event.kind === 'parried') {
+        playCombat('block', 1.25)
+        impact.hit(0.6)
+        menu.say(`Parried! ${name} is off balance.${said('parried')}`)
+        guardedRun = 0
+      }
+    }
+  }
+  /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => [
     ...(residents?.bodies() ?? []),
     ...(partner ? [partner.body()] : []),
+    ...traffic.bodies(),
+    ...(outlaw && encounter !== 'hidden' ? [outlaw.body()] : []),
   ]
   // Test starts by URL hash; New Game keeps them.
   const reviewViews: Record<
     string,
     { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
+    waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
+    'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
+    caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
+    ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },
     ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
     'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
     sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
@@ -455,6 +619,11 @@ async function start() {
     'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
     // At the shooting mark, facing the straw target 15 m east.
     'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
+    'view-cascade': { x: 10.25, z: 220.6, yaw: -2.75, pitch: -0.09 },
+
+    'vikstrand': { x: 1160, z: 7, yaw: Math.PI, pitch: .15 },
+    'ironwood': { x: 610, z: 1162, yaw: Math.PI, pitch: .17 },
+    'iron-mine': { x: 610, z: 1195, yaw: Math.PI, pitch: .13 },
     'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
     // The sheep on the slope west of the smallholding, the hens in its yard.
     'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
@@ -465,6 +634,8 @@ async function start() {
     'view-houses': { x: -9.3, z: 24.6, yaw: 2.71, pitch: 0.08 },
   }
   function hashStart() {
+    if(location.hash==='#harbour-dusk')game.clock.state.seconds=20.5*3600
+    if(location.hash==='#ambush')game.clock.state.seconds=lines[0]!.raid-58
     if (location.hash === '#uplands')
       motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
     if (location.hash === '#market')
@@ -477,6 +648,12 @@ async function start() {
       )
     if (location.hash === '#forge')
       motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+    // At the fork below the holding lane, 21:00 on a night the outlaw is out.
+    if (location.hash === '#outlaw') {
+      cycle.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
+      motor.reset({ x: 0.3, z: 54 }, vale.land.height(0.3, 54), 2.61)
+      view.aim(2.61, 0.12)
+    }
     // Fixed review views along the pier → market → holding route
     // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
     const review = reviewViews[location.hash.slice(1)]
@@ -485,7 +662,7 @@ async function start() {
       // ledge), else the cove's.
       const ground =
         review.y ??
-        (review.z > 140
+        (Math.max(Math.abs(review.x),Math.abs(review.z)) > 140
           ? regionHeight(review.x, review.z) + 0.2
           : vale.land.height(review.x, review.z))
       motor.reset(review, ground, review.yaw)
@@ -494,7 +671,10 @@ async function start() {
   }
   hashStart()
   const playStep = footsteps()
+  const tracks = footprints(time)
+  scene.add(tracks.mesh)
   let airborne = false
+  let descent = 0
   const animation = new Animator()
   const cloth = mantle(rig)
   function reset(place: 'course' | 'pier' | 'trail', preserveBerth = false) {
@@ -513,6 +693,7 @@ async function start() {
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
     if (partner) partner.root.visible = !course
+    if (outlaw && course) outlaw.root.visible = false
     if (hallView) hallView.root.visible = !course
     archery?.setVisible(!course)
     bow.reset()
@@ -565,6 +746,7 @@ async function start() {
   })
   function refreshBelongings() {
     bow.reset()
+    bow.drawSeconds = drawTime(game)
     mainItem = bag.equipment.mainHand()?.id
     blade.reset()
     strike.reset()
@@ -613,16 +795,47 @@ async function start() {
         await saver.autosave()
       },
       latest: () => saver.latest(),
+      notice: () => saver.notice,
+      exportSave: () => saver.exported(),
+      readSave: (text) => importSave(text, manualSlot),
+      settings: (panel, back) => settingsPage(panel, access, back),
+      economy: {
+        label: () => levelNames[economyLevel(game)],
+        cycle: () => levelNames[cycleEconomyLevel(game)],
+      },
     },
     {
       canPause: () =>
         !talking?.active &&
         !belongings.active &&
         !map.active &&
-        !holding.active,
+        !(holding.active || trading.active || notebook.active),
     },
   )
   const holding = holdingPanel(game, input.clear, refreshBelongings)
+  // A trader's "trade" topic leaves the conversation for the trade panel.
+  const trading = tradePanel(game, input.clear, refreshBelongings)
+  onImprove((skill, title) =>
+    menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
+  )
+  const notebook = journalPanel(
+    game,
+    () =>
+      !menu.active &&
+      !talking?.active &&
+      !belongings.active &&
+      !map.active &&
+      !holding.active &&
+      !trading.active,
+    input.clear,
+  )
+  window.addEventListener('northbound:trade', (event) => {
+    const speaker = (event as CustomEvent<{ speaker: string }>).detail.speaker
+    queueMicrotask(() => {
+      talking?.close()
+      trading.open(speaker)
+    })
+  })
   // Markers the player sets on the map are kept with the game's other
   // changes to the world, so a save carries them.
   const markersId = 'ravnhavn:map/markers'
@@ -646,11 +859,13 @@ async function start() {
       !menu.active &&
       !talking?.active &&
       !belongings.active &&
-      !holding.active &&
+      !(holding.active || trading.active || notebook.active) &&
       motor === outside,
     input.clear,
     () => barleyStatus(game),
     markers,
+    () => requestNotes(game),
+    () => roadMarks(game),
   )
   const compass = createCompass()
   addCrossingMapOverlay()
@@ -664,7 +879,7 @@ async function start() {
       !menu.active &&
       !belongings.active &&
       !talking?.active &&
-      !holding.active &&
+      !(holding.active || trading.active || notebook.active) &&
       !map.active,
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
@@ -679,6 +894,25 @@ async function start() {
     },
     menu.say,
   )
+  const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
+    panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active && !holding.active &&
+    !talking?.active && !belongings.active && !strike.committed && !bow.aiming,
+    () => outside.current, destination => {
+      input.clear()
+      outside.reset(destination,destination.y,Math.PI)
+      view.aim(Math.PI,.15)
+      residents?.village.syncSchedule(cycle.clock.state.seconds,true)
+      airborne=false
+    }, menu.say, trading.open, refreshBelongings)
+  const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
+    panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active &&
+    !holding.active && !talking?.active && !belongings.active,()=>outside.current,trading.open,
+    menu.say,()=>belongings.refresh(),sound=>{
+      playCombat(sound==='hurt'?'hit':sound)
+      if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
+      if(sound==='hurt')meshy?.flinch()
+    })
+  targets.push(...traffic.targets)
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -696,7 +930,7 @@ async function start() {
     last = now
     const preview = panel.preview
     const alpha = clock.advance(dt, (step) => {
-      cycle.clock.step(step)
+      if(!trading.active)cycle.clock.step(step)
       physics.step(step)
       // In a conversation the player stands still.
       const held =
@@ -704,11 +938,20 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        holding.active
+        (holding.active || trading.active || notebook.active)
       if (held) input.clear()
       else {
         game.playSeconds += step
         saver.tick(step)
+        // Fresh fish keeps a few days (src/economy/curing.ts).
+        if (Math.floor(game.playSeconds / 2) !== Math.floor((game.playSeconds - step) / 2)) {
+          spread(game)
+          const spoiled = spoil(game)
+          if (spoiled) {
+            menu.say(spoiled)
+            refreshBelongings()
+          }
+        }
       }
       const command = input.read(aboard() ? 0 : view.yaw)
       // Committed to a stroke: stand and turn to where it was aimed.
@@ -754,7 +997,7 @@ async function start() {
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
-        if (residents || partner) outside.setResidents(solidBodies())
+        outside.setResidents(solidBodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -795,6 +1038,10 @@ async function start() {
     const onBoat = aboard() || boarding.active
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
+    frontier.root.visible=outsideVisible
+    if(outsideVisible)frontier.update(pose.x,pose.z,frame)
+    work(pose,outsideVisible)
+    if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,guard.parrying?'parry':guard.up?'up':'none')
     {
       camera.getWorldDirection(listenDir)
       const targets: Target[] = markers
@@ -824,9 +1071,13 @@ async function start() {
     vale.barley.update(barleyStage(game))
     cycle.sync()
     changeWeather(frame, pose, motor === training)
+    tracks.update(motor === outside)
     backdrop.position.set(pose.x, 0, pose.z)
     const hour = (cycle.clock.state.seconds % 86400) / 3600
     vale.update(pose.x, pose.z, settings, hour)
+    // Places caption as they come into earshot (every half second).
+    if (motor === outside && access.settings.captions && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500))
+      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour))) captions.say(line)
     if (motor === outside) {
       camera.getWorldDirection(listenDir)
       places(
@@ -862,6 +1113,8 @@ async function start() {
       if (meshy) animateFace(meshy.model, expressionTime)
       heldPose?.restore()
       if (motor === outside) {
+        const honour = joinFeast(game, pose)
+        if (honour) menu.say(honour)
         villageGear?.restore()
         residents?.update(alpha, pose, frame)
         villageGear?.update()
@@ -889,7 +1142,7 @@ async function start() {
           motor === outside &&
           preview === 'Live' &&
           !map.active &&
-          !holding.active &&
+          !(holding.active || trading.active || notebook.active) &&
           !menu.active &&
           !belongings.active,
       )
@@ -903,7 +1156,7 @@ async function start() {
         belongings.active ||
         menu.active ||
         map.active ||
-        holding.active
+        (holding.active || trading.active || notebook.active)
       const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
       const attack = input.takeAttack()
       const draw = input.takeDraw()
@@ -959,13 +1212,17 @@ async function start() {
         motor === outside ? motor.castSegment(a, b) : undefined,
       ) ?? []) {
         contest.shot(shot)
+        if (shot.kind === 'target') {
+          practice(game, 'archery', 1 + shot.score / 5)
+          bow.drawSeconds = drawTime(game)
+        }
         if (shot.kind === 'target')
           menu.say(
             shot.score === 10
               ? 'Bullseye! 10 points.'
               : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
           )
-        else if (shot.kind === 'resident')
+        else if (shot.kind === 'resident' && !traffic.arrow(shot.id))
           menu.say('The arrow glances off. "Watch where you shoot!"')
       }
       archery?.near(pose.x, pose.z)
@@ -982,77 +1239,80 @@ async function start() {
         strike.time >= strike.stroke.hit[0]
       )
         playCombat('swing')
+      const bladeOut = blade.state === 'drawn' || blade.state === 'drawing'
       // Brand watches the player's blade and fights back.
       if (partner && motor === outside) {
-        const opponent: Opponent = {
-          x: pose.x,
-          z: pose.z,
-          armed: blade.state === 'drawn' || blade.state === 'drawing',
-          strikes: strike.count !== partnerSaw && strike.playing,
-          striking: strike.playing && strike.time <= strike.stroke.hit[1],
-          yaw: pose.yaw,
-          guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
-        }
-        const events = partner.bout.update(fight, opponent)
+        const events = duel(partner, axe, partnerSaw, bladeOut, pose, fight)
         partnerSaw = strike.count
-        partner.update(fight)
-        // His axe sweeps from last frame's place to this one's.
-        const axeHeld = partner.axe(axe.base, axe.tip)
-        if (axeHeld && axe.valid && partner.bout.cutting) {
-          playerCapsule.x = pose.x
-          playerCapsule.z = pose.z
-          playerCapsule.y0 = pose.y + 0.3
-          playerCapsule.y1 = pose.y + 1.5
-          if (
-            sweepHit(
-              axe.last[0].toArray(),
-              axe.last[1].toArray(),
-              axe.base.toArray(),
-              axe.tip.toArray(),
-              playerCapsule,
-            )
-          )
-            events.push(...partner.bout.axeLanded(opponent))
-        }
-        axe.valid = axeHeld
-        axe.last[0].copy(axe.base)
-        axe.last[1].copy(axe.tip)
         for (const event of events) {
           const { player, partner: his } = partner.bout.score
           if (event.kind === 'challenge')
             menu.say('Brand: "Three touches wins. Guard yourself!"')
-          if (event.kind === 'swing') playCombat('swing', 0.8)
-          if (event.kind === 'touch-player') {
-            meshy?.flinch()
-            playCombat('hit')
-            impact.hit(0.9)
-            menu.say(`Brand touches you, ${player}–${his}. ${remark('touch-player')}`)
-            guardedRun = 0
-          }
-          if (event.kind === 'guarded') {
-            playCombat('block')
-            impact.hit(0.35)
-            if (++guardedRun % 3 === 0) menu.say(`Brand: ${remark('guarded-often')}`)
-          }
-          if (event.kind === 'parried') {
-            playCombat('block', 1.25)
-            impact.hit(0.6)
-            menu.say(`Parried! Brand is off balance. ${remark('parried')}`)
-            guardedRun = 0
-          }
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
         }
-        const bout = partner.bout
-        score.show(bout.state === 'waiting' ? undefined : bout.score)
-        // In a bout the view eases round to keep Brand in sight.
-        view.lock(
-          bout.fighting ? Math.atan2(pose.x - bout.x, pose.z - bout.z) : undefined,
-        )
-      } else {
-        score.show(undefined)
-        view.lock(undefined)
+        aftermath(events, partner, 'Brand')
       }
+      // The outlaw steps out, waits for an answer and fights a refusal.
+      if (outlaw && motor === outside) {
+        const away = Math.hypot(pose.x - ambush.x, pose.z - ambush.z)
+        if (encounter === 'hidden' && !onBoat && away < hail && lurks(game)) {
+          encounter = 'demand'
+          menu.say(demand(game))
+        } else if (encounter === 'demand') {
+          // Paid, or first light: the night is over for him.
+          if (!lurks(game)) encounter = 'hidden'
+          // Drawing a blade, or pushing past him, is an answer too.
+          else if (bladeOut || away < 2.2) encounter = 'fight'
+          else if (away > escape) {
+            encounter = 'hidden'
+            menu.say(escaped(game))
+          }
+        } else if (encounter === 'fight' && outlaw.bout.state === 'waiting' && away > escape) {
+          encounter = 'hidden'
+          menu.say(escaped(game))
+        }
+        if (encounter !== 'hidden' || outlaw.bout.state !== 'waiting') {
+          const events = duel(outlaw, outlawAxe, outlawSaw, encounter === 'fight', pose, fight)
+          for (const event of events) {
+            if (event.kind === 'challenge') menu.say('The outlaw: "Have it your way!"')
+            // Ran more than 12 m from the fight.
+            if (event.kind === 'reset' && encounter === 'fight') {
+              encounter = 'hidden'
+              menu.say(escaped(game))
+            }
+          }
+          aftermath(events, outlaw, 'The outlaw', false)
+          if (events.some((e) => e.kind === 'won')) {
+            encounter = 'hidden'
+            const said = robbed(game)
+            refreshBelongings()
+            // After this frame: he leaves the player at the foot of the trail.
+            queueMicrotask(() => {
+              reset('trail', true)
+              menu.say(said)
+            })
+          }
+        }
+        outlawSaw = strike.count
+        // He shows while he speaks or fights, and runs for the trees after yielding.
+        const bout = outlaw.bout
+        outlaw.root.visible =
+          encounter !== 'hidden' || (bout.state === 'yielded' && bout.time < 2.4)
+        terms.show(
+          encounter === 'demand'
+            ? toll(game)
+              ? `F Pay ${toll(game)} silver · X Draw and fight · Run`
+              : 'Walk on'
+            : undefined,
+        )
+      } else terms.show(undefined)
+      // The score and the view follow whichever bout is on.
+      const foe = motor !== outside ? undefined : [outlaw, partner].find((f) => f && f.bout.state !== 'waiting')
+      score.show(foe?.bout.score, foe === outlaw ? 'Outlaw' : 'Brand')
+      view.lock(
+        foe?.bout.fighting ? Math.atan2(pose.x - foe.bout.x, pose.z - foe.bout.z) : undefined,
+      )
       if (meshy) {
         meshy.update(
           pose,
@@ -1138,12 +1398,14 @@ async function start() {
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
-        pose.grounded &&
-        (airborne || (pose.speed > 0.12 && contact(phase, next)))
+        !onBoat && pose.grounded &&
+        ((airborne && descent > 1.7) || (pose.speed > 0.12 && contact(phase, next)))
       ) {
-        playStep(pose, motor === training, airborne)
+        playStep(pose, motor === training, airborne ? descent : 0, wetness.value, snowOnGround.value)
+        if (!onBoat && motor === outside) tracks.step(pose, next)
       }
-      airborne = preview === 'Live' && !pose.grounded
+      airborne = preview === 'Live' && !onBoat && !pose.grounded
+      descent = airborne ? Math.max(0, -pose.vy) : 0
       if (!meshy)
         cloth(
           frame,
@@ -1202,7 +1464,9 @@ async function start() {
         const root =
           body.id === 'sparring-partner'
             ? partner?.root
-            : residents?.group.getObjectByName(body.id)
+            : body.id === 'outlaw'
+              ? outlaw?.root
+              : traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

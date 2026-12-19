@@ -233,7 +233,9 @@ export const starterItems: ItemDefinition[] = [
     name: 'Silver penny',
     category: 'trade',
     weight: 0.004,
-    stack: 100,
+    // One purse: a hundred-penny stack filled the bag after a few weeks of
+    // trade (tools/soak.ts). Older saves with several stacks still load.
+    stack: 10000,
   },
   {
     id: 'northbound:barley-stew',
@@ -255,6 +257,9 @@ export const starterItems: ItemDefinition[] = [
     category: 'food',
     weight: 0.2,
     stack: 20,
+  },
+  {
+    id: 'northbound:iron-ore', name: 'Bog iron ore', category: 'material', weight: 1.5, stack: 12,
   },
   {
     id: 'northbound:iron-bar',

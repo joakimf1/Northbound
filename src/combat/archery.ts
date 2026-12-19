@@ -40,6 +40,8 @@ export class Bow {
   draw = 0
   /** Seconds until the next arrow is on the string. */
   nocking = 0
+  /** Seconds to a full draw; practice shortens it (simulation/skills.ts). */
+  drawSeconds: number = bowTiming.draw
   private warned = false
 
   /** Take the bow in hand, or put it away. */
@@ -92,7 +94,7 @@ export class Bow {
     const canDraw = input.aim && this.nocking === 0
     // Drawing builds steadily; letting go eases the string back quickly.
     this.draw = canDraw
-      ? Math.min(1, this.draw + step / bowTiming.draw)
+      ? Math.min(1, this.draw + step / this.drawSeconds)
       : Math.max(0, this.draw - step / 0.18)
     if (input.loose && this.draw >= bowTiming.least && this.nocking === 0) {
       if (input.arrows > 0) {

@@ -463,7 +463,9 @@ body.clean canvas {
 }
 #toast {
   position: fixed;
-  top: 16px;
+  top: 54px;
+  text-align: center;
+  max-width: 85vw;
   left: 50%;
   transform: translateX(-50%);
   padding: 6px 16px;
@@ -569,7 +571,19 @@ body.clean canvas {
 #menu .appearance h2 { font-size: 24px; margin: 0 0 10px; }
 #menu .character-editor, #inventory:has(.appearance) { max-height: 88vh; overflow: auto; }
 .appearance { display: grid; grid-template-columns: 42% 1fr; gap: 22px; }
-.appearance canvas { z-index: auto; width: 100%; margin-bottom: 10px; cursor: default; }
+.appearance-preview { min-width: 0; }
+.appearance canvas {
+  display: block;
+  position: static;
+  width: 100%;
+  height: auto;
+  margin-bottom: 10px;
+  cursor: default;
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .appearance { grid-template-columns: 1fr; gap: 12px; }
+  .appearance canvas { width: min(100%, 190px); margin-inline: auto; }
+}
 .appearance h2 { font: 24px Georgia, serif; margin: 0 0 14px; }
 .appearance fieldset { border: 0; margin: 0 0 14px; padding: 0; }
 .appearance legend { color: #c7b28d; padding: 0 0 5px; }
@@ -893,3 +907,37 @@ body.touch #compass {
     justify-self: start;
   }
 }
+
+#road-work, #road-traffic {
+  position: fixed;
+  bottom: 27%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  width: max-content;
+  text-align: center;
+  background: #122324e8;
+  color: #faeac4;
+  padding: .48rem .8rem;
+  border-bottom: 1px solid #b5955e;
+  pointer-events: none;
+}
+#local-map .chart-tab { float: right; font-size: .95rem; }
+#local-map[data-region="true"] canvas[aria-label^="Ferry route"] { visibility: hidden; }
+#road-traffic { bottom: 16%; font-size: .95rem; }
+#road-work, #road-traffic {
+  white-space: pre-wrap;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(90deg, #111c1de8, #202720f2, #111c1de8);
+  border-bottom-color: #b8995a;
+  padding: .4rem 1rem;
+  text-shadow: 0 1px 2px #000;
+}
+#road-traffic::first-line { color: #ffe3a4; font-weight: bold; }
+#road-work:has(~ #road-traffic:not([hidden])) { bottom: 31%; }
+#road-work.directions {
+  bottom: auto;
+  top: clamp(86px, 17vh, 136px);
+}
+#toast:not([hidden]) ~ #road-work.directions { top: 114px; }
