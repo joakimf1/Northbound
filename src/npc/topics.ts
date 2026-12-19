@@ -21,6 +21,7 @@ import { longhousePrompt, longhouseReply, offersLonghouse } from '../economy/lon
 import { oathReply, offersOath } from '../economy/rank.ts'
 import { guideReply, offersGuide } from './first-day.ts'
 import { offersWhoElse, whoElseReply } from './whereabouts.ts'
+import { hailFor } from './rank-talk.ts'
 
 /** A system outside the game state, such as Ketil's archery contest. */
 export interface TopicSource {
@@ -77,5 +78,7 @@ export function topics(game: GameState, contest?: TopicSource) {
       offersOutlaw(game, speaker, topic) &&
       offersGuide(game, speaker, topic) &&
       offersWhoElse(game, speaker, topic),
+    /** A line in place of the greeting: what the resident makes of your rank. */
+    hail: (speaker: string) => hailFor(game, speaker),
   }
 }

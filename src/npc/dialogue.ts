@@ -69,6 +69,8 @@ export class Dialogue {
     promptFor?: (speaker: string, topic: string) => string | undefined,
     /** Hides topics that depend on game state beyond standing (e.g. today's need). */
     offers?: (speaker: string, topic: string) => boolean,
+    /** Said in place of the greeting, e.g. a word about the player's rank (src/npc/rank-talk.ts). */
+    hail?: string,
   ) {
     this.conversation = conversation
     this.respond = respond
@@ -77,7 +79,7 @@ export class Dialogue {
     this.standing = standing
     const { speaker } = conversation
     const attitude = standing.attitude(speaker)
-    this.queue = [
+    this.queue = hail ? [hail] : [
       ...((attitude === 'friend' && conversation.friend) ||
         (attitude === 'rival' && conversation.rival) ||
         (standing.has(metFlag(speaker)) && conversation.again) ||

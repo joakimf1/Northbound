@@ -18,7 +18,7 @@ export const rumoursId = 'ravnhavn:village/rumours'
 const keep = 12
 const HALF_DAY = 12 * 3600
 
-export type RumourKind = 'boat' | 'helped' | 'let-down' | 'rude' | 'outlaw' | 'levy'
+export type RumourKind = 'boat' | 'helped' | 'let-down' | 'rude' | 'outlaw' | 'levy' | 'cottar' | 'freeholder' | 'hersir'
 
 /** `reach` 1: household and workmates only; 2: the whole village. */
 const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: string) => string }> = {
@@ -53,6 +53,22 @@ const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: st
     delta: -1,
     reach: 2,
     line: (o) => `${o} says you have not paid what you owe the hall. People notice who pays their share.`,
+  },
+  // A new rank (src/npc/rank-talk.ts), told by Hallvard.
+  cottar: {
+    delta: 1,
+    reach: 2,
+    line: (o) => `${o} says you have taken the empty smallholding above the farms. We will see if you last the winter.`,
+  },
+  freeholder: {
+    delta: 2,
+    reach: 2,
+    line: (o) => `${o} says you hold your land free now, of no one. Not many who come north manage that.`,
+  },
+  hersir: {
+    delta: 2,
+    reach: 2,
+    line: (o) => `${o} says you knelt in the hall and rose a hersir. Ravnhavn has not had one of its own in years.`,
   },
 }
 
