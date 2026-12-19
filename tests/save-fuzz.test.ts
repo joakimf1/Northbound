@@ -28,6 +28,9 @@ import { settleEstate, ledgerNotes } from '../src/economy/estate.ts'
 import { handNote, dayOfWork, hand } from '../src/economy/farmhand.ts'
 import { knarrNotes } from '../src/economy/knarr.ts'
 import { emptyWell, inWell } from '../src/seafaring/fishing.ts'
+import { levyDue, levyNote, overdue } from '../src/economy/levy.ts'
+import { feasts, longhouseNotes } from '../src/economy/longhouse.ts'
+import { oathWants, rank } from '../src/economy/rank.ts'
 
 /** A small seeded generator (mulberry32), so failures can be replayed. */
 function random(seed: number) {
@@ -69,6 +72,13 @@ function battery(game: GameState) {
   knarrNotes(game)
   inWell(game)
   emptyWell(game)
+  levyDue(game)
+  levyNote(game)
+  overdue(game)
+  longhouseNotes(game)
+  feasts(game)
+  rank(game)
+  oathWants(game)
   const chat = topics(game)
   for (const c of conversations) {
     for (const { id: topic } of c.topics) {
@@ -92,7 +102,13 @@ function livedIn() {
   game.deltas.set('ravnhavn:quest/missing-boat', 'cross')
   game.standing.apply('ravnhavn:npc/chieftain', { kind: 'flag', id: ownHolding })
   // Property, so its saved state is there to damage (docs/PROPERTY.md).
-  game.deltas.set('ravnhavn:player/improvements', ['own-boat', 'faering', 'flock', 'storehouse'])
+  game.deltas.set('ravnhavn:player/improvements', ['own-boat', 'faering', 'flock', 'storehouse', 'lower-field', 'freehold'])
+  // The long road (docs/LONG_TERM.md): a longhouse half built, a feast held, rent owed.
+  const day = Math.floor(game.clock.state.seconds / 86400)
+  game.deltas.set('ravnhavn:player/longhouse', [2, day + 3])
+  game.deltas.set('ravnhavn:player/feast', [0, 0])
+  game.deltas.set('ravnhavn:hall/levy', [0, -1])
+  game.deltas.set('ravnhavn:player/flock-lean', [1, 3])
   game.deltas.set('ravnhavn:player/hand', [5, 14, 'fish'])
   game.deltas.set('ravnhavn:hall/knarr-shares', [1, 2])
   game.deltas.set('ravnhavn:hall/knarr-owed', 30)

@@ -18,7 +18,7 @@ export const rumoursId = 'ravnhavn:village/rumours'
 const keep = 12
 const HALF_DAY = 12 * 3600
 
-export type RumourKind = 'boat' | 'helped' | 'let-down' | 'rude' | 'outlaw'
+export type RumourKind = 'boat' | 'helped' | 'let-down' | 'rude' | 'outlaw' | 'levy'
 
 /** `reach` 1: household and workmates only; 2: the whole village. */
 const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: string) => string }> = {
@@ -47,6 +47,12 @@ const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: st
     delta: 2,
     reach: 2,
     line: (o) => `${o} says you ran the outlaw off the holding lane. The paths are safer for it.`,
+  },
+  // The hall's reckoning day passed unpaid (src/economy/levy.ts).
+  levy: {
+    delta: -1,
+    reach: 2,
+    line: (o) => `${o} says you have not paid what you owe the hall. People notice who pays their share.`,
   },
 }
 

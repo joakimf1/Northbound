@@ -18,6 +18,9 @@ import { knarrAt, knarrNotes, maxShares, sharePrice, shares } from '../economy/k
 import { inWell } from '../seafaring/fishing.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { chestInventory } from '../world/holding-state.ts'
+import { levyNote } from '../economy/levy.ts'
+import { canFeast, longhouseNotes } from '../economy/longhouse.ts'
+import { rank, rankNames } from '../economy/rank.ts'
 import { skillViews, type SkillView } from '../simulation/skills.ts'
 import { barleyStatus } from '../world/barley-state.ts'
 import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
@@ -46,6 +49,8 @@ export interface JournalView {
   kit: string[]
   /** The hired hand, the knarr, the fish well, the chest and the recent ledger (src/economy/estate.ts). */
   estate: string[]
+  /** Where the player stands: traveller, cottar, freeholder or hersir (src/economy/rank.ts). */
+  rank: string
   silver: number
   jobs: string[]
   /** Suggestions when there is little on hand. */
@@ -57,7 +62,15 @@ export interface JournalView {
 export function journal(game: GameState): JournalView {
   const { standing } = game
   const feast = feastNote(game)
-  const jobs = [...quests.notes(game), ...(feast ? [feast] : []), ...requestNotes(game), ...curingNotes(game), ...outlawNotes(game)]
+  const levy = levyNote(game)
+  const jobs = [
+    ...(levy ? [levy] : []),
+    ...quests.notes(game),
+    ...(feast ? [feast] : []),
+    ...requestNotes(game),
+    ...curingNotes(game),
+    ...outlawNotes(game),
+  ]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
   if (standing.quest(freightId) === 'active') {
@@ -104,6 +117,8 @@ export function journal(game: GameState): JournalView {
   const working = hand(game)
   if (hasHolding(game) && purse >= wage * contractDays && !(working && working.through >= today))
     ideas.push(`Gunnar · His nephew Arne would work for you (${wage * contractDays} silver for ${contractDays} days) and leave what he makes in your chest.`)
+  if (canFeast(game))
+    ideas.push('Hallvard · Ask him to proclaim a feast in your hall this season: silver for mead, and fish, barley and meat from your chest.')
   const best = game.deltas.get(bestId)
   ideas.push(
     typeof best === 'number'
@@ -131,6 +146,7 @@ export function journal(game: GameState): JournalView {
     weather: weatherNote(game.clock.state.seconds),
     kit: improvementNotes(game).owned,
     estate: estateNotes(game),
+    rank: rankNames[rank(game)],
     silver: game.bag.inventory.count('northbound:silver-penny'),
     jobs,
     ideas,
@@ -144,6 +160,7 @@ function estateNotes(game: GameState) {
   const notes: string[] = []
   const arne = handNote(game)
   if (arne) notes.push(arne)
+  notes.push(...longhouseNotes(game))
   notes.push(...knarrNotes(game))
   const live = inWell(game)
   if (live) notes.push(`Your færing · ${live} cod alive in the well.`)

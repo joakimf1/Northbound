@@ -55,6 +55,7 @@ export function journalPanel(
       make('small', ['Journal', view.time].filter(Boolean).join(' · '), 'eyebrow'),
       make('h2', view.day),
       make('p', view.year, 'ledger-sub journal-facts'),
+      make('p', view.rank, 'ledger-sub journal-rank'),
       make('p', view.weather, 'ledger-sub journal-weather'),
     )
     const purses = make('dl', '', 'ledger-purses')
