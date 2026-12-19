@@ -17,15 +17,8 @@ import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
-import {
-  fishingTrip,
-  landing,
-  skiffId,
-} from './seafaring/fishing.ts'
-import {
-  sailingBoatId,
-  sailingTrip,
-} from './seafaring/sailing-trip.ts'
+import { fishingTrip } from './seafaring/fishing.ts'
+import { sailingTrip } from './seafaring/sailing-trip.ts'
 import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
@@ -97,9 +90,8 @@ import { start as trailhead } from './world/cove.ts'
 import { contactShadow } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
-import { Saver, load, manualSlot, newGame, resetGame, snapshot } from './save/session.ts'
+import { Saver, manualSlot, newGame, resetGame } from './save/session.ts'
 import { importSave } from './save/transfer.ts'
-import { IndexedDbSaveStore, MemorySaveStore } from './save/store.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
 import { Sheath } from './character/draw.ts'
@@ -126,6 +118,7 @@ import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
 import { hashStart as startAt } from './boot/hash-starts.ts'
+import { captureGame, restoreGame, saveStore } from './boot/saving.ts'
 import { Panels } from './ui/panels.ts'
 
 // Accessibility settings, and the key layer in front of every other key
@@ -653,31 +646,13 @@ async function start() {
     () => travel(motor === training ? 'trail' : 'course'),
     input.clear,
   )
-  // Saving: IndexedDB where available, autosave every minute of play and
-  // when the page is hidden, a manual slot in the pause menu.
-  const store =
-    typeof indexedDB === 'undefined'
-      ? new MemorySaveStore()
-      : new IndexedDbSaveStore()
-  const saver = new Saver(store, (slot, label) => {
+  // Saving (src/boot/saving.ts): IndexedDB where available, autosave every
+  // minute of play and when the page is hidden, a manual slot in the pause menu.
+  const boats = { trip, sailing, ferry }
+  const saver = new Saver(saveStore(), (slot, label) =>
     // A stroke or a draw in progress saves as drawn.
-    game.drawn = blade.state === 'drawn' || blade.state === 'drawing'
-    trip.save()
-    sailing.save()
-    ferry.save()
-    const shore = ferry.aboard
-      ? ferry.landing
-      : sailing.aboard ? sailing.landing : { ...landing, y: deck }
-    const { x, y, z, yaw } = outside.current
-    return snapshot(
-      game,
-      aboard()
-        ? { position: [shore.x, shore.y + 0.015, shore.z], facing: 0 }
-        : { position: [x, y, z], facing: yaw },
-      slot,
-      label,
-    )
-  })
+    captureGame(game, boats, outside.current, blade.state === 'drawn' || blade.state === 'drawing', slot, label),
+  )
   function refreshBelongings() {
     bow.reset()
     bow.drawSeconds = drawTime(game)
@@ -701,22 +676,20 @@ async function start() {
       },
       async continueGame(file) {
         try {
-          const at = load(game, file)
-          contest.reset()
-          refreshBelongings()
-          reset('trail')
-          sailing.restore(game.deltas.get(sailingBoatId))
-          if (!sailing.aboard) ferry.restore()
-          if (!aboard()) trip.restore(game.deltas.get(skiffId))
-          sailingBoat.reset(!sailing.aboard || sailing.sail)
-          skiff.reset(trip.aboard)
-          if (!aboard() && game.drawn &&
-              (worn?.canSheathe('mainHand') || heldProps.has(bag.equipment.mainHand()?.id ?? '')))
-            blade.setDrawn()
-          if (at) {
-            const [x, y, z] = at.position
-            outside.reset({ x, z }, y - 0.015, at.facing)
-          }
+          const at = restoreGame(game, file, {
+            ...boats,
+            sailingBoat,
+            skiff,
+            fresh() {
+              contest.reset()
+              refreshBelongings()
+              reset('trail')
+            },
+            canDraw: () =>
+              !!worn?.canSheathe('mainHand') || heldProps.has(bag.equipment.mainHand()?.id ?? ''),
+            draw: () => blade.setDrawn(),
+          })
+          if (at) outside.reset({ x: at.x, z: at.z }, at.y, at.facing)
           residents?.village.syncSchedule(cycle.clock.state.seconds, true)
           return true
         } catch (error) {
