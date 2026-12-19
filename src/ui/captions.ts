@@ -14,6 +14,7 @@ export const placeCaptions: Partial<Record<keyof Mix, string>> = {
   harbour: 'Water slaps against the pier',
   gulls: 'Gulls cry',
   heights: 'Wind over the heights',
+  forest: 'Leaves rustle and birds sing',
 }
 
 /** Captions for the combat sounds (combat/sounds.ts). */
