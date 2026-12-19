@@ -2,6 +2,13 @@
 
 ## Resume here
 
+CI (Claude, claude/ci-shards, 2026-12-19). .github/workflows/checks.yml now has three jobs:
+- `check`: typecheck, unit tests and build.
+- `smoke`: four shards (`--shard=N/4`), each on its own runner.
+- `publish`: needs both, and only runs on pushes to main.
+
+playwright.config.ts uses one worker when `CI` is set and the list reporter, so CI logs show each test's time. Why: two workers on a 4-vCPU runner made two SwiftShader pages compete, and a different test hit the 320 s limit in each run. Locally nothing changes: run `npx playwright test` as before, or add `--shard=N/4` to try one shard. A new spec needs nothing extra; the shards rebalance themselves.
+
 Codex, codex/grip-and-momentum on #83. Character motor and locomotion ease acceleration, braking, turn rates and sidestep lean. Rowing aligns the shoulders, elbows and palm centres to the revised skiff and sailboat handles, with a separate fishing-line grip. Village style adjusts Sigrid’s arm for basket clearance. Typecheck, 50 unit test files, portable build and a Chromium pasture sprint/stop passed. Also reviewed rowing, fishing, carrying and turns visually. Grip accuracy is measured at the palm reference, without individual finger collisions. Next check boarding and release at the pier on hardware.
 
 Codex PRs integrated (Claude, owner said "Integrer de", 2026-12-13 21:05). #77 codex/character-polish already contained #74 (starting cloaks) and #75 (animation review), so one branch, claude/integrate-character, merged it onto main (PR #82, 8e381e7); GitHub then marked #74, #75 and #77 as merged. Conflicts: tests/touch.spec.ts (both sides had fixed the Walk/Jog flake; kept Codex's gradual thumb movement and Claude's polling for each gait) and this file (kept both notes). Checked: typecheck, 288 unit tests, build, all four Chromium smoke tests locally and on CI. Published playtest build: artifact b578eaf1-14fb-4ffa-a5ef-b9bd5dac25a1 version 1797193163-818e = main 8e381e7, loaded under the artifact CSP with no errors. Not checked by hand: the cloaks together with the archery contest, the compass or the phone defaults. No pull requests are open. Stale branches still ahead of main and superseded: codex/m0-fjord-foundation, claude/handoff-published, claude/m1-character-lab, claude/player-block-meter.

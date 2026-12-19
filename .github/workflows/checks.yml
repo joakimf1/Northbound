@@ -3,9 +3,9 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  desktop:
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -16,15 +16,45 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+  # The browser suite renders WebGL in SwiftShader on the CPU. Each shard
+  # gets its own runner and one Playwright worker, so tests do not compete
+  # for the four cores and fall over the per-test timeout.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - run: npx playwright install --with-deps chromium --only-shell
-      - run: npm run smoke
+      - run: npm run smoke -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fjord-check
+          name: fjord-check-${{ matrix.shard }}
           path: test-results/
+  publish:
+    needs: [check, smoke]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NORTHBOUND_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Publish verified main to Cloudflare Pages
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NORTHBOUND_PAGES_PROJECT != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
