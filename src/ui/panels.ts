@@ -12,6 +12,7 @@ export const panelNames = [
   'holding',
   'trading',
   'notebook',
+  'arrival',
 ] as const
 
 export type PanelName = (typeof panelNames)[number]

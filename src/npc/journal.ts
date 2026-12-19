@@ -1,6 +1,7 @@
 // What the journal shows: the date, the player's purse, every job they have
 // taken on, a nudge toward what to do next, and how Ravnhavn's people regard
 // them. Pure: reads the game state and returns plain text for ui/journal.ts.
+import { haunts, objective, steps } from './first-day.ts'
 import { bestId } from '../combat/contest.ts'
 import { requestNotes } from '../economy/requests.ts'
 import type { GameState } from '../save/session.ts'
@@ -33,6 +34,8 @@ import { deliveryId } from './market-job.ts'
 export interface Acquaintance {
   name: string
   role: string
+  /** Where they are usually found (src/npc/first-day.ts). */
+  where: string
   friendship: number
   attitude: 'friend' | 'neutral' | 'rival'
 }
@@ -55,6 +58,8 @@ export interface JournalView {
   jobs: string[]
   /** Suggestions when there is little on hand. */
   ideas: string[]
+  /** The first day's step under way (src/npc/first-day.ts), while the guide runs. */
+  now?: { heading: string; text: string }
   people: Acquaintance[]
   skills: SkillView[]
 }
@@ -131,6 +136,7 @@ export function journal(game: GameState): JournalView {
     .map((r) => ({
       name: r.name,
       role: r.role,
+      where: haunts[r.id] ?? 'about the village',
       friendship: standing.friendshipWith(r.id),
       attitude: standing.attitude(r.id),
     }))
@@ -138,7 +144,9 @@ export function journal(game: GameState): JournalView {
 
   const date = formatDate(dateOf(game.clock.state.seconds))
   const [day = date, year = '', time = ''] = date.split(', ')
+  const step = objective(game)
   return {
+    ...(step ? { now: { heading: `First day · step ${step.number} of ${steps.length} · ${step.step.title}`, text: step.text } } : {}),
     date,
     day,
     year,

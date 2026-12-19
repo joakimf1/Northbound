@@ -1,5 +1,5 @@
 // Accessibility settings kept by the browser, across saves: rebound keys,
-// the size of the interface, and captions for sounds. Parsing is forgiving:
+// the size of the interface, captions for sounds and the objective line. Parsing is forgiving:
 // anything unreadable falls back to the defaults.
 import { clean, type Bindings } from './keymap.ts'
 
@@ -12,9 +12,11 @@ export interface Settings {
   scale: Scale
   /** Shows a short line for sounds: blows, the forge, the falls. */
   captions: boolean
+  /** Shows the first day's objective line under the compass (src/npc/first-day.ts). */
+  objectives: boolean
 }
 
-export const defaults: Settings = { keys: {}, scale: 1, captions: false }
+export const defaults: Settings = { keys: {}, scale: 1, captions: false, objectives: true }
 const storageKey = 'northbound.settings.v1'
 
 export function parseSettings(text: string | null): Settings {
@@ -29,6 +31,7 @@ export function parseSettings(text: string | null): Settings {
     keys: clean(v.keys),
     scale: scales.includes(v.scale as Scale) ? (v.scale as Scale) : 1,
     captions: v.captions === true,
+    objectives: v.objectives !== false,
   }
 }
 

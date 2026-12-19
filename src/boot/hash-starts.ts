@@ -107,6 +107,12 @@ export function groundFor(at: { x: number; y?: number; z: number }, height: (x: 
 }
 
 /** Runs the start for `hash` ('#market'), if there is one. */
+/** Whether `hash` names a test start or a review view; a plain start has none. */
+export const isStart = (hash: string) => {
+  const name = hash.slice(1)
+  return name in starts || name in reviewViews
+}
+
 export function hashStart(hash: string, host: StartHost) {
   const name = hash.slice(1)
   starts[name]?.(host)

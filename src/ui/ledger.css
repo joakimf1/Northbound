@@ -256,6 +256,10 @@
 }
 .journal-row b { font-weight: 400; }
 .journal-row b small { display: block; text-align: left; margin-top: 1px; }
+.journal-row .journal-where { grid-column: 1 / -1; margin-top: -3px; text-align: left; font-style: italic; }
+/* The first day's step (src/npc/first-day.ts): brass, above everything on hand. */
+#journal .journal-now-step { margin: 0 0 2px; font: 600 11px/1.5 system-ui, sans-serif; letter-spacing: 0.04em; color: var(--brass); }
+#journal .journal-now { margin: 0 0 4px; color: var(--ink); }
 .journal-meter {
   position: relative;
   height: 3px;

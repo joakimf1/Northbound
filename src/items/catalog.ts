@@ -226,6 +226,14 @@ export const starterItems: ItemDefinition[] = [
     weight: 0.55,
     stack: 24,
   },
+  // The first day (src/npc/first-day.ts): Ragnar's letter, sealed.
+  {
+    id: 'northbound:letter-to-hallvard',
+    name: 'Ragnar’s letter to Hallvard',
+    category: 'misc',
+    weight: 0.02,
+    stack: 1,
+  },
   // Goods
   {
     id: 'northbound:barley-basket',

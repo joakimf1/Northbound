@@ -1,0 +1,45 @@
+/* The arrival card: the ledger's ink and brass, a little narrower and with
+   room for the story. */
+#arrival.ledger {
+  width: min(560px, calc(100vw - 2rem));
+  padding: 24px 30px 16px;
+  background: #0b1a22f2;
+  border: 1px solid #e8dcc23d;
+  color: var(--ink);
+  font: 16px/1.55 Georgia, serif;
+}
+#arrival h2 { margin: 2px 0 12px; font: 400 30px/1.1 Georgia, serif; }
+#arrival p { margin: 0 0 10px; }
+#arrival .arrival-note { color: var(--quiet); font-size: 14px; }
+#arrival .arrival-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 4px 18px;
+  margin: 12px 0 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+#arrival .arrival-keys div { display: flex; gap: 8px; align-items: baseline; }
+#arrival .arrival-keys dt {
+  font: 600 11px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.06em;
+  color: var(--brass);
+  white-space: nowrap;
+}
+#arrival .arrival-keys dd { margin: 0; font-size: 14px; color: var(--quiet); }
+#arrival .ledger-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+#arrival button {
+  padding: 6px 14px;
+  font: 600 11px/1.4 system-ui, sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--brass);
+  border-radius: 2px;
+  cursor: pointer;
+}
+#arrival button.arrival-skip { border-color: #e8dcc240; color: var(--quiet); }
+#arrival button:hover { background: var(--ink); color: #0b1a22; }
+#arrival button:focus-visible { outline: 1px solid var(--brass); outline-offset: 2px; }
+body.touch #arrival .arrival-keys { display: none; }
