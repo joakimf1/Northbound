@@ -31,6 +31,7 @@ export class Equipment {
       if (!stack) continue
       checkStack(registry, stack)
       const item = registry.get(stack.item)
+      if (stack.count > item.stack) throw new Error('Overfull equipment slot')
       if (!fits(item, position as Position)) {
         throw new Error(`${stack.item} cannot be worn at ${position}`)
       }
@@ -115,6 +116,13 @@ export class Equipment {
     if (used >= stack.count) this.worn.delete(position)
     else this.worn.set(position, { ...stack, count: stack.count - used })
     return used
+  }
+
+  /** Transfer the held copy, including its finish, to a projectile. */
+  releaseMainHand() {
+    const item = this.worn.get('mainHand/0')
+    this.worn.delete('mainHand/0')
+    return item
   }
 
   /** Moves the item at `position` back into the inventory if it fits. */

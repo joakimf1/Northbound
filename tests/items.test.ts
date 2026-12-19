@@ -214,3 +214,12 @@ test('ammunition equips as a whole stack and gear round-trips', () => {
     /cannot be worn/,
   )
 })
+
+test('a saved slot cannot contain more than the item stack limit', () => {
+  const stack = { item:'northbound:arrow', count:41 }
+  assert.throws(()=>Inventory.from(registry,{capacity:1,slots:[stack]}),/Overfull/)
+  assert.throws(()=>Equipment.from(registry,{'quiver/0':stack}),/Overfull/)
+  const bag = new Inventory(registry,2)
+  assert.ok(bag.addAll(stack))
+  assert.equal(bag.entries().length,2)
+})

@@ -1,44 +1,11 @@
 // Original articulated woodland animals. Local +X is forward. Coordinates in
 // metres relative to the chest, with one batch per independently moving part.
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { batch, oval, woodlandModel } from './game-models.ts'
+import { woodlandDetails } from './woodland-view.ts'
 import type { Quarry } from './hunt.ts'
 
 const dark = 0x231b19, bone = 0xdbc495
-const material = new T.MeshStandardMaterial({vertexColors: true, roughness: .93})
-const oval = (x: number, y: number, z: number) => new T.SphereGeometry(1,16,12).scale(x,y,z)
-
-function batch() {
-  const parts: T.BufferGeometry[] = []
-  function add(g: T.BufferGeometry, color: number, x: number, y: number, z: number) {
-    const tone = new T.Color(color)
-    const p = g.attributes.position!
-    const shades = new Float32Array(p.count*3)
-    for (let i=0; i<p.count; i++) {
-      const k = .96 + .1*Math.sin(i*17.5) + .25*p.getY(i)
-      shades.set([tone.r*k,tone.g*k,tone.b*k],i*3)
-    }
-    g.setAttribute('color', new T.BufferAttribute(shades,3))
-    parts.push(g.translate(x,y,z))
-  }
-  type Point = [number,number,number]
-  function limb(a: Point,b: Point,r: number,end: number,color: number) {
-    const from = new T.Vector3(...a), to = new T.Vector3(...b)
-    const axis = to.clone().sub(from)
-    const segment = new T.CylinderGeometry(end,r,axis.length(),9)
-    segment.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize()))
-    const mid = from.lerp(to,.5)
-    add(segment,color,mid.x,mid.y,mid.z)
-  }
-  function finish() {
-    const mesh = new T.Mesh(mergeGeometries(parts),material)
-    for(const g of parts)g.dispose()
-    mesh.castShadow = mesh.receiveShadow = true
-    return mesh
-  }
-  return {add,limb,finish}
-}
-
 function animalModel(stag: boolean) {
   const coat = stag ? 0x995632 : 0x50372c
   const mane = stag ? 0x67422f : 0x392a25
@@ -104,24 +71,27 @@ function animalModel(stag: boolean) {
     trunk.add(joint)
     return {joint,side,end}
   }))
-  return {trunk,neck,legs}
+  return {trunk,neck,legs,tail:undefined}
 }
 
 export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:number)=>number) {
+  const details = woodlandDetails(scene,ground)
   const ink = new T.MeshBasicMaterial({color:0x20190e,transparent:true,opacity:.68,depthWrite:false})
   const hoof = oval(.072,.009,.024)
   const stamp = new T.Object3D()
   const models = herd.map(q=>{
     const stag = q.site.kind==='stag'
-    const model = animalModel(stag)
+    const hoofed = stag || q.site.kind==='boar'
+    const model = hoofed ? animalModel(stag) : woodlandModel(q.site.kind)
     const prints = new T.InstancedMesh(hoof,ink,60)
     prints.layers.set(1)
     let n=0
-    for(let x=-1;x>=q.site.low;x-=.6){
-      const z=q.z+(n%4===0?.1:-.1)
+    for(let x=-1;x>=q.site.low && n<60;x-=hoofed?.6:1.08){
+      const z=q.site.z+(n%4===0?.1:-.1)
       for(const side of [-1,1]){
         stamp.position.set(x,ground(x,z+side*.03)+.009,z+side*.03)
         stamp.rotation.z=Math.atan2(ground(x+.1,z)-ground(x-.1,z),.2)
+        stamp.scale.set(hoofed?1:.77,1,hoofed?1:1.5)
         stamp.updateMatrix()
         prints.setMatrixAt(n++,stamp.matrix)
       }
@@ -133,23 +103,28 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
     return {...model,prints,q,stag}
   })
   return (at:{x:number;z:number},outside:boolean)=>{
-    for(const {q,trunk,legs,neck,prints,stag} of models) {
+    details(at,outside,herd[0]!.time)
+    for(const {q,trunk,legs,neck,prints,stag,tail} of models) {
       const distance=Math.hypot(at.x-q.x,at.z-q.z)
       trunk.visible=outside && q.state!=='taken' && distance<65
       prints.visible=trunk.visible && distance<32
       if(!trunk.visible)continue
+      const hare = q.site.kind==='hare'
+      const lunge = q.windup ? Math.sin(q.windup/(q.site.kind==='bear'?.84:.6)*Math.PI) : 0
       const stride = q.speed>2?.55:q.speed>0?.27:0
-      const rise = stride*.108*Math.sin(q.phase)**2
-      const slope = Math.atan2(ground(q.x+.4,q.z)-ground(q.x-.4,q.z),.8)
+      const rise = stride*(hare?.23:.108)*Math.sin(q.phase)**2
+      const dx=.4*Math.cos(q.yaw), dz=.4*Math.sin(q.yaw)
+      const slope = Math.atan2(ground(q.x+dx,q.z+dz)-ground(q.x-dx,q.z-dz),.8)
       const fallen = T.MathUtils.smoothstep(q.fall,0,1)
-      trunk.position.set(q.x,q.y+T.MathUtils.lerp(q.site.chest+rise,.245,fallen),q.z)
-      trunk.rotation.set(Math.PI*.5*fallen,q.direction>0?0:Math.PI,slope*q.direction,'YZX')
+      trunk.position.set(q.x,q.y+T.MathUtils.lerp(q.site.chest*(hare?.86:1)+rise+lunge*.08,Math.min(.33,q.site.chest*.38),fallen),q.z)
+      trunk.rotation.set(Math.PI*.5*fallen,-q.yaw,slope+lunge*.36,'YZX')
       const graze = q.alert || stride ? 0 : (.5+.5*Math.sin(q.time*1.15))
-      neck.rotation.z = (stag?-1.36:-.52)*graze + .04*Math.sin(q.time*2.3) - .17*fallen
-      neck.rotation.y = q.alert ? .26*Math.sin(q.time*1.46) : .08*Math.cos(q.time)
+      neck.rotation.z = (stag?-1.36:-.52)*graze + (.04*Math.sin(q.time*2.3) - .25*lunge)*(1-fallen) - .17*fallen
+      neck.rotation.y = (q.alert ? .26*Math.sin(q.time*1.46) : .08*Math.cos(q.time))*(1-fallen)
+      if (tail) tail.rotation.y = Math.sin(q.time*3.5)*(.12+stride*.35)*(1-fallen)
       for(const {joint,side,end} of legs){
-        joint.rotation.z=stride*Math.sin(q.phase)*side*end+.42*end*fallen
-        joint.position.y=stride*.19*Math.max(0,Math.cos(q.phase)*side*end)
+        joint.rotation.z=stride*Math.sin(q.phase)*(hare?1:side)*end+.42*end*fallen + (end===1?lunge*.72:0)
+        joint.position.y=stride*.19*q.site.chest*Math.max(0,Math.cos(q.phase)*(hare?1:side)*end)
       }
     }
   }

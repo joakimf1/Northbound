@@ -54,7 +54,13 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
+export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter'
+
 export class Strike {
+  kind: Attack = 'light'
+  private next: Attack = 'light'
+  private pace = 1
+  private nextPace = 1
   /** True while a stroke plays. */
   playing = false
   /** Current time in the stroke clip, in clip seconds. */
@@ -76,10 +82,13 @@ export class Strike {
    * The attack button. Draws a sheathed weapon first (and strikes once it
    * is out). Returns false when the press is ignored.
    */
-  press(sheath: Sheath) {
+  press(sheath: Sheath, kind: Attack='light', pace=1) {
     if (sheath.state === 'sheathing') return false
     if (this.playing && this.time > this.stroke.buffer) return false
     if (sheath.state === 'sheathed') sheath.toggle()
+    if (this.playing && (this.kind==='throw' || kind==='throw')) return false
+    this.next = kind
+    this.nextPace = pace
     this.queued = true
     return true
   }
@@ -87,6 +96,7 @@ export class Strike {
   /** Stops at once (sheathed, unequipped, reset). */
   reset() {
     this.playing = false
+    this.kind = this.next = 'light'
     this.followUp = false
     this.queued = false
     this.time = 0
@@ -96,7 +106,7 @@ export class Strike {
   /** True while the blade can hit. */
   get cutting() {
     const [a, b] = this.stroke.hit
-    return this.playing && this.time >= a && this.time <= b
+    return this.kind!=='throw' && this.playing && this.time >= a && this.time <= b
   }
 
   /** True while the player is committed: no walking, no drawing. */
@@ -121,7 +131,7 @@ export class Strike {
     if (sheath.state !== 'drawn' && sheath.state !== 'drawing') this.reset()
     const chaining = this.playing
     if (this.playing) {
-      this.time += step * s.rate
+      this.time += step * s.rate * this.pace
       if (this.time >= s.to) {
         this.time = s.to
         this.playing = false
@@ -131,7 +141,9 @@ export class Strike {
       this.queued = false
       this.playing = true
       this.time = s.from
-      this.followUp = chaining && !this.followUp
+      this.kind=this.next
+      this.pace=this.nextPace * ({light:1,heavy:.73,bash:1.46,throw:1.2,counter:1.55})[this.kind]
+      this.followUp = this.kind==='heavy' || (this.kind==='light' && chaining && !this.followUp)
       this.count++
     }
     const target = this.playing ? 1 : 0

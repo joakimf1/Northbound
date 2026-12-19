@@ -2,6 +2,12 @@
 
 ## Resume here
 
+Integration of #105 (armoury) and #103 (woodland life) after the long road (#104, merged as 48354a7) (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Ja, flett alle tre"). All three had green CI. Codex's branches are unchanged. #103 was stacked on codex/hunting, which #102 had already merged, so its base was changed to main.
+- #105 conflicted only in this file; both entries are kept.
+- #103 conflicted only in src/world/hunt.ts: #105 adds a thrown spear and #103 adds blade and snare kills to `hit()`. The weapon may now be any of the four.
+- A test merge found one real problem, fixed in #104 (73f3ce8). #105 makes a restored slot over its stack size throw, and the chest reader in holding-state.ts kept such stacks, so a damaged save would have crashed the estate. The reader now drops them.
+- Checked on the merged tree: typecheck, 521 unit tests, build and the full Playwright suite (29 tests, including Codex's armoury.spec and the extended hunt.spec).
+
 The long road: rank, rent and levy, the freehold, a longhouse, feasts and winter fodder (Claude, claude/happy-maxwell-dldu4m from main c6e551c, 2026-12-19; the owner said "start på langsiktig mål"). docs/LONG_TERM.md has the design, the delta table and the soak numbers. docs/SYSTEMS.md has a short section. Every number is PROPOSED.
 - New pure modules:
   - src/economy/rank.ts: traveller, cottar, freeholder, hersir, and the oath.
@@ -18,6 +24,10 @@ The long road: rank, rent and levy, the freehold, a longhouse, feasts and winter
 - No models: the longhouse, the furnishings and the feast have nothing drawn. LONG_TERM.md names the state to read; Codex has first call.
 
 Checked: typecheck, 508 unit tests (new: tests/long-road.test.ts with 13 tests, three year-long soaks in tests/soak.test.ts, a stores-cap test in tests/requests.test.ts; the save-fuzz battery and lived-in save include the long road), build, and the full Playwright suite: 26/26. New: tests/long-road.spec.ts imports a freeholder's save, sees the hall announced in one toast, and checks the journal's rank, overdue levy, hall and feast idea.
+
+Ravnhavn armoury (Codex, codex/raven-armoury from c6e551c, 2026-12-19). See README for controls and New Game at `#armoury` or `#barrow`. items/armoury and forged fit five models alongside the existing sword and shield. character/haft, prop-pose, strike, guard and combat/arms add two-handed grips, heavy attacks, shield bashes and counters. combat/throw tracks one recoverable spear. world/barrow, barrow-view, animals and main connect the ravens, draug and unique axe. Inventory and equipment reject oversized saved stacks.
+- Checked typecheck, build and 497 unit tests. After aligning axe edges with hit detection, reran the build, typecheck and nine focused tests. The armoury Playwright spec skips rasterization. Separate Chromium checks rendered the grips and confirmed a three-hit sword win and pickup with N. See docs/review/2026-12-19/grips.gif and barrow.jpg.
+- The new poses layer over the existing lunge. X lowers held weapons. The draug reuses the raider rig. Prices, timing and damage are proposed. Playtest reach, night visibility and parry timing next. Check main.ts and world/hunt.ts when integrating #103. Full browser suite left to CI.
 
 Integration of #99, #100 and #101 into #102, **merged to main** as c6e551c (Claude, claude/happy-maxwell-dldu4m, 2026-12-19; the owner said "Flett alt som er grønt"). All four PRs had green CI, and GitHub marks #99–#102 merged. #100 (weapon motion) and #101 (hunting) merged cleanly into the property branch. #99 (fjord visuals) conflicted only in this file; both entries are kept below. Merging #102 with a merge commit lands all four and GitHub marks #99–#101 merged. Codex's branches are unchanged. Checked on the merged tree: typecheck, 491 unit tests, build, and the full Playwright suite (25/25, including Codex's hunt.spec). Next: the long road (docs/LONG_TERM.md, Claude), from the new main.
 
@@ -48,6 +58,10 @@ Traveller combat (Codex, codex/weapon-motion from main 7aa5f18, 2026-12-19). str
 - Typecheck, build and 458 unit tests passed, including strike.test.ts and traveller-animation.test.ts checking the shipped rig and both sweeps against a target. Chromium rendered the three weapon sequences with the shipped assets. Full browser combat smoke and hardware checks remain for CI and playtesting. Inspect lateral foot contact next. Low ankle samples showed more drift while strafing than running, which needs a sole contact check before changing the IK.
 
 Merged to main (Claude, 2026-12-19; the owner said "Du kan merge alt hvis du mener det er ok"). Claude merged #94 (85a2d60) and then #95 (8ac772b). GitHub marked #85–#92 and #90 as merged. #93 was closed by hand with a comment: its base was codex/fjord-caravans, and GitHub refuses to retarget it to main once main already holds every commit. CI on main 8ac772b passed: `check` and all four smoke shards. Publish was skipped as before, because `NORTHBOUND_PAGES_PROJECT` is not set and Cloudflare is not in use yet. The codex/* and claude/* branches are kept but no longer needed.
+
+Woodland life (Codex, codex/woodland-life, 2026-12-19, stacked on #101 at c3f18f5). Merge #101 first. hunt, woodland and hunt-camp handle moving game, wolves, a bear, a daily hare snare and processing. main connects guard, blade hits and rescue. game-models, hunt-view and woodland-view draw the animals, grouse and camp. Catalog, traders, journal and Ketil cover the new goods. Try #wolves, #bear, #snare or #hunt with New Game.
+- Build, typecheck, 466 unit tests and all three hunt.spec.ts scenarios passed locally. Browser tests skip WebGL draws. Reviewed separate WebGL captures of the models and the pack approaching in game (docs/review/2026-12-19/woodland.jpg and wolves.jpg). Full browser suite left to CI.
+- Provisional models and balance. Local steering can stall in dense cover. Grouse are ambient. Predator wounds persist for the day, player hits only for the encounter. Next, playtest escape routes and guard timing on desktop.
 
 Hunting (Codex, codex/hunting, 2026-12-19, from 7aa5f18). In src/world/hunt*.ts a stag and a boar graze and flee in two clearings east of the inland trail. main, arms, archery-view and road-work connect tracks, bow hits, archery practice and N to dress game. Daily world deltas preserve downed and collected animals. Catalog, traders, Ketil, journal and README cover yields and sales. New Game at #hunt faces the stag. Model review in docs/review/2026-12-19/hunt.jpg.
 - Checks: build, typecheck, 460 unit tests and tests/hunt.spec.ts passed. The spec skips WebGL draws. Local full rendering confirmed the shot but timed out during retrieval (320 s). Reviewed the models and in-game aim separately. Full browser suite left to CI.

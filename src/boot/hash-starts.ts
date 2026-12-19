@@ -26,6 +26,9 @@ export const reviewViews: Record<
   string,
   { x: number; y?: number; z: number; yaw: number; pitch: number }
 > = {
+  snare: { x:-3.5, z:93.8, yaw:0, pitch:.4 },
+  wolves: { x:-14, z:112, yaw:Math.PI/2, pitch:.14 },
+  bear: { x:-11, z:139, yaw:Math.PI/2, pitch:.14 },
   hunt: { x: -8, z: 115, yaw: 0, pitch: .272 },
   waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
   'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
@@ -62,6 +65,17 @@ export const reviewViews: Record<
 
 /** Starts that set a time or a place of their own; a review view may follow. */
 export const starts: Record<string, (host: StartHost) => void> = {
+  armoury: ({game,place,height,aim})=>{
+    for(const name of ['bearded-axe','dane-axe','hunting-spear','javelin'])
+      game.bag.inventory.addAll({item:'northbound:'+name,count:1})
+    place({x:74,z:3.5},height(74,3.5),-Math.PI/2)
+    aim(-Math.PI/2,.12)
+  },
+  barrow: ({game,place,height,aim})=>{
+    game.clock.state.seconds=21.15*3600
+    place({x:75,z:3},height(75,3),-Math.PI/2)
+    aim(-Math.PI/2,.12)
+  },
   'harbour-dusk': ({ game }) => {
     game.clock.state.seconds = 20.5 * 3600
   },

@@ -258,7 +258,8 @@ const written: readonly Conversation[] = [
         prompt: 'What are you making?',
         lines: [
           'Nails for Eirik, mostly. A ship eats more iron than you would think.',
-          'Blades when someone can pay for one. Mending everything else.',
+          'Bearded axes, long Dane axes, hunting spears and throwing spears. Show me your silver.',
+          'For a silver raven on black iron, follow the coast path from the hall. They say a draug walks there after nine at night.',
         ],
       },
       {
@@ -272,7 +273,7 @@ const written: readonly Conversation[] = [
         id: 'trade',
         prompt: 'Do you buy or sell anything?',
         effects: [{ kind: 'trade' }],
-        lines: ['Pine for the charcoal clamp. Iron bars, if you can pay.'],
+        lines: ['I buy pine for the charcoal clamp. I sell axes, spears and iron bars.'],
       },
     ],
     farewell: 'Mind the anvil on your way out.',
@@ -550,7 +551,8 @@ const written: readonly Conversation[] = [
         prompt: 'What is in the woods?',
         lines: [
           'Follow the inland trail past the smallholding. Look east for hoofprints. Red deer feed there, and boar a little farther uphill.',
-          'Walk quietly. Bring me the hides and sell the meat to Asmund before his stall fills up.',
+          'Walk quietly. The wolves east of the deer hunt together. Stay on the trail past the boar if you want to avoid the bear.',
+          'Try the hare snare by the red flag. Smoke the meat and tan the hides at the frames above the smallholding. Asmund buys meat, I buy leather.',
         ],
       },
       {

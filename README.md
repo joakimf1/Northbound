@@ -4,10 +4,24 @@ A third-person, semi-realistic, Viking-inspired open-world sandbox RPG for deskt
 
 Start in Ravnhavn, a coastal settlement in Hrafnfjord, and expand gradually. Exploration and seafaring, economy and ownership, and combat and influence are equally important. Mythic realism, no personal hunger or thirst, no aging.
 
+## Ravnhavn armoury
+
+Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.
+
+Use I to equip a weapon. X moves a carried weapon between low carry and ready. Z or a click attacks and another press chains the next stroke. Press 3 for a slower heavy blow. Hold B to guard. Raise it just before impact to parry and press Z within 0.72 seconds for a fast counter. B plus Z with a shield bashes unless a counter is available. A shield alone can guard and bash.
+
+Equip the throwing spear and press 4 outdoors to throw along the view. Press 4 within three metres of the landed spear to recover it. Only one spear can be out at once. Beyond 50 metres, 4 returns a lost spear to your pack. On loading a mid-flight save the spear waits at the release point.
+
+Follow the cliff path from the hall to the memorial stone between 21:00 and 05:00. Watch for two ravens. Defeat the draug in melee and press N at the stone for Ravnebitt, a blackened axe inlaid with silver ravens. A heavy hit takes two of its three wounds. Losing costs eight hours. The unique axe adds 0.09 seconds to the parry window. New Game at `#barrow` starts near the mound at night.
+
 ## Hunting
 Follow the trail inland beyond the smallholding. Check the east side for paired hoofprints and a direction hint. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. Allow for arrow drop. New Game at `#hunt` starts near the stag.
 
-Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight. Hunting is limited to these two wild animals.
+Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight.
+
+On the way inland, look for the smoke rack, tanning frame and red snare flag, in that order. Press N at the snare, then return in 30 game minutes to collect the hare before midnight. Shooting it uses the same daily catch. Use N at each frame to turn one raw portion into smoked game for Asmund or one hide into leather for Ketil.
+
+Hares and foxes bolt into cover. Black grouse take flight near the trail and are scenery. Foxes and wolves yield hides only. Two grey wolves hunt together east of the deer clearing. A brown bear guards the woods beyond the boar. Retreat to the trail or fight with the bow or a drawn blade. Hold B with a drawn blade to guard. Three unguarded hits send you back to Ravnhavn and cost half an hour. New Game at `#snare`, `#wolves` or `#bear` starts by each encounter.
 
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
@@ -58,7 +72,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View | Toggle footsteps or enter fullscreen where supported |
 | Create character | Open the preview from the main menu before starting a new game. Choose the original fur, a leather shoulder piece or one of three cloth cloaks. Scout, Voyager and Herald move with the wind, your stride and your rowing pose. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
-| X / Z or click / B | Toggle readiness for the three new weapons / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Weapons stay in hand when lowered. |
+| X / Z or click / B | Toggle readiness for held weapons / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Weapons stay in hand when lowered. |
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |

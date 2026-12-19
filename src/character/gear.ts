@@ -360,8 +360,9 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
         | undefined
       if (!entry || !blade || entry.sheathed?.stowed) return false
       entry.node.updateWorldMatrix(true, false)
-      base.set(0, blade[0], 0).applyMatrix4(entry.node.matrixWorld)
-      tip.set(0, blade[1], 0).applyMatrix4(entry.node.matrixWorld)
+      const offset = entry.node.userData.edgeOffset ?? 0
+      base.set(0, blade[0], offset).applyMatrix4(entry.node.matrixWorld)
+      tip.set(0, blade[1], offset).applyMatrix4(entry.node.matrixWorld)
       return true
     },
     /** Slots currently showing something (for tests and tooling). */

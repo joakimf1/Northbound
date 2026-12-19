@@ -21,12 +21,12 @@ export class Ambush {
     this.home=home
     this.at={...home}
   }
-  strike(){
+  strike(damage:1|2=1){
     if(!this.health || this.retreat>0)return false
     this.windup=0
     this.stagger=.55
     this.clip='Hit_React'
-    this.health--
+    this.health=Math.max(0,this.health-damage)
     return true
   }
   step(player:Spot,cart:Spot|undefined,defence:Defence,dt:number){
