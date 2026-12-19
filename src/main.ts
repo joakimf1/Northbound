@@ -9,7 +9,6 @@ import { moveCloth } from './character/cloth-motion.ts'
 import { eastLandingView, withEastDeck } from './seafaring/east-landing-view.ts'
 import { fjordCrossing } from './seafaring/fjord-crossing.ts'
 import { ferryView } from './seafaring/ferry-view.ts'
-import { ferryStops } from './seafaring/crossing-layout.ts'
 import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
 import { applyFinish, finishFor } from './items/finishes.ts'
 import { propPose, residentProps } from './character/prop-pose.ts'
@@ -25,7 +24,6 @@ import {
 } from './seafaring/fishing.ts'
 import {
   sailingBoatId,
-  sailingLanding,
   sailingTrip,
 } from './seafaring/sailing-trip.ts'
 import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
@@ -43,17 +41,14 @@ import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficult
 import { eastLandingHarbour } from './economy/traders.ts'
 import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
 import { requestNotes } from './economy/requests.ts'
-import { spoil } from './economy/curing.ts'
 import { topics } from './npc/topics.ts'
-import { spread } from './npc/rumours.ts'
+import { playTick } from './simulation/play-tick.ts'
 import { roofFixed, timberLeft } from './world/holding-state.ts'
 import { roadTraffic, roadMarks } from './world/road-traffic.ts'
-import { lines } from './economy/caravans.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
 import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
-import { regionHeight } from './world/region.ts'
 import { quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
 import { headingOf, readMarkers, writeMarkers, type Spot } from './ui/navigation.ts'
@@ -118,19 +113,19 @@ import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
 import type { Opponent, SparEvent } from './combat/sparring.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
-import { loadSparringPartner, yard } from './character/sparring-partner.ts'
-import { ambush, beaten, demand, escape, escaped, hail, lurks, nextNightOut, pay, robbed, toll } from './combat/outlaw.ts'
+import { loadSparringPartner } from './character/sparring-partner.ts'
+import { ambush, beaten, demand, escape, escaped, hail, lurks, pay, robbed, toll } from './combat/outlaw.ts'
 import { encounterHint } from './ui/encounter-hint.ts'
 import { installKeymap } from './ui/keymap.ts'
 import { applyScale, loadSettings } from './ui/settings.ts'
 import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
 import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
-import { SECONDS_PER_DAY } from './simulation/calendar.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
+import { hashStart as startAt } from './boot/hash-starts.ts'
 import { Panels } from './ui/panels.ts'
 
 // Accessibility settings, and the key layer in front of every other key
@@ -600,79 +595,14 @@ async function start() {
     ...traffic.bodies(),
     ...(outlaw && encounter !== 'hidden' ? [outlaw.body()] : []),
   ]
-  // Test starts by URL hash; New Game keeps them.
-  const reviewViews: Record<
-    string,
-    { x: number; y?: number; z: number; yaw: number; pitch: number }
-  > = {
-    waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
-    'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
-    caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
-    ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },
-    ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
-    'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
-    sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
-    'view-sailboat': { x: 0, y: deck, z: -0.5, yaw: -0.2, pitch: 0.08 },
-    'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
-    'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
-    'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
-    // Over the footbridge toward the longhouse, and inside by the hearth.
-    'view-hall': { x: 5.2, z: 14.2, yaw: -1.35, pitch: 0.12 },
-    'view-hall-inside': { x: 17.6, z: 15.9, yaw: -1.62, pitch: 0.46 },
-    // The burial mound and ship setting, and the ledge above the falls.
-    'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
-    // At the shooting mark, facing the straw target 15 m east.
-    'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
-    'view-cascade': { x: 10.25, z: 220.6, yaw: -2.75, pitch: -0.09 },
-
-    'vikstrand': { x: 1160, z: 7, yaw: Math.PI, pitch: .15 },
-    'ironwood': { x: 610, z: 1162, yaw: Math.PI, pitch: .17 },
-    'iron-mine': { x: 610, z: 1195, yaw: Math.PI, pitch: .13 },
-    'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
-    // The sheep on the slope west of the smallholding, the hens in its yard.
-    'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
-    'view-yard': { x: -4.4, z: 62.4, yaw: 2.3, pitch: 0.34 },
-    // Toward the netmaker's cottage, where a raven usually sits.
-    'view-raven': { x: 3.6, z: 20.5, yaw: -3.07, pitch: -0.12 },
-    // The fronts of the hearth-house and the cottage at the wood's edge.
-    'view-houses': { x: -9.3, z: 24.6, yaw: 2.71, pitch: 0.08 },
-  }
-  function hashStart() {
-    if(location.hash==='#harbour-dusk')game.clock.state.seconds=20.5*3600
-    if(location.hash==='#ambush')game.clock.state.seconds=lines[0]!.raid-58
-    if (location.hash === '#uplands')
-      motor.reset({ x: 0, z: 260 }, regionHeight(0, 260))
-    if (location.hash === '#market')
-      motor.reset({ x: 3.8, z: 18.9 }, vale.land.height(3.8, 18.9))
-    if (location.hash === '#yard')
-      motor.reset(
-        { x: yard.x, z: yard.z - 3.2 },
-        vale.land.height(yard.x, yard.z - 3.2),
-        Math.PI,
-      )
-    if (location.hash === '#forge')
-      motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
-    // At the fork below the holding lane, 21:00 on a night the outlaw is out.
-    if (location.hash === '#outlaw') {
-      cycle.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
-      motor.reset({ x: 0.3, z: 54 }, vale.land.height(0.3, 54), 2.61)
-      view.aim(2.61, 0.12)
-    }
-    // Fixed review views along the pier → market → holding route
-    // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
-    const review = reviewViews[location.hash.slice(1)]
-    if (review) {
-      // A set height, else the region's ground beyond the cove (the falls
-      // ledge), else the cove's.
-      const ground =
-        review.y ??
-        (Math.max(Math.abs(review.x),Math.abs(review.z)) > 140
-          ? regionHeight(review.x, review.z) + 0.2
-          : vale.land.height(review.x, review.z))
-      motor.reset(review, ground, review.yaw)
-      view.aim(review.yaw, review.pitch)
-    }
-  }
+  // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
+  const hashStart = () =>
+    startAt(location.hash, {
+      game,
+      place: (at, y, yaw) => motor.reset(at, y, yaw),
+      aim: (yaw, pitch) => view.aim(yaw, pitch),
+      height: vale.land.height,
+    })
   hashStart()
   const playStep = footsteps()
   const tracks = footprints(time)
@@ -914,19 +844,7 @@ async function start() {
       // In a conversation the player stands still.
       const held = panels.anyOpen()
       if (held) input.clear()
-      else {
-        game.playSeconds += step
-        saver.tick(step)
-        // Fresh fish keeps a few days (src/economy/curing.ts).
-        if (Math.floor(game.playSeconds / 2) !== Math.floor((game.playSeconds - step) / 2)) {
-          spread(game)
-          const spoiled = spoil(game)
-          if (spoiled) {
-            menu.say(spoiled)
-            refreshBelongings()
-          }
-        }
-      }
+      else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings })
       const command = input.read(aboard() ? 0 : view.yaw)
       // Committed to a stroke: stand and turn to where it was aimed.
       if (strike.committed) {

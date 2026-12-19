@@ -1,0 +1,98 @@
+// Test and review starts by URL hash (#market, #outlaw, #view-hall…). New
+// Game runs them again, so a reload or a new game starts in the same place.
+// Browser tests and review screenshots depend on these: keep every hash.
+
+import { yard } from '../character/sparring-partner.ts'
+import { nextNightOut } from '../combat/outlaw.ts'
+import { lines } from '../economy/caravans.ts'
+import type { GameState } from '../save/session.ts'
+import { ferryStops } from '../seafaring/crossing-layout.ts'
+import { sailingLanding } from '../seafaring/sailing-trip.ts'
+import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
+import { deck } from '../world/course.ts'
+import { regionHeight } from '../world/region.ts'
+
+export interface StartHost {
+  game: GameState
+  /** Puts the traveller at a spot on the ground (Motor.reset). */
+  place(at: { x: number; z: number }, y: number, yaw?: number): void
+  aim(yaw: number, pitch: number): void
+  /** The cove's ground (vale.land.height). */
+  height(x: number, z: number): number
+}
+
+/** Fixed views; the traveller faces away from the camera. */
+export const reviewViews: Record<
+  string,
+  { x: number; y?: number; z: number; yaw: number; pitch: number }
+> = {
+  waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
+  'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
+  caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
+  ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },
+  ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
+  'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
+  sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
+  'view-sailboat': { x: 0, y: deck, z: -0.5, yaw: -0.2, pitch: 0.08 },
+  // Along the pier → market → holding route (docs/RAVNHAVN_LAYOUT.md).
+  'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
+  'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
+  'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
+  // Over the footbridge toward the longhouse, and inside by the hearth.
+  'view-hall': { x: 5.2, z: 14.2, yaw: -1.35, pitch: 0.12 },
+  'view-hall-inside': { x: 17.6, z: 15.9, yaw: -1.62, pitch: 0.46 },
+  // The burial mound and ship setting, and the ledge above the falls.
+  'view-mound': { x: 77.5, z: 3.4, yaw: -1.45, pitch: 0.18 },
+  // At the shooting mark, facing the straw target 15 m east.
+  'view-range': { x: 18, z: 22, yaw: -Math.PI / 2, pitch: -0.06 },
+  'view-cascade': { x: 10.25, z: 220.6, yaw: -2.75, pitch: -0.09 },
+  'vikstrand': { x: 1160, z: 7, yaw: Math.PI, pitch: .15 },
+  'ironwood': { x: 610, z: 1162, yaw: Math.PI, pitch: .17 },
+  'iron-mine': { x: 610, z: 1195, yaw: Math.PI, pitch: .13 },
+  'view-falls': { x: 8.4, z: 228.2, yaw: -0.9, pitch: 0.32 },
+  // The sheep on the slope west of the smallholding, the hens in its yard.
+  'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
+  'view-yard': { x: -4.4, z: 62.4, yaw: 2.3, pitch: 0.34 },
+  // Toward the netmaker's cottage, where a raven usually sits.
+  'view-raven': { x: 3.6, z: 20.5, yaw: -3.07, pitch: -0.12 },
+  // The fronts of the hearth-house and the cottage at the wood's edge.
+  'view-houses': { x: -9.3, z: 24.6, yaw: 2.71, pitch: 0.08 },
+}
+
+/** Starts that set a time or a place of their own; a review view may follow. */
+export const starts: Record<string, (host: StartHost) => void> = {
+  'harbour-dusk': ({ game }) => {
+    game.clock.state.seconds = 20.5 * 3600
+  },
+  ambush: ({ game }) => {
+    game.clock.state.seconds = lines[0]!.raid - 58
+  },
+  uplands: ({ place }) => place({ x: 0, z: 260 }, regionHeight(0, 260)),
+  market: ({ place, height }) => place({ x: 3.8, z: 18.9 }, height(3.8, 18.9)),
+  yard: ({ place, height }) =>
+    place({ x: yard.x, z: yard.z - 3.2 }, height(yard.x, yard.z - 3.2), Math.PI),
+  forge: ({ place, height }) => place({ x: -11.4, z: 25 }, height(-11.4, 25)),
+  // At the fork below the holding lane, 21:00 on a night the outlaw is out.
+  outlaw: ({ game, place, aim, height }) => {
+    game.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
+    place({ x: 0.3, z: 54 }, height(0.3, 54), 2.61)
+    aim(2.61, 0.12)
+  },
+}
+
+/** Runs the start for `hash` ('#market'), if there is one. */
+export function hashStart(hash: string, host: StartHost) {
+  const name = hash.slice(1)
+  starts[name]?.(host)
+  const review = reviewViews[name]
+  if (!review) return
+  // A set height, else the region's ground beyond the cove (the falls
+  // ledge), else the cove's.
+  const ground =
+    review.y ??
+    (Math.max(Math.abs(review.x), Math.abs(review.z)) > 140
+      ? regionHeight(review.x, review.z) + 0.2
+      : host.height(review.x, review.z))
+  host.place(review, ground, review.yaw)
+  host.aim(review.yaw, review.pitch)
+}
