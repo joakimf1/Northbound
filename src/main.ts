@@ -32,7 +32,7 @@ import { journalPanel } from './ui/journal.ts'
 import { joinFeast } from './npc/feast.ts'
 import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficulty.ts'
 import { eastLandingHarbour } from './economy/traders.ts'
-import { drawTime, onImprove, practice, skillNames } from './simulation/skills.ts'
+import { onImprove, skillNames } from './simulation/skills.ts'
 import { requestNotes } from './economy/requests.ts'
 import { topics } from './npc/topics.ts'
 import { playTick } from './simulation/play-tick.ts'
@@ -73,7 +73,6 @@ import { Motor, residentRadius } from './character/motor.ts'
 import { blocksCamera } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import { loadHall } from './world/hall.ts'
-import { Bow } from './combat/archery.ts'
 import { archeryContest } from './combat/contest-session.ts'
 import { loadArchery } from './combat/archery-view.ts'
 import { Vector3 as V3 } from 'three'
@@ -94,19 +93,12 @@ import { Saver, manualSlot, newGame, resetGame } from './save/session.ts'
 import { importSave } from './save/transfer.ts'
 import { menus } from './ui/menu.ts'
 import { gear } from './character/gear.ts'
-import { Sheath } from './character/draw.ts'
-import { Strike } from './character/strike.ts'
-import { Guard } from './character/guard.ts'
-import { Impact } from './combat/impact.ts'
-import { strawPuff } from './world/straw-puff.ts'
 import { boutScore } from './ui/bout-score.ts'
-import { remark } from './combat/remarks.ts'
-import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
-import type { Opponent, SparEvent } from './combat/sparring.ts'
 import { combatSounds } from './combat/sounds.ts'
-import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
+import { dummyPlace, loadDummy } from './world/dummy.ts'
+import { arms as armsOf, arrowItem, arrowsLeft, hasBow } from './combat/arms.ts'
+import { foes as foesOf } from './combat/foes.ts'
 import { loadSparringPartner } from './character/sparring-partner.ts'
-import { ambush, beaten, demand, escape, escaped, hail, lurks, pay, robbed, toll } from './combat/outlaw.ts'
 import { encounterHint } from './ui/encounter-hint.ts'
 import { installKeymap } from './ui/keymap.ts'
 import { applyScale, loadSettings } from './ui/settings.ts'
@@ -115,7 +107,6 @@ import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
-import { Quaternion, Vector3 } from 'three'
 import { inventoryPanel } from './ui/inventory.ts'
 import { hashStart as startAt } from './boot/hash-starts.ts'
 import { captureGame, restoreGame, saveStore } from './boot/saving.ts'
@@ -226,49 +217,24 @@ async function start() {
       if (model) applyFinish(model, finish)
     }
   }
-  // The seax is drawn and sheathed with X; it starts in its sheath.
-  const blade = new Sheath()
-  const grip = { position: new Vector3(), rotation: new Quaternion() }
-  // Left click stabs with the drawn seax (drawing it first if sheathed).
-  const strike = new Strike()
-  const guard = new Guard()
-  // Press 2 for the bow: hold the right button to draw, click to loose.
-  const bow = new Bow()
-  const bowItem = 'northbound:hunting-bow',
-    arrowItem = 'northbound:arrow'
-  const arrowsLeft = () =>
-    (bag.equipment.at('quiver/0')?.count ?? 0) + bag.inventory.count(arrowItem)
-  /** Puts the bow (and arrows) on if they are only carried. */
-  function readyBow() {
-    if (bag.equipment.at('ranged/0')?.item !== bowItem) {
-      const at = bag.inventory.entries().find((e) => e.stack.item === bowItem)
-      if (!at) return false
-      bag.equipment.equip(bag.inventory, at.index)
-    }
-    if (!bag.equipment.at('quiver/0')) {
-      const at = bag.inventory.entries().find((e) => e.stack.item === arrowItem)
-      if (at) bag.equipment.equip(bag.inventory, at.index)
-    }
-    worn?.sync(bag.equipment)
-    belongings.refresh()
-    return bag.equipment.at('ranged/0')?.item === bowItem
-  }
-  function spendArrow() {
-    if (bag.equipment.spend('quiver/0', 1)) return
-    bag.inventory.take(arrowItem, 1)
-  }
-  const aimFrom = new V3(),
-    aimDir = new V3(),
-    shoulder = new V3(),
-    bowHand = new V3(),
-    stringHand = new V3(),
-    cheek = new V3(),
-    bodyRight = new V3()
-  // Hits stop the fighters for a moment and shake the view.
-  const impact = new Impact()
-  const straw = strawPuff(scene)
+  // The seax, the bow and what the blade can hit (src/combat/arms.ts).
+  const arms = armsOf({
+    game,
+    scene,
+    camera,
+    view,
+    meshy,
+    worn,
+    play: (kind, strength) => playCombat(kind, strength),
+    say: (text) => menu.say(text),
+    redrawBag: () => belongings.refresh(),
+    motor: () => motor,
+    archery: () => archery,
+    contest: () => contest,
+    roadArrow: (id) => traffic.arrow(id),
+  })
+  const { blade, strike, guard, bow, impact } = arms
   const score = boutScore('Brand', 3)
-  const hitLog = new HitLog()
   const captions = captionBar(() => access.settings.captions)
   const earshot = new Earshot()
   const sound = combatSounds()
@@ -276,66 +242,11 @@ async function start() {
     sound(kind, strength)
     captions.say(blowCaptions[kind] ?? '')
   }
-  /** Brand's axe, swept against the player like the player's blade. */
-  const axe = {
-    base: new Vector3(),
-    tip: new Vector3(),
-    last: [new Vector3(), new Vector3()] as const,
-    valid: false,
-  }
-  /** The outlaw's axe, swept the same way. */
-  const outlawAxe = {
-    base: new Vector3(),
-    tip: new Vector3(),
-    last: [new Vector3(), new Vector3()] as const,
-    valid: false,
-  }
-  const playerCapsule: Capsule = { x: 0, z: 0, y0: 0, y1: 0, radius: 0.32 }
-  const edge = {
-    base: new Vector3(),
-    tip: new Vector3(),
-    last: [new Vector3(), new Vector3()] as const,
-    valid: false,
-  }
-  /** Things the blade can hit where the player is now. */
-  const targets: {
-    id: string
-    capsule: Capsule
-    active: () => boolean
-    struck: (contact: Contact, dx: number, dz: number) => void
-  }[] = []
-  let strikeFacing = 0
-  let strikeCount = 0
-  /** Faces a target close by within `cone` of `yaw`, or `yaw` itself. */
-  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6) {
-    let best = yaw,
-      closest = 2.6
-    for (const target of targets) {
-      if (!target.active()) continue
-      const dx = target.capsule.x - at.x,
-        dz = target.capsule.z - at.z
-      const distance = Math.hypot(dx, dz)
-      const toward = Math.atan2(-dx, -dz)
-      const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
-      if (distance < closest && Math.abs(off) < cone) {
-        closest = distance
-        best = toward
-      }
-    }
-    return best
-  }
   const appearance = meshy && appearanceEditor(meshy.model)
-  let mainItem: string | undefined
   const belongings = inventoryPanel(bag, {
     appearance,
     changed: () => {
-      if (bag.equipment.at('ranged/0')?.item !== bowItem) bow.reset()
-      if (mainItem !== bag.equipment.mainHand()?.id) {
-        mainItem = bag.equipment.mainHand()?.id
-        blade.reset()
-        strike.reset()
-        guard.reset()
-      }
+      arms.bagChanged()
       syncGear()
     },
     canOpen: () => !panels.anyOpen('belongings'),
@@ -379,19 +290,7 @@ async function start() {
     .then((loaded) => {
       dummy = loaded
       loaded.root.visible = motor === training
-      targets.push({
-        id: 'dummy',
-        capsule: dummyTarget,
-        active: () => motor === training,
-        struck(contact, dx, dz) {
-          const force = Math.min(1, contact.travel / 0.12)
-          loaded.sway.push(dx, dz, force)
-          playCombat('straw', Math.min(1, contact.travel / 0.1))
-          impact.hit(0.5 * force)
-          const [x, y, z] = contact.point
-          straw.burst(x, y, z, dx, dz, force)
-        },
-      })
+      arms.addDummy(loaded, () => motor === training)
     })
     .catch((error) => console.warn('Training dummy unavailable', error))
   let motor = outside
@@ -411,10 +310,8 @@ async function start() {
     village: () => residents?.village,
     stick: (share, angle) => archery?.stick(share, angle),
     say: (text) => menu.say(text),
-    hasBow: () =>
-      bag.equipment.at('ranged/0')?.item === bowItem ||
-      bag.inventory.count(bowItem) > 0,
-    arrows: () => arrowsLeft(),
+    hasBow: () => hasBow(bag),
+    arrows: () => arrowsLeft(bag),
     hour: () => (cycle.clock.state.seconds % 86400) / 3600,
     twang: () => playCombat('swing', 0.3),
     display: (text) => {
@@ -434,160 +331,34 @@ async function start() {
         loaded.setVisible(motor === outside)
       })
       .catch((error) => console.warn('Residents unavailable', error))
-  // Brand spars in the yard: draw a blade near him to start a bout.
-  type Foe = Awaited<ReturnType<typeof loadSparringPartner>>
-  let partner: Foe | undefined
-  let partnerSaw = 0
-  /** His swings the player has guarded in a row, for a remark. */
-  let guardedRun = 0
-  if (location.hash !== '#procedural')
-    loadSparringPartner(scene, vale.land.height)
-      .then((loaded) => {
-        partner = loaded
-        loaded.root.visible = motor === outside
-        targets.push({
-          id: 'partner',
-          capsule: loaded.target,
-          active: () => motor === outside && loaded.bout.fighting,
-          struck() {
-            const result = loaded.bout.struck()
-            const { player, partner: his } = loaded.bout.score
-            if (result === 'blocked') playCombat('block')
-            else if (result) playCombat('hit')
-            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
-            if (result === 'touched')
-              menu.say(`Touch! ${player}–${his}. ${remark('touched')}`)
-            if (result === 'yielded')
-              menu.say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
-          },
-        })
-      })
-      .catch((error) => console.warn('Sparring partner unavailable', error))
-  // Some nights an outlaw blocks the lane to the smallholding
-  // (src/combat/outlaw.ts): Brand's model and bout, somewhere darker.
-  let outlaw: Foe | undefined
-  let outlawSaw = 0
-  /** Hidden; stepped out with his demand; or fighting. */
-  let encounter: 'hidden' | 'demand' | 'fight' = 'hidden'
+  // Brand in the yard and, some nights, the outlaw on the holding lane
+  // (src/combat/foes.ts), with the line naming the outlaw's terms.
   const terms = encounterHint()
-  if (location.hash !== '#procedural')
-    loadSparringPartner(scene, vale.land.height, ambush, 'outlaw')
-      .then((loaded) => {
-        outlaw = loaded
-        loaded.root.visible = false
-        targets.push({
-          id: 'outlaw',
-          capsule: loaded.target,
-          active: () => motor === outside && loaded.bout.fighting,
-          struck() {
-            const result = loaded.bout.struck()
-            const { player, partner: his } = loaded.bout.score
-            if (result === 'blocked') playCombat('block')
-            else if (result) playCombat('hit')
-            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
-            if (result === 'touched') menu.say(`Touch! ${player}–${his}.`)
-            if (result === 'yielded') {
-              encounter = 'hidden'
-              menu.say(beaten(game))
-              refreshBelongings()
-            }
-          },
-        })
-      })
-      .catch((error) => console.warn('Outlaw unavailable', error))
-  // F while he waits for an answer: pay his toll.
-  addEventListener(
-    'keydown',
-    (event) => {
-      if (event.code !== 'KeyF' || event.repeat || encounter !== 'demand' || panels.anyOpen()) return
-      if (motor !== outside) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      encounter = 'hidden'
-      menu.say(pay(game))
-      refreshBelongings()
-    },
-    { capture: true },
-  )
-  /**
-   * A foe's turn this frame: his bout against the player's strokes and guard,
-   * and his axe swept from last frame's place to this one's.
-   */
-  function duel(
-    foe: Foe,
-    swing: typeof axe,
-    saw: number,
-    armed: boolean,
-    at: { x: number; y: number; z: number; yaw: number },
-    fight: number,
-  ): SparEvent[] {
-    const opponent: Opponent = {
-      x: at.x,
-      z: at.z,
-      armed,
-      strikes: strike.count !== saw && strike.playing,
-      striking: strike.playing && strike.time <= strike.stroke.hit[1],
-      yaw: at.yaw,
-      guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
-    }
-    const events = foe.bout.update(fight, opponent)
-    foe.update(fight)
-    const axeHeld = foe.axe(swing.base, swing.tip)
-    if (axeHeld && swing.valid && foe.bout.cutting) {
-      playerCapsule.x = at.x
-      playerCapsule.z = at.z
-      playerCapsule.y0 = at.y + 0.3
-      playerCapsule.y1 = at.y + 1.5
-      if (
-        sweepHit(
-          swing.last[0].toArray(),
-          swing.last[1].toArray(),
-          swing.base.toArray(),
-          swing.tip.toArray(),
-          playerCapsule,
-        )
-      )
-        events.push(...foe.bout.axeLanded(opponent))
-    }
-    swing.valid = axeHeld
-    swing.last[0].copy(swing.base)
-    swing.last[1].copy(swing.tip)
-    return events
-  }
-  /** Sounds, flinches and remarks every foe's bout shares. */
-  function aftermath(events: SparEvent[], foe: Foe, name: string, teaches = true) {
-    // Brand teaches as he fights; the outlaw only fights.
-    const said = (kind: Parameters<typeof remark>[0]) => (teaches ? ' ' + remark(kind) : '')
-    for (const event of events) {
-      const { player, partner: his } = foe.bout.score
-      if (event.kind === 'swing') playCombat('swing', 0.8)
-      if (event.kind === 'touch-player') {
-        meshy?.flinch()
-        playCombat('hit')
-        impact.hit(0.9)
-        menu.say(`${name} touches you, ${player}–${his}.${said('touch-player')}`)
-        guardedRun = 0
-      }
-      if (event.kind === 'guarded') {
-        playCombat('block')
-        impact.hit(0.35)
-        if (teaches && ++guardedRun % 3 === 0) menu.say(`${name}: ${remark('guarded-often')}`)
-      }
-      if (event.kind === 'parried') {
-        playCombat('block', 1.25)
-        impact.hit(0.6)
-        menu.say(`Parried! ${name} is off balance.${said('parried')}`)
-        guardedRun = 0
-      }
-    }
-  }
+  const foes = foesOf({
+    load:
+      location.hash === '#procedural'
+        ? undefined
+        : (home, name) => loadSparringPartner(scene, vale.land.height, home, name),
+    game,
+    strike,
+    guard,
+    impact,
+    targets: arms.targets,
+    play: playCombat,
+    score,
+    terms,
+    flinch: () => meshy?.flinch(),
+    say: (text) => menu.say(text),
+    refreshBelongings,
+    outside: () => motor === outside,
+    blocked: () => panels.anyOpen(),
+    wake: () => reset('trail', true),
+  })
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
-  const solidBodies = () => [
-    ...(residents?.bodies() ?? []),
-    ...(partner ? [partner.body()] : []),
-    ...traffic.bodies(),
-    ...(outlaw && encounter !== 'hidden' ? [outlaw.body()] : []),
-  ]
+  const solidBodies = () => {
+    const foe = foes.bodies()
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...foe.outlaw]
+  }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const hashStart = () =>
     startAt(location.hash, {
@@ -619,13 +390,10 @@ async function start() {
     motor = course ? training : outside
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
-    if (partner) partner.root.visible = !course
-    if (outlaw && course) outlaw.root.visible = false
+    foes.show(!course)
     if (hallView) hallView.root.visible = !course
     archery?.setVisible(!course)
-    bow.reset()
-    strike.reset()
-    guard.reset()
+    arms.settle()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
@@ -654,12 +422,7 @@ async function start() {
     captureGame(game, boats, outside.current, blade.state === 'drawn' || blade.state === 'drawing', slot, label),
   )
   function refreshBelongings() {
-    bow.reset()
-    bow.drawSeconds = drawTime(game)
-    mainItem = bag.equipment.mainHand()?.id
-    blade.reset()
-    strike.reset()
-    guard.reset()
+    arms.rearm()
     syncGear()
     belongings.refresh()
   }
@@ -768,10 +531,7 @@ async function start() {
     (boat, previous) => {
       boardingType = boat === ferry ? 'ferry' : boat === sailing ? 'sailboat' : 'skiff'
       input.clear()
-      bow.reset()
-      guard.reset()
-      blade.reset()
-      strike.reset()
+      arms.stow()
       airborne = false
       if (!boat.aboard) outside.reset(boat.landing, boat.landing.y ?? deck)
       boarding.start(outside.current, previous, boat.aboard)
@@ -794,7 +554,7 @@ async function start() {
       if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
       if(sound==='hurt')meshy?.flinch()
     })
-  targets.push(...traffic.targets)
+  arms.targets.push(...traffic.targets)
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -819,26 +579,8 @@ async function start() {
       if (held) input.clear()
       else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings })
       const command = input.read(aboard() ? 0 : view.yaw)
-      // Committed to a stroke: stand and turn to where it was aimed.
-      if (strike.committed) {
-        command.x = command.z = 0
-        command.jump = false
-        command.face = strikeFacing
-        // Not the careful-walk strafe, which only turns past a threshold.
-        command.pace = 'jog'
-      } else if (bow.aiming) {
-        // Drawing: walk slowly, facing where the view looks.
-        command.jump = false
-        command.face = view.yaw
-        command.pace = 'walk'
-      } else if (guard.held) {
-        // Guarding: face the opponent (or the view) and step carefully.
-        command.jump = false
-        // Any opponent close by, even behind the view.
-        command.face = aimAt(motor.current, view.yaw, Math.PI + 0.1)
-        // Standing, turn at once; moving, strafe at a walk.
-        command.pace = command.x || command.z ? 'walk' : 'jog'
-      }
+      // A stroke, a drawn bow or a guard decides where the traveller faces.
+      arms.steer(command, motor.current)
       if (preview !== 'Live') input.clear()
       else if (boarding.active || aboard()) {
         if (!held && !boarding.active) {
@@ -964,7 +706,7 @@ async function start() {
     water.userData.distant = pose.z > 100 && motor !== training
     dummy?.update(frame)
     hallView?.update(frame, pose.x, pose.z)
-    straw.update(frame, () => dummyPlace.y)
+    arms.straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       expressionTime += frame
       if (meshy) animateFace(meshy.model, expressionTime)
@@ -997,167 +739,19 @@ async function start() {
         !onBoat && !boatPrompt && motor === outside && preview === 'Live' && !panels.anyOpen('talking'),
       )
       const phase = meshy ? meshy.phase : animation.phase
-      const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
-      const carried = !!meshy?.armed && !onBoat &&
-        heldProps.has(bag.equipment.mainHand()?.id ?? '')
-      if (!carried && !sheathable) blade.reset()
-      const busy = panels.anyOpen()
-      const live = (sheathable || carried) && !onBoat && !busy && preview === 'Live'
-      const attack = input.takeAttack()
-      const draw = input.takeDraw()
-      if (input.takeBow() && !onBoat && !busy && preview === 'Live') {
-        if (bow.state !== 'away') bow.toggle()
-        else if (blade.state !== 'sheathed')
-          menu.say(sheathable ? 'Sheathe the seax first (X).' : 'Put down what you hold first (X).')
-        else if (!readyBow()) menu.say('You carry no bow.')
-        else bow.toggle()
-      }
-      const bowOut = bow.state !== 'away'
-      if (carried && live && !bowOut && (attack || input.guarding) && blade.state !== 'drawn')
-        blade.ready(true)
-      if (attack && live && !bowOut && meshy?.canStrike) strike.press(blade)
-      if (draw && live && !bowOut && !strike.playing && !strike.queued) {
-        if (sheathable) blade.toggle()
-        else blade.ready(!blade.inHand)
-      }
-      // Hit-stop: the fighters' clocks slow for a moment after a blow.
-      const fight = frame * impact.update(frame)
-      view.shake(impact.shake)
-      blade.update(fight)
-      const swingBefore = strike.time
-      strike.update(fight, blade)
-      guard.update(
-        fight,
-        live && !bowOut && !!meshy?.canGuard && input.guarding,
-        blade,
-        strike,
-      )
-      for (const event of bow.update(fight, {
-        aim: bowOut && !busy && !onBoat && input.guarding,
-        loose: bowOut && attack && !busy,
-        arrows: arrowsLeft(),
-      })) {
-        if (event.kind === 'empty') menu.say('No arrows left.')
-        if (event.kind === 'loose' && archery) {
-          // Aim where the view's centre falls, from the bow hand.
-          camera.getWorldDirection(aimDir)
-          aimFrom.copy(camera.position).addScaledVector(aimDir, 200)
-          const seen = motor.castSegment(camera.position, aimFrom)
-          if (seen) aimFrom.lerpVectors(camera.position, aimFrom, seen.fraction)
-          spendArrow()
-          belongings.refresh()
-          contest.loose(archery.loose(bowHand, aimFrom, event.power), pose)
-          playCombat('swing', 0.45)
-        }
-      }
-      view.zoom(bow.aiming ? Math.min(1, bow.draw * 3) : 0)
-      archery?.showMark(bow.aiming)
-      // Arrows in flight, and what they strike.
-      for (const shot of archery?.update(fight, (a, b) =>
-        motor === outside ? motor.castSegment(a, b) : undefined,
-      ) ?? []) {
-        contest.shot(shot)
-        if (shot.kind === 'target') {
-          practice(game, 'archery', 1 + shot.score / 5)
-          bow.drawSeconds = drawTime(game)
-        }
-        if (shot.kind === 'target')
-          menu.say(
-            shot.score === 10
-              ? 'Bullseye! 10 points.'
-              : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
-          )
-        else if (shot.kind === 'resident' && !traffic.arrow(shot.id))
-          menu.say('The arrow glances off. "Watch where you shoot!"')
-      }
-      archery?.near(pose.x, pose.z)
-      contest.update(frame, pose)
-      if (strike.count !== strikeCount) {
-        // A new stroke aims where the camera looks, or at a target close
-        // by and roughly ahead.
-        strikeCount = strike.count
-        strikeFacing = aimAt(pose, view.yaw)
-      }
-      if (
-        strike.playing &&
-        swingBefore < strike.stroke.hit[0] &&
-        strike.time >= strike.stroke.hit[0]
-      )
-        playCombat('swing')
+      // The weapons (src/combat/arms.ts), then the bouts they meet
+      // (src/combat/foes.ts), which lock the view on the foe.
+      const { fight, carried, sheathable } = arms.update({
+        pose,
+        frame,
+        onBoat,
+        busy: panels.anyOpen(),
+        live: preview === 'Live',
+        outside: motor === outside,
+        input,
+      })
       const bladeOut = blade.state === 'drawn' || blade.state === 'drawing'
-      // Brand watches the player's blade and fights back.
-      if (partner && motor === outside) {
-        const events = duel(partner, axe, partnerSaw, bladeOut, pose, fight)
-        partnerSaw = strike.count
-        for (const event of events) {
-          const { player, partner: his } = partner.bout.score
-          if (event.kind === 'challenge')
-            menu.say('Brand: "Three touches wins. Guard yourself!"')
-          if (event.kind === 'won')
-            menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
-        }
-        aftermath(events, partner, 'Brand')
-      }
-      // The outlaw steps out, waits for an answer and fights a refusal.
-      if (outlaw && motor === outside) {
-        const away = Math.hypot(pose.x - ambush.x, pose.z - ambush.z)
-        if (encounter === 'hidden' && !onBoat && away < hail && lurks(game)) {
-          encounter = 'demand'
-          menu.say(demand(game))
-        } else if (encounter === 'demand') {
-          // Paid, or first light: the night is over for him.
-          if (!lurks(game)) encounter = 'hidden'
-          // Drawing a blade, or pushing past him, is an answer too.
-          else if (bladeOut || away < 2.2) encounter = 'fight'
-          else if (away > escape) {
-            encounter = 'hidden'
-            menu.say(escaped(game))
-          }
-        } else if (encounter === 'fight' && outlaw.bout.state === 'waiting' && away > escape) {
-          encounter = 'hidden'
-          menu.say(escaped(game))
-        }
-        if (encounter !== 'hidden' || outlaw.bout.state !== 'waiting') {
-          const events = duel(outlaw, outlawAxe, outlawSaw, encounter === 'fight', pose, fight)
-          for (const event of events) {
-            if (event.kind === 'challenge') menu.say('The outlaw: "Have it your way!"')
-            // Ran more than 12 m from the fight.
-            if (event.kind === 'reset' && encounter === 'fight') {
-              encounter = 'hidden'
-              menu.say(escaped(game))
-            }
-          }
-          aftermath(events, outlaw, 'The outlaw', false)
-          if (events.some((e) => e.kind === 'won')) {
-            encounter = 'hidden'
-            const said = robbed(game)
-            refreshBelongings()
-            // After this frame: he leaves the player at the foot of the trail.
-            queueMicrotask(() => {
-              reset('trail', true)
-              menu.say(said)
-            })
-          }
-        }
-        outlawSaw = strike.count
-        // He shows while he speaks or fights, and runs for the trees after yielding.
-        const bout = outlaw.bout
-        outlaw.root.visible =
-          encounter !== 'hidden' || (bout.state === 'yielded' && bout.time < 2.4)
-        terms.show(
-          encounter === 'demand'
-            ? toll(game)
-              ? `F Pay ${toll(game)} silver · X Draw and fight · Run`
-              : 'Walk on'
-            : undefined,
-        )
-      } else terms.show(undefined)
-      // The score and the view follow whichever bout is on.
-      const foe = motor !== outside ? undefined : [outlaw, partner].find((f) => f && f.bout.state !== 'waiting')
-      score.show(foe?.bout.score, foe === outlaw ? 'Outlaw' : 'Brand')
-      view.lock(
-        foe?.bout.fighting ? Math.atan2(pose.x - foe.bout.x, pose.z - foe.bout.z) : undefined,
-      )
+      view.lock(foes.update(pose, fight, bladeOut, onBoat, motor === outside))
       if (meshy) {
         meshy.update(
           pose,
@@ -1171,66 +765,12 @@ async function start() {
         const handsFree = !onBoat && bow.inHand <= .5
         worn?.showHeld(handsFree)
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
-        const back = worn?.node('ranged')
-        if (back) back.visible = bow.inHand <= .5
-        if (bow.inHand > 0 && archery) {
-          const { leftShoulder, head } = meshy.bones
-          const raise = Math.min(1, bow.draw * 3)
-          bodyRight.set(Math.cos(pose.yaw), 0, -Math.sin(pose.yaw))
-          // At rest the bow is held low and forward; drawn, along the view.
-          aimDir.set(-Math.sin(pose.yaw), -0.75, -Math.cos(pose.yaw)).normalize()
-          if (raise > 0) {
-            camera.getWorldDirection(aimFrom)
-            aimDir.lerp(aimFrom, raise).normalize()
-          }
-          leftShoulder.getWorldPosition(shoulder)
-          bowHand.copy(shoulder).addScaledVector(aimDir, 0.6)
-          head.getWorldPosition(cheek)
-          cheek.addScaledVector(bodyRight, 0.07).add(new V3(0, -0.06, 0))
-          stringHand
-            .copy(bowHand)
-            .addScaledVector(aimDir, -0.12)
-            .lerp(cheek, bow.draw)
-          meshy.aim(bowHand, stringHand, bow.inHand)
-          meshy.bones.leftHand.getWorldPosition(bowHand)
-          meshy.bones.rightHand.getWorldPosition(stringHand)
-        }
-        archery?.pose(
-          bow.inHand,
-          bowHand,
-          stringHand,
-          aimDir,
-          bow.nocking === 0 && arrowsLeft() > 0,
-        )
+        arms.poseBow(pose)
         if (handsFree) heldPose?.update(strike, guard.weight, blade.guard)
         // Close the hand on the sheathed grip as it draws or lets go.
-        if (
-          blade.reach > 0 &&
-          worn?.gripTarget('mainHand', grip.position, grip.rotation)
-        )
-          meshy.reach(grip.position, grip.rotation, blade.reach)
+        arms.closeGrip()
         // The blade sweeps from last frame's place to this one's.
-        const held = !!worn?.bladeSegment('mainHand', edge.base, edge.tip)
-        if (held && edge.valid && strike.cutting)
-          for (const target of targets) {
-            if (!target.active()) continue
-            const contact = sweepHit(
-              edge.last[0].toArray(),
-              edge.last[1].toArray(),
-              edge.base.toArray(),
-              edge.tip.toArray(),
-              target.capsule,
-            )
-            if (contact && hitLog.first(strike.count, target.id))
-              target.struck(
-                contact,
-                contact.point[0] - pose.x,
-                contact.point[2] - pose.z,
-              )
-          }
-        edge.valid = held
-        edge.last[0].copy(edge.base)
-        edge.last[1].copy(edge.tip)
+        arms.sweep(pose)
       } else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
@@ -1307,11 +847,7 @@ async function start() {
     if (motor === outside)
       for (const body of solidBodies()) {
         const root =
-          body.id === 'sparring-partner'
-            ? partner?.root
-            : body.id === 'outlaw'
-              ? outlaw?.root
-              : traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false
