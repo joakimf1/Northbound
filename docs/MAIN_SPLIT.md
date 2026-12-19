@@ -22,7 +22,7 @@ Status: **PROPOSED**. Nothing here is approved. Step 0 has been done, because it
 | `src/simulation/play-tick.ts` | Per-step game time: play seconds, autosave tick, the 2 s spoil and rumour beat | yes | Claude |
 | `src/boot/hash-starts.ts` | `#market`, `#sailboat`, `#yard` and the rest; today lines 435–495 | mostly | either |
 | `src/boot/saving.ts` | Store choice, `Saver`, the capture lambda, and `continueGame` restore order as a function with tests | mostly | Claude |
-| `src/combat/wiring.ts` | Blade, strike, guard, bow, impact, hit-stop, sweep hits, dummy, Brand's bout | no | Codex (combat) |
+| `src/combat/wiring.ts` | Blade, strike, guard, bow, impact, hit-stop, sweep hits, dummy, and the bouts with Brand and the outlaw | no | Claude, who wrote the sparring wiring; Codex agrees |
 | `src/boot/loaders.ts` | Background loads: longhouse, residents, animals, archery and the sparring partner | no | Codex |
 | `src/boot/frame.ts` | The per-frame half of the loop: animation, cloth, shadows, camera, residents' clearance | no | Codex |
 
@@ -35,7 +35,7 @@ Each step is one PR with no behaviour change. Each runs the typecheck, unit test
 2. **Play tick.** Move the `else { game.playSeconds += step; saver.tick(step); … }` block into `playTick(game, step, { saver, say, refresh })`, with unit tests for the 2 s beat.
 3. **Hash starts.** Move them into a table of `{ hash, run }`. Small and mechanical.
 4. **Saving and restore order.** `restoreInto(game, file, parts)` returns the outside pose to reset to. A unit test drives it with fake boats, which locks down the order bugs already fixed (the ferry restored only when not sailing, the skiff only when not aboard).
-5. **Combat wiring.** For Codex, or for Claude with Codex's agreement. It is the largest step, because blade, strike, bow and Brand share `aimAt`, `hitStop` and the sweep log.
+5. **Combat wiring.** For Claude, with Codex's agreement. It is the largest step, because blade, strike, bow and the foes share `aimAt`, `hitStop` and the sweep log. The per-foe part already sits in two helpers in main.ts: `duel` (the bout and the axe sweep) and `aftermath` (sounds, flinches and remarks). Brand and the outlaw both use them.
 6. **Loaders and frame.** For Codex. These are rendering-heavy, and Codex has first priority on graphics.
 
 Steps 1–4 shrink main.ts by about 250 lines and remove the most common conflict sites. Steps 5–6 matter less for conflicts and touch Codex's work, so they should wait until #85–#89 are merged.

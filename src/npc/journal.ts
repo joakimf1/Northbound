@@ -8,6 +8,7 @@ import { freightId, freightJobId } from '../seafaring/fjord-crossing.ts'
 import { dateOf, formatDate } from '../simulation/calendar.ts'
 import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
+import { outlawNotes } from '../combat/outlaw.ts'
 import { missingBoat, quests } from './missing-boat.ts'
 import { stageOf } from './quests.ts'
 import { improvementNotes, improvements, available } from '../economy/improvements.ts'
@@ -48,7 +49,7 @@ export interface JournalView {
 export function journal(game: GameState): JournalView {
   const { standing } = game
   const feast = feastNote(game)
-  const jobs = [...quests.notes(game), ...(feast ? [feast] : []), ...requestNotes(game), ...curingNotes(game)]
+  const jobs = [...quests.notes(game), ...(feast ? [feast] : []), ...requestNotes(game), ...curingNotes(game), ...outlawNotes(game)]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
   if (standing.quest(freightId) === 'active') {

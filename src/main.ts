@@ -105,10 +105,13 @@ import { strawPuff } from './world/straw-puff.ts'
 import { boutScore } from './ui/bout-score.ts'
 import { remark } from './combat/remarks.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './combat/sweep.ts'
-import type { Opponent } from './combat/sparring.ts'
+import type { Opponent, SparEvent } from './combat/sparring.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, dummyTarget, loadDummy } from './world/dummy.ts'
 import { loadSparringPartner, yard } from './character/sparring-partner.ts'
+import { ambush, beaten, demand, escape, escaped, hail, lurks, nextNightOut, pay, robbed, toll } from './combat/outlaw.ts'
+import { encounterHint } from './ui/encounter-hint.ts'
+import { SECONDS_PER_DAY } from './simulation/calendar.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { Quaternion, Vector3 } from 'three'
@@ -251,6 +254,13 @@ async function start() {
   const playCombat = combatSounds()
   /** Brand's axe, swept against the player like the player's blade. */
   const axe = {
+    base: new Vector3(),
+    tip: new Vector3(),
+    last: [new Vector3(), new Vector3()] as const,
+    valid: false,
+  }
+  /** The outlaw's axe, swept the same way. */
+  const outlawAxe = {
     base: new Vector3(),
     tip: new Vector3(),
     last: [new Vector3(), new Vector3()] as const,
@@ -400,7 +410,8 @@ async function start() {
       })
       .catch((error) => console.warn('Residents unavailable', error))
   // Brand spars in the yard: draw a blade near him to start a bout.
-  let partner: Awaited<ReturnType<typeof loadSparringPartner>> | undefined
+  type Foe = Awaited<ReturnType<typeof loadSparringPartner>>
+  let partner: Foe | undefined
   let partnerSaw = 0
   /** His swings the player has guarded in a row, for a remark. */
   let guardedRun = 0
@@ -427,10 +438,129 @@ async function start() {
         })
       })
       .catch((error) => console.warn('Sparring partner unavailable', error))
-  /** Residents and Brand are solid; the fixed tick moves their colliders. */
+  // Some nights an outlaw blocks the lane to the smallholding
+  // (src/combat/outlaw.ts): Brand's model and bout, somewhere darker.
+  let outlaw: Foe | undefined
+  let outlawSaw = 0
+  /** Hidden; stepped out with his demand; or fighting. */
+  let encounter: 'hidden' | 'demand' | 'fight' = 'hidden'
+  const terms = encounterHint()
+  if (location.hash !== '#procedural')
+    loadSparringPartner(scene, vale.land.height, ambush, 'outlaw')
+      .then((loaded) => {
+        outlaw = loaded
+        loaded.root.visible = false
+        targets.push({
+          id: 'outlaw',
+          capsule: loaded.target,
+          active: () => motor === outside && loaded.bout.fighting,
+          struck() {
+            const result = loaded.bout.struck()
+            const { player, partner: his } = loaded.bout.score
+            if (result === 'blocked') playCombat('block')
+            else if (result) playCombat('hit')
+            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
+            if (result === 'touched') menu.say(`Touch! ${player}–${his}.`)
+            if (result === 'yielded') {
+              encounter = 'hidden'
+              menu.say(beaten(game))
+              refreshBelongings()
+            }
+          },
+        })
+      })
+      .catch((error) => console.warn('Outlaw unavailable', error))
+  // F while he waits for an answer: pay his toll.
+  addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code !== 'KeyF' || event.repeat || encounter !== 'demand' || menu.active || talking?.active) return
+      if (motor !== outside) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      encounter = 'hidden'
+      menu.say(pay(game))
+      refreshBelongings()
+    },
+    { capture: true },
+  )
+  /**
+   * A foe's turn this frame: his bout against the player's strokes and guard,
+   * and his axe swept from last frame's place to this one's.
+   */
+  function duel(
+    foe: Foe,
+    swing: typeof axe,
+    saw: number,
+    armed: boolean,
+    at: { x: number; y: number; z: number; yaw: number },
+    fight: number,
+  ): SparEvent[] {
+    const opponent: Opponent = {
+      x: at.x,
+      z: at.z,
+      armed,
+      strikes: strike.count !== saw && strike.playing,
+      striking: strike.playing && strike.time <= strike.stroke.hit[1],
+      yaw: at.yaw,
+      guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
+    }
+    const events = foe.bout.update(fight, opponent)
+    foe.update(fight)
+    const axeHeld = foe.axe(swing.base, swing.tip)
+    if (axeHeld && swing.valid && foe.bout.cutting) {
+      playerCapsule.x = at.x
+      playerCapsule.z = at.z
+      playerCapsule.y0 = at.y + 0.3
+      playerCapsule.y1 = at.y + 1.5
+      if (
+        sweepHit(
+          swing.last[0].toArray(),
+          swing.last[1].toArray(),
+          swing.base.toArray(),
+          swing.tip.toArray(),
+          playerCapsule,
+        )
+      )
+        events.push(...foe.bout.axeLanded(opponent))
+    }
+    swing.valid = axeHeld
+    swing.last[0].copy(swing.base)
+    swing.last[1].copy(swing.tip)
+    return events
+  }
+  /** Sounds, flinches and remarks every foe's bout shares. */
+  function aftermath(events: SparEvent[], foe: Foe, name: string, teaches = true) {
+    // Brand teaches as he fights; the outlaw only fights.
+    const said = (kind: Parameters<typeof remark>[0]) => (teaches ? ' ' + remark(kind) : '')
+    for (const event of events) {
+      const { player, partner: his } = foe.bout.score
+      if (event.kind === 'swing') playCombat('swing', 0.8)
+      if (event.kind === 'touch-player') {
+        meshy?.flinch()
+        playCombat('hit')
+        impact.hit(0.9)
+        menu.say(`${name} touches you, ${player}–${his}.${said('touch-player')}`)
+        guardedRun = 0
+      }
+      if (event.kind === 'guarded') {
+        playCombat('block')
+        impact.hit(0.35)
+        if (teaches && ++guardedRun % 3 === 0) menu.say(`${name}: ${remark('guarded-often')}`)
+      }
+      if (event.kind === 'parried') {
+        playCombat('block', 1.25)
+        impact.hit(0.6)
+        menu.say(`Parried! ${name} is off balance.${said('parried')}`)
+        guardedRun = 0
+      }
+    }
+  }
+  /** Residents, Brand and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => [
     ...(residents?.bodies() ?? []),
     ...(partner ? [partner.body()] : []),
+    ...(outlaw && encounter !== 'hidden' ? [outlaw.body()] : []),
   ]
   // Test starts by URL hash; New Game keeps them.
   const reviewViews: Record<
@@ -473,6 +603,12 @@ async function start() {
       )
     if (location.hash === '#forge')
       motor.reset({ x: -11.4, z: 25 }, vale.land.height(-11.4, 25))
+    // At the fork below the holding lane, 21:00 on a night the outlaw is out.
+    if (location.hash === '#outlaw') {
+      cycle.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
+      motor.reset({ x: 0.3, z: 54 }, vale.land.height(0.3, 54), 2.61)
+      view.aim(2.61, 0.12)
+    }
     // Fixed review views along the pier → market → holding route
     // (docs/RAVNHAVN_LAYOUT.md): the traveller faces away from the camera.
     const review = reviewViews[location.hash.slice(1)]
@@ -509,6 +645,7 @@ async function start() {
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
     if (partner) partner.root.visible = !course
+    if (outlaw && course) outlaw.root.visible = false
     if (hallView) hallView.root.visible = !course
     archery?.setVisible(!course)
     bow.reset()
@@ -791,7 +928,7 @@ async function start() {
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
         )
-        if (residents || partner) outside.setResidents(solidBodies())
+        if (residents || partner || outlaw) outside.setResidents(solidBodies())
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -1025,77 +1162,80 @@ async function start() {
         strike.time >= strike.stroke.hit[0]
       )
         playCombat('swing')
+      const bladeOut = blade.state === 'drawn' || blade.state === 'drawing'
       // Brand watches the player's blade and fights back.
       if (partner && motor === outside) {
-        const opponent: Opponent = {
-          x: pose.x,
-          z: pose.z,
-          armed: blade.state === 'drawn' || blade.state === 'drawing',
-          strikes: strike.count !== partnerSaw && strike.playing,
-          striking: strike.playing && strike.time <= strike.stroke.hit[1],
-          yaw: pose.yaw,
-          guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
-        }
-        const events = partner.bout.update(fight, opponent)
+        const events = duel(partner, axe, partnerSaw, bladeOut, pose, fight)
         partnerSaw = strike.count
-        partner.update(fight)
-        // His axe sweeps from last frame's place to this one's.
-        const axeHeld = partner.axe(axe.base, axe.tip)
-        if (axeHeld && axe.valid && partner.bout.cutting) {
-          playerCapsule.x = pose.x
-          playerCapsule.z = pose.z
-          playerCapsule.y0 = pose.y + 0.3
-          playerCapsule.y1 = pose.y + 1.5
-          if (
-            sweepHit(
-              axe.last[0].toArray(),
-              axe.last[1].toArray(),
-              axe.base.toArray(),
-              axe.tip.toArray(),
-              playerCapsule,
-            )
-          )
-            events.push(...partner.bout.axeLanded(opponent))
-        }
-        axe.valid = axeHeld
-        axe.last[0].copy(axe.base)
-        axe.last[1].copy(axe.tip)
         for (const event of events) {
           const { player, partner: his } = partner.bout.score
           if (event.kind === 'challenge')
             menu.say('Brand: "Three touches wins. Guard yourself!"')
-          if (event.kind === 'swing') playCombat('swing', 0.8)
-          if (event.kind === 'touch-player') {
-            meshy?.flinch()
-            playCombat('hit')
-            impact.hit(0.9)
-            menu.say(`Brand touches you, ${player}–${his}. ${remark('touch-player')}`)
-            guardedRun = 0
-          }
-          if (event.kind === 'guarded') {
-            playCombat('block')
-            impact.hit(0.35)
-            if (++guardedRun % 3 === 0) menu.say(`Brand: ${remark('guarded-often')}`)
-          }
-          if (event.kind === 'parried') {
-            playCombat('block', 1.25)
-            impact.hit(0.6)
-            menu.say(`Parried! Brand is off balance. ${remark('parried')}`)
-            guardedRun = 0
-          }
           if (event.kind === 'won')
             menu.say(`Brand wins the bout, ${his}–${player}. "Again?"`)
         }
-        const bout = partner.bout
-        score.show(bout.state === 'waiting' ? undefined : bout.score)
-        // In a bout the view eases round to keep Brand in sight.
-        view.lock(
-          bout.fighting ? Math.atan2(pose.x - bout.x, pose.z - bout.z) : undefined,
-        )
-      } else {
-        score.show(undefined)
-        view.lock(undefined)
+        aftermath(events, partner, 'Brand')
       }
+      // The outlaw steps out, waits for an answer and fights a refusal.
+      if (outlaw && motor === outside) {
+        const away = Math.hypot(pose.x - ambush.x, pose.z - ambush.z)
+        if (encounter === 'hidden' && !onBoat && away < hail && lurks(game)) {
+          encounter = 'demand'
+          menu.say(demand(game))
+        } else if (encounter === 'demand') {
+          // Paid, or first light: the night is over for him.
+          if (!lurks(game)) encounter = 'hidden'
+          // Drawing a blade, or pushing past him, is an answer too.
+          else if (bladeOut || away < 2.2) encounter = 'fight'
+          else if (away > escape) {
+            encounter = 'hidden'
+            menu.say(escaped(game))
+          }
+        } else if (encounter === 'fight' && outlaw.bout.state === 'waiting' && away > escape) {
+          encounter = 'hidden'
+          menu.say(escaped(game))
+        }
+        if (encounter !== 'hidden' || outlaw.bout.state !== 'waiting') {
+          const events = duel(outlaw, outlawAxe, outlawSaw, encounter === 'fight', pose, fight)
+          for (const event of events) {
+            if (event.kind === 'challenge') menu.say('The outlaw: "Have it your way!"')
+            // Ran more than 12 m from the fight.
+            if (event.kind === 'reset' && encounter === 'fight') {
+              encounter = 'hidden'
+              menu.say(escaped(game))
+            }
+          }
+          aftermath(events, outlaw, 'The outlaw', false)
+          if (events.some((e) => e.kind === 'won')) {
+            encounter = 'hidden'
+            const said = robbed(game)
+            refreshBelongings()
+            // After this frame: he leaves the player at the foot of the trail.
+            queueMicrotask(() => {
+              reset('trail', true)
+              menu.say(said)
+            })
+          }
+        }
+        outlawSaw = strike.count
+        // He shows while he speaks or fights, and runs for the trees after yielding.
+        const bout = outlaw.bout
+        outlaw.root.visible =
+          encounter !== 'hidden' || (bout.state === 'yielded' && bout.time < 2.4)
+        terms.show(
+          encounter === 'demand'
+            ? toll(game)
+              ? `F Pay ${toll(game)} silver · X Draw and fight · Run`
+              : 'Walk on'
+            : undefined,
+        )
+      } else terms.show(undefined)
+      // The score and the view follow whichever bout is on.
+      const foe = motor !== outside ? undefined : [outlaw, partner].find((f) => f && f.bout.state !== 'waiting')
+      score.show(foe?.bout.score, foe === outlaw ? 'Outlaw' : 'Brand')
+      view.lock(
+        foe?.bout.fighting ? Math.atan2(pose.x - foe.bout.x, pose.z - foe.bout.z) : undefined,
+      )
       if (meshy) {
         meshy.update(
           pose,
@@ -1245,7 +1385,9 @@ async function start() {
         const root =
           body.id === 'sparring-partner'
             ? partner?.root
-            : residents?.group.getObjectByName(body.id)
+            : body.id === 'outlaw'
+              ? outlaw?.root
+              : residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

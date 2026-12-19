@@ -32,6 +32,6 @@ Claude checked main plus the trade branch (`claude/happy-maxwell-dldu4m`) agains
 1. **Play the loop on hardware for an hour** with the journal open. Note where money piles up or runs short (docs/ECONOMY_BALANCE.md has the expected rates).
 2. **Hunting.** The elk hunt is offered but cannot be done. It needs tracks, a deer or elk with flee behaviour, and hides and meat for Ketil. Footprints from #89 could carry the tracks. This needs animal assets and animation, so Codex goes first on the visual side.
 3. **An East Landing trader model.** The harbour is a K interaction on the pier. Giving it a person needs an NPC asset and placement (graphics, Codex first).
-4. **Defeat and consequences.** Only sparring exists. GAME_DESIGN.md wants capture, ransom or robbery rather than death. That needs a first hostile encounter.
+4. **Defeat and consequences.** Partly closed on claude/happy-maxwell-dldu4m. The outlaw on the holding lane (src/combat/outlaw.ts) is a first hostile encounter. Losing means robbery scaled by the preset, and you come to at the trailhead. Winning recovers what he took and earns a bounty and a rumour. Escape and paying are the other answers. Still open: capture and ransom, fines, and a model of his own (he reuses Brand's raider).
 5. **More interiors** for ordinary homes (RAVNHAVN_LAYOUT.md).
 6. **Hardware checks still listed in AI_HANDOFF.md:** boarding at the pier, audio on speakers, and GPU timings.
