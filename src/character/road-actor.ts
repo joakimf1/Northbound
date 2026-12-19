@@ -10,7 +10,7 @@ export function roadActor(file:'merchant'|'guard'|'raider'){
     loading=true
     const {root:model,clips}=await (file==='raider'?roadRaider():regionalWorker(file))
     model.rotation.y=Math.PI
-    model.traverse(node=>{node.castShadow=true;node.receiveShadow=true;node.frustumCulled=false})
+    model.traverse(node=>{node.layers.set(1);node.castShadow=true;node.receiveShadow=true;node.frustumCulled=false})
     root.add(model)
     mixer=new AnimationMixer(model)
     for(const clip of clips){

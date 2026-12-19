@@ -1,7 +1,7 @@
 import { trail } from '../world/cove.ts'
 import { roads } from '../world/hrafnfjord.ts'
 import type { GameState } from '../save/session.ts'
-import { goods, cartId, traderFor, wagons, pitMarket } from './traders.ts'
+import { cartId, traderFor, wagons } from './traders.ts'
 import { loadMarket, silver, storeMarket } from './trade.ts'
 import { SECONDS_PER_DAY as day } from '../simulation/calendar.ts'
 import type { Spot } from '../ui/navigation.ts'
@@ -45,11 +45,9 @@ export function along(line:Line,metres:number) {
   const t=(d-line.lengths[i-1]!)/(line.lengths[i]!-line.lengths[i-1]!)
   return {x:x+(a-x)*t,z:z+(b-z)*t,yaw:Math.atan2(x-a,z-b)}
 }
-export const camp=(line:Line)=> {
-  const p=along(line,line.attack)
-  const side=line.id==='fish'?-6:6
-  return {...p,x:p.x+side*Math.cos(p.yaw),z:p.z-side*Math.sin(p.yaw)}
-}
+// Level ground beside each crossing, clear of the trees, rocks and refuge.
+const camps={salt:{x:7,z:290},fish:{x:860,z:684},iron:{x:390,z:775}}
+export const camp=(line:Line)=>camps[line.id]
 export type Outcome='loaded'|'delivered'|'lost'|'robbed'|'empty'
 interface Run {
   day:number
@@ -123,7 +121,7 @@ export function position(g:GameState,l:Line) {
 }
 export function enlist(g:GameState,l:Line,player:Spot) {
   const r=run(g,l),p=position(g,l)
-  if(!p||!r||distance(p,player)>5||r.escort||progress(g,l,r)>l.total-120)return false
+  if(!p||!r||distance(p,player)>5||r.escort||!cargo(g,l)||progress(g,l,r)>l.total-120)return false
   save(g,l,{...r,escort:true,last:progress(g,l,r)})
   return true
 }
@@ -143,7 +141,10 @@ function loss(g:GameState,l:Line,r:Run,at:number,player:boolean) {
   r.status=player?'robbed':'lost'
   // The receiver has to draw emergency rations from the remaining stock.
   const dest=inventory(g,l.to,at)
-  dest.change(l.item,-Math.min(2,dest.stock(l.item)))
+  const stock=dest.stock(l.item)
+  // Runa sets any surplus aside for the households until the next supply.
+  const reserve=l.id==='fish'?Math.max(0,stock-4):0
+  dest.change(l.item,-Math.min(stock,Math.max(2,reserve)))
   g.deltas.set('hrafnfjord:shortage/'+l.id,at+day)
   save(g,l,r)
 }
@@ -157,10 +158,6 @@ export function rob(g:GameState,l:Line,player:Spot) {
 }
 export const wanted=(g:GameState)=>Number(g.deltas.get('hrafnfjord:wanted/until')??0)>clock(g)
 export const shortage=(g:GameState,id:string)=>Number(g.deltas.get('hrafnfjord:shortage/'+id)??0)>clock(g)
-export function relief(g:GameState) {
-  if(shortage(g,'fish') && inventory(g,pitMarket,clock(g)).stock(goods.driedFish)>=6)
-    g.deltas.revert('hrafnfjord:shortage/fish')
-}
 // One active load per route. Distant runs advance without a scene or physics.
 // Resolve a pending run on a time jump. Never replay a day on a clock rewind.
 export function advance(g:GameState,l:Line,player?:Spot) {
@@ -169,6 +166,11 @@ export function advance(g:GameState,l:Line,player?:Spot) {
   let message=''
   function resolve(s:Run){
     if(s.status!=='loaded')return
+    if(!cargo(g,l)){
+      s.status='empty'
+      save(g,l,s)
+      return
+    }
     const t=now-s.day*day
     if(t<l.start)return
     const d=progress(g,l,s)
@@ -184,7 +186,7 @@ export function advance(g:GameState,l:Line,player?:Spot) {
       const watched=Number(g.deltas.get(safeId(l))??0)>when
       // Patrols cover alternate crossings. An escort must defeat the raider
       // or have cleared this camp before the wagon leaves the danger zone.
-      if(!watched && (s.day+lines.indexOf(l))%2===0 && cargo(g,l)>0){
+      if(!watched && (s.day+lines.indexOf(l))%2===0){
         loss(g,l,s,when,false)
         message=l.name+' raided. A nine-silver bounty is posted.'
         return
@@ -223,7 +225,7 @@ export function roadNotes(g:GameState){
     const escort=s?.escort&&state==='loaded'?' · escorted '+Math.floor(s.walked)+' m':''
     return time+' '+l.route+' · '+state+escort+(safe(g,l)?' · safe':patrolled(g,l)?' · patrol':' · bounty 9')
   })
-  if(shortage(g,'fish'))notes.push('Ironwood lacks food. Sell fish to Runa to restore the full smelting shift.')
+  if(shortage(g,'fish'))notes.push('Ironwood lacks food. Sell dried fish to Runa until she has six to restore the full shift.')
   if(wanted(g))notes.push('Wanted for robbery. Keep clear of the patrols until tomorrow.')
   if(due(g))notes.push('Make room for '+due(g)+' silver. Press Y to collect.')
   return notes

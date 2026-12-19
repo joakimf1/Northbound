@@ -15,7 +15,7 @@ import {
   type MarketState,
   type TraderDefinition,
 } from './market.ts'
-import { goods, traderFor } from './traders.ts'
+import { goods, pitMarket, traderFor } from './traders.ts'
 import { inSeason, seasonShifts } from './seasons.ts'
 import { SECONDS_PER_DAY, dateOf, type Season } from '../simulation/calendar.ts'
 import { bargain, practice } from '../simulation/skills.ts'
@@ -174,6 +174,8 @@ export function sellGoods(game: GameState, id: string, item: string, count: numb
     return 'Make room in your bag for the silver.'
   bag.adopt(next)
   storeMarket(game, trader, earn(game, id, result.state, result.paid))
+  if (id === pitMarket && item === goods.driedFish && (result.state.stock[item] ?? 0) >= 6)
+    game.deltas.revert('hrafnfjord:shortage/fish')
   const sold = `Sold ${name.toLowerCase()} ×${result.sold} for ${result.paid} silver.`
   if (result.sold === have) return sold
   return sold + (result.refused === 'purse'

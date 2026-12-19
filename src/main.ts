@@ -45,7 +45,7 @@ import { topics } from './npc/topics.ts'
 import { spread } from './npc/rumours.ts'
 import { roofFixed, timberLeft } from './world/holding-state.ts'
 import { roadTraffic, roadMarks } from './world/road-traffic.ts'
-import { lines, relief } from './economy/caravans.ts'
+import { lines } from './economy/caravans.ts'
 import { localMap } from './ui/local-map.ts'
 import { eatStew, wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
@@ -445,7 +445,7 @@ async function start() {
     { x: number; y?: number; z: number; yaw: number; pitch: number }
   > = {
     caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
-    ambush: { x:1.6, z:282, yaw: Math.PI-.35, pitch: .14 },
+    ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },
     ferry: { ...ferryStops[0].landing, yaw: 0, pitch: 0.12 },
     'east-landing': { ...ferryStops[1].landing, yaw: Math.PI, pitch: 0.16 },
     sailboat: { ...sailingLanding, y: deck, yaw: 0, pitch: 0.12 },
@@ -641,7 +641,7 @@ async function start() {
   )
   const holding = holdingPanel(game, input.clear, refreshBelongings)
   // A trader's "trade" topic leaves the conversation for the trade panel.
-  const trading = tradePanel(game, input.clear, () => { relief(game); refreshBelongings() })
+  const trading = tradePanel(game, input.clear, refreshBelongings)
   onImprove((skill, title) =>
     menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
   )
@@ -734,7 +734,7 @@ async function start() {
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !trading.active && !notebook.active && !menu.active && !map.active &&
     !holding.active && !talking?.active && !belongings.active,()=>outside.current,trading.open,
-    menu.say,refreshBelongings,sound=>{
+    menu.say,()=>belongings.refresh(),sound=>{
       playCombat(sound==='hurt'?'hit':sound)
       if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
       if(sound==='hurt')meshy?.flinch()
@@ -1282,7 +1282,7 @@ async function start() {
         const root =
           body.id === 'sparring-partner'
             ? partner?.root
-            : residents?.group.getObjectByName(body.id)
+            : traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

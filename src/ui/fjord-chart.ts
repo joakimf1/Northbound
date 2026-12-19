@@ -11,19 +11,29 @@ export function chartSpot(px:number,py:number,wide=false) {
   const spot=chartPoint(px,py,wide)
   return [...ports,...sites].find(p=>Math.hypot(p.x-spot.x,p.z-spot.z)<27)??spot
 }
+const coastlines=new Map<boolean,HTMLCanvasElement>()
 export interface RoadMark extends Spot { kind:'wagon'|'raider'|'watch' }
 export function chart(ctx:CanvasRenderingContext2D,at:Spot,markers:Spot[],wide=false,traffic:RoadMark[]=[]) {
   const X=(x:number)=>wide ? 315-x*.1575 : 556-x*.39
   const Y=(z:number)=>wide ? 285-z*.1425 : 499-z*.376
   ctx.save()
-  ctx.fillStyle='#e1cc9f'
-  ctx.fillRect(0,0,630,570)
-  for(let y=0;y<570;y+=5)for(let x=0;x<630;x+=5) {
-    const p=chartPoint(x,y,wide)
-    const h=sample(p.x,p.z)
-    ctx.fillStyle=h<0?'#628b92':h>114?'#b4a995':h>77?'#b6b087':h>35?'#aeb287':'#d5c599'
-    ctx.fillRect(x,y,5,5)
+  let paper=coastlines.get(wide)
+  if(!paper){
+    paper=document.createElement('canvas')
+    paper.width=630
+    paper.height=570
+    const terrain=paper.getContext('2d')!
+    terrain.fillStyle='#e1cc9f'
+    terrain.fillRect(0,0,630,570)
+    for(let y=0;y<570;y+=5)for(let x=0;x<630;x+=5) {
+      const p=chartPoint(x,y,wide)
+      const h=sample(p.x,p.z)
+      terrain.fillStyle=h<0?'#628b92':h>114?'#b4a995':h>77?'#b6b087':h>35?'#aeb287':'#d5c599'
+      terrain.fillRect(x,y,5,5)
+    }
+    coastlines.set(wide,paper)
   }
+  ctx.drawImage(paper,0,0)
   function trace(nodes:readonly (readonly number[])[],ink:string,width:number) {
     ctx.beginPath()
     for(const v of nodes)ctx.lineTo(X(v[0]!),Y(v[1]!))

@@ -36,6 +36,7 @@ export function localMap(
   let wide = false
   zoom.onclick = () => { wide = !wide; draw() }
   let region = false
+  let chartTime = 0
   let selection = ''
   tab.onclick = () => { region = !region; selection = ''; draw() }
   title.textContent = 'Ravnhavn'
@@ -223,6 +224,7 @@ export function localMap(
     zoom.hidden = !region
     zoom.textContent = wide ? 'Routes' : '4 × 4 km'
     if (region) {
+      chartTime=performance.now()
       chart(ctx, at, markers?.get() ?? [],wide,traffic?.())
       status.textContent = selection + ' Select a stop to mark it on your compass. N at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
       lastPlotStatus=plotStatus?.()??''
@@ -328,6 +330,7 @@ export function localMap(
     },
     update(position: { x: number; z: number }) {
       at = position
+      if (!panel.hidden && region && traffic && performance.now()-chartTime>1000) draw()
       if (
         !panel.hidden &&
         standing.has(ownHolding) &&

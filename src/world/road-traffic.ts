@@ -42,9 +42,11 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
     const id='hrafnfjord:raider/'+l.id
     tent.name='Watch fire · '+l.name
     wagon.root.name=l.name
-    const home={x:(origin.x+centre.x)/2,z:(origin.z+centre.z)/2}
+    const home={x:origin.x*.55+centre.x*.45+1.5*Math.cos(face(centre,origin)),
+      z:origin.z*.55+centre.z*.45-1.5*Math.sin(face(centre,origin))}
     place(tent,origin,face(centre,origin))
     let encounter=new Ambush(home), memory=g.deltas, chasing:Spot|undefined
+    for(const prop of [tent,wagon.root])prop.traverse(node=>node.layers.set(1))
     scene.add(tent,wagon.root,guard.root,bandit.root,merchant.root)
     const capsule={x:home.x,z:home.z,y0:0,y1:0,radius:.34}
     const active=()=>bandit.root.visible && bandit.ready && enabled() && !safe(g,l)
@@ -147,6 +149,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
   })
   let last=-Infinity,world=g.deltas
   return {targets,
+    actor:(id:string)=>actors.find(a=>a.id===id)?.actor.root,
     bodies:()=>actors.filter(a=>a.actor.root.visible && distance(a.actor.root.position,player())<45)
       .map(({actor,id})=>{const {x,y,z}=actor.root.position;return {id,x,y,z,stature:1.79}}),
     arrow(id:string){

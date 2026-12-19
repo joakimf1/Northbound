@@ -2,7 +2,7 @@
 
 ## Resume here
 
-P7.5 / P8.1–2 on codex/fjord-caravans integrates #90 and #91 without changing their branches. See economy/caravans.ts for durable daily shipments and escrow, world/road-traffic.ts for local actors and controls, combat/ambush.ts for contact timing. L journal, N local jobs/markets, Y wagon, P escort, Shift+P rob. #caravan and #ambush review starts. Tests in tests/caravans.* cover reload, inventory, prices, furnace, bounty, escort and combat. Existing rigs are temporary. Patrols protect alternate days by simulation, no guard duel. Local encounter hit counters reset on reload. Next: visual review of grips and road clearance, tune journey length and balance. See CI for browser checks.
+P7.5 / P8.1–2 on codex/fjord-caravans integrates #90 and #91 without changing their branches. See economy/caravans.ts for durable daily shipments and escrow, world/road-traffic.ts for local actors and controls, combat/ambush.ts for contact timing. L journal, N local jobs/markets, Y wagon, P escort, Shift+P rob. #caravan and #ambush review starts. Tests in tests/caravans.* cover reload, inventory, prices, furnace, bounty, escort and combat. Existing rigs are temporary. Patrols protect alternate days by simulation, no guard duel. Local encounter hit counters reset on reload. Next: visual review of grips and road clearance, tune journey length and balance. Local validation: typecheck, build, 392 tests, and a Rapier walk across all 122 route waypoints passed. See CI for Chromium checks. Combined P3–8 portable build is separate from the branch.
 
 ## Earlier branches
 

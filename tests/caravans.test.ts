@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { newGame,snapshot,load } from '../src/save/session.ts'
-import { advance,along,bounty,cargo,enlist,fine,lines,position,relief,rob,run,safe,shortage,wanted } from '../src/economy/caravans.ts'
+import { advance,along,bounty,cargo,enlist,fine,lines,position,rob,run,safe,shortage,wanted } from '../src/economy/caravans.ts'
 import { buyGoods,loadMarket,sellGoods,silver,tradeView } from '../src/economy/trade.ts'
 import { traderFor } from '../src/economy/traders.ts'
 import { jobs,remaining,complete } from '../src/world/road-jobs.ts'
@@ -49,8 +49,28 @@ test('raids interrupt food deliveries, raise prices and reduce furnace work unti
   complete(g,furnace)
   g.bag.inventory.addAll({item:fish.item,count:3})
   sellGoods(g,fish.to,fish.item,3)
-  relief(g)
   assert.equal(remaining(g,furnace),4)
+})
+test('only successful food sales restore a short shift, even after a day with surplus',()=>{
+  const g=newGame()
+  g.clock.state.seconds=fish.start
+  advance(g,fish)
+  g.clock.state.seconds=fish.finish+1
+  advance(g,fish)
+  g.clock.state.seconds=86400+fish.raid+851
+  advance(g,fish)
+  assert.ok(shortage(g,'fish'))
+  const board='northbound:pine-board'
+  g.bag.inventory.take(fish.item,g.bag.inventory.count(fish.item))
+  g.bag.inventory.addAll({item:board,count:2})
+  sellGoods(g,fish.to,board,2)
+  sellGoods(g,fish.to,fish.item,20)
+  assert.ok(shortage(g,'fish'))
+  g.bag.inventory.addAll({item:fish.item,count:2})
+  sellGoods(g,fish.to,fish.item,1)
+  assert.ok(shortage(g,'fish'))
+  sellGoods(g,fish.to,fish.item,1)
+  assert.ok(!shortage(g,'fish'))
 })
 test('robbery is local, takes one load, persists, costs standing and draws one fine',()=>{
   const g=newGame()
@@ -105,4 +125,17 @@ test('ambush telegraphs contact, rechecks range, accepts a guard or parry, and e
   const foe=new Ambush({x:0,z:0})
   foe.step({x:0,z:1},undefined,'none',.1)
   assert.equal(foe.step({x:0,z:3},undefined,'none',.6),'miss')
+})
+test('a merchant sold out on the road neither pays for an escort nor causes a raid',()=>{
+  const g=newGame()
+  advance(g,salt)
+  g.bag.inventory.addAll({item:silver,count:90})
+  buyGoods(g,salt.cart,salt.item,3)
+  assert.equal(cargo(g,salt),0)
+  assert.ok(!enlist(g,salt,along(salt,0)))
+  assert.ok(!rob(g,salt,along(salt,0)))
+  g.clock.state.seconds=salt.finish+1
+  advance(g,salt)
+  assert.equal(run(g,salt)?.status,'empty')
+  assert.ok(!shortage(g,salt.id))
 })
