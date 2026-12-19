@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contact, footing, impact } from '../src/character/steps.ts'
+import { contact, footing, impact, stepVolume } from '../src/character/steps.ts'
 import { random, creek } from '../src/world/cove.ts'
 import { stride } from '../src/character/animation.ts'
 
@@ -24,4 +24,12 @@ test('surface lookup and generated impacts differ on pier, trail and bank', () =
   )
   for (const wave of waves) assert.ok(wave.every((v) => Math.abs(v) < 1.5))
   assert.equal(new Set(waves.map((w) => w[175])).size, 3)
+})
+
+test('returning a little in the gait cycle does not double a footfall', () => {
+  assert.equal(contact(.03, .97), false)
+  assert.equal(contact(.52, .48), false)
+  assert.equal(contact(.97, .03), true)
+  assert.ok(stepVolume(1.55, 0) < stepVolume(5.6, 0))
+  assert.ok(stepVolume(0, 3) < stepVolume(0, 8))
 })

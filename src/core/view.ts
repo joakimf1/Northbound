@@ -1,3 +1,4 @@
+import { cameraReach } from '../character/camera-clearance.ts'
 import { house } from '../world/homestead-layout.ts'
 import { hall } from '../world/hall-layout.ts'
 
@@ -29,9 +30,11 @@ export function createView(canvas: HTMLCanvasElement) {
   let yaw = 0,
     pitch = 0.122,
     distance = 3.86,
-    actual = distance,
     boom = distance,
     offset = 0
+  const boomReach = cameraReach()
+  const shoulderReach = cameraReach()
+  let shoulderSign = 0
   // Combat: a shake that fades, and an optional yaw the view eases toward
   // (an opponent) unless the player has turned the camera just now.
   let shake = 0,
@@ -93,7 +96,7 @@ export function createView(canvas: HTMLCanvasElement) {
   function reset() {
     yaw = 0
     pitch = 0.122
-    boom = actual = distance = 3.86
+    boom = distance = 3.86
     phase = landing = offset = 0
     lastY = NaN
     air = false
@@ -157,7 +160,8 @@ export function createView(canvas: HTMLCanvasElement) {
       }
       const first =
         Number.isNaN(lastY) || Math.hypot(p.x - pivot.x, p.z - pivot.z) > 2
-      if (air && p.grounded) landing = 0.065
+      if (first) phase = landing = 0
+      else if (air && p.grounded) landing = 0.065
       air = !p.grounded
       landing *= Math.exp(-dt * 10)
       phase += dt * Math.min(p.speed * 4.7, 20)
@@ -186,10 +190,13 @@ export function createView(canvas: HTMLCanvasElement) {
       side
         .set(Math.cos(yaw), 0, -Math.sin(yaw))
         .multiplyScalar(Math.sign(offset))
-      const shift =
+      const shiftLimit =
         Math.abs(offset) < 0.001
           ? 0
           : motor.cameraDistance(pivot, side, Math.abs(offset))
+      const sign = Math.sign(offset)
+      const shift = shoulderReach(Math.abs(offset), shiftLimit, dt, first || sign !== shoulderSign)
+      shoulderSign = sign
       target.copy(pivot).addScaledVector(side, shift)
       // Shorten and level the boom on the approach to the smallholding's
       // doorway, then retain the swept-sphere limit inside the room.
@@ -227,7 +234,7 @@ export function createView(canvas: HTMLCanvasElement) {
         camera.updateProjectionMatrix()
       }
       const limit = motor.cameraDistance(target, direction, boom)
-      actual = Math.min(limit, actual + (limit - actual) * followWeight(dt, 12))
+      const actual = boomReach(boom, limit, dt, first)
       camera.position.copy(target).addScaledVector(direction, actual)
       camera.lookAt(target)
       if (shake > 0 && motion.checked) {

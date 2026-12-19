@@ -1,14 +1,19 @@
+import { onHallFloor } from '../world/hall-layout.ts'
 import { creek } from '../world/cove.ts'
 import type { Pose } from './motor.ts'
 
 export function footing(x: number, z: number, course: boolean) {
   if (Math.abs(x) <= 1.325 && z >= -6.08 && z <= 4.15) return 'wood'
   if (course) return Math.abs(x) > 1.4 && z < 16 ? 'stone' : 'wood'
+  if (onHallFloor(x, z)) return 'wood'
   return Math.abs(x - creek(z)) < 2.35 || z < 1.7 ? 'stone' : 'soil'
 }
 
 export function contact(previous: number, phase: number) {
-  return (previous < 0.5 && phase >= 0.5) || phase < previous
+  const advance = (phase - previous + 1) % 1
+  // A blend can move the reported phase slightly backwards.
+  return advance > 0 && advance < .5 &&
+    Math.floor((previous + advance + 1e-8) * 2) > Math.floor((previous + 1e-8) * 2)
 }
 
 // Synthesize the impact and the short scrape together. No sample downloads.
@@ -37,9 +42,16 @@ export function impact(
   return data
 }
 
+export function stepVolume(speed: number, descent: number) {
+  return descent > 0
+    ? .15 + .19 * Math.min(descent / 9, 1)
+    : .065 + .145 * Math.min(Math.max(speed, 0) / 5.6, 1)
+}
+
 export function footsteps() {
   const enabled = document.querySelector<HTMLInputElement>('#sound')!
   let audio: AudioContext | undefined
+  let lastStep = -Infinity
   const bank = new Map<string, AudioBuffer>()
   function unlock() {
     if (!enabled.checked || !window.AudioContext) return
@@ -53,8 +65,11 @@ export function footsteps() {
   window.addEventListener('keydown', unlock)
   window.addEventListener('pointerdown', unlock)
   enabled.addEventListener('change', unlock)
-  return (pose: Pose, course: boolean, landing: boolean) => {
+  return (pose: Pose, course: boolean, descent: number) => {
     if (!enabled.checked || audio?.state !== 'running') return
+    const landing = descent > 0
+    if (!landing && audio.currentTime - lastStep < .105) return
+    lastStep = audio.currentTime
     const kind = footing(pose.x, pose.z, course)
     const key = kind + Math.floor(Math.random() * 4)
     let sample = bank.get(key)
@@ -68,7 +83,7 @@ export function footsteps() {
       gain = audio.createGain()
     source.buffer = sample
     source.playbackRate.value = (landing ? 0.75 : 0.94) + Math.random() * 0.12
-    gain.gain.value = landing ? 0.38 : 0.105 + 0.028 * pose.speed
+    gain.gain.value = stepVolume(pose.speed, descent)
     source.connect(gain).connect(audio.destination)
     source.start()
   }

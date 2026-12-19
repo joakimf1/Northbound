@@ -58,7 +58,12 @@ export function appearanceEditor(model: Object3D) {
     row('Shoulders and cloak', 'cloak', cloaks)
     const actions = document.createElement('div')
     actions.className = 'actions'
-    actions.append(button('Reset', () => { Object.assign(draft, original); refresh() }),
+    actions.append(button('Reset', () => {
+      Object.assign(draft, original)
+      closeUp = false
+      angle = -.32
+      refresh()
+    }),
       button('Cancel', back), button('Apply', () => {
         saved = { ...draft }
         apply(saved)
@@ -68,6 +73,8 @@ export function appearanceEditor(model: Object3D) {
     controls.append(actions)
     const figure = document.createElement('div')
     const zoom = button('Portrait', () => { closeUp = !closeUp; refresh() })
+    figure.className = 'appearance-preview'
+    view.canvas.setAttribute('aria-label', 'Traveller preview')
     figure.append(view.canvas, button('Turn left', () => { angle -= .65; draw() }), zoom,
       button('Turn right', () => { angle += .65; draw() }))
     layout.append(figure, controls)

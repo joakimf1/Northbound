@@ -495,6 +495,7 @@ async function start() {
   hashStart()
   const playStep = footsteps()
   let airborne = false
+  let descent = 0
   const animation = new Animator()
   const cloth = mantle(rig)
   function reset(place: 'course' | 'pier' | 'trail', preserveBerth = false) {
@@ -1138,12 +1139,13 @@ async function start() {
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
-        pose.grounded &&
-        (airborne || (pose.speed > 0.12 && contact(phase, next)))
+        !onBoat && pose.grounded &&
+        ((airborne && descent > 1.7) || (pose.speed > 0.12 && contact(phase, next)))
       ) {
-        playStep(pose, motor === training, airborne)
+        playStep(pose, motor === training, airborne ? descent : 0)
       }
-      airborne = preview === 'Live' && !pose.grounded
+      airborne = preview === 'Live' && !onBoat && !pose.grounded
+      descent = airborne ? Math.max(0, -pose.vy) : 0
       if (!meshy)
         cloth(
           frame,
