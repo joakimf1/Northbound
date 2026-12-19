@@ -1,4 +1,4 @@
-import { birchSpray } from './birch.ts'
+import { birchBark, birchSpray } from './birch.ts'
 
 import { reserved } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
@@ -86,7 +86,7 @@ export function wilds() {
     vertexColors: true,
     side: T.DoubleSide,
   })
-  const bark = new T.MeshLambertMaterial({ color: 0xbba98d })
+  const bark = new T.MeshLambertMaterial({ map: birchBark() })
   const leafy = deciduous(),
     sparse = deciduous(true),
     grass = tuft(),

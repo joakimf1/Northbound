@@ -199,3 +199,13 @@ test('a fading backpedal or sidestep continues toward its next foot plant', () =
   run(side, {}, .11)
   assert.ok((side.strafe - sideBefore + 1) % 1 > .015)
 })
+
+test('gaze leads a turn, stays bounded and recentres in the air', () => {
+  const l = new Locomotion()
+  run(l, { turn: 6, speed: 3, forward: 3 }, .1)
+  assert.ok(l.gaze > .2 && l.gaze <= .32)
+  run(l, { turn: -6 }, .5)
+  assert.ok(l.gaze < -.29 && l.gaze >= -.32)
+  run(l, { grounded: false, turn: -6 }, .8)
+  assert.ok(Math.abs(l.gaze) < .002)
+})
