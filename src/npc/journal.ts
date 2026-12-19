@@ -12,6 +12,7 @@ import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
 import { outlawNotes } from '../combat/outlaw.ts'
 import { missingBoat, quests } from './missing-boat.ts'
+import { asmundTally, bogIron, gunnarTrade } from './village-quests.ts'
 import { stageOf } from './quests.ts'
 import { improvementNotes, improvements, available } from '../economy/improvements.ts'
 import { ledgerNotes } from '../economy/estate.ts'
@@ -102,6 +103,13 @@ export function journal(game: GameState): JournalView {
     ideas.push('Sigrid may have something to carry to the market.')
   if (stageOf(game, missingBoat) === 'none' && game.clock.state.seconds >= 86400)
     ideas.push('Eirik at the boatyard looks troubled.')
+  // The village quests (src/npc/village-quests.ts), from the second day but Asmund's.
+  if (stageOf(game, asmundTally) === 'none')
+    ideas.push('Asmund keeps looking across the fjord, as if something were owed him.')
+  if (stageOf(game, bogIron) === 'none' && game.clock.state.seconds >= 86400)
+    ideas.push('Torstein’s forge looks short of iron.')
+  if (stageOf(game, gunnarTrade) === 'none' && game.clock.state.seconds >= 86400)
+    ideas.push('Gunnar carries for everyone and has no trade of his own. Ask him what he would choose.')
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
   ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear east of the trail.')
