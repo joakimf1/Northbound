@@ -12,6 +12,7 @@ import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
 import { outlawNotes } from '../combat/outlaw.ts'
 import { ransomNotes } from '../combat/ransom.ts'
+import { voyageNotes } from '../economy/voyage.ts'
 import { missingBoat, quests } from './missing-boat.ts'
 import { asmundTally, bogIron, gunnarTrade } from './village-quests.ts'
 import { stageOf } from './quests.ts'
@@ -186,6 +187,7 @@ function estateNotes(game: GameState) {
   if (arne) notes.push(arne)
   notes.push(...longhouseNotes(game))
   notes.push(...knarrNotes(game))
+  notes.push(...voyageNotes(game))
   const live = inWell(game)
   if (live) notes.push(`Your færing · ${live} cod alive in the well.`)
   if (hasHolding(game) && notes.length + ledgerNotes(game).length) {

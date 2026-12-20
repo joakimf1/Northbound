@@ -364,6 +364,12 @@ const written: readonly Conversation[] = [
         lines: ['Perhaps.'],
       },
       {
+        // A ship of your own (src/economy/voyage.ts): for a freeholder.
+        id: 'own-knarr',
+        prompt: 'Would you build me a trading ship?',
+        lines: ['Perhaps.'],
+      },
+      {
         id: 'faering',
         prompt: 'Would you build me a bigger boat?',
         lines: ['Bigger?'],
@@ -518,6 +524,9 @@ const written: readonly Conversation[] = [
         effects: [{ kind: 'trade' }],
         lines: ['Fish, barley, salt and stew. Let’s see what you have.'],
       },
+      // A ship of your own (src/economy/voyage.ts): while your knarr is home.
+      { id: 'voyage-south', prompt: 'Send my knarr south.', lines: ['South, then.'] },
+      { id: 'voyage-north', prompt: 'Send my knarr north.', lines: ['North, then.'] },
       {
         id: 'news',
         prompt: 'Any news from the coast?',
