@@ -9,7 +9,10 @@
 // the chest. On the long road (docs/LONG_TERM.md) it pays the hall's rent and
 // levy each season, buys the freehold, builds the longhouse stage by stage,
 // holds a feast in it each season, buys its furnishings, keeps barley for the
-// flock's winter and swears the hersir oath once it may. It checks that
+// flock's winter and swears the hersir oath once it may. With a knarr of its
+// own (src/economy/voyage.ts) it sends her south whenever she is home and
+// the chest holds a cargo, and at each season's Thing it hears the case and
+// speaks for the one who brings it. It checks that
 // nothing runs away or breaks (silver, stock,
 // purses, friendship, the size of the save) and reports silver, spending and
 // standing per day.
@@ -53,6 +56,9 @@ import {
 } from '../src/economy/longhouse.ts'
 import { oathWants, rank, rankNames, swear } from '../src/economy/rank.ts'
 import { owns } from '../src/economy/improvements.ts'
+import { crewWage, hasKnarr, outcome, sendVoyage, voyageHome, voyageOf } from '../src/economy/voyage.ts'
+import { noticeRank } from '../src/npc/rank-talk.ts'
+import { offersThing, thingReply } from '../src/npc/thing.ts'
 
 const HOUR = 3600
 const asmund = 'ravnhavn:npc/merchant'
@@ -109,6 +115,8 @@ export interface SoakDay {
   owing: boolean
   /** Lean days the flock has had this winter. */
   lean: number
+  /** Silver the bot's own knarr brought home today. */
+  voyage: number
   /** What happened on the long road today, if anything. */
   event: string
 }
@@ -322,6 +330,47 @@ function sellChest(game: GameState) {
   return count(game, silver) - before
 }
 
+/** Stock in the chest before the knarr sails with it. */
+const cargoAtLeast = 15
+
+/**
+ * Sends the knarr south with the chest's dried fish, wool and boards, beyond
+ * what the chest keeps back (that waits in the bag while she loads).
+ */
+function sendKnarr(game: GameState) {
+  if (!hasKnarr(game) || voyageOf(game) || count(game, silver) < crewWage + reserve) return false
+  const chest = chestInventory(game)
+  const items = [goods.driedFish, goods.wool, goods.board]
+  const spare = items.reduce((n, item) => n + Math.max(0, chest.count(item) - keepInChest(game, item)), 0)
+  if (spare < cargoAtLeast) return false
+  const held: [string, number][] = []
+  for (const item of items) {
+    const keep = Math.min(chest.count(item), keepInChest(game, item))
+    const fits = keep ? Math.min(keep, game.bag.inventory.room({ item, count: keep })) : 0
+    if (fits && chest.take(item, fits)) {
+      game.bag.inventory.add({ item, count: fits })
+      held.push([item, fits])
+    }
+  }
+  saveChest(game, chest)
+  const said = sendVoyage(game, 'south') ?? ''
+  const back = chestInventory(game)
+  for (const [item, n] of held) if (game.bag.inventory.take(item, n)) back.add({ item, count: n })
+  saveChest(game, back)
+  return /rows out/.test(said)
+}
+
+/** Takes the silver the knarr left in the chest. */
+function takeChestSilver(game: GameState) {
+  const chest = chestInventory(game)
+  const n = chest.count(silver)
+  if (n && chest.take(silver, n)) {
+    game.bag.inventory.add({ item: silver, count: n })
+    saveChest(game, chest)
+  }
+  return n
+}
+
 export function soak(days: number, level: EconomyLevel = 'normal') {
   const game = newGame()
   setEconomyLevel(game, level)
@@ -342,6 +391,7 @@ export function soak(days: number, level: EconomyLevel = 'normal') {
     let levy = 0
     let hall = 0
     let hallGoods = 0
+    let voyage = 0
     const events: string[] = []
     const stood = hallBuilt(game)
     // A day on the road to the Ironwood saw, when a purchase waits on boards.
@@ -350,6 +400,14 @@ export function soak(days: number, level: EconomyLevel = 'normal') {
       game.clock.state.seconds = day * SECONDS_PER_DAY + hour * HOUR
       game.playSeconds += 120
       settleEstate(game)
+      noticeRank(game)
+      const sailing = voyageOf(game)
+      const home = voyageHome(game)
+      if (home && sailing) {
+        const end = outcome(sailing)
+        voyage += takeChestSilver(game)
+        events.push(end.lost ? 'knarr lost her cargo' : 'knarr home')
+      }
       if (hour === 6) {
         if (day === 0) claimReply(game, chief, 'take-smallholding')
         if (day === boatQuestDay)
@@ -359,6 +417,12 @@ export function soak(days: number, level: EconomyLevel = 'normal') {
         steerHand(game, day)
       }
       if (hour === 7) needsMet += meetNeeds(game)
+      // The Thing: hear the case and speak for the one who brings it.
+      if (hour === 13 && offersThing(game, chief, 'thing')) {
+        thingReply(game, chief, 'thing')
+        if (offersThing(game, chief, 'thing-a')) thingReply(game, chief, 'thing-a')
+        events.push('Thing')
+      }
       if (hour === 17) {
         // The hall's rent or levy first, as soon as it is due.
         if (levyDue(game) && count(game, silver) >= levyRate(game)) {
@@ -402,6 +466,7 @@ export function soak(days: number, level: EconomyLevel = 'normal') {
         collectOwed(game)
         estate += count(game, silver) - before
         estate += sellChest(game)
+        if (sendKnarr(game)) events.push('knarr sails')
         // Boards and timber wait in the chest for the longhouse and the furnishings.
         if (isFreeholder(game)) for (const item of [goods.board, goods.timber, goods.iron]) stash(game, item)
       }
@@ -451,6 +516,7 @@ export function soak(days: number, level: EconomyLevel = 'normal') {
       friendship: residents.reduce((n, r) => n + game.standing.friendshipWith(r.id), 0),
       owing: overdue(game),
       lean: leanWinter(game).lean,
+      voyage,
       event: events.join(', '),
     })
     last = now
@@ -503,9 +569,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const out = [
     `# Soak: ${days} game days on ${level}`,
     '',
-    'Generated by `node --experimental-strip-types tools/soak.ts ' + days + ' ' + level + '`. A scripted player fishes 09:00–15:00 when there is no gale, sells cod to Asmund, dries the rest on Ottar’s racks, meets needs when buying the goods pays and carries the daily freight. It takes the smallholding on day 0 and is taken to have found Ottar’s boat on day ' + boatQuestDay + '. It buys improvements and property with ' + reserve + ' silver to spare (iron from Torstein; a day on the road sawing boards when a purchase needs them, throwing back cod nobody will take to make room for the logs), keeps Arne hired, buys a share in the knarr with ' + shareReserve + ' to spare, collects from Hallvard and sells what the chest fills with. On the long road it pays the hall’s rent and levy on the first day of each season, buys the freehold, builds the longhouse (timber from Gunnar, iron from Torstein, boards from the road), holds a feast each season, buys the furnishings, keeps barley for the flock’s winter and swears the oath. All balance is PROPOSED.',
+    'Generated by `node --experimental-strip-types tools/soak.ts ' + days + ' ' + level + '`. A scripted player fishes 09:00–15:00 when there is no gale, sells cod to Asmund, dries the rest on Ottar’s racks, meets needs when buying the goods pays and carries the daily freight. It takes the smallholding on day 0 and is taken to have found Ottar’s boat on day ' + boatQuestDay + '. It buys improvements and property with ' + reserve + ' silver to spare (iron from Torstein; a day on the road sawing boards when a purchase needs them, throwing back cod nobody will take to make room for the logs), keeps Arne hired, buys a share in the knarr with ' + shareReserve + ' to spare, collects from Hallvard and sells what the chest fills with. On the long road it pays the hall’s rent and levy on the first day of each season, buys the freehold, builds the longhouse (timber from Gunnar, iron from Torstein, boards from the road), holds a feast each season, buys the furnishings, keeps barley for the flock’s winter and swears the oath. With a knarr of its own it sends her south with the chest’s spare dried fish, wool and boards whenever she is home with ' + cargoAtLeast + ' or more to load, and at each Thing it speaks for the one who brings the case. All balance is PROPOSED.',
     '',
-    `Mean per day: ${mean('earned')} silver, ${mean('caught')} cod caught, ${mean('spoiled')} spoiled, ${(rows.reduce((n, r) => n + r.needsMet, 0) / rows.length).toFixed(1)} needs met, ${(rows.reduce((n, r) => n + r.freight, 0) / rows.length).toFixed(1)} freight. Spent on improvements and property ${sum('spent')}, on knarr shares ${sum('shares')}, on Arne’s wages ${sum('wages')}; the estate brought in ${sum('estate')}. ${rows.filter((r) => r.road).length} days on the road. Final silver ${rows.at(-1)!.silver}, total friendship ${rows.at(-1)!.friendship}.`,
+    `Mean per day: ${mean('earned')} silver, ${mean('caught')} cod caught, ${mean('spoiled')} spoiled, ${(rows.reduce((n, r) => n + r.needsMet, 0) / rows.length).toFixed(1)} needs met, ${(rows.reduce((n, r) => n + r.freight, 0) / rows.length).toFixed(1)} freight. Spent on improvements and property ${sum('spent')}, on knarr shares ${sum('shares')}, on Arne’s wages ${sum('wages')}; the estate brought in ${sum('estate')}, the bot’s own knarr ${sum('voyage')}. ${rows.filter((r) => r.road).length} days on the road. Final silver ${rows.at(-1)!.silver}, total friendship ${rows.at(-1)!.friendship}.`,
     '',
     `Owned at the end: ${owned(game)}. Rank: ${rankNames[rank(game)]}; ${feasts(game).yule} Yule feast${feasts(game).yule === 1 ? '' : 's'} held. Paid to the hall in rent and levy ${sum('levy')}, for the longhouse and feasts ${sum('hall')}, for its timber and iron ${sum('hallGoods')}.`,
     '',
@@ -513,9 +579,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     '',
     problems.length ? '**Problems:** ' + problems.join('; ') : 'No problems found.',
     '',
-    '| Day | Weather | Silver | Earned | Caught | Spoiled | Needs met | Freight | Spent | Shares | Wages | Estate | Levy | Hall | Friendship |',
-    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.day} | ${r.weather}${r.road ? ' (road)' : ''} | ${r.silver} | ${r.earned} | ${r.caught} | ${r.spoiled} | ${r.needsMet} | ${r.freight} | ${r.spent} | ${r.shares} | ${r.wages} | ${r.estate} | ${r.levy} | ${r.hall} | ${r.friendship} |`),
+    '| Day | Weather | Silver | Earned | Caught | Spoiled | Needs met | Freight | Spent | Shares | Wages | Estate | Knarr | Levy | Hall | Friendship |',
+    '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|',
+    ...rows.map((r) => `| ${r.day} | ${r.weather}${r.road ? ' (road)' : ''} | ${r.silver} | ${r.earned} | ${r.caught} | ${r.spoiled} | ${r.needsMet} | ${r.freight} | ${r.spent} | ${r.shares} | ${r.wages} | ${r.estate} | ${r.voyage} | ${r.levy} | ${r.hall} | ${r.friendship} |`),
   ]
   console.log(out.join('\n'))
   if (problems.length) process.exitCode = 1

@@ -107,10 +107,11 @@ Every improvement (src/economy/improvements.ts), not only the furnishings, now t
 | | Easy | Normal | Hard |
 |---|---|---|---|
 | Freehold bought | day 55 | day 49 | day 66 |
-| Longhouse stands | day 81 | day 76 | day 99 |
+| Longhouse stands | day 80 | day 75 | day 99 |
 | Yule feast and oath | day 90 | day 90 | day 99 |
 | Days on the road | 12 | 14 | 12 |
-| Silver on day 120 | 2,303 | 2,505 | 795 |
+| Knarr of your own | day 88 | day 94 | not within the year |
+| Silver on day 120 | 2,121 | 1,512 | 800 |
 
 On normal the silver on day 120 is down from about 4,200 with property alone. That year the bot paid:
 - 120 to the hall in rent and levy;
@@ -118,7 +119,7 @@ On normal the silver on day 120 is down from about 4,200 with property alone. Th
 - 490 for the furnishings;
 - 297 for the longhouse's timber and iron.
 
-On hard the bot has no wool to spare for the hangings within the year. The flock had no lean days on any preset. After the oath the bot still earns about 45 silver a day (days 90–119 on normal). The only steady costs then are the hersir's half levy (28 a season) and a feast each season (60 silver plus food). A second-year goal (a ship of your own, the Thing) is the natural next sink.
+On hard the bot has no wool to spare for the hangings within the year. The flock had no lean days on any preset. After the oath the bot still earns about 45 silver a day (days 90–119 on normal). The only steady costs then are the hersir's half levy (28 a season) and a feast each season (60 silver plus food). Since night list item 12 (2026-12-20) the bot also buys a knarr of its own and sends her south whenever she is home (docs/SYSTEMS.md, "A ship of your own"); on normal she costs 900 and brings home 528 in her first two voyages, so she pays back in about four. That is why silver on day 120 fell from 2,505 to 1,512 on normal. On hard the bot cannot afford her within the year. The Thing costs nothing; it moves friendship a little each season.
 
 tests/soak.test.ts runs the year on every preset. The freehold must come before day 75, the longhouse before day 100, and the oath within the year, with no overdue levy and no hungry winter. Normal must end under 3,500 silver.
 
