@@ -64,6 +64,8 @@ Hrafnfjord now covers 4 × 4 km including sea. Open M and select Hrafnfjord · R
 
 Press N near the shore end of Ravnhavn’s pier to work a 45-minute passage to Vikstrand. Use N there for the return trip. For manual sailing, head offshore to z = −86, sail west along the charted lane and bring the sailboat alongside the west face of the Vikstrand pier with its bow facing out. Use F to tie up. The original skiff and East Landing ferry keep their local routes.
 
+Approach a local and press F when their name appears to hear a short remark. Watch for Sigurd on his harbour round, Eydis by the fish racks and Stein at the anvil. Some residents go home late at night. Traders and the watch remain at work. There are also people at Ashburn Camp, Shepherd’s Fold, Netmakers’ Rest, Black Kilns and Sawyers’ Yard. The hens and grazing sheep react to your approach.
+
 Use N at the drying racks, market counters, sawyers, mine and furnace. Carry dried fish to Ironwood and iron bars back to Vikstrand. Work resets daily. Prices follow inventory, season and reputation. Roadside finds can be searched once. For review, start a new game at `#vikstrand`, `#ironwood` or `#iron-mine`.
 
 The original cove remains at the centre. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.

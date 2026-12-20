@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { project, surface } from './grain.ts'
+import { stone, stockfish } from './fjord-forms.ts'
 import { exposed } from './weather.ts'
 import type { House } from './hrafnfjord.ts'
 
@@ -8,6 +9,7 @@ type Finish = 'wood'|'rock'|'cloth'|'glow'|'pane'
 export function materials() {
   const create = (finish:Exclude<Finish,'glow'|'pane'>) => {
     const mat = new T.MeshStandardMaterial({...surface(finish),vertexColors:true})
+    if (finish === 'cloth') mat.side = T.DoubleSide
     exposed(mat,{damp:finish==='rock'?.2:0,wetRoughness:.4})
     return mat
   }
@@ -28,7 +30,15 @@ export class Yard {
     const geo=g.index?g.toNonIndexed():g
     const c=new T.Color(color), count=geo.attributes.position!.count
     const data=new Float32Array(count*3)
-    for(let i=0;i<count;i++) c.toArray(data,i*3)
+    const tint=geo.attributes.color
+    for(let i=0;i<count;i++) {
+      c.toArray(data,i*3)
+      if(tint) {
+        data[i*3]=c.r*tint.getX(i)
+        data[i*3+1]=c.g*tint.getY(i)
+        data[i*3+2]=c.b*tint.getZ(i)
+      }
+    }
     geo.setAttribute('color',new T.BufferAttribute(data,3))
     project(geo,finish==='wood')
     this.parts[finish].push(geo)
@@ -39,14 +49,31 @@ export class Yard {
   beam(a:number[],b:number[],r:number,color=tar) {
     const p=new T.Vector3().fromArray(a), q=new T.Vector3().fromArray(b)
     const dir=q.clone().sub(p),mid=q.add(p).multiplyScalar(.5)
-    const g=new T.CylinderGeometry(r*.95,r,dir.length(),8)
+    const g=new T.CylinderGeometry(r*.95,r,dir.length(),r>.1?16:10)
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()))
     this.part(g.translate(mid.x,mid.y,mid.z),color)
   }
   barrel(x:number,z:number,h=.9) {
-    this.part(new T.CylinderGeometry(.32,.34,h,14).translate(x,h/2,z),oak)
-    for(const y of [.13,.8]) this.part(new T.CylinderGeometry(.346,.352,.06,14).translate(x,y*h,z),tar)
-    this.part(new T.CylinderGeometry(.28,.28,.015,14).translate(x,h+.01,z),edge)
+    // Coopered oak, with darker seams and a recessed head inside the chime.
+    const radius=(t:number)=>.282+.062*Math.sin(Math.PI*t)
+    const profile=[0,.15,.32,.5,.68,.85,1].map(t=>new T.Vector2(radius(t),t*h))
+    profile.push(new T.Vector2(.257,h),new T.Vector2(.257,h-.024))
+    const body=new T.LatheGeometry(profile,48)
+    const shades=[]
+    for(let i=0;i<body.attributes.position!.count;i++){
+      const column=Math.floor(i/profile.length)
+      const tint=column%3===0?.43:1+.16*Math.sin(Math.floor(column/3)*4.3+x)
+      shades.push(tint,tint,tint)
+    }
+    body.setAttribute('color',new T.Float32BufferAttribute(shades,3))
+    this.part(body.translate(x,0,z),oak)
+    for(const t of [.085,.28,.72,.915]){
+      const band=new T.CylinderGeometry(radius(t+.024)+.009,radius(t-.024)+.009,.048*h,32)
+      this.part(band.translate(x,t*h,z),0x443931,'rock')
+    }
+    this.part(new T.CylinderGeometry(.26,.26,.026,32).translate(x,h-.036,z),0xb38557)
+    for(const dx of [-.15,-.05,.05,.15])
+      this.box(x+dx,h-.023,z,.005,.004,2*Math.sqrt(.256**2-dx**2),tar)
   }
   pile(x:number,z:number) {
     for(let j=0;j<3;j++) for(let i=0;i<4-j;i++) {
@@ -62,24 +89,42 @@ export class Yard {
       this.beam([x-1.9,1.66,z+s*.3],[x+1.9,1.66,z+s*.3],.065,oak)
       for(let i=0;i<12;i++){
         const px=x-1.4+i*.253, len=.36+.19*Math.sin(i*4)**2
-        this.part(new T.SphereGeometry(1,8,5).scale(.081,len,.047)
-          .rotateZ(Math.sin(i)*.12).translate(px,1.64-len,z+s*.3),i%3?0xbfa071:0x977859,'cloth')
-        this.part(new T.ConeGeometry(.11,.18,4).rotateZ(Math.PI)
-          .translate(px,1.71,z+s*.3),0x91765a,'cloth')
+        this.part(stockfish(i+s).scale(1,len*2,1).rotateY(.42*Math.sin(i*3+s))
+          .rotateZ(Math.sin(i)*.1).translate(px,1.77-len*2,z+s*.3),i%3?0xc8a571:0xb79972,'cloth')
       }
     }
     this.beam([x-2,2.45,z],[x+2,2.45,z],.1,edge)
   }
   forge(x:number,z:number) {
-    this.part(new T.CylinderGeometry(.72,1.34,2.55,14).translate(x,1.27,z),slate,'rock')
-    for(let i=0;i<6;i++){
-      const r=1.33-i*.103
-      this.part(new T.CylinderGeometry(r,r+.04,.14,14).translate(x,.16+i*.42,z),0x393431,'rock')
+    // Stagger the joints around a soot-darkened clay core.
+    this.part(new T.CylinderGeometry(.62,1.22,2.55,32).translate(x,1.27,z),0x403733,'rock')
+    for (let row=0;row<9;row++){
+      const radius=1.18-.067*row
+      const count=16-Math.floor(row*.69)
+      for (let j=0;j<count;j++){
+        const a=(j+.5*(row%2))*Math.PI*2/count
+        const seed=row*17+j+x
+        const block=stone(seed).scale(radius*3.12/count,.146+.016*Math.sin(seed),.151)
+        block.rotateY(a).translate(x+radius*Math.sin(a),.119+row*.288,z+radius*Math.cos(a))
+        this.part(block,row===8?0x443935:[0x6b594a,0x594f49,0x726055][(j+row)%3]!,'rock')
+      }
     }
-    this.box(x,.64,z-1.16,1.02,1.25,.33,tar,'rock')
-    this.box(x,.54,z-1.35,.75,.84,.06,0xff6c18,'glow')
-    this.box(x,.31,z-1.39,.56,.38,.07,0xffdc77,'glow')
-    this.part(new T.CylinderGeometry(.52,.52,.05,16).translate(x,2.57,z),0xff8b28,'glow')
+    // Fired clay throat ringed by rough voussoirs, with a dark ash lip.
+    this.box(x,.43,z-1.26,.96,.86,.25,0x251d1a,'rock')
+    this.box(x,.35,z-1.395,.72,.46,.04,0x5a1b0b,'glow')
+    for (let i=0;i<11;i++) {
+      const angle = Math.PI*i/10
+      const block = stone(i).scale(.2,.158,.21).rotateZ(angle)
+      this.part(block.translate(x+.53*Math.cos(angle),.42+.54*Math.sin(angle),z-1.38),
+        i%2 ? 0x695043 : 0x786556, 'rock')
+    }
+    for (let i=0;i<22;i++) {
+      const coal = stone(i).scale(.087,.069+.045*Math.sin(i)**2,.09)
+      this.part(coal.translate(x+.39*Math.sin(i*2.4),.12+.14*Math.cos(i)**2,z-1.49+.06*Math.sin(i)),
+        i%3 ? 0x30241e : 0xff9818, i%3 ? 'rock' : 'glow')
+    }
+    this.box(x,.065,z-1.7,1.32,.14,.42,0x473935,'rock')
+    this.part(new T.CylinderGeometry(.52,.52,.05,32).translate(x,2.57,z),0xff8b28,'glow')
   }
   house({x,z,h,w,d,yaw,style}:House,y:number, n:number) {
     this.origin(x,y,z,yaw)

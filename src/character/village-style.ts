@@ -25,7 +25,7 @@ const goods = new Models(new Map([['goods', {
   attribution: 'Northbound, tools/village_goods.py',
 }]]))
 
-function dress(actor: Object3D, role: Role, index: number) {
+function dress(actor: Object3D, role: Role, index: number, cloth?: number) {
   const skin = actor.getObjectByProperty('isSkinnedMesh', true)
   if (!(skin instanceof SkinnedMesh) || !(skin.material instanceof MeshStandardMaterial)) return
   const [x,y,gap,tone,dye,hair,scale] = profiles[role]
@@ -49,7 +49,7 @@ function dress(actor: Object3D, role: Role, index: number) {
   const mat = skin.material.clone()
   skin.material = mat
   mat.onBeforeCompile = shader => {
-    shader.uniforms.dye = { value: new Color(dye) }
+    shader.uniforms.dye = { value: new Color(cloth ?? dye) }
     shader.uniforms.strand = { value: new Color(hair) }
     shader.vertexShader = 'attribute vec3 costume; varying vec3 bodyPoint;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbodyPoint = costume;')
@@ -164,4 +164,10 @@ export function styleVillage(group: Object3D) {
         if (actor.visible) face?.update(time,actor.name === speaker)
     },
   }
+}
+
+
+export function dressLocal(actor: Object3D, template: string, index: number, dye: number) {
+  const role = template.split('/').at(-1)!
+  if (Object.hasOwn(profiles, role)) return dress(actor, role as Role, index, dye)
 }

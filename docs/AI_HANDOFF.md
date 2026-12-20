@@ -1,6 +1,13 @@
-# Northbound handoff — 2026-12-19
+# Northbound handoff — 2026-12-20
 
 ## Resume here
+
+Outpost art direction (owner reminder, codex/living-settlements). Keep the semi-realistic look at ordinary play distance and up close. Avoid visibly faceted props, stiff fabrics and geometric fire effects. In src/world, fjord-forms, fjord-carpentry, fjord-outposts and outpost-yards now use shaped staves, tapered stockfish, draped awnings, continuous cloth normals, varied masonry and rock. night-lights shares the existing moving torch shader with furnaces and campfires. The human and animal meshes remain unchanged.
+- Build and typecheck passed. All 94 unit test files and Chromium harbour-dusk passed before final visual adjustments. Five relevant test files passed again afterwards. Reviewed both final daytime captures in Chromium. Check frame times on target hardware. The branch remains local pending permission to publish.
+
+Outpost life (Codex, codex/living-settlements from main 51ff2c7). In world/outpost-roster.ts and character/outpost-life.ts, 21 named locals replace six stationary figures. Eight each in Vikstrand and Ironwood and one at five road stops. Reuses Village, residents, village-style and work-motion for walking, work, greetings with F, night routines and collisions. main and ui/road-work keep N jobs available alongside greetings. world/hrafnfjord, fjord-carpentry, fjord-outposts and outpost-yards add six houses, a saw shed, work props, windblown cloth and firelight. animals shares existing batches between farms and outposts for hens, sheep and lambs.
+- Proposed names, clothing dyes and local lines. Greetings are single lines. Houses are exteriors. Nearby crews load on first approach and are retained for the session. Check memory and frame times after visiting all seven places on target hardware. Main 51ff2c7 predates the separate UI PR #113.
+- Checks: build, typecheck and 569 unit tests passed, including path clearance and night schedules. Chromium harbour-dusk smoke passed. Reviewed both settlements and verified Sigurd's F greeting. Images in docs/review/2026-12-20. Full browser suite left to CI.
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
 1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real (#111, merged). 5. Quests for Torstein, Asmund and Gunnar (#112, merged). 6. Backgrounds at New Game (#114, merged). 7. Residents react to rank (#115, merged). 8. The Thing (#116, merged). 9. Capture and ransom (#117, merged). 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.

@@ -73,7 +73,7 @@ test('local sound reaches the harbour, forest and furnace',()=>{
 test('smoke shares a local instance pool and vanishes off the roads',()=>{
   const {update,mesh}=fjordSmoke()
   update(1160,20,.1)
-  assert.equal(mesh.count,70)
+  assert.equal(mesh.count, 100) // Ten Vikstrand chimneys, ten puffs apiece.
   update(7,290,.1)
   assert.equal(mesh.count,10)
   update(-1000,600,.1)

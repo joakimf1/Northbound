@@ -908,6 +908,7 @@ body.touch #compass {
   }
 }
 
+body.clean :is(#road-work, #road-traffic) { display: none; }
 #road-work, #road-traffic {
   position: fixed;
   bottom: 27%;

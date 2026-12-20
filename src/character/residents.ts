@@ -80,7 +80,7 @@ const scratch = {
   euler: new Euler(),
 }
 
-async function spawn(resident: Resident) {
+export async function spawnResident(resident: Resident) {
   const { root: model, clips, rigId } = await models.instantiate(resident.id)
   if (rigId !== resident.rig) throw new Error('Unexpected rig: ' + rigId)
   const root = new Group()
@@ -252,7 +252,7 @@ export async function loadResidents(
   scene: Scene,
   height: (x: number, z: number) => number,
 ) {
-  const results = await Promise.allSettled(residents.map((r) => spawn(r)))
+  const results = await Promise.allSettled(residents.map((r) => spawnResident(r)))
   const loaded = results.flatMap((result, i) => {
     if (result.status === 'fulfilled') return [result.value]
     console.warn('Resident unavailable: ' + residents[i]!.id, result.reason)

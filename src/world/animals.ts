@@ -5,6 +5,8 @@
 // wool and feathers per animal and plays their calls.
 import * as T from 'three'
 import { Models } from '../assets/models.ts'
+import { regionHeight } from './region.ts'
+import { iron, vik, sites } from './hrafnfjord.ts'
 import { Herd, henKind, sheepKind, type Beast } from './herd.ts'
 import { Rookery, perches, type Perch } from './ravens.ts'
 import { bautaStone } from './routes.ts'
@@ -137,6 +139,24 @@ export async function loadAnimals(
 
   const sheep = new Herd(sheepKind, 7, 3, 2)
   const hens = new Herd(henKind, 7, 11)
+  // Only one yard is in range at a time. Reuse the same instanced batches.
+  const fold = sites.find(site => site.id === 'sheep')!
+  const holding = { x: -14, z: 65 }
+  const flocks = [
+    { centre: holding, sheep, hens },
+    { centre: vik, hens: new Herd({ ...henKind, obstacles: [],
+      area: [[1158,15],[1162,15],[1162,20],[1158,21]], roost: {x:1158,z:20} }, 5, 43) },
+    { centre: iron, sheep: new Herd({ ...sheepKind, obstacles: [],
+      area: [[612,1175],[620,1175],[619,1181],[612,1181]] }, 5, 52, 1) },
+    { centre: fold, sheep: new Herd({ ...sheepKind, obstacles: [],
+      area: [[696,320.9],[702,320.9],[702,322.8],[696,322.8]] }, 4, 17, 1) },
+  ]
+  function settle(hour: number) {
+    for (const flock of flocks) {
+      flock.sheep?.seek(hour)
+      flock.hens?.seek(hour)
+    }
+  }
   // The last hen is the cockerel: a little larger and red-brown.
   hens.beasts[6]!.scale = 1.22
   const spots: Perch[] = perches.map((p) =>
@@ -202,7 +222,6 @@ export async function loadAnimals(
     e = new T.Euler(),
     v = new T.Vector3(),
     s = new T.Vector3()
-  const holding = { x: -14, z: 65 }
 
   function hear(kind: AnimalSound, x: number, y: number, z: number, at: Listener, strength = 1) {
     const dx = x - at.x,
@@ -214,14 +233,14 @@ export async function loadAnimals(
   }
 
   /** A body frame on the ground: yaw, the slope's pitch and roll, a bob. */
-  function frame(b: Beast, rise: number, lift: number) {
+  function frame(b: Beast, rise: number, lift: number, ground: typeof height) {
     const k = b.scale
     const ahead = 0.35 * k
     const fx = Math.sin(b.yaw),
       fz = Math.cos(b.yaw)
-    const y = height(b.x, b.z)
-    const pitch = Math.atan2(height(b.x + fx * ahead, b.z + fz * ahead) - height(b.x - fx * ahead, b.z - fz * ahead), 2 * ahead)
-    const roll = Math.atan2(height(b.x + fz * 0.2, b.z - fx * 0.2) - height(b.x - fz * 0.2, b.z + fx * 0.2), 0.4)
+    const y = ground(b.x, b.z)
+    const pitch = Math.atan2(ground(b.x + fx * ahead, b.z + fz * ahead) - ground(b.x - fx * ahead, b.z - fz * ahead), 2 * ahead)
+    const roll = Math.atan2(ground(b.x + fz * 0.2, b.z - fx * 0.2) - ground(b.x - fz * 0.2, b.z + fx * 0.2), 0.4)
     e.set(-pitch, b.yaw, roll * 0.6, 'YXZ')
     q.setFromEuler(e)
     v.set(b.x, y + (rise + lift) * k, b.z)
@@ -242,8 +261,7 @@ export async function loadAnimals(
     /** Puts everyone where they belong at this hour (a load or a time skip). */
     seek(seconds: number) {
       const hour = (seconds % SECONDS_PER_DAY) / 3600
-      sheep.seek(hour)
-      hens.seek(hour)
+      settle(hour)
     },
     update(
       dt: number,
@@ -254,8 +272,7 @@ export async function loadAnimals(
     ) {
       const hour = (seconds % SECONDS_PER_DAY) / 3600
       if (last < 0 || Math.abs(seconds - last) > 900) {
-        sheep.seek(hour)
-        hens.seek(hour)
+        settle(hour)
       }
       last = seconds
       if ((probe -= dt) <= 0) {
@@ -263,17 +280,18 @@ export async function loadAnimals(
         if (spots.some((p) => p.y === undefined)) findPerches()
       }
 
-      // The farm animals live only near the holding; skip them far away.
-      const farm = Math.hypot(player.x - holding.x, player.z - holding.z) < 110
-      for (const b of Object.values(batches)) b.begin()
-      if (farm) {
-        sheep.step(dt, player, hour)
-        hens.step(dt, player, hour)
-        for (const b of sheep.beasts) {
+      const flock = flocks.find(({centre}) => Math.hypot(player.x - centre.x, player.z - centre.z) < 110)
+      for (const batch of Object.values(batches)) batch.begin()
+      if (flock) {
+        const { sheep, hens } = flock
+        const ground = flock.centre === holding ? height : regionHeight
+        sheep?.step(dt, player, hour)
+        hens?.step(dt, player, hour)
+        for (const b of sheep?.beasts ?? []) {
           const lie = b.rest
           const trot = Math.min(1, b.speed / 1.2)
           const bob = Math.abs(Math.sin(b.gait * Math.PI * 2)) * 0.035 * trot
-          const parent = frame(b, sheepJoints.height * (1 - 0.52 * lie), bob).clone()
+          const parent = frame(b, sheepJoints.height * (1 - 0.52 * lie), bob, ground).clone()
           batches.sheepBody.add(parent, sheepTint[b.id])
           // Head down to graze, up to watch; a little sway while chewing.
           const graze = b.head * (1 - lie * 0.5)
@@ -290,16 +308,16 @@ export async function loadAnimals(
             batches.sheepLeg.add(joint(parent, hip, swing + fold), sheepTint[b.id])
           })
           if (b.startled && Math.random() < 0.6)
-            hear(b.scale < 0.8 ? 'lamb' : 'bleat', b.x, height(b.x, b.z) + 0.6, b.z, listener)
+            hear(b.scale < 0.8 ? 'lamb' : 'bleat', b.x, ground(b.x, b.z) + 0.6, b.z, listener)
           else if (b.called)
-            hear(b.scale < 0.8 ? 'lamb' : 'bleat', b.x, height(b.x, b.z) + 0.6, b.z, listener, 0.7)
+            hear(b.scale < 0.8 ? 'lamb' : 'bleat', b.x, ground(b.x, b.z) + 0.6, b.z, listener, 0.7)
         }
-        for (const b of hens.beasts) {
+        for (const b of hens?.beasts ?? []) {
           if (b.inside) continue
           const run = Math.min(1, b.speed / 0.8)
           // A hen's head bobs with each step and pecks while she grazes.
           const bob = Math.abs(Math.sin(b.gait * Math.PI * 2)) * 0.012
-          const parent = frame(b, henJoints.height, bob).clone()
+          const parent = frame(b, henJoints.height, bob, ground).clone()
           batches.henBody.add(parent, henTint[b.id])
           batches.henHead.add(
             joint(parent, henJoints.neck, 1.2 * b.head - 0.15 * run, Math.sin(seconds * 2 + b.id * 3) * 0.4 * (1 - b.head)),
@@ -309,8 +327,8 @@ export async function loadAnimals(
             const swing = Math.sin((b.gait + i * 0.5) * Math.PI * 2) * 0.7 * Math.min(1, b.speed * 4)
             batches.henLeg.add(joint(parent, hip, swing), henTint[b.id])
           })
-          if (b.startled) hear('cackle', b.x, height(b.x, b.z) + 0.3, b.z, listener)
-          else if (b.called) hear('cluck', b.x, height(b.x, b.z) + 0.3, b.z, listener, 0.7)
+          if (b.startled) hear('cackle', b.x, ground(b.x, b.z) + 0.3, b.z, listener)
+          else if (b.called) hear('cluck', b.x, ground(b.x, b.z) + 0.3, b.z, listener, 0.7)
         }
       }
 
