@@ -29,6 +29,14 @@ Run downhill on a sustained steep grade and you can stumble. Walk for a steadier
 
 Try New Game at `#view-rail` or `#view-log` and press W and Space together. At `#view-ford`, follow the stream toward the fjord. See the [movement study](docs/review/traversal/README.md).
 
+## Rest and provisions
+
+Press 6 near a free bench, a low rock or a fallen log to sit. Away from a seat the traveller sits on the ground and warms both hands near a campfire. Press 6 again or move to rise. Standing idle in cold weather or after rain can trigger a short gesture.
+
+Press 7 at the creek to scoop water or elsewhere to drink from a horn. Shift + 7 uses a waterskin. Drinking and weather gestures are visual. Open the pack with I, select dried fish, smoked game or barley stew and choose Eat. The proposed well-fed bonus is 8% movement speed for 30, 60 or 90 seconds of play respectively. Eating uses one portion immediately.
+
+For review, start New Game at `#view-bench`, `#view-rock`, `#view-log`, `#view-fire`, `#view-ford` or `#view-tracks`.
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.
@@ -40,9 +48,9 @@ Equip the throwing spear and press 4 outdoors to throw along the view. Press 4 w
 Follow the cliff path from the hall to the memorial stone between 21:00 and 05:00. Watch for two ravens. Defeat the draug in melee and press N at the stone for Ravnebitt, a blackened axe inlaid with silver ravens. A heavy hit takes two of its three wounds. Losing costs eight hours. The unique axe adds 0.09 seconds to the parry window. New Game at `#barrow` starts near the mound at night.
 
 ## Hunting
-Follow the trail inland beyond the smallholding. Check the east side for paired hoofprints and a direction hint. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. Allow for arrow drop. New Game at `#hunt` starts near the stag.
+Follow the trail inland beyond the smallholding. Check the east side for prints and broken twigs. Press N to kneel and identify the animal and its direction. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. The right hand takes a shaft from the equipped stack, sets it on the string and draws to the cheek. Allow for arrow drop. New Game at `#hunt` starts near the stag.
 
-Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight.
+Approach a downed animal and press N before midnight. Wait for the knife work to finish. Movement cancels the action. Leave space for meat, a hide and, for red deer, a set of antlers. Asmund buys venison and boar meat at the market. Ketil buys hides and stag antlers and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight.
 
 On the way inland, look for the smoke rack, tanning frame and red snare flag, in that order. Press N at the snare, then return in 30 game minutes to collect the hare before midnight. Shooting it uses the same daily catch. Use N at each frame to turn one raw portion into smoked game for Asmund or one hide into leather for Ketil.
 
@@ -94,6 +102,9 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | --- | --- |
 | WASD / C / Shift | Move relative to camera / toggle walking / hold to sprint |
 | 1 | Cycle sneak, crawl and stand |
+| 6 | Sit or rise |
+| 7 / Shift + 7 | Drink at the creek or from a horn / use the waterskin |
+| N at a trail or carcass | Inspect tracks or dress game |
 | Space / G | Jump or climb while moving into an obstacle / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |

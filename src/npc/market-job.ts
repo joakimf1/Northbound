@@ -39,6 +39,22 @@ export function marketReply(game: GameState, speaker: string, topic: string) {
   }
 }
 
+export function serving(item:string) {
+  if(item===meal)return 'stew'
+  if(item==='northbound:dried-fish')return 'fish'
+  if(item==='northbound:smoked-game')return 'meat'
+}
+export function eatFood(game:GameState,slot:number) {
+  const food=serving(game.bag.inventory.at(slot)?.item ?? '')
+  if(!food)return false
+  if(food==='stew')return eatStew(game,slot)
+  game.bag.inventory.takeAt(slot,1)
+  const previous=game.deltas.get(supper)
+  const duration=food==='fish' ? 30 : 60
+  game.deltas.set(supper,Math.max(typeof previous==='number'?previous:0,game.playSeconds+duration))
+  return true
+}
+
 export function eatStew(game: GameState, slot: number) {
   const bag = game.bag.inventory
   if (bag.at(slot)?.item !== meal) return false

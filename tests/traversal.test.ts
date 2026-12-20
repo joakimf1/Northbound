@@ -138,3 +138,10 @@ test('sprinting down the training incline puts out an arm and recovers on the fl
   assert.ok(course.current.grounded)
   course.dispose()
 })
+
+test('seat selection uses the solid trunk, a boulder, the longhouse bench and the outdoor fire', () => {
+  for (const [name, kind] of [['view-log','log'],['view-rock','rock'],['view-bench','bench'],['view-fire','fire']] as const) {
+    start(name)
+    assert.equal(m.rest().kind, kind, name)
+  }
+})

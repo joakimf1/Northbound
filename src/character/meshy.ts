@@ -1,3 +1,6 @@
+import { palmReach } from './limb-reach.ts'
+import { fieldPose } from './field-pose.ts'
+import type { Activity } from './field-actions.ts'
 import { travelPose } from './travel-pose.ts'
 // Meshy-generated traveller (Mixamo-style 24-joint rig, see docs/ASSET_INTAKE.md).
 // Blending is decided in locomotion.ts; this module applies it to the clips,
@@ -208,6 +211,7 @@ export async function loadMeshyTraveller() {
     foot: boneNamed(model, `mixamorig:${side}Foot`),
   }))
   const head = boneNamed(model, 'mixamorig:Head')
+  const act = fieldPose(root, model, boneNamed(model, 'mixamorig:Hips'), spine[1]!, head, legs, [leftArm, rightArm])
   const terrainPose = travelPose(model, spine, head, legs, [leftArm, rightArm])
   // AnimationMixer skips tracks whose sampled value has not changed. Restore
   // its last output first, or procedural offsets accumulate on a held pose.
@@ -234,6 +238,7 @@ export async function loadMeshyTraveller() {
     weapon?: Sheath,
     strike?: Strike,
     shield?: Guard,
+    activity?: Activity,
   ) {
     loco.update(pose, dt)
     const at = (clip: Clip, phase: number) => {
@@ -257,7 +262,7 @@ export async function loadMeshyTraveller() {
     const guard = armed && weapon ? weapon.guard : 0
     // Keep shoulders square to a handhold instead of playing the idle turn.
     const climbing = pose.travel?.climb
-    const brace = climbing ? Math.min(1, Math.sin(Math.PI*climbing.phase)*3) : 0
+    const brace = climbing ? Math.min(1, Math.sin(Math.PI*climbing.phase)*3) : activity?.weight ?? 0
     if (brace) {
       actions.walk.setEffectiveWeight(loco.weights.walk + loco.weights.idle*brace)
       at('walk', .47)
@@ -399,6 +404,7 @@ export async function loadMeshyTraveller() {
       leg.foot.getWorldQuaternion(spineWorld)
       setWorldRotation(leg.foot,spineWorld.premultiply(bend.setFromAxisAngle(right,.86*extendKick)))
     }
+    act(activity, floor, right, ahead)
   }
 
   const reachTo = new Vector3(),
@@ -420,25 +426,30 @@ export async function loadMeshyTraveller() {
     setWorldRotation(arm.hand, handWorld.slerp(rotation, weight))
   }
 
+  const takeGrip = palmReach()
   const aimTo = new Vector3(),
     aimHint = new Vector3()
   /**
    * After `update`: the archer's pose, blended by `weight`. The left hand
    * goes to `bowHand` and the right to `stringHand` (world space), elbows
-   * out to the sides and down.
+   * out to the sides. Return actual palm positions through the targets.
    */
-  function aim(bowHand: Vector3, stringHand: Vector3, weight: number) {
+  function aim(bowHand: Vector3, stringHand: Vector3, weight: number, retrieving = weight) {
     if (weight <= 0.001) return
     const yaw = root.rotation.y
     for (const [limb, target, side] of [
       [leftArm, bowHand, -1],
       [rightArm, stringHand, 1],
     ] as const) {
-      limb.hand.getWorldPosition(aimTo)
-      aimTo.lerp(target, weight)
+      const blend = side === 1 ? retrieving : weight
+      limb.hand.getWorldQuaternion(handWorld)
+      aimTo.set(0,.087,0).applyQuaternion(handWorld)
+      limb.hand.getWorldPosition(reachTo)
+      aimTo.add(reachTo).lerp(target, blend)
       // The bow arm's elbow turns out and down; the drawing elbow out and up.
       aimHint.set(side * Math.cos(yaw), side > 0 ? 0.3 : -0.6, -side * Math.sin(yaw))
-      solveTwoBone(limb.upper, limb.lower, limb.hand, aimTo, aimHint)
+      const palm = takeGrip(limb, aimTo, aimHint, blend)
+      limb.hand.getWorldPosition(target).addScaledVector(palm,.087)
     }
   }
 

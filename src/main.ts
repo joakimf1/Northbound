@@ -43,7 +43,9 @@ import { playTick } from './simulation/play-tick.ts'
 import { roofFixed, timberLeft } from './world/holding-state.ts'
 import { roadTraffic, roadMarks } from './world/road-traffic.ts'
 import { localMap } from './ui/local-map.ts'
-import { eatStew, wellFed } from './npc/market-job.ts'
+import { fieldController } from './character/field-controller.ts'
+import { rainfall } from './world/seasons.ts'
+import { wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
 import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
 import { quality } from './core/quality.ts'
@@ -269,6 +271,13 @@ async function start() {
     captions.say(blowCaptions[kind] ?? '')
   }
   const appearance = meshy && appearanceEditor(meshy.model)
+  const outside = new Motor(withEastDeck(vale.land)),
+    training = new Motor()
+  const { field, eat, gesture, beginHunt } = fieldController(game, outside, hunting,
+    () => motor === outside && !aboard() && !boarding.active && panel.preview === 'Live' &&
+      !panels.anyOpen('belongings') && !strike.committed && !bow.aiming,
+    () => { input.clear(); arms.stow() }, refreshBelongings, text => menu.say(text), vale.land.height)
+  window.addEventListener('keydown', e => { if (!panels.anyOpen()) gesture(e) })
   const belongings = inventoryPanel(bag, {
     portrait: meshy && packPortrait(body),
     appearance,
@@ -277,7 +286,7 @@ async function start() {
       syncGear()
     },
     canOpen: () => !panels.anyOpen('belongings'),
-    use: (slot) => eatStew(game, slot),
+    use: eat,
   })
   panels.register('belongings', () => belongings.active)
   scene.add(body)
@@ -286,8 +295,6 @@ async function start() {
     node.castShadow = true
     node.receiveShadow = true
   })
-  const outside = new Motor(withEastDeck(vale.land)),
-    training = new Motor()
   // The straw dummy on the course: solid, and a target for the blade.
   training.setResidents([{ id: 'dummy', ...dummyPlace, stature: 1.75 }])
   // The archery range and the bow's models load in the background too.
@@ -381,6 +388,7 @@ async function start() {
     terms,
     flinch: zone => {
       motor.injure(zone ?? 'body')
+      field.stop()
       meshy?.flinch(zone)
     },
     say: (text) => menu.say(text),
@@ -399,7 +407,7 @@ async function start() {
   const startFrom = (hash: string) =>
     startAt(hash, {
       game,
-      place: (at, y, yaw) => motor.reset(at, y, yaw),
+      place: (at, y, yaw) => { field.stop(); motor.reset(at, y, yaw) },
       aim: (yaw, pitch) => view.aim(yaw, pitch),
       height: vale.land.height,
     })
@@ -432,6 +440,7 @@ async function start() {
     foes.show(!course)
     if (hallView) hallView.root.visible = !course
     archery?.setVisible(!course)
+    field.reset()
     arms.settle()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
@@ -579,6 +588,7 @@ async function start() {
           travel(to) {
             if (aboard() || boarding.active) return 'Tie up at the pier before travelling.'
             if (motor !== outside) reset('trail', true)
+            field.stop()
             outside.reset(to, groundFor(to, vale.land.height), to.yaw)
             view.aim(to.yaw, to.pitch)
             input.clear()
@@ -680,13 +690,14 @@ async function start() {
     if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
     if(sound==='hurt') {
       motor.injure('body')
+      field.stop()
       meshy?.flinch()
     }
   }
   const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
   arms.targets.push(watch.target)
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
-    panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming,
+    panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming && !field.busy,
     () => outside.current, destination => {
       input.clear()
       outside.reset(destination,destination.y,Math.PI)
@@ -694,7 +705,7 @@ async function start() {
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
     }, menu.say, trading.open, refreshBelongings, {
-      dress: at=>watch.stone.claim(at) ?? hunting.dress(at),
+      dress: at=>watch.stone.claim(at) ?? beginHunt(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
     }, frontier.life.neighbour)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
@@ -749,6 +760,15 @@ async function start() {
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
+      if (preview !== 'Live' || boarding.active || aboard() || motor !== outside || outside.flying) field.stop()
+      else if (!held) {
+        const idle = blade.state === 'sheathed' && bow.state === 'away' && !input.guarding &&
+          !strike.playing && outside.current.speed < .1 && outside.current.grounded &&
+          !command.x && !command.z && !command.jump && command.stance === 'stand'
+        if (!idle && field.ambient) field.stop()
+        field.weather(step, idle, snowOnGround.value, rainfall.value)
+        field.step(step, outside.current, command)
+      }
       if (preview !== 'Live') input.clear()
       else if (boarding.active || aboard()) {
         if (!held && !boarding.active) {
@@ -781,6 +801,7 @@ async function start() {
             playCombat('hit', .85)
             impact.hit(.6)
             motor.injure('legs')
+            field.stop()
             meshy?.flinch('legs')
           }
           if (event === 'defeat') {
@@ -1004,7 +1025,7 @@ async function start() {
       const phase = meshy ? meshy.phase : animation.phase
       // The weapons (src/combat/arms.ts), then the bouts they meet
       // (src/combat/foes.ts), which lock the view on the foe.
-      const handsDown=!!pose.travel?.climb || (pose.travel?.crawl ?? 0)>.06
+      const handsDown=field.busy || !!pose.travel?.climb || (pose.travel?.crawl ?? 0)>.06
       if(handsDown) arms.stow()
       const { fight, carried, sheathable } = arms.update({
         pose,
@@ -1025,6 +1046,7 @@ async function start() {
           blade,
           strike,
           guard,
+          field.active,
         )
         worn?.stow('mainHand', !blade.inHand)
         const handsFree = !handsDown && !onBoat && bow.inHand <= .5
@@ -1043,8 +1065,11 @@ async function start() {
       const rightGrip = sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : Number(carried && !!bag.equipment.mainHand())
       const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
       const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
+      const action = field.active
+      const grip = action && ['dress','horn','skin','stew','fish','meat'].includes(action.kind) ? action.weight * .8 : 0
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
-        onBoat || handsDown ? 0 : rightGrip * (1 - bow.inHand), onBoat || handsDown ? 0 : leftGrip)
+        onBoat || handsDown ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
+        onBoat || handsDown ? (action?.kind === 'stew' ? grip : 0) : leftGrip)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)
       const next = meshy ? meshy.phase : animation.phase
       if (
@@ -1089,7 +1114,7 @@ async function start() {
       ? 'Aboard sailboat'
       : trip.aboard
         ? 'Aboard skiff'
-        : travelMotion(pose.travel) ?? (!pose.grounded
+        : field.label ?? travelMotion(pose.travel) ?? (!pose.grounded
           ? 'Airborne'
           : pose.speed < 0.07
             ? 'Idle'

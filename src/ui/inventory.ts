@@ -1,7 +1,7 @@
 import { itemDrawing } from './pack-art.ts'
 import { finishNames } from '../items/palettes.ts'
 import { finishFor } from '../items/finishes.ts'
-import { meal } from '../npc/market-job.ts'
+import { serving } from '../npc/market-job.ts'
 // The inventory panel. I opens and closes it; click a stack or a worn item to
 // select it, then Equip / Unequip (double-click does the same). Escape closes.
 // While it is open the keyboard belongs to the panel and the player stands
@@ -145,17 +145,21 @@ export function inventoryPanel(
     if (
       !worn &&
       selected?.kind === 'slot' &&
-      stack.item === meal &&
+      serving(stack.item) &&
       options.use
     ) {
       const slot = selected.index
       const button = make('button', 'Eat')
       button.type = 'button'
       button.addEventListener('click', () => {
-        if (!options.use?.(slot)) return
+        if (!options.use?.(slot)) {
+          message='Stand still on land to eat.'
+          render()
+          return
+        }
         selected = undefined
-        message = 'Well fed · Move 8% faster for 90 seconds of play.'
-        render()
+        message = ''
+        close()
       })
       box.append(button)
     }

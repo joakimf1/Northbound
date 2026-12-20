@@ -83,6 +83,10 @@ export function itemDrawing(item: ItemDefinition) {
     draw('M5 40L15 30L19 34L9 44Z', wood)
     draw('M13 29L37 5L45 3L43 11L19 35ZM16 32L40 8', iron)
     draw('M9 25L23 39L26 36L12 22Z', wood)
+  } else if (name === 'stag-antlers') {
+    draw('M21 43Q2 32 6 8Q7 20 12 22L13 11Q13 25 19 28L18 20Q23 29 21 33L25 40Z', '#dbc799')
+    draw('M27 43Q46 30 41 5Q40 17 35 21L34 9Q34 23 29 26L30 17Q25 26 27 32L23 40Z', '#dbc799')
+    draw('M19 39L24 36M29 39L24 36M10 25L14 30M38 23L34 29')
   } else if (name === 'fishing-line') {
     draw('M7 11L14 7L30 30L23 35Z', wood)
     draw('M8 17L21 10L29 23L15 30Z', cloth)

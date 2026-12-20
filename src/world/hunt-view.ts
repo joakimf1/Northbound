@@ -1,5 +1,6 @@
 // Original articulated woodland animals. Local +X is forward. Coordinates in
 // metres relative to the chest, with one batch per independently moving part.
+import {trailMarks} from './traces.ts'
 import * as T from 'three'
 import { batch, oval, woodlandModel } from './game-models.ts'
 import { woodlandDetails } from './woodland-view.ts'
@@ -95,6 +96,8 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
   const ink = new T.MeshBasicMaterial({color:0x20190e,transparent:true,opacity:.68,depthWrite:false})
   const hoof = oval(.072,.009,.024)
   const stamp = new T.Object3D()
+  const bark = new T.MeshStandardMaterial({color:0x503420,roughness:.9})
+  const twig = new T.CylinderGeometry(.007,.014,.23,9)
   const models = herd.map(q=>{
     const elk = q.site.kind==='elk'
     const stag = q.site.kind==='stag' || elk
@@ -104,8 +107,19 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
     const prints = new T.InstancedMesh(hoof,ink,60)
     prints.layers.set(1)
     let n=0
-    for(let x=-1;x>=q.site.low && n<60;x-=hoofed?.6:1.08){
-      const z=q.site.z+(n%4===0?.1:-.1)
+    const twigs=new T.InstancedMesh(twig,bark,12)
+    twigs.count=0
+    twigs.layers.set(1)
+    prints.add(twigs)
+    for(const [i,{x,z}] of trailMarks(q.site).entries()){
+      if(i%5===1) for(const side of [-1,1]){
+        stamp.position.set(x+side*.13,ground(x+side*.13,z+.08)+.021,z+.08)
+        stamp.rotation.set(0,.22*side,Math.PI/2+Math.atan2(ground(x+.12,z)-ground(x-.12,z),.24),'YXZ')
+        stamp.scale.setScalar(1)
+        stamp.updateMatrix()
+        twigs.setMatrixAt(twigs.count++,stamp.matrix)
+      }
+      stamp.rotation.set(0,0,0)
       for(const side of [-1,1]){
         stamp.position.set(x,ground(x,z+side*.03)+.009,z+side*.03)
         stamp.rotation.z=Math.atan2(ground(x+.1,z)-ground(x-.1,z),.2)

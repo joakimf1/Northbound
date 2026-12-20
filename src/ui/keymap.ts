@@ -22,6 +22,8 @@ export const actions: readonly Action[] = [
   { id: 'sprint', label: 'Sprint (hold)', code: 'ShiftLeft', group: 'Move' },
   { id: 'walk', label: 'Walk (toggle)', code: 'KeyC', group: 'Move' },
   { id: 'auto', label: 'Auto-run', code: 'KeyG', group: 'Move' },
+  { id: 'rest', label: 'Sit / rise', code: 'Digit6', group: 'Act' },
+  { id: 'drink', label: 'Drink (Shift: waterskin)', code: 'Digit7', group: 'Act' },
   { id: 'use', label: 'Use, talk, pay', code: 'KeyF', group: 'Act' },
   { id: 'work', label: 'Cargo and trade', code: 'KeyK', group: 'Act' },
   { id: 'sail', label: 'Raise or lower sail', code: 'KeyJ', group: 'Act' },

@@ -1,3 +1,4 @@
+import { restAt } from './rest.ts'
 import { Obstacles, crossingAt, type Crossing } from './obstacles.ts'
 import { Footing, immersion, traction, type Stance, type Travel } from './traversal.ts'
 import type { HitZone } from '../combat/contact.ts'
@@ -412,6 +413,15 @@ export class Motor {
     this.world.timestep = dt
     this.world.step()
     return false
+  }
+  rest() {
+    return restAt(this.current,p=>this.obstacles.seat(p),(x,z)=>{
+      for(const body of this.residents.values()){
+        const at=body.translation()
+        if(Math.hypot(x-at.x,z-at.z)<.58)return true
+      }
+      return false
+    })
   }
   injure(zone:HitZone) {
     if (!this.flight) this.footing.wound(zone)

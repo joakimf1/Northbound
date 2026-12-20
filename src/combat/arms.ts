@@ -19,6 +19,7 @@ import type { GameState } from '../save/session.ts'
 import { drawTime, practice } from '../simulation/skills.ts'
 import { dummyTarget } from '../world/dummy.ts'
 import { strawPuff } from '../world/straw-puff.ts'
+import { fillQuiver, grasp, retrieve } from '../character/quiver.ts'
 import { Bow, type Vec } from './archery.ts'
 import type { loadArchery } from './archery-view.ts'
 import type { archeryContest } from './contest-session.ts'
@@ -112,8 +113,8 @@ export function arms(host: ArmsHost) {
     return bag.equipment.at('ranged/0')?.item === bowItem
   }
   function spendArrow() {
-    if (bag.equipment.spend('quiver/0', 1)) return
-    bag.inventory.take(arrowItem, 1)
+    if (!bag.equipment.spend('quiver/0', 1)) bag.inventory.take(arrowItem, 1)
+    if (!bag.equipment.at('quiver/0')) readyBow()
   }
   const aimFrom = new V3(),
     aimDir = new V3(),
@@ -378,9 +379,15 @@ export function arms(host: ArmsHost) {
       if (!meshy) return
       const back = worn?.node('ranged')
       if (back) back.visible = bow.inHand <= .5
+      const quiver = worn?.node('quiver')
+      const phase = bow.retrieval
+      const fetching = quiver && bow.inHand > 0 && phase < 1
+      const arrow = bow.inHand > 0 && phase >= grasp && arrowsLeft(bag) > 0
+      if (quiver) fillQuiver(quiver, (bag.equipment.at('quiver/0')?.count ?? 0) - Number(arrow))
       if (bow.inHand > 0 && archery) {
         const { leftShoulder, head } = meshy.bones
-        const raise = Math.min(1, bow.draw * 3)
+        const follow = bow.nocking > 0 ? Math.max(0, 1 - phase * 3) : 0
+        const raise = Math.min(1, bow.draw * 3 + follow)
         bodyRight.set(Math.cos(pose.yaw), 0, -Math.sin(pose.yaw))
         // At rest the bow is held low and forward; drawn, along the view.
         aimDir.set(-Math.sin(pose.yaw), -0.75, -Math.cos(pose.yaw)).normalize()
@@ -395,17 +402,18 @@ export function arms(host: ArmsHost) {
         stringHand
           .copy(bowHand)
           .addScaledVector(aimDir, -0.12)
-          .lerp(cheek, bow.draw)
-        meshy.aim(bowHand, stringHand, bow.inHand)
-        meshy.bones.leftHand.getWorldPosition(bowHand)
-        meshy.bones.rightHand.getWorldPosition(stringHand)
+          .lerp(cheek, Math.max(bow.draw, follow))
+        const reach = fetching ? retrieve(quiver, phase, stringHand, bodyRight) : 0
+        meshy.aim(bowHand, stringHand, bow.inHand, Math.max(reach, bow.inHand))
       }
       archery?.pose(
         bow.inHand,
         bowHand,
         stringHand,
         aimDir,
-        bow.nocking === 0 && arrowsLeft(bag) > 0,
+        arrow,
+        phase,
+        bow.draw,
       )
     },
     /** Closes the hand on the sheathed grip as it draws or lets go. */

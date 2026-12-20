@@ -1,3 +1,4 @@
+import {inspectTrail} from './traces.ts'
 import type { Vec } from '../combat/archery.ts'
 import type { GameState } from '../save/session.ts'
 import { practice } from '../simulation/skills.ts'
@@ -63,6 +64,7 @@ function entry(a: Vec, b: Vec, x: number, y: number, z: number, rx: number, ry: 
 
 export function hunt(game: GameState, ground: Ground, cover?: Cover) {
   const herd = clearings.map(site => animal(site, ground))
+  const trace=inspectTrail(herd)
   const clear = passage(cover,ground)
   const hare = herd.find(q=>q.site.kind==='hare')!
   const camp = huntingCamp(game,hare)
@@ -191,14 +193,17 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
   function nearby(p: Walker) {
     return herd.find(q => q.state === 'down' && !absent(q) && Math.hypot(q.x-p.x,q.z-p.z) < 2.6)
   }
-  function dress(p: Walker) {
+  function dress(p: Walker, targetId?:string) {
     sync()
     const q = nearby(p)
+    if(targetId && q?.site.id!==targetId)return 'The animal is out of reach.'
     if (!q) return camp.work(p,true)
     const pack = game.bag.inventory.clone()
     if ((q.site.portions && !pack.addAll({ item: q.site.meat, count: q.site.portions })) ||
         !pack.addAll({ item: 'northbound:game-hide', count: 1 }))
       return 'Make room for both meat and hide, then try again.'
+    if(q.site.kind==='stag' && !pack.addAll({item:'northbound:stag-antlers',count:1}))
+      return 'Make room for the antlers as well, then try again.'
     game.bag.inventory.adopt(pack)
     q.state = 'taken'
     save(q)
@@ -207,6 +212,7 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
       q.away = true
       return 'Venison ×' + q.site.portions + ' and a hide from the bull. Go and tell Ketil.'
     }
+    if(q.site.kind==='stag')return 'Venison ×'+q.site.portions+' and a hide · Stag antlers ×1. Ketil buys both hide and antlers.'
     if (!q.site.portions) return 'Game hide ×1 · Tan it or sell to Ketil.'
     return pack.registry.get(q.site.meat).name + ' ×' + q.site.portions + ' and a hide. Asmund buys meat, Ketil buys hides.'
   }
@@ -218,6 +224,8 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     if (down) return 'N · Dress ' + down.site.name.toLowerCase()
     const job = camp.work(p,false)
     if (job) return job
+    const sign=trace(p)
+    if(sign)return sign.name+' tracks · '+sign.direction+' · N to inspect'
     // The elk first: it is what the player came for.
     for (const q of [...herd].sort((a, b) => +(b.site.kind === 'elk') - +(a.site.kind === 'elk'))) {
       if (q.state === 'taken' || absent(q) || Math.abs(p.z-q.z)>6 || p.x < q.site.low-3 || p.x > 3) continue
@@ -228,5 +236,5 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     return ''
   }
   sync()
-  return { herd, step, cast, hit, dress, hint }
+  return { herd, step, cast, hit, dress, hint, nearby, trace, work:(p:Walker)=>camp.work(p,false) }
 }

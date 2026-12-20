@@ -229,3 +229,33 @@ test('a held climb keeps the supporting wrist on the rail without accumulating s
     }
   }
 })
+
+test('rest pins the pelvis to its seat and the horn follows the hand only while drinking', async t => {
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const actor = await loadMeshyTraveller()
+  const pose = { x:37, y:2, z:41, yaw:1, speed:0, side:0, forward:0, vy:0, grounded:true, turn:0 }
+  actor.root.position.copy(pose)
+  actor.root.rotation.y=pose.yaw
+  const floor=()=>pose.y
+  const hips=actor.model.getObjectByName('mixamorigHips')!
+  const unseated = await loadMeshyTraveller()
+  unseated.root.position.copy(pose)
+  unseated.root.rotation.y = pose.yaw
+  for(let i=0;i<62;i++)unseated.update(pose,1/60,floor)
+  const standing=unseated.model.getObjectByName('mixamorigHips')!.getWorldPosition(new Vector3())
+  const seat={kind:'bench' as const,x:37.5,y:2.41,z:41.32,yaw:1}
+  const expected=new Vector3(seat.x,seat.y+.086,seat.z)
+  for(let i=0;i<60;i++){
+    actor.update(pose,1/60,floor,undefined,undefined,undefined,{kind:'sit',time:1+i/60,weight:1,seat})
+    assert.ok(hips.getWorldPosition(new Vector3()).distanceTo(expected)<.005)
+  }
+  actor.update(pose,1/60,floor,undefined,undefined,undefined,{kind:'horn',time:1.2,weight:1})
+  const horn=actor.root.getObjectByName('traveller:horn')!
+  const hand=actor.bones.rightHand.getWorldPosition(new Vector3())
+  assert.ok(horn.visible)
+  assert.ok(Math.abs(horn.getWorldPosition(new Vector3()).distanceTo(hand)-.087)<.002)
+  actor.update(pose,1/60,floor)
+  assert.ok(!horn.visible)
+  const recovered=hips.getWorldPosition(new Vector3())
+  assert.ok(recovered.distanceTo(standing)<.01)
+})

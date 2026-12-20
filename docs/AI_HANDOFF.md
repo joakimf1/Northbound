@@ -2,6 +2,12 @@
 
 ## Resume here
 
+Traveller field actions 1.7–1.10 (Codex, codex/traveller-actions, based on #126 at 42543a3). Keep #125 and #126 first in merge order. See README and docs/review/actions for controls, review starts and Chromium captures.
+- character/{field-*,rest,obstacles,limb-reach,meshy}, main and UI handle sit/rise (6), drinking (7 or Shift + 7), food from the pack and weather gestures. Uses the existing rig and procedural props. Drinking and warmth are cosmetic. Fish and smoked game extend the existing well-fed system with proposed 30/60 second durations. No save format change.
+- character/quiver and combat/{archery*,arms,bow-flex} animate fetching, nocking and drawing against the equipped stack. world/{traces,hunt*} share visible prints and snapped twigs with N inspection. Dressing can be interrupted. Red stag antlers use the existing inventory and Ketil trade systems. Quest elk rewards are unchanged.
+- Typecheck, production build (existing chunk warning) and all 103 unit test files passed. Two Playwright tests passed in Chromium for a stag hunt and for inspecting, resting, drinking and eating. These skip rasterization. Separate visual checks are in docs/review/actions. The final blended palm adjustment and rock review start were checked via unit tests, not another browser run. Full browser suite left to CI.
+- Review steep banks, large gear and hand contact on a hardware GPU. The fallback rig lacks the new poses. Field actions reset on load. Proposed next round is weapon-specific combat transitions and contact reactions, pending the owner's choice.
+
 Traveller terrain movement 1.1–1.6 (Codex, codex/traveller-terrain, stacked on #125 at 65c7801). See README and docs/review/traversal. Keep #125 first in merge order.
 - character/{motor,obstacles,traversal,travel-pose,foot-ik,meshy} handle low postures, graded balance, safe crossings, downhill recovery and short injury reactions. world/{litter,rails} share positions with collision. Vegetation bends, hunt detection changes with posture, and wading adds drag, wakes and audio. Camera and combat follow the posture.
 - Proposed desktop controls use 1 to cycle sneak, crawl and stand, Shift to rise and sprint and movement plus Space to climb. Hard landings, leg hits and bites cause a nine-second limp. Head and torso reactions last five seconds. No save changes.
