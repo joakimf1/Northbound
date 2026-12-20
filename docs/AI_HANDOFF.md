@@ -3,14 +3,14 @@
 ## Resume here
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
-1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map. 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
 
 Ketil's elk, night list item 4 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after item 3).
 - The hunt was offered since the first village test but could not be done ("when the first snow comes"). Winter is 72 real hours into a game, so it now waits on skill instead: Ketil's offer says to learn the bow first, and his topic "Shall we go after the elk?" refuses until archery experience reaches 6 (a few rounds at his mark or two deer). Proposed balance.
 - src/npc/elk-hunt.ts: a `QuestDefinition` in the shared quest book (missing-boat.ts `quests`), stages 'tracking' and 'done', topics `elk`, `elk-where`, `elk-down`; `elkAbroad`, `takeElk`, `beginElkHunt`. Reward 12 silver, 15 friendship, 4 archery (proposed).
 - src/world/hunt.ts: a bull elk at (-19, 127) east of the trail, between the fox and the boar, outside the wolves' and the bear's bands; `away` keeps him out of the woods otherwise. Wary (startles at 1.6× a deer's distance), three hits, five venison and a hide; dressing him ends `elkAbroad`. Wounded prey now bolts (only the elk is prey with more than one hit). src/world/hunt-view.ts draws him as the red deer at 1.35×, darker, with palmate antlers and a bell: a temporary procedural model.
 - Compass: "Elk" while he is abroad, then Ketil. `#elk` test start, and Developer → Elk hunt. The winter tip no longer promises the elk.
-Checked: typecheck, 558 unit tests (new tests/elk-hunt.test.ts with 5; hunt.test.ts covers seven species), build, tests/hunt.spec.ts with a new elk test. Full Playwright suite: PENDING.
+Checked: typecheck, 558 unit tests (new tests/elk-hunt.test.ts with 5; hunt.test.ts covers seven species), build, tests/hunt.spec.ts with a new elk test. Full Playwright suite: 35 passed locally (13.2 min).
 
 Where can I find …?, night list item 3 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after the tips).
 - src/npc/whereabouts.ts (pure): every resident has the topic "Who else should I know here?". It names the next two people in `introductions` the player has neither met nor heard of, never the speaker, and sets `heard:<id>` flags; the topic goes once nobody is left. `known(game)` lists the met and the heard of.
