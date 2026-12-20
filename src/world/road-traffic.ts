@@ -1,6 +1,9 @@
 import { type Scene, type Group } from 'three'
 import { roadActor } from '../character/road-actor.ts'
-import { Ambush, approach, type Defence } from '../combat/ambush.ts'
+import { RoadBand } from '../combat/road-band.ts'
+import { hitZone } from '../combat/contact.ts'
+import type { Contact } from '../combat/sweep.ts'
+import { approach, type Defence } from '../combat/ambush.ts'
 import { advance, along, bounty, camp, cargo, collect, distance, due, enlist, fine,
   lines, watchPlan, patrolled, position, progress, rob, run, safe, wanted } from '../economy/caravans.ts'
 import { silver } from '../economy/trade.ts'
@@ -26,7 +29,7 @@ function place(group:Group,p:Spot,yaw:number){
   group.rotation.y=yaw
 }
 const face=(p:Spot,q:Spot)=>Math.atan2(p.x-q.x,p.z-q.z)
-type Sound='hurt'|'hit'|'swing'|'block'
+type Sound='parry'|'hurt'|'hit'|'swing'|'block'
 export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:()=>Spot,
   trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void){
   const mat=materials()
@@ -39,30 +42,40 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
   const routes=lines.map((l,i)=>{
     const origin=camp(l),centre=along(l,l.attack)
     const tent=hideout(mat),wagon=handcart(mat,[0x41666b,0x944934,0x616048][i]!)
-    const guard=roadActor('guard'),bandit=roadActor('raider'),merchant=roadActor('merchant')
+    const guard=roadActor('guard'),merchant=roadActor('merchant')
     const id='hrafnfjord:raider/'+l.id
     tent.name='Watch fire · '+l.name
     wagon.root.name=l.name
     const home={x:origin.x*.55+centre.x*.45+1.5*Math.cos(face(centre,origin)),
       z:origin.z*.55+centre.z*.45-1.5*Math.sin(face(centre,origin))}
     place(tent,origin,face(centre,origin))
-    let encounter=new Ambush(home), memory=g.deltas, chasing:Spot|undefined
+    const resetBand=()=>new RoadBand(home,l.id==='fish')
+    let yieldTime=0
+    let band=resetBand(), memory=g.deltas, chasing:Spot|undefined
+    const raiders=band.members.map((_,index)=>{
+      const actor=roadActor('raider')
+      scene.add(actor.root)
+      const capsule={x:home.x,z:home.z,y0:0,y1:0,radius:.34}
+      const active=()=>actor.root.visible && actor.ready && enabled() && !safe(g,l) && !!band.members[index]!.health
+      function struck(contact?:Contact){
+        const zone=contact ? hitZone(contact.point[1]-actor.root.position.y) : 'body'
+        if (!active() || !band.strike(index,zone)) return
+        feedback('hit')
+        const health=band.members[index]!.health
+        if(band.cleared && bounty(g,l)){
+          yieldTime=5
+          report(l.name+' clear for one day. Bounty: 9 silver.'+(due(g)?' Make room and press Y.':''))
+        } else say(health ? 'Road raider · '+health+' hits left' : 'One raider yields. Watch the other.')
+      }
+      return {id:index ? id+'/flank' : id,actor,capsule,active,struck}
+    })
     for(const prop of [tent,wagon.root])prop.traverse(node=>node.layers.set(1))
-    scene.add(tent,wagon.root,guard.root,bandit.root,merchant.root)
-    const capsule={x:home.x,z:home.z,y0:0,y1:0,radius:.34}
-    const active=()=>bandit.root.visible && bandit.ready && enabled() && !safe(g,l)
-    function struck(){
-      if(!active() || !encounter.strike())return
-      feedback('hit')
-      if(!encounter.health && bounty(g,l)){
-        bandit.root.visible=false
-        report(l.name+' clear for one day. Bounty: 9 silver.'+(due(g)?' Make room and press Y.':''))
-      }else say('Road raider · '+encounter.health+' hits left')
-    }
-    function update(dt:number,at:Spot,outside:boolean,defence:Defence,tick:boolean){
+    scene.add(tent,wagon.root,guard.root,merchant.root)
+    function update(dt:number,at:Spot,outside:boolean,defence:Defence,tick:boolean,guardYaw?:number){
       if(memory!==g.deltas){
         memory=g.deltas
-        encounter=new Ambush(home)
+        band=resetBand()
+        yieldTime=0
         chasing=undefined
       }
       if(tick){
@@ -73,7 +86,8 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       const near=outside && distance(at,origin)<88
       tent.visible=near
       wagon.root.visible=!!p && outside && distance(p,at)<85
-      guard.root.visible=bandit.root.visible=merchant.root.visible=false
+      guard.root.visible=merchant.root.visible=false
+      for(const r of raiders)r.actor.root.visible=false
       if(p && wagon.root.visible){
         const metres=progress(g,l,run(g,l)!)
         const nose=along(l,metres+1.6),tail=along(l,metres-.75)
@@ -104,14 +118,14 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         place(guard.root,patrol,chasing?face(patrol,at):post.yaw+(Math.cos(phase)<0?Math.PI:0))
         guard.show(dt,'Walking',chasing?1.55:1)
       }
-      if(watched || safe(g,l))return
-      if(!encounter.health)encounter=new Ambush(home)
-      const foe=encounter.at
-      if(enabled() && bandit.ready && distance(at,centre)<49){
-        const event=encounter.step(at,p,defence,dt)
+      yieldTime=Math.max(0,yieldTime-dt)
+      if (watched || (safe(g,l) && !yieldTime)) return
+      if (band.cleared && !safe(g,l)) band=resetBand()
+      if(enabled() && raiders.every(r=>r.actor.ready) && distance(at,centre)<49){
+        const event=band.step(at,p,defence,dt,guardYaw)
         if(event==='swing')feedback('swing')
         if(event==='block'||event==='parry'){
-          feedback('block')
+          feedback(event)
           if(event==='parry')say('Parried! Strike now.')
         }
         if(event==='hit'||event==='defeat'){
@@ -120,19 +134,23 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
             const lost=Math.min(6,g.bag.inventory.count(silver))
             if(lost)g.bag.inventory.take(silver,lost)
             report('The raider takes '+lost+' silver. You have a moment to escape.')
-          }else say('Ambush! '+(3-encounter.hits)+' hits before defeat. B to guard.')
+          }else say('Ambush! '+(3-band.hits)+' hits before defeat. B to guard.')
         }
       }
-      place(bandit.root,foe,face(foe,distance(at,foe)<17?at:p??centre))
-      bandit.show(dt,encounter.clip,encounter.clip==='Walking'?1.28:1)
-      const y=bandit.root.position.y
-      Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})
+      raiders.forEach(({actor,capsule},index)=>{
+        const member=band.members[index]!
+        const foe=member.at
+        place(actor.root,foe,face(foe,distance(at,foe)<17?at:p??centre))
+        actor.show(dt,!member.health?'Surrender':member.clip,member.clip==='Walking'?1.28:1)
+        const y=actor.root.position.y
+        Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})
+      })
     }
-    return {update,target:{id,capsule,active,struck},actors:[
-      {id,actor:bandit},{id:l.cart,actor:merchant},{id:'hrafnfjord:watchman/'+l.id,actor:guard},
+    return {update,targets:raiders,actors:[
+      ...raiders,{id:l.cart,actor:merchant},{id:'hrafnfjord:watchman/'+l.id,actor:guard},
     ]}
   })
-  const targets=routes.map(r=>r.target)
+  const targets=routes.flatMap(r=>r.targets)
   const actors=routes.flatMap(r=>r.actors)
   function nearest(){
     const at=player()
@@ -159,11 +177,11 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       target?.struck()
       return !!target
     },
-    update(dt:number,at:Spot,outside:boolean,defence:Defence){
+    update(dt:number,at:Spot,outside:boolean,defence:Defence,guardYaw?:number){
       const now=g.clock.state.seconds
       const tick=world!==g.deltas || Math.abs(now-last)>=3
       if(tick){last=now;world=g.deltas}
-      for(const route of routes)route.update(dt,at,outside,defence,tick)
+      for(const route of routes)route.update(dt,at,outside,defence,tick,guardYaw)
       const l=enabled()?nearest():undefined
       let text=''
       if(l){

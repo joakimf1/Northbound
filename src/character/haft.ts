@@ -16,19 +16,21 @@ export function haftPose(arms:Arm[]) {
     rotation:new Quaternion(), pole:new Vector3(), radius:0,
   }))
   return (basis:Quaternion, spear:boolean, strike:Strike|undefined, guard:number, ready:number)=>{
-    const t=strike?.playing ? strike.time : 0
+    const t=strike?.playing && strike.kind!=='kick' ? strike.time : 0
     const heavy=strike?.kind==='heavy'
     const second=!!strike?.followUp
     const load=smooth(t,.15,.56)
     const cut=smooth(t,.56,1.2)
     const active=load*(1-smooth(t,1.2,1.88))
     const drive=Math.sin(cut*Math.PI)*active
+    const counter=strike?.kind==='counter'
     const sweep=second && !heavy
-    const height=spear ? (second ? .13 : -.1) : sweep ? .09-.15*cut : .28-.64*cut
+    const height=spear ? (heavy ? .24-.39*cut : second ? .13 : -.1) : sweep ? .09-.15*cut : heavy ? .44-.91*cut : .28-.64*cut
     const raise=guard*(1-active)
     const pitch=spear ? MathUtils.lerp(-.92,-1.52-(second?.19:0),active)
       : MathUtils.lerp(-.56,sweep ? -1.5 : .32-2.64*cut,active)
-    const yaw=spear ? .5-.48*active : .44+(sweep ? (cut-.5)*2.65-.44 : -.4)*active
+    const yaw=spear ? .5-(counter ? .7 : .48)*active :
+      .44+(counter ? (.48-cut)*2.1-.44 : sweep ? (cut-.5)*2.65-.44 : -.4)*active
     const roll=-(.43+.42*raise)*(1-active*.68)
     frame.setFromEuler(angles.set(pitch,yaw,roll,'YXZ')).premultiply(basis)
     axis.set(0,1,0).applyQuaternion(frame)

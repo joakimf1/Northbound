@@ -37,7 +37,7 @@ export function propPose(root: Object3D) {
     joints.forEach((joint, i) => joint.quaternion.copy(saved[i]!))
     applied = false
   }
-  function update(strike?: Strike, guard = 0, ready = 0) {
+  function update(strike?: Strike, guard = 0, ready = 0, direction = 0) {
     const right = arms[0]!
     const left = arms[1]!
     if (joints.some((joint) => !joint)) return
@@ -79,7 +79,7 @@ export function propPose(root: Object3D) {
       }
       // Blend a follow-up directly out of and back to ready. Replaying
       // the opener underneath would push the hand forward on recovery.
-      const t = strike?.playing && !strike.followUp ? strike.time : 0
+      const t = strike?.playing && !strike.followUp && strike.kind!=='kick' ? strike.time : 0
       const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
       const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
       // The shared body clip gets a separate silhouette for each prop.
@@ -123,6 +123,21 @@ export function propPose(root: Object3D) {
           yaw = MathUtils.lerp(yaw, -1.15 + 2.52 * cut, blend)
         }
       }
+      // Ripostes return across the opponent's open side. Heavy attacks
+      // travel a longer arc and recover lower than buffered light cuts.
+      if (strike?.playing && strike.kind==='counter') {
+        const drive=Math.sin(Math.PI*MathUtils.smoothstep(t,.33,1.39))
+        x += (spear ? -.08 : -.32)*drive
+        y += (axe ? .16 : .085)*drive
+        yaw += (spear ? .16 : .94)*drive
+        tilt -= .27*drive
+      }
+      if (strike?.playing && strike.kind==='heavy') {
+        const draw=Math.sin(Math.PI*MathUtils.smoothstep(strike.time,.15,.89))
+        const drop=Math.sin(Math.PI*MathUtils.smoothstep(strike.time,.76,1.66))
+        y += .14*draw-.13*drop
+        tilt += .31*draw-.23*drop
+      }
       if (!strike?.playing && !guard && !spear && strike) {
         // Let the hand drop beside the thigh and bring the point forward as
         // the weapon comes up. Keep it outboard of the leg during a stride.
@@ -144,7 +159,7 @@ export function propPose(root: Object3D) {
         x-=.23*guard
         y+=.36*guard
         z-=.11*guard
-        yaw+=1.29*guard
+        yaw+=1.29*guard+direction*.58
         tilt-=.5*guard
       }
       rotation.setFromEuler(angles.set(tilt, yaw, 0, 'YXZ'))
@@ -158,9 +173,9 @@ export function propPose(root: Object3D) {
       const bash = strike?.playing && strike.kind==='bash' ? MathUtils.smoothstep(strike.time,.15,.74)
         *(1-MathUtils.smoothstep(strike.time,1,1.7)) : 0
       const cover=Math.max(guard,bash)
-      rotation.setFromEuler(angles.set(-1.1, -.24 - cover * 1.33, .04, 'YXZ'))
+      rotation.setFromEuler(angles.set(-1.1, -.24 - cover * 1.33 + direction*.51, .04, 'YXZ'))
       rotation.multiply(shieldFrame)
-      poseArm(1, -.21 + cover * .13 + .19 * bash, -.34 + .21 * cover, -.19 - .31 * cover - .24 * bash, rotation)
+      poseArm(1, -.21 + cover * .13 + .19 * bash - .23*direction, -.34 + .21 * cover, -.19 - .31 * cover - .24 * bash, rotation)
     }
   }
   return { restore, update }

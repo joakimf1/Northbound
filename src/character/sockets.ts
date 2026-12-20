@@ -44,7 +44,7 @@ export type Holsters = Partial<Record<string, Socket>>
 // Seax: level across the small of the back on the belt, edge up, the grip
 // out to the right hip where the draw clip reaches for it.
 const mixamoHolsters: Holsters = {
-  sword: { bone: 'Hips$', position: [-.255,.11,-.04], rotation: [32,0,176] },
+  sword: { bone: 'Hips$', position: [-.255,.11,-.04], rotation: [54,0,176] },
   axe: { bone: 'Hips$', position: [-.245,.065,-.11], rotation: [21,0,174] },
   twoHandedAxe: { bone: 'Spine2$', position: [-.235,.18,-.26], rotation: [0,0,-151] },
   spear: { bone: 'Spine2$', position: [-.255,.18,-.265], rotation: [0,0,-144] },

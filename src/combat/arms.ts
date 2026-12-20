@@ -253,6 +253,7 @@ export function arms(host: ArmsHost) {
       const live = (sheathable || carried) && !onBoat && !busy && liveView
       const attack = input.takeAttack()
       const heavy = input.takeHeavy?.()
+      const kick = input.takeKick?.() && pose.grounded
       const castKey = input.takeCast?.()
       guard.bonus = id===ravenbite ? .09 : 0
       const draw = input.takeDraw()
@@ -272,14 +273,14 @@ export function arms(host: ArmsHost) {
           else host.say('Equip a throwing spear first.')
         }
       }
-      if (carried && live && !bowOut && (attack || heavy || throwing || input.guarding) && blade.state === 'sheathed') {
+      if (carried && live && !bowOut && (kick || attack || heavy || throwing || input.guarding) && blade.state === 'sheathed') {
         if (sheathable) blade.toggle()
         else blade.ready(true)
       }
-      if ((attack || heavy || throwing) && live && !bowOut && meshy?.canStrike) {
-        const kind = shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
+      if ((kick || attack || heavy || throwing) && live && !bowOut && meshy?.canStrike) {
+        const kind = kick ? 'kick' : shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
           guard.counter>0 ? 'counter' : input.guarding && shield ? 'bash' : 'light'
-        const pace = id==='northbound:dane-axe' ? .84 : id===javelin ? 1.15 : 1
+        const pace = kick ? 1 : id==='northbound:dane-axe' ? .84 : id===javelin ? 1.15 : 1
         strike.press(blade,kind,pace)
       }
       if (draw && live && !bowOut && !strike.playing && !strike.queued) {
@@ -298,6 +299,7 @@ export function arms(host: ArmsHost) {
         live && !bowOut && !!meshy?.canGuard && input.guarding,
         blade,
         strike,
+        input.guardSide ?? 0,
       )
       const motor = host.motor()
       // The reticle and the arrow must agree on the nearest obstruction.
@@ -427,7 +429,17 @@ export function arms(host: ArmsHost) {
       }
       const shield = strike.playing && strike.kind==='bash' && host.worn?.node('offHand')
       let held = false
-      if (shield && shield.visible) {
+      if (strike.playing && strike.kind==='kick') {
+        // Sweep the animated boot. No blade contact can leak into a kick.
+        const foot=host.meshy?.bones.rightFoot
+        if (foot) {
+          foot.getWorldPosition(edge.base)
+          edge.tip.copy(edge.base)
+          edge.tip.x-=.21*Math.sin(pose.yaw)
+          edge.tip.z-=.21*Math.cos(pose.yaw)
+          held=true
+        }
+      } else if (shield && shield.visible) {
         shield.localToWorld(edge.base.set(-.095,-.12,0))
         shield.localToWorld(edge.tip.set(-.095,.36,0))
         held=true

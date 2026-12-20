@@ -15,11 +15,15 @@ To find people, ask anyone **“Who else should I know here?”**: they name two
 
 Press I to see the traveller and carried items. Filter by Gear or Supplies, then select an item for its actions. The Journal button in the upper right or L opens Tasks. Choose People or Skills & estate for other records. On the local map (M), expand Follow on compass to choose a person. Select the same person again to stop following.
 
+## Weather on the road
+
+Wheel ruts trace the main trail and the graded roads between settlements. Rain collects in low, level patches and in the ruts. Walk across the mud to leave a trail of boot prints. At the waterline, wind drives the swash and foam. For review, try New Game at `#view-pier` in a downpour or `#view-sailboat` at sunset.
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.
 
-Use I to equip a weapon. X moves a carried weapon between low carry and ready. Z or a click attacks and another press chains the next stroke. Press 3 for a slower heavy blow. Hold B to guard. Raise it just before impact to parry and press Z within 0.72 seconds for a fast counter. B plus Z with a shield bashes unless a counter is available. A shield alone can guard and bash.
+Use I to equip a weapon. X draws or stows the equipped weapon. Short weapons hang at the belt, while the Dane axe and spears travel on the back. Z or a click attacks and another press chains the next stroke. Press 3 for a slower heavy blow. Press 5 with melee gear equipped for a close front kick. Hold B or the right mouse button to guard. A and D angle the guard toward the sidestep. Face the incoming blow and raise the guard just before impact to parry and press Z within 0.72 seconds for a fast counter. B plus Z with a shield bashes unless a counter is available. A shield alone can guard and bash.
 
 Equip the throwing spear and press 4 outdoors to throw along the view. Press 4 within three metres of the landed spear to recover it. Only one spear can be out at once. Beyond 50 metres, 4 returns a lost spear to your pack. On loading a mid-flight save the spear waits at the release point.
 
@@ -62,7 +66,7 @@ The watch covers one or two crossings each day. The calendar fixes the patrol ro
 
 Three daily handcarts link the settlements. Salt leaves Ravnhavn at 07:45, dried fish leaves Vikstrand at 08:15 and iron leaves Ironwood at 09:30. L lists road conditions. On the regional chart green marks a wagon, blue a patrol and red an unguarded camp. Approach within four metres. Press Y to trade, P to escort or Shift+P to rob. Escort pay requires walking within 13 m for at least 120 m and arriving within 16 m of the destination with goods remaining. A robbery costs standing at the source and the watch pursues the player near crossings for one day. Press Y to claim deferred pay with space in the pack.
 
-Use a blade or arrows against raiders. B guards with a drawn blade. Defeating a raider before the load leaves the crossing earns nine silver and protects the road for a day. Three hits cost the traveller up to six silver. A lost fish shipment cuts Ironwood's smelting allowance from five to two. Sell dried fish to Runa until there are six in stock to restore the full shift. Review starts: #caravan and #ambush with New Game.
+Use a blade or arrows against raiders. B guards with a drawn blade. On the High road between Vikstrand and Ironwood two raiders take turns attacking and circling. A wounded survivor may surrender. Clearing the camp earns nine silver once and protects the road for a day. Three hits cost the traveller up to six silver. A lost fish shipment cuts Ironwood's smelting allowance from five to two. Sell dried fish to Runa until there are six in stock to restore the full shift. Review starts: #caravan and #ambush with New Game.
 
 Hrafnfjord now covers 4 × 4 km including sea. Open M and select Hrafnfjord · Routes to pin a stop on the compass, or 4 × 4 km for the whole region. Follow the trail past the falls to the fork. The higher road links the two new settlements.
 
@@ -87,7 +91,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | View | Toggle footsteps or enter fullscreen where supported |
 | Create character | Open the preview from the main menu before starting a new game. Choose the original fur, a leather shoulder piece or one of three cloth cloaks. Scout, Voyager and Herald move with the wind, your stride and your rowing pose. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
-| X / Z or click / B | Toggle readiness for held weapons / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Weapons stay in hand when lowered. |
+| X / Z or click / B | Draw or stow / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Press 5 to kick. B and Z together use the shield when equipped, unless a counter is ready. |
 | I → Appearance | Preview the traveller in portrait or full view. Turn the figure, choose hair colour, beard length, tunic dye and build, then Apply. The browser remembers one look across saves. |
 | Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |

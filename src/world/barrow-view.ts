@@ -1,5 +1,7 @@
 import { Mesh, MeshStandardMaterial, PointLight, type Scene } from 'three'
 import { roadActor } from '../character/road-actor.ts'
+import { hitZone } from '../combat/contact.ts'
+import type { Contact } from '../combat/sweep.ts'
 import { Ambush, type Defence } from '../combat/ambush.ts'
 import type { GameState } from '../save/session.ts'
 import { barrow, barrowHome } from './barrow.ts'
@@ -9,7 +11,7 @@ import { forged } from '../items/forged.ts'
 import { ravenbite } from '../items/armoury.ts'
 
 export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:number,z:number)=>number,
-  say:(line:string)=>void, feedback:(s:'swing'|'hurt'|'block'|'hit')=>void) {
+  say:(line:string)=>void, feedback:(s:'swing'|'hurt'|'block'|'hit'|'parry')=>void) {
   const stone=barrow(game)
   const draug=roadActor('raider')
   const axe=forged(ravenbite)
@@ -25,8 +27,8 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
   let loaded=game.deltas, tinted=false, awake=false
   const capsule={x:0,z:0,y0:0,y1:0,radius:.36}
   const active=()=>awake && draug.ready && draug.root.visible && fight.health>0
-  function struck(){
-    if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1))return
+  function struck(contact:Contact){
+    if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y)))return
     feedback('hit')
     if(fight.health) say('Draug · '+fight.health+' hits left')
     else {
@@ -35,7 +37,7 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
       say('The draug fades. Return to the stone and press N.')
     }
   }
-  function update(dt:number,at:{x:number;z:number},outside:boolean,defence:Defence){
+  function update(dt:number,at:{x:number;z:number},outside:boolean,defence:Defence,guardYaw?:number){
     if(loaded!==game.deltas){
       loaded=game.deltas
       fight=new Ambush(barrowHome)
@@ -64,9 +66,10 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
       tinted=true
     }
     if(draug.ready && dt>0){
-      const result=fight.step(at,undefined,defence,dt)
+      const result=fight.step(at,undefined,defence,dt,guardYaw)
       if(result==='swing')feedback('swing')
-      if(result==='parry'||result==='block')feedback('block')
+      if(result==='parry')feedback('parry')
+      if(result==='block')feedback('block')
       if(result==='hit'||result==='defeat') {
         feedback('hurt')
         if(result==='defeat'){

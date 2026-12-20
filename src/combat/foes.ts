@@ -3,6 +3,7 @@
 // guard, the outlaw's demand, toll and robbery, and the score and view lock
 // that follow whichever bout is on. Both use Brand's model and bout.
 
+import { hitZone, type HitZone } from './contact.ts'
 import { Vector3, type Object3D } from 'three'
 import type { Guard } from '../character/guard.ts'
 import type { Pose } from '../character/motor.ts'
@@ -43,7 +44,7 @@ export interface FoesHost {
   score: Pick<ReturnType<typeof boutScore>, 'show'>
   /** The line under the view with the outlaw's terms (src/ui/encounter-hint.ts). */
   terms: { show(text: string | undefined): void }
-  flinch(): void
+  flinch(zone?:HitZone): void
   say(text: string): void
   /** The bag changed: weapons lowered, gear and panel redrawn. */
   refreshBelongings(): void
@@ -77,8 +78,9 @@ export function foes(host: FoesHost) {
           id: 'partner',
           capsule: loaded.target,
           active: () => host.outside() && loaded.bout.fighting,
-          struck() {
-            const result = loaded.bout.struck()
+          struck(contact) {
+            const zone=hitZone(contact.point[1]-loaded.target.y0+.55)
+            const result = loaded.bout.struck(zone,strike.kind==='kick' || strike.kind==='bash')
             const { player, partner: his } = loaded.bout.score
             if (result === 'blocked') play('block')
             else if (result) play('hit')
@@ -106,8 +108,9 @@ export function foes(host: FoesHost) {
           id: 'outlaw',
           capsule: loaded.target,
           active: () => host.outside() && loaded.bout.fighting,
-          struck() {
-            const result = loaded.bout.struck()
+          struck(contact) {
+            const zone=hitZone(contact.point[1]-loaded.target.y0+.55)
+            const result = loaded.bout.struck(zone,strike.kind==='kick' || strike.kind==='bash')
             const { player, partner: his } = loaded.bout.score
             if (result === 'blocked') play('block')
             else if (result) play('hit')
@@ -154,7 +157,7 @@ export function foes(host: FoesHost) {
       armed,
       strikes: strike.count !== saw && strike.playing,
       striking: strike.playing && strike.time <= strike.stroke.hit[1],
-      yaw: at.yaw,
+      yaw: at.yaw + guard.angle,
       guard: guard.parrying ? 'parry' : guard.up ? 'up' : 'none',
       untouchable: foe === outlaw && !!host.spared?.(),
     }
@@ -166,16 +169,19 @@ export function foes(host: FoesHost) {
       playerCapsule.z = at.z
       playerCapsule.y0 = at.y + 0.3
       playerCapsule.y1 = at.y + 1.5
-      if (
-        sweepHit(
+      const contact = sweepHit(
           swing.last[0].toArray(),
           swing.last[1].toArray(),
           swing.base.toArray(),
           swing.tip.toArray(),
           playerCapsule,
         )
-      )
-        events.push(...foe.bout.axeLanded(opponent))
+      if (contact) {
+        for (const event of foe.bout.axeLanded(opponent)) {
+          if (event.kind==='touch-player') event.zone=hitZone(contact.point[1]-at.y)
+          events.push(event)
+        }
+      }
     }
     swing.valid = axeHeld
     swing.last[0].copy(swing.base)
@@ -190,7 +196,7 @@ export function foes(host: FoesHost) {
       const { player, partner: his } = foe.bout.score
       if (event.kind === 'swing') play('swing', 0.8)
       if (event.kind === 'touch-player') {
-        host.flinch()
+        host.flinch(event.zone)
         play('hit')
         impact.hit(0.9)
         say(`${name} touches you, ${player}–${his}.${said('touch-player')}`)

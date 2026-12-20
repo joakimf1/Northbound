@@ -11,6 +11,8 @@
 // Nobody dies:
 // defeat in Northbound is never death (docs/GAME_DESIGN.md).
 
+import { guardCovers, type HitZone } from './contact.ts'
+
 export type SparState =
   | 'waiting' // idle at his spot, not fighting
   | 'guard' // facing the player, keeping distance
@@ -63,7 +65,7 @@ export interface Opponent extends Spot {
 export type SparEvent =
   | { kind: 'challenge' }
   | { kind: 'swing' }
-  | { kind: 'touch-player' }
+  | { kind: 'touch-player'; zone?:HitZone }
   | { kind: 'guarded' }
   | { kind: 'parried' }
   | { kind: 'won' }
@@ -74,7 +76,6 @@ const leave = 12 // walking this far away ends it
 const close = 1.55 // he keeps about this distance
 const reach = 2.05 // his attack touches within this distance …
 const cone = 1.15 // … and this angle off his facing (radians)
-const guardCone = 1.2 // the player's guard covers blows this far off their facing
 // His axe head only reaches about 1.2 m ahead in the clip, so he steps in
 // as he swings; a player who steps back makes him miss (when swept).
 const lunge = { from: 0.45, to: 0.8, speed: 1.0, nearest: 0.95 }
@@ -157,11 +158,11 @@ export class Sparring {
    * The player's blade reached him. Returns 'blocked', 'touched' or
    * 'yielded' (the third touch), or undefined when he is not in a bout.
    */
-  struck(): 'blocked' | 'touched' | 'yielded' | undefined {
+  struck(zone?:HitZone, breakGuard=false): 'blocked' | 'touched' | 'yielded' | undefined {
     if (!this.fighting) return undefined
-    if (this.state === 'block') return 'blocked'
+    if (this.state === 'block' && !breakGuard) return 'blocked'
     this.score.player++
-    this.flinchVariant = 1 - this.flinchVariant
+    this.flinchVariant = zone ? Number(zone!=='body') : 1 - this.flinchVariant
     this.nextPause()
     this.regroup = regroupTime
     if (this.score.player >= Sparring.touches) {
@@ -186,12 +187,10 @@ export class Sparring {
     this.touchedThisSwing = true
     // Facing him with the guard up, the player takes it on the arm.
     const guard = player.guard ?? 'none'
-    const facing =
-      player.yaw !== undefined &&
-      Math.abs(wrap(Math.atan2(player.x - this.x, player.z - this.z) - player.yaw)) <
-        guardCone
+    const bearing = Math.atan2(player.x - this.x, player.z - this.z)
+    const facing = player.yaw !== undefined && guardCovers(player.yaw,bearing,false)
     if ((guard !== 'none' && facing) || player.untouchable) {
-      if (guard === 'parry' && facing) {
+      if (guard === 'parry' && facing && guardCovers(player.yaw!,bearing,true)) {
         this.enter('stagger')
         this.nextPause()
         return [{ kind: 'parried' }]
