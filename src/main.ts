@@ -1,3 +1,5 @@
+import { motion as travelMotion } from './character/traversal.ts'
+import { wading } from './world/wading.ts'
 import { barrowWatch } from './world/barrow-view.ts'
 import { ravenbite, twoHands } from './items/armoury.ts'
 import { footprints } from './world/footprints.ts'
@@ -377,7 +379,10 @@ async function start() {
     play: playCombat,
     score,
     terms,
-    flinch: zone => meshy?.flinch(zone),
+    flinch: zone => {
+      motor.injure(zone ?? 'body')
+      meshy?.flinch(zone)
+    },
     say: (text) => menu.say(text),
     refreshBelongings,
     outside: () => motor === outside,
@@ -401,6 +406,8 @@ async function start() {
   const hashStart = () => startFrom(location.hash)
   hashStart()
   const playStep = footsteps()
+  const wakes=wading()
+  scene.add(wakes.root)
   const tracks = footprints(time)
   scene.add(tracks.mesh)
   let airborne = false
@@ -671,7 +678,10 @@ async function start() {
     if (sound==='parry') guard.parried()
     playCombat(sound==='hurt'?'hit':sound==='parry'?'block':sound)
     if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
-    if(sound==='hurt')meshy?.flinch()
+    if(sound==='hurt') {
+      motor.injure('body')
+      meshy?.flinch()
+    }
   }
   const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
   arms.targets.push(watch.target)
@@ -737,6 +747,7 @@ async function start() {
       else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings })
       const command = input.read(aboard() ? 0 : view.yaw)
       // A stroke, a drawn bow or a guard decides where the traveller faces.
+      if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
       if (preview !== 'Live') input.clear()
       else if (boarding.active || aboard()) {
@@ -769,7 +780,8 @@ async function start() {
           if (event === 'hurt' || event === 'defeat') {
             playCombat('hit', .85)
             impact.hit(.6)
-            meshy?.flinch()
+            motor.injure('legs')
+            meshy?.flinch('legs')
           }
           if (event === 'defeat') {
             arms.stow()
@@ -826,6 +838,8 @@ async function start() {
       frontier.update(pose.x, pose.z, frame)
       frontier.life.update(alpha, pose, frame)
     }
+    wakes.root.visible=outsideVisible
+    wakes.update(frame)
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence(),immortal ? undefined : pose.yaw+guard.angle)
@@ -990,11 +1004,13 @@ async function start() {
       const phase = meshy ? meshy.phase : animation.phase
       // The weapons (src/combat/arms.ts), then the bouts they meet
       // (src/combat/foes.ts), which lock the view on the foe.
+      const handsDown=!!pose.travel?.climb || (pose.travel?.crawl ?? 0)>.06
+      if(handsDown) arms.stow()
       const { fight, carried, sheathable } = arms.update({
         pose,
         frame,
         onBoat,
-        busy: panels.anyOpen(),
+        busy: panels.anyOpen() || handsDown,
         live: preview === 'Live',
         outside: motor === outside,
         input,
@@ -1011,7 +1027,7 @@ async function start() {
           guard,
         )
         worn?.stow('mainHand', !blade.inHand)
-        const handsFree = !onBoat && bow.inHand <= .5
+        const handsFree = !handsDown && !onBoat && bow.inHand <= .5
         worn?.showHeld(handsFree)
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
         arms.poseBow(pose)
@@ -1028,7 +1044,7 @@ async function start() {
       const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
       const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
-        onBoat ? 0 : rightGrip * (1 - bow.inHand), onBoat ? 0 : leftGrip)
+        onBoat || handsDown ? 0 : rightGrip * (1 - bow.inHand), onBoat || handsDown ? 0 : leftGrip)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)
       const next = meshy ? meshy.phase : animation.phase
       if (
@@ -1037,7 +1053,10 @@ async function start() {
         ((airborne && descent > 1.7) || (pose.speed > 0.12 && contact(phase, next)))
       ) {
         playStep(pose, motor === training, airborne ? descent : 0, wetness.value, snowOnGround.value)
-        if (!onBoat && motor === outside) tracks.step(pose, next)
+        if (motor === outside) {
+          if((pose.travel?.water ?? 0)>.03) wakes.step(pose,next,airborne ? descent : 0)
+          else if(!handsDown) tracks.step(pose, next)
+        }
       }
       airborne = preview === 'Live' && !onBoat && !pose.grounded
       descent = airborne ? Math.max(0, -pose.vy) : 0
@@ -1070,7 +1089,7 @@ async function start() {
       ? 'Aboard sailboat'
       : trip.aboard
         ? 'Aboard skiff'
-        : !pose.grounded
+        : travelMotion(pose.travel) ?? (!pose.grounded
           ? 'Airborne'
           : pose.speed < 0.07
             ? 'Idle'
@@ -1078,7 +1097,7 @@ async function start() {
               ? 'Walk'
               : pose.speed < 4
                 ? 'Jog'
-                : 'Sprint'
+                : 'Sprint')
     const hint =
       motor === training && pose.z > 16 ? ' · 22° / stairs / 50°' : ''
     panel.show(

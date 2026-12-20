@@ -2,6 +2,11 @@
 
 ## Resume here
 
+Traveller terrain movement 1.1–1.6 (Codex, codex/traveller-terrain, stacked on #125 at 65c7801). See README and docs/review/traversal. Keep #125 first in merge order.
+- character/{motor,obstacles,traversal,travel-pose,foot-ik,meshy} handle low postures, graded balance, safe crossings, downhill recovery and short injury reactions. world/{litter,rails} share positions with collision. Vegetation bends, hunt detection changes with posture, and wading adds drag, wakes and audio. Camera and combat follow the posture.
+- Proposed desktop controls use 1 to cycle sneak, crawl and stand, Shift to rise and sprint and movement plus Space to climb. Hard landings, leg hits and bites cause a nine-second limp. Head and torso reactions last five seconds. No save changes.
+- Typecheck and build passed with the existing bundle warning. All 102 unit test files passed, plus seven relevant files repeated after the final mixer and climb adjustments. Chromium smoke checks during development covered #view-rail, #view-log, #view-ford and #view-pier with intermediate draws skipped. Checked the rail sequence separately on the final rig. Next check uneven landings and carried gear at full frame rate on a desktop GPU. Full browser suite left to CI. Items 1.7–1.10 remain separate.
+
 Fjord, traveller and close combat (Codex, codex/fjord-realism). Owner requested items 2–4 in order. See README for controls and docs/review/realism for Chromium captures and the asset review.
 - src/world now traces muddy wheel ruts along roads, adds boot and rain detail, bark, forest litter, rock and building wear, dawn haze, dusk light and broken swash at both ports. src/character changes blend pivots and resting motion, adapt soles to slopes, move cloth and carry short weapons at the belt and long ones on the back.
 - src/combat, character, main, road-traffic and barrow-view use directed guards, narrower parries, weapon-specific motion over existing clips and contact height for reactions. Proposed controls and balance include 5 for a boot strike, A/D while guarding to angle cover and two alternating raiders on the unguarded Vikstrand–Ironwood road. They fall back after landing three blows. A wounded survivor can yield. The pair shares one nine-silver bounty.

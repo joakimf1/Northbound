@@ -170,10 +170,11 @@ export function createView(canvas: HTMLCanvasElement) {
           ? Math.sin(phase) * 0.016 * Math.min(1, p.speed / 4) - landing
           : 0
       lastY = first ? p.y : lastY + (p.y - lastY) * followWeight(dt, 17)
-      const desired = anchor.set(p.x, lastY + 1.14 + sway, p.z)
+      const level=1.14-.23*(p.travel?.sneak ?? 0)-.36*(p.travel?.crawl ?? 0)
+      const desired = anchor.set(p.x, lastY + level + sway, p.z)
       if (first) pivot.copy(desired)
       else pivot.lerp(desired, followWeight(dt, 21))
-      anchor.y = p.y + 1.14 + sway
+      anchor.y = p.y + level + sway
       lag.subVectors(pivot, anchor)
       const length = lag.length()
       if (length > 0.001) {

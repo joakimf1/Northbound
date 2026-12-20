@@ -117,3 +117,14 @@ test('small animation drift across a step keeps the planted foot on its tread', 
   assert.equal(planter.drop, 0)
   assert.ok(Math.abs(at(l.foot).x) < .001)
 })
+
+test('the swinging boot lifts before the toe reaches the next tread',()=>{
+  function height(speed:number) {
+    const l=leg()
+    l.foot.position.y+=.155
+    const planter=footPlanter(l.root,[l])
+    planter.plant((_x,_y,z)=>z<-.16 ? .15 : 0,0,new Vector3(1,0,0),.2,1,speed)
+    return at(l.foot).y
+  }
+  assert.ok(height(2)>height(0)+.06)
+})

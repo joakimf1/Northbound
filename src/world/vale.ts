@@ -1,3 +1,5 @@
+import { passer } from './vegetation-wind.ts'
+import { localTrees } from './litter.ts'
 import { makeBarleyPlot } from './barley-plot.ts'
 import { holdingVerge } from './holding-verge.ts'
 import { homestead } from './homestead.ts'
@@ -64,7 +66,7 @@ export function addVale(scene: Scene, time: { value: number }) {
     evening.root,
     details,
     forestFloor()(
-      land.trees.filter(({ x, z }) => Math.abs(x) < 45 && z > 6 && z < 102),
+      localTrees(land),
       land.height,
       79,
     ),
@@ -98,6 +100,7 @@ export function addVale(scene: Scene, time: { value: number }) {
       evening.update(hour, lamps.value)
       region.update(x, z, settings.trees)
       position.set(x, z)
+      passer.value.set(x,z)
       grassExtent.value = settings.grass
       // A 14 m patch is drawn while any part of it (half-diagonal 9.9 m)
       // is inside the grass range; its blades fade on their own.

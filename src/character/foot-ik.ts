@@ -140,6 +140,7 @@ export function footPlanter(model: Object3D, legs: readonly Leg[]) {
       right: Vector3,
       dt: number,
       weight: number,
+      forwardSpeed = 0,
     ) {
       const k = 1 - Math.exp(-18 * dt)
       model.updateMatrixWorld(true)
@@ -170,6 +171,15 @@ export function footPlanter(model: Object3D, legs: readonly Leg[]) {
         heights[i] = floor(target.x, ground, target.z)
         offsets[i] = clamp(heights[i]! - ground, -.35, .35)
         lowest = Math.min(lowest, offsets[i]! * support[i]!)
+        // The toe reaches the next tread before the ankle. Only anticipate
+        // a riser with the swinging leg, leaving the support foot pinned.
+        if (forwardSpeed > .2 && support[i]! < .8) {
+          const reach = Math.min(.29, .14 + .035 * forwardSpeed)
+          const ahead = floor(target.x + right.z * reach, ground, target.z - right.x * reach)
+          const rise = ahead - heights[i]!
+          if (rise > .03 && rise <= .25)
+            offsets[i]! += rise * (1 - support[i]!) * .76
+        }
       })
       hips += (lowest * weight - hips) * k
       model.position.y += hips

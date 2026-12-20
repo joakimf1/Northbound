@@ -19,6 +19,16 @@ Press I to see the traveller and carried items. Filter by Gear or Supplies, then
 
 Wheel ruts trace the main trail and the graded roads between settlements. Rain collects in low, level patches and in the ruts. Walk across the mud to leave a trail of boot prints. At the waterline, wind drives the swash and foam. For review, try New Game at `#view-pier` in a downpour or `#view-sailboat` at sunset.
 
+## Moving through rough ground
+
+Press 1 once to sneak, again to crawl and a third time to stand. Shift stands up and sprints. C still toggles careful walking. Staying low reduces noise and lets you approach game more closely. Brush bends as you pass and slows you down.
+
+Move toward a low boulder, fallen log or yard rail and press Space at arm’s length. The traveller can step up onto a rock or cross a log or rail if the landing and overhead space are clear. Crawling and climbing put weapons away. Space jumps on open ground. In the shallows the traveller rises from a crawl and slows with depth. The deep-water rescue still applies.
+
+Run downhill on a sustained steep grade and you can stumble. Walk for a steadier descent. A hard landing, a bite or a blow to the legs causes a temporary limp. Head and torso hits have their own protective gestures when your hands are free. These effects fade in play.
+
+Try New Game at `#view-rail` or `#view-log` and press W and Space together. At `#view-ford`, follow the stream toward the fjord. See the [movement study](docs/review/traversal/README.md).
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.
@@ -83,7 +93,8 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Control | Action |
 | --- | --- |
 | WASD / C / Shift | Move relative to camera / toggle walking / hold to sprint |
-| Space / G | Jump / toggle auto-run (W, S or Escape cancels) |
+| 1 | Cycle sneak, crawl and stand |
+| Space / G | Jump or climb while moving into an obstacle / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
 | View → Graphics | Low, Medium, High or Ultra. Desktop starts on High, a phone on Low and a tablet on Medium, with post-processing off on both; a frame-rate watchdog steps down once if a device stays under about 24 fps until you pick a setting yourself. Camera and sound settings remain independent. |

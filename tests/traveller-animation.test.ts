@@ -204,3 +204,28 @@ test('the support palm stays on the moving haft through carry, guard and both cu
     assert.deepEqual([...hits],[1,2],id)
   }
 })
+
+test('a held climb keeps the supporting wrist on the rail without accumulating spine rotation', async t => {
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const actor = await loadMeshyTraveller()
+  // The feet are coming up, the hands have reached the rail and the walk
+  // clip holds a single sample. No new mixer value will reset a drifting bone.
+  const grip = { x: 0, y: .94, z: -.68 }
+  const pose = { x: 0, y: .73, z: 0, yaw: 0, speed: 0, side: 0, forward: 0,
+    vy: 0, grounded: false, turn: 0,
+    travel: { climb: { phase: .32, grip }, pitch: 0, bank: 0, trip: 0, pain: 0,
+      sneak: 0, crawl: 0, brush: 0, water: 0 } }
+  actor.root.position.set(pose.x, pose.y, pose.z)
+  const head = new Vector3(), wrist = new Vector3(), held = new Vector3()
+  const handle = new Vector3(grip.x + .21, grip.y + .065, grip.z)
+  for (let i = 0; i < 75; i++) {
+    actor.update(pose, 1/60, () => pose.y)
+    actor.bones.head.getWorldPosition(head)
+    actor.bones.rightHand.getWorldPosition(wrist)
+    if (i === 10) held.copy(head)
+    if (i > 10) {
+      assert.ok(held.distanceTo(head) < .02, 'head drifted by ' + held.distanceTo(head))
+      assert.ok(wrist.distanceTo(handle) < .05, 'missed rail by ' + wrist.distanceTo(handle))
+    }
+  }
+})

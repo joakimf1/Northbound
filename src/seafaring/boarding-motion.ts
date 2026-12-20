@@ -68,6 +68,7 @@ export function boardingMotion() {
         : 1
       const pose = {
         ...ashore,
+        travel:undefined,
         x: MathUtils.lerp(land.x, boat.x, bridge),
         y:
           MathUtils.lerp(land.y, boat.y, bridge) +
