@@ -123,7 +123,7 @@ export function waterfront(land: Land) {
         const a = coalRandom() * Math.PI * 2
         const r = Math.sqrt(coalRandom())
         const glow = coalRandom() > 0.68
-        const coal = new T.IcosahedronGeometry(0.055 + 0.045 * coalRandom(), 0)
+        const coal = new T.IcosahedronGeometry(0.055 + 0.045 * coalRandom(), 1)
         const tint = glow
           ? new T.Color(
               1.6 + coalRandom() * 0.7,

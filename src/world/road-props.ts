@@ -1,4 +1,7 @@
-import { Group, TorusGeometry, IcosahedronGeometry } from 'three'
+import { stone } from './fjord-forms.ts'
+import { openFires } from './night-lights.ts'
+import { windTime } from './weather.ts'
+import { Group, Vector3, TorusGeometry, IcosahedronGeometry } from 'three'
 import { Yard, tar, oak, edge, type materials } from './fjord-carpentry.ts'
 
 type Wood=ReturnType<typeof materials>
@@ -44,9 +47,10 @@ export function hideout(mat:Wood):Group {
   b.box(.1,.11,0,1.7,.22,2.6,0x514339,'cloth')
   for(let i=0;i<10;i++){
     const a=Math.PI*i/5
-    b.part(new IcosahedronGeometry(.18,0).translate(.54*Math.sin(a),.07,3+.54*Math.cos(a)),0x57514f,'rock')
+    b.part(stone(i).scale(.18,.136,.195).translate(.54*Math.sin(a),.07,3+.54*Math.cos(a)),0x57514f,'rock')
     b.beam([.36*Math.sin(a),.09,3+.36*Math.cos(a)],[0,.42,3],.054,tar)
   }
-  b.part(new IcosahedronGeometry(.29,1).scale(1,1.42,1).translate(0,.26,3),0xeb7726,'glow')
-  return b.finish(mat)
+  const tent=b.finish(mat)
+  tent.add(openFires([new Vector3(0,.33,3)],windTime))
+  return tent
 }

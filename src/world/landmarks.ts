@@ -4,7 +4,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type Land } from './cove.ts'
-import { surface } from './grain.ts'
+import { stone as cairnStone } from './fjord-forms.ts'
+import { project, surface } from './grain.ts'
 import { exposed } from './weather.ts'
 import { regionHeight } from './region.ts'
 import {
@@ -26,11 +27,12 @@ function standing(stone: Stone, ground: number) {
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i) / stone.h + 0.5
     const taper = 1 - 0.35 * y
+    const vein = 7.1*p.getX(i)+9.5*p.getZ(i)+twist+7*y
     p.setXYZ(
       i,
-      p.getX(i) * taper + (rng() - 0.5) * 0.04 + lean * y * stone.h,
-      p.getY(i) + (y > 0.95 ? (rng() - 0.5) * 0.12 : 0),
-      p.getZ(i) * taper + (rng() - 0.5) * 0.04,
+      p.getX(i) * taper + Math.sin(vein)*.021 + lean * y * stone.h,
+      p.getY(i) + (y > 0.95 ? Math.cos(vein)*.061 : 0),
+      p.getZ(i) * taper + .018*Math.sin(vein*1.4),
     )
   }
   g.rotateY(twist)
@@ -72,14 +74,14 @@ function boulder(
   sy: number,
   sz: number,
 ) {
-  const g = new T.IcosahedronGeometry(1, 1)
+  const g = project(cairnStone(x+z,true))
   const p = g.attributes.position!
   for (let i = 0; i < p.count; i++)
     p.setXYZ(
       i,
-      p.getX(i) * sx * (0.85 + 0.3 * rng()),
+      p.getX(i) * sx,
       p.getY(i) * sy,
-      p.getZ(i) * sz * (0.85 + 0.3 * rng()),
+      p.getZ(i) * sz,
     )
   g.rotateY(rng() * 6.28)
   g.translate(x, y, z)
@@ -95,7 +97,7 @@ export function landmarks(land: Land) {
   const slab = new T.BoxGeometry(fallsLedge.w, 0.42, fallsLedge.d, 4, 1, 4)
   const sp = slab.attributes.position!
   for (let i = 0; i < sp.count; i++)
-    if (sp.getY(i) < 0) sp.setY(i, sp.getY(i) - rng() * 0.25)
+    if (sp.getY(i) < 0) sp.setY(i, sp.getY(i) - .125*(1+Math.cos(6*sp.getX(i)+2*sp.getZ(i))))
   slab.rotateY(fallsLedge.yaw)
   slab.translate(fallsLedge.x, ledgeY - 0.21, fallsLedge.z)
   parts.push(tinted(slab, 0x6f6c66, 0x5d6551))
