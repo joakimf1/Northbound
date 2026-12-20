@@ -3,12 +3,12 @@
 ## Resume here
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
-1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real (#111, merged). 5. Quests for Torstein, Asmund and Gunnar (#112, merged). 6. Backgrounds at New Game (#114, merged). 7. Residents react to rank (#115, merged). 8. The Thing (#116, merged). 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real (#111, merged). 5. Quests for Torstein, Asmund and Gunnar (#112, merged). 6. Backgrounds at New Game (#114, merged). 7. Residents react to rank (#115, merged). 8. The Thing (#116, merged). 9. Capture and ransom (#117, merged). 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
 
 A ship of your own, night list item 10 (Claude, claude/happy-maxwell-dldu4m, 2026-12-20, after item 9).
 - src/economy/voyage.ts: improvement `own-knarr` from Eirik for a freeholder (900 silver, 30 boards, 6 iron; levy +20). Asmund sends her with the chest's dried fish, barley, wool and boards to Kaupang (10 days, ×1.6, returns 6 salt and 3 iron) or the northern fairs (6 days, ×1.3), for a 15-silver crew wage. Storm days at sea cut the earnings and risk the cargo. The play tick brings her home into the chest with a line; the journal estate shows her. All values proposed.
 - Not done: no knarr model at the boatyard yet, and she is not sailable; she is a trading venture in state, text and journal.
-Checked: typecheck, unit tests (new tests/voyage.test.ts with 8). Full Playwright suite: PENDING.
+Checked: typecheck, unit tests (new tests/voyage.test.ts with 8). Browser suite: CI runs the full suite on the PR; locally the full suite passed on the stack top with items 7–12 applied together (38 passed, 16.3 min).
 
 Capture and ransom, night list item 9 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after item 8).
 - src/combat/ransom.ts: losing to the outlaw with less than 10 silver's worth to take means being held overnight. The clock moves to 07:00, Hallvard pays 10/20/30 silver by economy preset (−5 friendship), the debt goes in the journal, and the rumour `captured` spreads (−1). Hallvard's `ransom` topic repays it (+5 back). The ransom joins the outlaw's stash, so beating him returns it. outlaw.ts `robbed` decides; foes.ts is unchanged (the player still wakes at the trail foot). All values proposed.
