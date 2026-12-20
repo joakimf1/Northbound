@@ -2,6 +2,8 @@ import { cover } from './seasons.ts'
 import * as T from 'three'
 import { windStrength, windTime } from './weather.ts'
 
+export const passer = {value:new T.Vector2(10000,10000)}
+
 export function vegetationWind(
   material: T.Material,
   flexibility: number,
@@ -48,12 +50,13 @@ export function vegetationWind(
            * mix(vec3(.89,.98,1.06),vec3(1.14,1.035,.91),treeTint);`,
       )
     }
+    shader.uniforms.passer = passer
     shader.uniforms.windStrength = windStrength
     shader.uniforms.windTime = windTime
     // Short grass folds under snow. Tree trunks and crop stages stay intact.
     const flatten = foliage && flexibility === .056
     shader.vertexShader = (flatten ? 'uniform vec3 cover;\n' : '') +
-      'uniform float windStrength,windTime;\n' +
+      'uniform vec2 passer; uniform float windStrength,windTime;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
@@ -66,6 +69,12 @@ export function vegetationWind(
           vec3 axisX = normalize(instanceMatrix[0].xyz);
           vec3 axisZ = normalize(instanceMatrix[2].xyz);
           wind = vec3(dot(wind,axisX),0.,dot(wind,axisZ));
+          ${flexibility===.18 || flexibility===.25 || flatten ? `
+            vec2 away=(instanceMatrix*vec4(position,1.)).xz-passer;
+            float pressure=(1.-smoothstep(.03,.84,length(away)))*smoothstep(.01,.31,position.y);
+            transformed.xz += vec2(dot(away,axisX.xz),dot(away,axisZ.xz))*pressure*.77;
+            transformed.y -= position.y*pressure*.45;
+          ` : ''}
         #endif
         float front = sin(dot(root,vec2(.19,.10))-windTime*1.6);
         float flutter = sin(dot(root,vec2(-.77,.89))+windTime*3.8);

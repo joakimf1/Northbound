@@ -23,7 +23,7 @@ export function contact(previous: number, phase: number) {
 
 // Synthesize the impact and the short scrape together. No sample downloads.
 export function impact(
-  kind: ReturnType<typeof footing>,
+  kind: ReturnType<typeof footing> | 'water',
   rate: number,
   noise = Math.random,
 ) {
@@ -40,6 +40,11 @@ export function impact(
     const scrape = low * Math.exp(-Math.abs(t - 0.029) * 30)
     const tap =
       Math.sin(t * (wood ? 1870 : 4270)) * Math.exp(-t * (wood ? 34 : 100))
+    if(kind==='water') {
+      const bubble=Math.sin(t*(810+2800*t))*Math.exp(-Math.abs(t-.068)*34)
+      data[i]=(.82*low*Math.exp(-t*13)+.095*bubble)*Math.min(1,t*400)
+      continue
+    }
     if(kind==='snow'||kind==='gravel'||kind==='mud'){
       const crunch=kind==='snow'?.44:kind==='mud'?.16:.72
       const scuff=(white-low)*Math.exp(-Math.abs(t-.064)*24)*(.5+.5*Math.sin(t*173))
@@ -82,7 +87,7 @@ export function footsteps() {
     const landing = descent > 0
     if (!landing && audio.currentTime - lastStep < .105) return
     lastStep = audio.currentTime
-    const kind = footing(pose.x, pose.z, course, wet, snow)
+    const kind = (pose.travel?.water ?? 0)>.03 ? 'water' : footing(pose.x, pose.z, course, wet, snow)
     const key = kind + Math.floor(Math.random() * 4)
     let sample = bank.get(key)
     if (!sample) {
@@ -95,7 +100,7 @@ export function footsteps() {
       gain = audio.createGain()
     source.buffer = sample
     source.playbackRate.value = (landing ? 0.75 : 0.94) + Math.random() * 0.12
-    gain.gain.value = stepVolume(pose.speed, descent)
+    gain.gain.value = stepVolume(pose.speed, descent)*(1-.53*(pose.travel?.sneak ?? 0))
     source.connect(gain).connect(audio.destination)
     source.start()
   }

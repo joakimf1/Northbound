@@ -89,7 +89,7 @@ export class Locomotion {
 
   update(pose: Pose, dt: number) {
     if (dt <= 0) return
-    const grounded = pose.grounded
+    const grounded = pose.grounded || !!pose.travel?.climb
     // Air and landing.
     if (!grounded) {
       if (this.wasGrounded) {
@@ -117,7 +117,7 @@ export class Locomotion {
 
     const speed = grounded ? pose.speed : 0
     const moving = smooth(0.05, 0.45, speed)
-    const running = smooth(1.9, 2.8, speed)
+    const running = smooth(1.9, 2.8, speed)*(1-Math.min(1,(pose.travel?.water ?? 0)*3))
     // Slow weight transfers between planted feet. A sprint leaves the
     // traveller breathing faster for several seconds after the stop.
     this.elapsed += dt
@@ -153,7 +153,7 @@ export class Locomotion {
     if ((turning + (wl + wr) * moving) > .1 && w.left + w.right < .02)
       this.strafe = ((phase + strikes.strafe) % 1) / 2 + (this.strafe >= .5 ? .5 : 0)
 
-    const cycle = cycles.walk + (cycles.run - cycles.walk) * running
+    const cycle = cycles.walk + (cycles.run - cycles.walk) * running - .39*(pose.travel?.crawl ?? 0)
     this.forward = (this.forward + (speed * dt) / cycle) % 1
     this.back = (this.back + (speed * dt) / cycles.back) % 1
     const shuffle = Math.abs(pose.turn) * dt * 0.35

@@ -30,7 +30,7 @@ const clearings = [
     low:-30, high:-8, range:4, chest:1.3, health:3, meat:'northbound:venison', portions:5, wary:1.6 },
 ]
 
-export type Walker = { x: number; z: number; speed: number }
+export type Walker = { x: number; z: number; speed: number; travel?: {sneak:number;crawl:number;brush:number} }
 /** The elk is drawn and hit as the red deer at this size. */
 export const elkScale = 1.35
 type Ground = (x: number, z: number) => number
@@ -118,7 +118,9 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
       q.time += dt
       q.alert = distance < 15
       const {site} = q
-      const startled = distance < (player.speed > 2 ? 13 : 5) * site.wary
+      const low=player.travel
+      const cover=low ? 1-.24*low.sneak-.18*low.crawl-.1*low.brush*low.sneak : 1
+      const startled = distance < (player.speed > 2 ? 13 : 5*cover) * site.wary
       const toward = Math.atan2(player.z-q.z,player.x-q.x)
       let speed = 0
       if (q.chasing) {

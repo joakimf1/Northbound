@@ -148,7 +148,7 @@ export function foes(host: FoesHost) {
     swing: Swing,
     saw: number,
     armed: boolean,
-    at: { x: number; y: number; z: number; yaw: number },
+    at: Pose,
     fight: number,
   ): SparEvent[] {
     const opponent: Opponent = {
@@ -168,7 +168,8 @@ export function foes(host: FoesHost) {
       playerCapsule.x = at.x
       playerCapsule.z = at.z
       playerCapsule.y0 = at.y + 0.3
-      playerCapsule.y1 = at.y + 1.5
+      const lowering=.38*(at.travel?.sneak ?? 0)+.58*(at.travel?.crawl ?? 0)
+      playerCapsule.y1 = at.y + 1.5-lowering
       const contact = sweepHit(
           swing.last[0].toArray(),
           swing.last[1].toArray(),
@@ -178,7 +179,7 @@ export function foes(host: FoesHost) {
         )
       if (contact) {
         for (const event of foe.bout.axeLanded(opponent)) {
-          if (event.kind==='touch-player') event.zone=hitZone(contact.point[1]-at.y)
+          if (event.kind==='touch-player') event.zone=hitZone((contact.point[1]-at.y)*1.8/(1.8-lowering))
           events.push(event)
         }
       }

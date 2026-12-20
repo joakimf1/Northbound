@@ -1,3 +1,4 @@
+import { tileSeed } from './litter.ts'
 import { birchBark, birchSpray } from './birch.ts'
 
 import { reserved } from './hrafnfjord.ts'
@@ -162,7 +163,7 @@ export function wilds() {
       deadwood = dressFloor(
         tile.trees,
         regionHeight,
-        3137 + tile.positions[0]! * 17 + tile.positions[2]! * 53,
+        tileSeed(tile),
       )
       group.add(deadwood)
       for (let i = 0; i < 430; i++) {

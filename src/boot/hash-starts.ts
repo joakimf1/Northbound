@@ -29,6 +29,9 @@ export const reviewViews: Record<
   string,
   { x: number; y?: number; z: number; yaw: number; pitch: number }
 > = {
+  'view-rail': { x:1171,z:30.75,yaw:0,pitch:.21 },
+  'view-ford': { x:9.7,z:40,yaw:0,pitch:.23 },
+  'view-log': { x:18.797,z:6.656,yaw:-2.648,pitch:.26 },
   snare: { x:-3.5, z:93.8, yaw:0, pitch:.4 },
   wolves: { x:-14, z:112, yaw:Math.PI/2, pitch:.14 },
   bear: { x:-11, z:139, yaw:Math.PI/2, pitch:.14 },

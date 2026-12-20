@@ -1,3 +1,4 @@
+import type { Stance } from './traversal.ts'
 import type { Command } from './motor.ts'
 
 /**
@@ -8,6 +9,7 @@ export const stick = { x: 0, y: 0, active: false }
 
 export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   const keys = new Set<string>()
+  let stance:Stance='stand'
   let auto = false,
     jump = false,
     walk = false,
@@ -25,6 +27,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     jump = false
     draw = false
     attack = heavy = cast = kick = false
+    stance='stand'
     keys.clear()
   }
   // A left click on the game view attacks; a drag still turns the camera.
@@ -92,6 +95,11 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'KeyS' || e.code === 'KeyW' || e.code === 'Escape')
       auto = false
     if (e.code === 'KeyG') auto = !auto
+    if(e.code==='Digit1' && !api.flying) {
+      auto=false
+      stance=stance==='stand' ? 'sneak' : stance==='sneak' ? 'crawl' : 'stand'
+    }
+    if(['ShiftLeft','ShiftRight','KeyG','KeyC','Space'].includes(e.code))stance='stand'
     // In developer flight C sinks instead.
     if (e.code === 'KeyC' && !api.flying) walk = !walk
     if (e.code === 'Space') jump = true
@@ -160,7 +168,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       return {
         x: side * Math.cos(yaw) - forward * Math.sin(yaw),
         z: -forward * Math.cos(yaw) - side * Math.sin(yaw),
-        jump: pressed,
+        jump: pressed, stance,
         pace,
         // Careful walking (C) keeps facing the view: A/D sidestep, S backs up.
         // A walk on the stick turns toward where it points.

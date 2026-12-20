@@ -1,3 +1,4 @@
+import { travelPose } from './travel-pose.ts'
 // Meshy-generated traveller (Mixamo-style 24-joint rig, see docs/ASSET_INTAKE.md).
 // Blending is decided in locomotion.ts; this module applies it to the clips,
 // leans the spine and plants the feet (foot-ik.ts) on slopes and stairs.
@@ -206,6 +207,16 @@ export async function loadMeshyTraveller() {
     lower: boneNamed(model, `mixamorig:${side}Leg`),
     foot: boneNamed(model, `mixamorig:${side}Foot`),
   }))
+  const head = boneNamed(model, 'mixamorig:Head')
+  const terrainPose = travelPose(model, spine, head, legs, [leftArm, rightArm])
+  // AnimationMixer skips tracks whose sampled value has not changed. Restore
+  // its last output first, or procedural offsets accumulate on a held pose.
+  const joints = [
+    ...spine, head,
+    ...legs.flatMap(l => [l.upper, l.lower, l.foot]),
+    ...[leftArm, rightArm].flatMap(a => [a.upper, a.lower, a.hand]),
+  ]
+  const mixed = joints.map(joint => joint.quaternion.clone())
   const planter = footPlanter(model, legs)
   const sharedAirPose = actions.air.getClip().name === actions.fall.getClip().name
   const fallingFoot = new Vector3()
@@ -244,7 +255,14 @@ export async function loadMeshyTraveller() {
     for (const clip of clips) actions[clip].setEffectiveWeight(loco.weights[clip])
     // Standing still with a blade out, the whole body takes the stance.
     const guard = armed && weapon ? weapon.guard : 0
-    actions.idle.setEffectiveWeight(loco.weights.idle * (1 - guard))
+    // Keep shoulders square to a handhold instead of playing the idle turn.
+    const climbing = pose.travel?.climb
+    const brace = climbing ? Math.min(1, Math.sin(Math.PI*climbing.phase)*3) : 0
+    if (brace) {
+      actions.walk.setEffectiveWeight(loco.weights.walk + loco.weights.idle*brace)
+      at('walk', .47)
+    }
+    actions.idle.setEffectiveWeight(loco.weights.idle * (1 - guard) * (1 - brace))
     guardStance.setEffectiveWeight(loco.weights.idle * guard)
     // Mixer weights are averaged, so a layer meant to supply a share f of
     // the pose needs f / (1 − f) times the weight beneath it.
@@ -303,7 +321,9 @@ export async function loadMeshyTraveller() {
     lift += (0.12 * inAir - lift) * (1 - Math.exp(-14 * dt))
     model.position.x = model.position.z = 0
     model.position.y = lift - (wound==='legs' ? flinched*.086 : 0)
+    joints.forEach((joint, i) => joint.quaternion.copy(mixed[i]!))
     mixer.update(dt)
+    joints.forEach((joint, i) => mixed[i]!.copy(joint.quaternion))
     // Lean and bank, shared over two spine bones, in world space.
     const yaw = root.rotation.y
     right.set(Math.cos(yaw), 0, -Math.sin(yaw))
@@ -356,8 +376,9 @@ export async function loadMeshyTraveller() {
     // During a stroke or a flinch the clip's own footwork shows.
     const plant = loco.plant * (1 - Math.max(struck, flinched))
     if (floor && plant > 0.01)
-      planter.plant(floor, root.position.y, right, dt, plant)
+      planter.plant(floor, root.position.y, right, dt, plant, pose.forward)
     else planter.reset()
+    if (floor && !chamber && !struck && !flinched) terrainPose(pose,floor,right,ahead,loco.phase,free)
     if (chamber>0) {
       // Transfer weight over the planted left leg before extending the
       // right boot. Solve the support leg back to its original footprint.
@@ -426,7 +447,7 @@ export async function loadMeshyTraveller() {
     rightFoot: legs[1]!.foot,
     leftHand: leftArm.hand,
     rightHand: rightArm.hand,
-    head: boneNamed(model, 'mixamorig:Head'),
+    head,
     leftShoulder: leftArm.upper,
   }
 

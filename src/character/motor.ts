@@ -1,3 +1,6 @@
+import { Obstacles, crossingAt, type Crossing } from './obstacles.ts'
+import { Footing, immersion, traction, type Stance, type Travel } from './traversal.ts'
+import type { HitZone } from '../combat/contact.ts'
 import {
   house,
   houseWalls,
@@ -41,6 +44,7 @@ export interface Command {
   z: number
   pace: 'walk' | 'jog' | 'sprint'
   jump: boolean
+  stance?: Stance
   speedScale?: number
   /**
    * Strafe: keep facing this yaw while moving (walk pace only), so sideways
@@ -93,7 +97,7 @@ function initial(at: typeof spawn) {
     turn: 0,
   }
 }
-export type Pose = ReturnType<typeof initial>
+export type Pose = ReturnType<typeof initial> & {travel?:Travel}
 
 export class Motor {
   private world = new RAPIER.World({ x: 0, y: 0, z: 0 })
@@ -105,14 +109,18 @@ export class Motor {
     RAPIER.ColliderDesc.capsule(halfHeight - 0.305, 0.305),
     this.body,
   )
+  private obstacles = new Obstacles(this.world,this.capsule)
+  private footing = new Footing()
+  private crossing?: Crossing
+  private half = halfHeight
   private cameraShape = new RAPIER.Ball(0.17)
   private residents = new Map<string, RAPIER.RigidBody>()
   private vx = 0
   /** Standing in strafe mode, the body only turns once the view is far off. */
   private aligning = false
   private vz = 0
-  current = initial(spawn)
-  previous = initial(spawn)
+  current:Pose = initial(spawn)
+  previous:Pose = initial(spawn)
   /** Developer flight: no gravity, no collisions (src/dev/tools.ts). */
   private flight = false
 
@@ -127,6 +135,7 @@ export class Motor {
     const wanted = new Set(keysAt(x, z, 1))
     for (const [key, colliders] of this.active)
       if (!wanted.has(key)) {
+        this.obstacles.unload(key,colliders)
         for (const collider of colliders)
           this.world.removeCollider(collider, false)
         this.active.delete(key)
@@ -153,14 +162,8 @@ export class Motor {
           ),
         )
       for (const p of t.rocks)
-        if (p.size > 0.35)
-          colliders.push(
-            this.world.createCollider(
-              shape
-                .ball(p.size * 0.86)
-                .setTranslation(p.x, p.y - 0.12 * p.size, p.z),
-            ),
-          )
+        if (p.size > .35) colliders.push(this.obstacles.rock(p))
+      colliders.push(...this.obstacles.tile(key,t))
       for (const box of solids) {
         if (Math.floor(box.x/span)+','+Math.floor(box.z/span) !== key) continue
         colliders.push(this.world.createCollider(
@@ -313,11 +316,9 @@ export class Motor {
             .cylinder(size * 0.39, 0.019 * size)
             .setTranslation(x, y + size * 0.36, z),
         )
-      for (const { x, y, z, size } of land.rocks)
-        if (size > 0.35)
-          this.world.createCollider(
-            shape.ball(size * 0.86).setTranslation(x, y - 0.12 * size, z),
-          )
+      for (const rock of land.rocks)
+        if (rock.size > .35) this.obstacles.rock(rock)
+      this.obstacles.local(land)
       for (const f of furniture) {
         const { w, h, d } = furnitureSize[f.kind]
         const y = f.y ?? land.height(f.x, f.z)
@@ -355,6 +356,10 @@ export class Motor {
     this.reset(spawn)
   }
   reset(at: typeof spawn, height = deck, yaw = 0) {
+    this.crossing=undefined
+    this.footing=new Footing()
+    this.half=halfHeight
+    this.capsule.setHalfHeight(halfHeight-.305)
     this.stream(at.x, at.z)
     this.aligning = false
     this.vx = this.vz = 0
@@ -373,7 +378,12 @@ export class Motor {
     if (on === this.flight) return
     this.flight = on
     this.vx = this.vz = 0
-    if (on) return
+    if (on) {
+      this.crossing=undefined
+      this.half=halfHeight
+      this.capsule.setHalfHeight(halfHeight-.305)
+      return
+    }
     const p = this.current
     const down = (from: number, reach: number) =>
       this.world.castRay(new RAPIER.Ray({ x: p.x, y: from, z: p.z }, { x: 0, y: -1, z: 0 }), reach, true, undefined, sceneryOnly, this.capsule)
@@ -403,11 +413,60 @@ export class Motor {
     this.world.step()
     return false
   }
+  injure(zone:HitZone) {
+    if (!this.flight) this.footing.wound(zone)
+  }
+  private posture(wanted:Stance) {
+    const p=this.current
+    const half=wanted==='stand' ? halfHeight : wanted==='crawl' ? .42 : .71
+    if (half===this.half) return wanted
+    if (half>this.half) {
+      const roof=this.world.castShape({x:p.x,y:p.y+2*this.half-.305,z:p.z},orientation(0),
+        {x:0,y:1,z:0},new RAPIER.Ball(.305),0,2*(half-this.half),true,undefined,undefined,this.capsule)
+      if (roof) return this.half===.42 ? 'crawl' : 'sneak'
+    }
+    this.half=half
+    this.capsule.setHalfHeight(half-.305)
+    this.body.setTranslation({x:p.x,y:p.y+half,z:p.z},true)
+    this.world.propagateModifiedBodyPositionsToColliders()
+    return wanted
+  }
+  private traverse(c:Crossing,dt:number,travel:Travel) {
+    const p=this.current
+    c.phase=Math.min(1,c.phase+dt/c.duration)
+    const at=crossingAt(c)
+    if (!this.obstacles.clear(p,at)) {
+      // Someone stepped onto the landing. Resume gravity from the last safe point.
+      this.crossing=undefined
+      return false
+    }
+    this.vx=this.vz=0
+    const yaw=p.yaw+wrap(c.yaw-p.yaw)*Math.min(1,14*dt)
+    if(c.phase<1) travel.climb={phase:c.phase,grip:c.grip}
+    else this.crossing=undefined
+    this.current={...at,yaw,grounded:c.phase===1,speed:0,side:0,turn:0,forward:0,vy:0,travel}
+    this.body.setNextKinematicTranslation({...at,y:at.y+halfHeight})
+    this.stream(at.x,at.z)
+    this.world.timestep=dt
+    this.world.step()
+    return true
+  }
   step(dt: number, input: Command) {
     if (this.flight) return this.fly(dt, input)
     const p = this.current
     this.previous = p
     const norm = Math.hypot(input.x, input.z)
+    const depth=this.regional && p.grounded ? immersion(p) : 0
+    const stance=this.posture(this.crossing || depth>.16 || !p.grounded ? 'stand' : input.stance ?? 'stand')
+    const sin=Math.sin(p.yaw), cos=Math.cos(p.yaw)
+    const grade=(x:number,z:number)=>p.grounded ?
+      (this.floor(p.x+x*.36,p.y,p.z+z*.36)-this.floor(p.x-x*.36,p.y,p.z-z*.36))/.72 : 0
+    const travel=this.footing.tick(dt,stance,depth,this.obstacles.brush(p),
+      grade(-sin,-cos),grade(cos,-sin),Math.max(0,p.forward),p.grounded)
+    const jump=input.jump && p.grounded && stance==='stand' && depth<.35 && !travel.trip
+    if(!this.crossing && jump && this.regional && norm>.1)
+      this.crossing=this.obstacles.probe(p,input.x/norm,input.z/norm)
+    if(this.crossing && this.traverse(this.crossing,dt,travel))return false
     const strafing = input.face !== undefined && input.pace === 'walk'
     let scale = speeds[input.pace] / Math.max(1, norm)
     if (strafing && norm > 0) {
@@ -427,7 +486,8 @@ export class Motor {
     const facing = strafing ? 1 : Math.max(0, Math.cos(wrap(wanted - p.yaw)))
     const speedBefore = Math.hypot(this.vx, this.vz)
     const pivot = 1 - (1 - facing) * Math.max(0, 1 - speedBefore / 1.5) * .8
-    scale *= input.speedScale ?? 1
+    if(stance!=='stand') scale=Math.min(scale,(stance==='crawl' ? .66 : 1.16)/Math.max(1,norm))
+    scale *= (input.speedScale ?? 1)*traction(travel)
     const dx = input.x * scale - this.vx,
       dz = input.z * scale - this.vz
     // Brake into a reversal before pushing off in the new direction. Ease
@@ -441,7 +501,7 @@ export class Motor {
     const blend = Math.min(1, (dt * accelerationLimit) / (change || 1))
     this.vx += dx * blend
     this.vz += dz * blend
-    let vy = input.jump && p.grounded ? 5.35 : (p.grounded ? 0 : p.vy) - 16 * dt
+    let vy = jump ? 5.35 : (p.grounded ? 0 : p.vy) - 16 * dt
     this.controller.computeColliderMovement(this.capsule, {
       x: this.vx * dt,
       y: vy * dt,
@@ -449,6 +509,9 @@ export class Motor {
     })
     const move = this.controller.computedMovement()
     const grounded = vy <= 0 && this.controller.computedGrounded()
+    if (grounded && !p.grounded && p.vy < -8.3 &&
+      (!this.regional || immersion({x:p.x+move.x,y:p.y+move.y,z:p.z+move.z})<.12))
+      this.injure('legs')
     if (grounded) vy = 0
     const speed = Math.hypot(move.x, move.z) / dt
     const delta = strafing
@@ -478,8 +541,8 @@ export class Motor {
       y = p.y + move.y,
       z = p.z + move.z
     const turn = (yaw - p.yaw) / dt
-    this.current = { x, y, z, yaw, speed, grounded, vy, forward, side, turn }
-    this.body.setNextKinematicTranslation({ x, y: y + halfHeight, z })
+    this.current = { x, y, z, yaw, speed, grounded, vy, forward, side, turn, travel }
+    this.body.setNextKinematicTranslation({ x, y: y + this.half, z })
     this.stream(x, z)
     this.world.timestep = dt
     this.world.step()

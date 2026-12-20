@@ -1,3 +1,4 @@
+import { harbourRails, mineRails } from './rails.ts'
 import { stone } from './fjord-forms.ts'
 import * as T from 'three'
 import { edge, oak, slate, tar, type Yard } from './fjord-carpentry.ts'
@@ -63,8 +64,7 @@ function landing(b: Yard) {
     b.beam([x,0,-4.05],[x+.25,2.86,-3.49],.036,edge)
     b.box(x+.03,.39,-4,.17,.72,.069,0xa34931,'wood',-.08)
   }
-  fence(b,-14,14,1.7,0,4)
-  fence(b,9,10,1.45,0,3)
+  for (const [x,z,dx,dz,bays] of harbourRails) fence(b,x,z,dx,dz,bays)
 }
 
 function pit(b: Yard) {
@@ -106,10 +106,7 @@ function pit(b: Yard) {
   }
   for (let i = 0; i < 4; i++) tub(b, -7.3+i*.76, 5.6, true)
   b.pile(-9.6,6.5)
-  fence(b,1.65,4.5,0,1.8,4)
-  fence(b,1.65,11.7,1.8,0,4)
-  fence(b,4.2,4.5,1.7,0,4)
-  fence(b,10.65,5.5,0,1.8,3)
+  for (const [x,z,dx,dz,bays] of mineRails) fence(b,x,z,dx,dz,bays)
   b.box(9.6,.29,7.4,.82,.54,2.15,oak)
   b.box(9.6,.57,7.4,.68,.025,2,0x486062,'rock')
 }

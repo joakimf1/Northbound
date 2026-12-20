@@ -1,9 +1,10 @@
 import { surface, project } from './grain.ts'
 import { stone as shale } from './fjord-forms.ts'
 import * as T from 'three'
-import { cleared } from './sites.ts'
-import { creek, hutDistance, n, pathDistance, random } from './cove.ts'
-import { spring } from './ecology.ts'
+import { n } from './cove.ts'
+import { litter } from './litter.ts'
+import { fern } from './understory.ts'
+import { vegetationWind } from './vegetation-wind.ts'
 
 function tinted(
   geometry: T.BufferGeometry,
@@ -29,7 +30,7 @@ export function forestFloor() {
   const stone = new T.Color(0x655f53),
     bark = new T.Color(0x473423)
   const wood = new T.Color(0xa78658)
-  const rock = tinted(project(shale(5,true)), (x, y, z) => {
+  const rock = tinted(project(shale(5, true)), (x, y, z) => {
     const mottling = n(x * 3.4, z * 3.4)
     return stone
       .clone()
@@ -55,78 +56,70 @@ export function forestFloor() {
     ...surface('rock'),
     roughness: 0.94,
   })
-  const timber = new T.MeshStandardMaterial({ ...surface('wood'), vertexColors:true })
+  const timber = new T.MeshStandardMaterial({
+    ...surface('wood'),
+    vertexColors: true,
+  })
+  const leaves = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+  })
+  vegetationWind(leaves, 0.18)
+  const spray = fern()
   const up = new T.Vector3(0, 1, 0)
   return (
     trees: readonly { x: number; z: number }[],
     heightAt: (x: number, z: number) => number,
     seed: number,
   ) => {
-    const rng = random(seed)
+    const { stones, logs, stumps, shrubs } = litter(trees, heightAt, seed)
     const rockMatrices: T.Matrix4[] = [],
-      woodMatrices: T.Matrix4[] = []
+      woodMatrices: T.Matrix4[] = [],
+      sprays: T.Matrix4[] = []
     const dummy = new T.Object3D()
     const direction = new T.Vector3()
-    function safe(x: number, z: number, padding: number) {
-      return (
-        pathDistance(x, z) > 1.35 + padding &&
-        !(z > 0 && z < spring && Math.abs(x - creek(z)) < 1.9 + padding) &&
-        hutDistance(x, z) > 0.8 + padding &&
-        !cleared(x, z, padding) &&
-        heightAt(x, z) > 1.1
-      )
+    for (const { x, y, z, size, tilt, yaw, roll } of stones) {
+      dummy.position.set(x, y, z)
+      dummy.rotation.set(tilt, yaw, roll)
+      dummy.scale.set(size * 1.25, size * 0.48, size)
+      dummy.updateMatrix()
+      rockMatrices.push(dummy.matrix.clone())
     }
-    for (const tree of trees) {
-      if (rng() > 0.67) continue
-      const angle = rng() * Math.PI * 2
-      const x = tree.x + Math.cos(angle) * (1.3 + rng() * 1.9)
-      const z = tree.z + Math.sin(angle) * (1.3 + rng() * 1.9)
-      if (!safe(x, z, 0.7)) continue
-      const height = heightAt(x, z)
-      for (let i = 0; i < 3; i++) {
-        const px = x + (rng() - 0.5) * 1.3,
-          pz = z + (rng() - 0.5) * 1.3,
-          size = 0.12 + 0.26 * rng()
-        dummy.position.set(px, heightAt(px, pz) - size * 0.06, pz)
-        dummy.rotation.set(0.23 * rng(), angle + i, 0.31 * rng())
-        dummy.scale.set(size * 1.25, size * 0.48, size)
-        dummy.updateMatrix()
-        rockMatrices.push(dummy.matrix.clone())
-      }
-      if (rng() > 0.49) continue
-      const radius = 0.13 + 0.11 * rng()
-      if (rng() < 0.45) {
-        const stumpHeight = 0.24 + 0.26 * rng()
-        dummy.position.set(x, height + stumpHeight * 0.38, z)
-        dummy.rotation.set(0.08, angle, 0.11)
-        dummy.scale.set(radius, stumpHeight, radius)
-      } else {
-        const length = 1.45 + 1.25 * rng()
-        const dx = Math.cos(angle) * length * 0.5,
-          dz = Math.sin(angle) * length * 0.5
-        if (!safe(x + dx, z + dz, 0.4) || !safe(x - dx, z - dz, 0.4)) continue
-        const low = heightAt(x - dx, z - dz),
-          high = heightAt(x + dx, z + dz)
-        if (
-          Math.abs(high - low) > length * 0.55 ||
-          Math.abs(height - (high + low) / 2) > 0.17
-        )
-          continue
-        direction.set(2 * dx, high - low, 2 * dz)
-        dummy.position.set(x, (high + low) / 2 + radius * 0.65, z)
-        dummy.quaternion.setFromUnitVectors(up, direction.clone().normalize())
-        dummy.scale.set(radius, direction.length(), radius)
-      }
+    for (const { x, y, z, radius, length, angle } of stumps) {
+      dummy.position.set(x, y, z)
+      dummy.rotation.set(0.08, angle, 0.11)
+      dummy.scale.set(radius, length, radius)
       dummy.updateMatrix()
       woodMatrices.push(dummy.matrix.clone())
     }
+    for (const { x, y, z, radius, dx, dy, dz } of logs) {
+      dummy.position.set(x, y, z)
+      direction.set(dx, dy, dz)
+      dummy.scale.set(radius, direction.length(), radius)
+      dummy.quaternion.setFromUnitVectors(up, direction.normalize())
+      dummy.updateMatrix()
+      woodMatrices.push(dummy.matrix.clone())
+    }
+    for (const { x, y, z, angle } of shrubs)
+      for (let i = 0; i < 3; i++) {
+        dummy.position.set(x, y - 0.04, z)
+        dummy.rotation.set(0.05, angle + i * 2.1, 0.06)
+        dummy.scale.set(1.42 - 0.24 * i, 1.5 + i * 0.68, 1.32 - 0.15 * i)
+        dummy.updateMatrix()
+        sprays.push(dummy.matrix.clone())
+      }
     const group = new T.Group()
     for (const [geometry, matrices] of [
       [rock, rockMatrices],
       [log, woodMatrices],
+      [spray, sprays],
     ] as const) {
       if (!matrices.length) continue
-      const mesh = new T.InstancedMesh(geometry, geometry===rock ? material : timber, matrices.length)
+      const mesh = new T.InstancedMesh(
+        geometry,
+        geometry === rock ? material : geometry === log ? timber : leaves,
+        matrices.length,
+      )
       matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
       mesh.receiveShadow = true
       mesh.layers.set(1)
