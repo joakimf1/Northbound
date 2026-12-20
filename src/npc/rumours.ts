@@ -18,7 +18,7 @@ export const rumoursId = 'ravnhavn:village/rumours'
 const keep = 12
 const HALF_DAY = 12 * 3600
 
-export type RumourKind = 'boat' | 'helped' | 'let-down' | 'rude' | 'outlaw' | 'levy' | 'cottar' | 'freeholder' | 'hersir'
+export type RumourKind = 'boat' | 'helped' | 'let-down' | 'rude' | 'outlaw' | 'levy' | 'cottar' | 'freeholder' | 'hersir' | 'captured'
 
 /** `reach` 1: household and workmates only; 2: the whole village. */
 const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: string) => string }> = {
@@ -53,6 +53,12 @@ const kinds: Record<RumourKind, { delta: number; reach: 1 | 2; line: (origin: st
     delta: -1,
     reach: 2,
     line: (o) => `${o} says you have not paid what you owe the hall. People notice who pays their share.`,
+  },
+  // Held for ransom by the outlaw (src/combat/ransom.ts), told by Hallvard.
+  captured: {
+    delta: -1,
+    reach: 2,
+    line: (o) => `${o} says he had to pay the outlaw to get you back. Mind the holding lane after dark.`,
   },
   // A new rank (src/npc/rank-talk.ts), told by Hallvard.
   cottar: {

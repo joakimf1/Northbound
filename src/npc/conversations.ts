@@ -124,6 +124,8 @@ const written: readonly Conversation[] = [
       { id: 'thing-a', prompt: 'Speak for the one who brings it.', lines: ['The Thing hears you.'] },
       { id: 'thing-b', prompt: 'Speak for the one it is brought against.', lines: ['The Thing hears you.'] },
       { id: 'thing-settle', prompt: 'Pay the compensation yourself.', lines: ['So be it.'] },
+      // Capture and ransom (src/combat/ransom.ts): while the debt stands.
+      { id: 'ransom', prompt: 'Repay my ransom.', lines: ['Well?'] },
       {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
