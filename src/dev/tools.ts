@@ -77,6 +77,8 @@ export function befriendAll(game: GameState, level = 60) {
   return `Everyone in Ravnhavn is a friend (${level}).`
 }
 
+export { beginElkHunt } from '../npc/elk-hunt.ts'
+
 /** Every resident spoken to, so all of them show on the map and in the journal. */
 export function meetEveryone(game: GameState) {
   for (const r of residents) game.standing.apply(r.id, { kind: 'flag', id: metFlag(r.id) })

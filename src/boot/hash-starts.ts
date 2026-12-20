@@ -11,6 +11,7 @@ import { sailingLanding } from '../seafaring/sailing-trip.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { deck } from '../world/course.ts'
 import { regionHeight } from '../world/region.ts'
+import { beginElkHunt, elkGround } from '../npc/elk-hunt.ts'
 
 export interface StartHost {
   game: GameState
@@ -30,6 +31,8 @@ export const reviewViews: Record<
   wolves: { x:-14, z:112, yaw:Math.PI/2, pitch:.14 },
   bear: { x:-11, z:139, yaw:Math.PI/2, pitch:.14 },
   hunt: { x: -8, z: 115, yaw: 0, pitch: .272 },
+  // On the trail by Ketil's bull, with the hunt under way (`starts.elk`).
+  elk: { x: -9, z: elkGround.z - 2.5, yaw: Math.PI / 2 - .3, pitch: .12 },
   waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
   'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
   caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
@@ -82,6 +85,7 @@ export const starts: Record<string, (host: StartHost) => void> = {
   ambush: ({ game }) => {
     game.clock.state.seconds = lines[0]!.raid - 58
   },
+  elk: ({ game }) => void beginElkHunt(game),
   uplands: ({ place }) => place({ x: 0, z: 260 }, regionHeight(0, 260)),
   market: ({ place, height }) => place({ x: 3.8, z: 18.9 }, height(3.8, 18.9)),
   yard: ({ place, height }) =>

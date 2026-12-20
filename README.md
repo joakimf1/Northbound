@@ -30,6 +30,8 @@ On the way inland, look for the smoke rack, tanning frame and red snare flag, in
 
 Hares and foxes bolt into cover. Black grouse take flight near the trail and are scenery. Foxes and wolves yield hides only. Two grey wolves hunt together east of the deer clearing. A brown bear guards the woods beyond the boar. Retreat to the trail or fight with the bow or a drawn blade. Hold B with a drawn blade to guard. Three unguarded hits send you back to Ravnhavn and cost half an hour. New Game at `#snare`, `#wolves` or `#bear` starts by each encounter.
 
+**Ketil's elk.** Ask Ketil about the tracks he found and offer to help. He wants to see you shoot first: a few rounds at his archery mark or a couple of deer. Then ask “Shall we go after the elk?” and a bull elk comes to feed east of the inland trail, above the fox and below the boar; the compass marks his ground. He is warier than a deer, so walk quietly, and it takes three arrows. Dress him for five portions of venison and a hide, then tell Ketil: 12 silver, his friendship and more archery (proposed balance). The elk is a temporary procedural model, like the other woodland animals.
+
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
 

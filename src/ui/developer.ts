@@ -5,6 +5,7 @@
 import {
   befriendAll,
   meetEveryone,
+  beginElkHunt,
   destinations,
   finishLonghouse,
   giveItem,
@@ -156,6 +157,7 @@ export function developerSection(host: DeveloperHost) {
       button('Own everything', () => ownEverything(host.game)),
       button('Longhouse', () => finishLonghouse(host.game)),
       button('Hersir', () => makeHersir(host.game)),
+      button('Elk hunt', () => beginElkHunt(host.game)),
     ),
     status,
   )

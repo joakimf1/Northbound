@@ -11,9 +11,9 @@ import { fly, launch } from '../src/combat/archery.ts'
 
 const flat = () => 0
 
-test('the two game trails clear the cove trees and rocks', () => {
+test('the game trails of the deer, the boar and the elk clear the cove trees and rocks', () => {
   const land = createLand()
-  for (const { site } of hunt(newGame(), land.height).herd.filter(q=>q.site.kind==='stag'||q.site.kind==='boar')) {
+  for (const { site } of hunt(newGame(), land.height).herd.filter(q=>['stag','boar','elk'].includes(q.site.kind))) {
     for (let x=site.low; x<=site.high; x+=.25) {
       assert.ok(land.trees.every(t=>Math.hypot(t.x-x,t.z-site.z) > 1))
       assert.ok(land.rocks.every(t=>Math.hypot(t.x-x,t.z-site.z) > t.size+.7))
@@ -35,8 +35,10 @@ test('walking lets the hunter approach closer than running', () => {
   assert.match(h.hint({ ...player, z: deer.z }), /East/)
 })
 
-test('arrows cross all six species, a high shot misses and a downed animal cannot award XP twice', () => {
+test('arrows cross all seven species, a high shot misses and a downed animal cannot award XP twice', () => {
   const game = newGame()
+  // Ketil's elk is in the woods only while his hunt is on.
+  game.deltas.set('ravnhavn:quest/elk-hunt-stage', 'tracking')
   const h = hunt(game,flat)
   for (const q of h.herd) {
     const start = { x:q.x, y:q.site.chest+.1, z:q.z-8 }

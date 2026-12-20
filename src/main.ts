@@ -115,6 +115,8 @@ import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
 import { known } from './npc/whereabouts.ts'
+import { elkAbroad, elkGround, elkQuest, ketil } from './npc/elk-hunt.ts'
+import { stageOf } from './npc/quests.ts'
 import { arrivalCard } from './ui/arrival.ts'
 import { objectiveLine } from './ui/objective.ts'
 import { nextTip, tipShown } from './npc/tips.ts'
@@ -834,6 +836,12 @@ async function start() {
         goalStep = goal.number
         const at = goalSpot()
         if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: at.label })
+      }
+      // Ketil's elk: the bull's ground while he is abroad, then Ketil.
+      if (elkAbroad(game)) targets.push({ ...elkGround, kind: 'quest', label: 'Elk' })
+      else if (stageOf(game, elkQuest) === 'tracking') {
+        const at = whereNow(ketil)
+        if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: 'Ketil' })
       }
       if (following) {
         const at = whereNow(following)

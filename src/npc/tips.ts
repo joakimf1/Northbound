@@ -87,7 +87,7 @@ export const tips: readonly Tip[] = [
   },
   {
     id: 'winter',
-    text: 'Winter. Barley will not grow, a flock eats barley from your chest, and Ketil goes after elk once the first snow lies.',
+    text: 'Winter. Barley will not grow, and a flock eats barley from your chest.',
     when: (c) => c.season === 'winter',
   },
   {

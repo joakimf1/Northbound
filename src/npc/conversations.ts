@@ -8,7 +8,7 @@ import { ownHolding } from '../world/holding-state.ts'
 import { deliveryId } from './market-job.ts'
 import type { Conversation, Topic } from './dialogue.ts'
 
-/** Proposed quest id: the hunter's elk, for when hunting exists. */
+/** The hunter's elk: offered here, run by src/npc/elk-hunt.ts. */
 export const elkHunt = 'ravnhavn:quest/elk-hunt'
 
 /** Everyone can pass on what they have heard (src/npc/rumours.ts). */
@@ -555,8 +555,24 @@ const written: readonly Conversation[] = [
         ],
         lines: [
           'Not with those boots. But I will remember you asked.',
-          'When the first snow comes and the tracks are clear, come and find me.',
+          'Learn the bow first: my straw on the meadow beyond the hall, or a deer east of the inland trail. Then come and find me.',
         ],
+      },
+      {
+        // Ketil's elk (src/npc/elk-hunt.ts): shown only while a step is open.
+        id: 'elk',
+        prompt: 'I can shoot now. Shall we go after the elk?',
+        lines: ['The elk?'],
+      },
+      {
+        id: 'elk-where',
+        prompt: 'Where was the elk again?',
+        lines: ['East of the trail.'],
+      },
+      {
+        id: 'elk-down',
+        prompt: 'The bull elk is down.',
+        lines: ['Is he?'],
       },
       {
         id: 'contest',

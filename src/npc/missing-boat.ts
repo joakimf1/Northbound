@@ -8,6 +8,7 @@ import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { silver } from './market-job.ts'
 import { knows, questBook, type QuestDefinition } from './quests.ts'
+import { elkQuest } from './elk-hunt.ts'
 import { tell } from './rumours.ts'
 
 const eirik = 'ravnhavn:npc/shipwright'
@@ -124,4 +125,5 @@ export const missingBoat: QuestDefinition = {
   ],
 }
 
-export const quests = questBook([missingBoat])
+/** Every authored quest: the new boat and Ketil's elk (src/npc/elk-hunt.ts). */
+export const quests = questBook([missingBoat, elkQuest])

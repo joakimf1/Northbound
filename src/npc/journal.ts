@@ -110,7 +110,7 @@ export function journal(game: GameState): JournalView {
     ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')
   ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
   if (standing.quest(elkHunt) === 'offered')
-    ideas.push('Ketil will take you after elk once the first snow lies.')
+    ideas.push('Ketil will send you after his elk once you can shoot: try his archery mark beyond the hall, or a deer east of the inland trail.')
   // Improvements the player could afford now.
   const purse = game.bag.inventory.count('northbound:silver-penny')
   const offered = improvementNotes(game).offered

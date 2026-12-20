@@ -50,7 +50,8 @@ export interface QuestDefinition {
   steps: readonly QuestStep[]
 }
 
-const clue = (quest: QuestDefinition, name: string) => `${quest.id.split('/').pop()}:${name}`
+/** The standing flag that records a clue: '<quest name>:<clue>'. */
+export const clue = (quest: QuestDefinition, name: string) => `${quest.id.split('/').pop()}:${name}`
 
 export function stageOf(game: GameState, quest: QuestDefinition) {
   const saved = game.deltas.get(quest.state)
