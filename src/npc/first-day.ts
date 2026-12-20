@@ -19,6 +19,7 @@ import { residents } from '../world/roster.ts'
 import { fishingGround } from '../seafaring/fishing.ts'
 import { metFlag } from './dialogue.ts'
 import { deliveryId } from './market-job.ts'
+import { backgroundOf } from './backgrounds.ts'
 
 export const guideId = 'ravnhavn:guide/first-day'
 export const letter = 'northbound:letter-to-hallvard'
@@ -130,7 +131,8 @@ export function guideReply(game: GameState, speaker: string, topic: string) {
     if (!game.bag.inventory.take(letter, 1)) return 'What letter?'
     game.standing.apply(chief, { kind: 'flag', id: gaveLetter })
     game.standing.apply(chief, { kind: 'friendship', delta: 5 })
-    const read = 'He breaks the seal and reads it twice. “Ragnar. He says you are honest, stubborn and in want of land. There is a smallholding standing empty above the farms, and I would see it lived in.'
+    const past = backgroundOf(game)
+    const read = `He breaks the seal and reads it twice. “Ragnar. He says you are honest, stubborn and in want of land${past ? ', ' + past.letter : ''}. There is a smallholding standing empty above the farms, and I would see it lived in.`
     return barleyDone(game) && fishDone(game)
       ? `${read} And I hear you have earned your keep already. Ask me for the place, then.”`
       : `${read} But land here goes to people who can feed themselves. Earn your keep first: ${stillToDo(game)} Then come back and ask me.”`

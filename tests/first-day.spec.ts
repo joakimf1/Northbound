@@ -62,6 +62,22 @@ test('a new player comes ashore with a letter and a first step', async ({ page }
   expect(errors).toEqual([])
 })
 
+test('the arrival card asks who you were, and the choice comes ashore with you', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await begin(page)
+  const past = page.getByRole('group', { name: 'Before you came north, you were' })
+  await expect(past).toBeVisible()
+  await expect(past.getByRole('radio')).toHaveCount(3)
+  await expect(past.getByRole('radio', { name: /Farmhand/ })).toBeChecked()
+  await past.getByRole('radio', { name: /Trader’s runner/ }).check()
+  await page.getByRole('button', { name: 'Step ashore' }).click()
+  await page.clock.fastForward(300)
+  await page.keyboard.press('KeyL')
+  await expect(page.locator('#journal .ledger-purses .coin').first()).toHaveText('15')
+  expect(errors).toEqual([])
+})
+
 test('the guide can be skipped from the arrival card', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
