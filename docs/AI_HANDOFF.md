@@ -15,9 +15,9 @@ Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite j
 A browser tour of every place, night list item 11 (Claude, claude/happy-maxwell-dldu4m, after the quest marks).
 - tests/tour.spec.ts: one game with ?dev. It travels through the developer tools to every destination in turn. At each stop it expects the travel toast, a detailed frame (a screenshot over 40 KB) and no page or console errors, and keeps each stop's screenshot in the test output.
 - src/dev/tools.ts: the travel list gains the hall inside, the houses by the wood, the sheep pasture, the cascade, the ferry pier, the sailboat mooring, the caravan road and the ambush pass (25 places).
-Checked: dev-tools unit tests. Full Playwright suite: PENDING.
+Checked: dev-tools unit tests. tour.spec passed locally (2.9 min, all 25 places; again 3.0 min on main with #119's outposts). Browser suite: CI runs the full suite on the PR; locally the full suite passed on the stack top with items 7–12 applied together (38 passed, 16.3 min).
 
-Quest marks over heads (owner request 2026-12-20: "quest ikons over de som har quest"; Claude, claude/happy-maxwell-dldu4m, after item 10).
+Quest marks over heads (owner request 2026-12-20: "quest ikons over de som har quest"; Claude, claude/happy-maxwell-dldu4m, after item 10, #120, merged).
 - src/npc/quest-marks.ts: '!' (a task to begin) and '?' (a task to move on or finish now), read from each resident's offered topics with the dialogue's own rules. Quest steps use the new `questBook.mark`; the first-day letter, the smallholding, Sigrid's basket, the Thing and the knarr payout use a small `errands` table. Daily needs get no mark, on purpose.
 - src/character/residents.ts draws a brass sprite above each marked head (45 m, bobbing, hidden while talking); main.ts refreshes the marks twice a second.
 Checked: typecheck, unit tests (new tests/quest-marks.test.ts with 5). Screenshot on the pier after stepping ashore: '!' over Ulf and '?' over Hallvard, no page errors. Browser suite: CI runs the full suite on the PR; locally the full suite passed on the stack top with items 7–12 and the marks applied together (38 passed, 16.3 min).
