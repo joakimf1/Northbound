@@ -258,6 +258,17 @@ const written: readonly Conversation[] = [
         lines: ['Burners. Why?'],
       },
       {
+        // "Bog iron" (src/npc/village-quests.ts): shown only while a step is open.
+        id: 'cold-forge',
+        prompt: 'Your forge looks hungry. Are you short of iron?',
+        lines: ['Short?'],
+      },
+      {
+        id: 'ore-bring',
+        prompt: 'Here is bog ore from Ironwood.',
+        lines: ['Let me see it.'],
+      },
+      {
         id: 'hooks',
         prompt: 'Could you forge me iron hooks?',
         lines: ['I could.'],
@@ -312,6 +323,22 @@ const written: readonly Conversation[] = [
         id: 'deliver-need',
         prompt: 'I have what you asked for.',
         lines: ['Let’s see.'],
+      },
+      {
+        // "Gunnar's trade" (src/npc/village-quests.ts).
+        id: 'gunnar-apprentice',
+        prompt: 'Would you take Gunnar on as your apprentice?',
+        lines: ['Gunnar?'],
+      },
+      {
+        id: 'gunnar-keep',
+        prompt: 'I will pay Gunnar’s keep (20 silver).',
+        lines: ['Will you?'],
+      },
+      {
+        id: 'gunnar-boards',
+        prompt: 'Here are six planed boards for Gunnar’s keep.',
+        lines: ['Let me see them.'],
       },
       {
         id: 'lost-boat',
@@ -451,6 +478,17 @@ const written: readonly Conversation[] = [
         id: 'barrel',
         prompt: 'Do you have a salt barrel for my catch?',
         lines: ['I do.'],
+      },
+      {
+        // "Asmund's tally" (src/npc/village-quests.ts).
+        id: 'tally',
+        prompt: 'You keep looking across the fjord. Is something owed you?',
+        lines: ['Owed?'],
+      },
+      {
+        id: 'tally-back',
+        prompt: 'The reeve paid. Here is your silver.',
+        lines: ['Is it all there?'],
       },
       {
         id: 'goods',
@@ -620,6 +658,26 @@ const written: readonly Conversation[] = [
         lines: [
           'The pier at dusk, when the water goes still and the mountains stand in it upside down.',
           "And Torstein's face when Eirik asks for more nails.",
+        ],
+      },
+      {
+        // "Gunnar's trade" (src/npc/village-quests.ts).
+        id: 'gunnar-dream',
+        prompt: 'If you could choose a trade, what would it be?',
+        lines: ['A trade?'],
+      },
+      {
+        id: 'gunnar-news',
+        prompt: 'Eirik will take you on as his apprentice.',
+        lines: ['He will?'],
+      },
+      {
+        id: 'gunnar-yard',
+        prompt: 'How is the boatyard treating you?',
+        when: { quest: { id: 'ravnhavn:quest/gunnar-trade', state: 'done' } },
+        lines: [
+          'Eirik makes me plane the same board three times and calls it teaching. I have never been happier.',
+          'Ulf still asks me to carry things. I tell him I am a boatwright now. He carries them himself.',
         ],
       },
       {

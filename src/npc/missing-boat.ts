@@ -9,6 +9,7 @@ import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { silver } from './market-job.ts'
 import { knows, questBook, type QuestDefinition } from './quests.ts'
 import { elkQuest } from './elk-hunt.ts'
+import { villageQuests } from './village-quests.ts'
 import { tell } from './rumours.ts'
 
 const eirik = 'ravnhavn:npc/shipwright'
@@ -125,5 +126,10 @@ export const missingBoat: QuestDefinition = {
   ],
 }
 
-/** Every authored quest: the new boat and Ketil's elk (src/npc/elk-hunt.ts). */
-export const quests = questBook([missingBoat, elkQuest])
+/**
+ * Every authored quest: the village quests (src/npc/village-quests.ts), the
+ * new boat and Ketil's elk (src/npc/elk-hunt.ts). Order only matters at a
+ * place: at the East Landing reeve, Asmund's one-step tally comes before the
+ * new boat, whose buy-back can wait on silver or a name.
+ */
+export const quests = questBook([...villageQuests, missingBoat, elkQuest])
