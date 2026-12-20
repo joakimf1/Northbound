@@ -4,6 +4,7 @@ import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 // game passes in heights and clip lengths, and reads samples and bodies.
 import { Agent, type Obstacle, type Point } from './agent.ts'
 import { asleep, eveningHours, type Resident } from '../world/roster.ts'
+import { isThingTime } from './thing-time.ts'
 import type { ResidentBody } from '../character/motor.ts'
 
 export class Village {
@@ -28,6 +29,8 @@ export class Village {
       previous === undefined || seconds < previous || seconds - previous > 45
     const hour = (seconds % SECONDS_PER_DAY) / 3600
     const evening = hour >= eveningHours.from && hour < eveningHours.to
+    // The Thing gathers everyone in the hall (src/npc/thing.ts).
+    const thing = isThingTime(seconds)
     for (const agent of this.agents) {
       const night = asleep(agent.id, hour)
       let stop: number | undefined
@@ -37,8 +40,8 @@ export class Village {
       // Called to the archery range for a contest.
       else if (this.atRange.has(agent.id) && agent.range !== undefined)
         stop = agent.range
-      // Evenings in the longhouse.
-      else if (evening && agent.evening !== undefined) stop = agent.evening
+      // Evenings in the longhouse, and the afternoon of the Thing.
+      else if ((evening || thing) && agent.evening !== undefined) stop = agent.evening
       else if (agent.id === sigrid) stop = dailyFarmStop(seconds)
       // By day: their post, or their round.
       else stop = agent.day > 1 ? undefined : 0

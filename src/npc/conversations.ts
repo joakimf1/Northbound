@@ -118,6 +118,12 @@ const written: readonly Conversation[] = [
         prompt: 'I would swear to you, and hold my land as hersir.',
         lines: ['Would you?'],
       },
+      // The Thing (src/npc/thing.ts): only while it is gathered; prompts and
+      // answers come from the case of the season.
+      { id: 'thing', prompt: 'Hear the case before the Thing.', lines: ['Listen, then.'] },
+      { id: 'thing-a', prompt: 'Speak for the one who brings it.', lines: ['The Thing hears you.'] },
+      { id: 'thing-b', prompt: 'Speak for the one it is brought against.', lines: ['The Thing hears you.'] },
+      { id: 'thing-settle', prompt: 'Pay the compensation yourself.', lines: ['So be it.'] },
       {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
