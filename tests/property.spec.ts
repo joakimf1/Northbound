@@ -59,6 +59,8 @@ test('an imported estate settles, says so once and fills the journal', async ({ 
   )
 
   await page.keyboard.press('KeyL')
+  // The estate is on the journal's third page.
+  await page.locator('#journal').getByRole('button', { name: 'Skills & estate' }).click()
   const estate = page.locator('#journal .journal-estate')
   await expect(estate).toBeVisible()
   const lines = await estate.locator('li').allTextContents()
