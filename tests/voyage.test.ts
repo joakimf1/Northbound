@@ -94,10 +94,10 @@ test('Asmund sends her with the chest’s goods, for the crew’s wage', () => {
 
 test('the crew want their wage first', () => {
   const game = owner(3, 0)
-  stock(game, goods.barley, 10)
+  stock(game, goods.wool, 10)
   assert.equal(sendVoyage(game, 'north'), `The crew want ${crewWage} silver before they row out.`)
   assert.equal(voyageOf(game), undefined)
-  assert.equal(chestInventory(game).count(goods.barley), 10)
+  assert.equal(chestInventory(game).count(goods.wool), 10)
 })
 
 test('a calm voyage south brings silver, salt and iron home to the chest', () => {
@@ -149,8 +149,10 @@ test('storms at sea cut the earnings, and can cost the cargo', () => {
 test('the play tick brings her home with a line', () => {
   const day = calmFrom(3, ports.north.days)
   const game = owner(day)
+  stock(game, goods.wool, 10)
   stock(game, goods.barley, 10)
   sendVoyage(game, 'north')
+  assert.equal(chestInventory(game).count(goods.barley), 10, 'barley stays home')
   at(game, voyageOf(game)!.b)
   const said: string[] = []
   let refreshed = 0
