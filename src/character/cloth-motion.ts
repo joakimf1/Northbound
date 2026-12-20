@@ -25,10 +25,11 @@ export function clothMotion(rows: number) {
       for (let j = 1; j <= rows; j++) {
         const t = j / rows
         const frequency = 18 - 9 * t
-        const ripple = Math.sin(6 * time - 7 * t)
+        const eddy = Math.sin(time*3.17 - t*4 + pose.yaw)
+        const ripple = .68*Math.sin(6*time - 7*t + .58*eddy) + .32*Math.sin(10*time-8*t)
         const lift = Math.min(1.1, .13 * drag + .041 * Math.max(0, -pose.vy))
         const bend = Math.max(lift * (1 + .11 * ripple), seated * MathUtils.smoothstep(t, .38, .81) * 1.48)
-        const sway = MathUtils.clamp(.09 * across + .09 * pose.turn + .025 * ripple * wind, -.52, .52)
+        const sway = MathUtils.clamp(.09 * across + .09 * pose.turn + .047 * ripple * wind * t + .026 * eddy * wind, -.52, .52)
         const spring = frequency ** 2
         const damping = 1.45 * frequency
         const goal = t * (2 - t)

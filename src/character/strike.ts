@@ -54,7 +54,7 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter'
+export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter' | 'kick'
 
 export class Strike {
   kind: Attack = 'light'
@@ -106,6 +106,7 @@ export class Strike {
   /** True while the blade can hit. */
   get cutting() {
     const [a, b] = this.stroke.hit
+    if (this.kind==='kick') return this.playing && this.time>=.57 && this.time<=.97
     return this.kind!=='throw' && this.playing && this.time >= a && this.time <= b
   }
 
@@ -116,7 +117,7 @@ export class Strike {
 
   /** Radians to turn the body so the lunge goes where the player faces. */
   get turn() {
-    if (!this.playing) return 0
+    if (!this.playing || this.kind==='kick') return 0
     const s = this.stroke
     return (
       s.turn *
@@ -142,7 +143,7 @@ export class Strike {
       this.playing = true
       this.time = s.from
       this.kind=this.next
-      this.pace=this.nextPace * ({light:1,heavy:.73,bash:1.46,throw:1.2,counter:1.55})[this.kind]
+      this.pace=this.nextPace * ({light:1,heavy:.73,bash:1.46,throw:1.2,counter:1.55,kick:1.43})[this.kind]
       this.followUp = this.kind==='heavy' || (this.kind==='light' && chaining && !this.followUp)
       this.count++
     }

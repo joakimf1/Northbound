@@ -44,6 +44,10 @@ export type Holsters = Partial<Record<string, Socket>>
 // Seax: level across the small of the back on the belt, edge up, the grip
 // out to the right hip where the draw clip reaches for it.
 const mixamoHolsters: Holsters = {
+  sword: { bone: 'Hips$', position: [-.255,.11,-.04], rotation: [54,0,176] },
+  axe: { bone: 'Hips$', position: [-.245,.065,-.11], rotation: [21,0,174] },
+  twoHandedAxe: { bone: 'Spine2$', position: [-.235,.18,-.26], rotation: [0,0,-151] },
+  spear: { bone: 'Spine2$', position: [-.255,.18,-.265], rotation: [0,0,-144] },
   seax: { bone: 'Hips$', position: [-0.205, 0.23, -0.125], rotation: [90, 0, -90] },
 }
 
@@ -52,6 +56,8 @@ const mixamoHolsters: Holsters = {
  * socket suits a hanging hand; a seax in the fighting stance points its
  * blade forward and slightly up, edge down (solved against Fight_Idle).
  */
+// Matches the grip used by prop-pose, expressed as XYZ socket angles.
+export const haftGrip: Socket = {bone:'RightHand$',position:[0,.102,-.035],rotation:[90,0,90]}
 const mixamoGrips: Holsters = {
   seax: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [43.7, -21.1, -30.3] },
 }

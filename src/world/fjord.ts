@@ -1,3 +1,4 @@
+import { vik } from './hrafnfjord.ts'
 import { sample } from './region.ts'
 import { moon, rotation, aurora, nightShader } from './night.ts'
 import { rainfall } from './seasons.ts'
@@ -56,6 +57,9 @@ function atmosphere(time: T.IUniform<number>) {
         float warm=(1.-smoothstep(.01,.38,abs(sun.y)))*exp(-abs(v.y)*4.);
         vec3 horizon=mix(vec3(.87,.22,.11),vec3(.92,.45,.25),.5+.5*sin(rotation));
         sky=mix(sky,horizon,warm*(.15+.66*d));
+        float afterglow = exp(-abs(sun.y+.028)*7.)*exp(-abs(v.y-.1)*6.);
+        sky += afterglow*(.1+.9*d*d)*mix(vec3(.42,.105,.045),vec3(.23,.068,.14),bank);
+        sky += warm*silver*vec3(.58,.19,.055);
         sky=mix(vec3(.008,.019,.047)*(1.-.8*smoothstep(.0,.5,v.y)),sky,day);
         sky += smoothstep(-.15,.03,sun.y)*vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
         sky += smoothstep(-.01,.01,sun.y)*vec3(2.) * smoothstep(.99979,.99982,d);
@@ -112,23 +116,30 @@ function sea() {
     distortionScale: 0.66,
   })
   // Subdivide the playable shore only. The reflection camera stays planar.
-  const near = new T.PlaneGeometry(216, 256, 144, 176).translate(0, 71, 0)
+  // Keep the dense grid at both harbours. A pair of deep columns spans
+  // the crossing so it does not interpolate shoals over open water.
+  const columns=144+3+96, stride=columns+1
+  const near = new T.PlaneGeometry(columns,256,columns,176).translate(0,71,0)
   const far = water.geometry
   water.geometry = new T.BufferGeometry()
-  const a = near.attributes.position!,
-    positions = Array.from(a.array)
+  const a = near.attributes.position!
+  for (let i=0;i<a.count;i++) {
+    const col=i%stride
+    a.setX(i,col<=145 ? -108+1.5*col : vik.x-96+2*(col-147))
+  }
+  const positions = Array.from(a.array)
   const indices = Array.from(near.index!.array)
   // Join the edge of the detailed surface to a distant, flat perimeter.
   const perimeter = [
-    Array.from({ length: 145 }, (_, i) => i),
-    Array.from({ length: 177 }, (_, i) => i * 145 + 144),
-    Array.from({ length: 145 }, (_, i) => 176 * 145 + 144 - i),
-    Array.from({ length: 177 }, (_, i) => (176 - i) * 145),
+    Array.from({ length: stride }, (_, i) => i),
+    Array.from({ length: 177 }, (_, i) => i * stride + columns),
+    Array.from({ length: stride }, (_, i) => 176 * stride + columns - i),
+    Array.from({ length: 177 }, (_, i) => (176 - i) * stride),
   ]
   for (const edge of perimeter) {
     const first = positions.length / 3
     for (const index of edge)
-      positions.push(a.getX(index) * 15, 71 + (a.getY(index) - 71) * 15, 0)
+      positions.push(a.getX(index) * 3 - 1700, 71 + (a.getY(index) - 71) * 15, 0)
     for (let i = 0; i < edge.length - 1; i++)
       indices.push(
         edge[i]!,
@@ -154,7 +165,8 @@ function sea() {
   // using negative local Y for world Z. The distant skirt stays deep.
   const bed = new Float32Array(positions.length / 3).fill(-8)
   for (let i = 0; i < a.count; i++)
-    bed[i] = sample(a.getX(i), -a.getY(i))
+    if (i%stride!==145 && i%stride!==146 && a.getY(i)<60)
+      bed[i] = sample(a.getX(i), -a.getY(i))
   water.geometry.setAttribute('bedHeight', new T.BufferAttribute(bed, 1))
   water.geometry.setIndex(indices)
   near.dispose()
@@ -171,14 +183,25 @@ function sea() {
       `
       vec3 displaced = position;
       vec2 edge = abs(position.xy - vec2(0.,71.));
-      float mask = (1.-smoothstep(80.,107.,edge.x))*(1.-smoothstep(99.,127.,edge.y));
+      float port = min(edge.x,abs(position.x-${vik.x.toFixed(1)})*1.125);
+      float mask = (1.-smoothstep(80.,107.,port))*(1.-smoothstep(99.,127.,edge.y));
       displaced.z += swell(worldPosition.xz) * mask;
       shoreDepth = displaced.z - bedHeight;
       vec4 mvPosition = modelViewMatrix * vec4(displaced,1.);
     `,
     )
   material.fragmentShader =
-    'varying float shoreDepth; uniform float day, rainfall;\n' + swellShader +
+    `varying float shoreDepth; uniform float day, rainfall;
+    float salt(vec2 p) {
+      vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
+      v+=dot(v,v.yzx+33.33);
+      return fract((v.x+v.y)*v.z);
+    }
+    float seaLace(vec2 p) {
+      vec2 a=floor(p), f=smoothstep(vec2(0.),vec2(1.),fract(p));
+      return mix(mix(salt(a),salt(a+vec2(1,0)),f.x),
+                 mix(salt(a+vec2(0,1)),salt(a+1.),f.x),f.y);
+    }` + swellShader +
     material.fragmentShader
       .replace(
         'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',
@@ -214,13 +237,23 @@ function sea() {
         'vec3 outgoingLight = albedo;',
         `vec3 outgoingLight = albedo + specularLight*.3*getShadowMask();
          float depth = max(shoreDepth + noise.x*.052,0.);
+         if(depth<1.56){
          float shoal = 1.-smoothstep(.05,1.56,depth);
          vec3 bed = mix(vec3(.019,.13,.135),vec3(.23,.21,.123),shoal*shoal);
          float swash = (1.-smoothstep(.02,.19,depth)) * smoothstep(-.38,.62,noise.y+wave*3.);
          outgoingLight = mix(outgoingLight,bed*(.07+.93*day),shoal*(1.-reflectance)*.87);
-         float lace = smoothstep(.06,.36,noise.x+.5*noise.y);
+         vec2 washUV = p*3.8-vec2(.11,.56)*swellTime;
+         float frothNoise = .57*seaLace(washUV) + .28*seaLace(washUV*3.3+wave)
+                          + .15*seaLace(washUV*9.-swellTime);
+         float lace = smoothstep(.39,.7,frothNoise);
          float breaker = 1.-smoothstep(.018,.096,abs(depth-.22-wave*.72-noise.y*.09));
-         outgoingLight += vec3(.45,.53,.51)*(swash+.57*breaker*lace)*(.05+.95*day);`,
+         float wash = depth-.25-.098*sin(swellTime*1.72+.38*p.x)+.075*noise.z;
+         float strand = 1.-smoothstep(.012,.065,abs(wash));
+         float spume = smoothstep(.49,.66,frothNoise+.18*noise.y);
+         float froth = swash+.57*breaker*lace+strand*(.13+.64*spume)
+                     + .43*spume*(1.-smoothstep(.03,.46,abs(wash)));
+         outgoingLight = mix(outgoingLight,vec3(.74,.84,.81)*(.06+.94*day),min(.92,froth));
+         }`,
       )
   water.rotation.x = -Math.PI / 2
   material.uniforms.size!.value = 4

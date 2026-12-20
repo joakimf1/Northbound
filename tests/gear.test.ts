@@ -282,3 +282,29 @@ test('two copies keep separate finishes through swaps and save/load', () => {
   assert.equal(finishFor('northbound:round-shield', 'painted'), 'Original')
   assert.equal(new Set(finishNames).size, 15)
 })
+
+test('belt and sling hold equipped arms between draws and clear on unequip',async()=>{
+  const { Equipment }=await import('../src/items/equipment.ts')
+  const { registry }=await import('../src/items/kit.ts')
+  const { Vector3 }=await import('three')
+  const root=new Group()
+  for (const part of ['Hips','Spine2','RightHand']) {
+    const bone=new Bone()
+    bone.name='mixamorig'+part
+    root.add(bone)
+  }
+  const worn=gear(root,'meshy-humanoid-v1',()=>{
+    const model=new Group()
+    model.userData.blade=[.15,.6]
+    return model
+  },true)
+  for (const [id,parent] of [['sword','Hips'],['bearded-axe','Hips'],['hunting-spear','Spine2'],['dane-axe','Spine2']]) {
+    worn.sync(Equipment.from(registry,{'mainHand/0':{item:'northbound:'+id,count:1}}))
+    assert.equal(worn.node('mainHand')?.parent?.parent?.name,'mixamorig'+parent)
+    assert.equal(worn.bladeSegment('mainHand',new Vector3(),new Vector3()),false)
+    worn.stow('mainHand',false)
+    assert.equal(worn.node('mainHand')?.parent?.name,'mixamorigRightHand')
+    worn.sync(Equipment.from(registry,{}))
+    assert.ok(root.children.every(bone=>bone.children.length===0))
+  }
+})

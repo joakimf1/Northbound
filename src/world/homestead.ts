@@ -194,7 +194,7 @@ export function homestead(land: Land) {
       const x = house.x + side * (house.w * 0.5 + 0.175 + 0.07 * rng())
       const height = land.height(x, z)
       add(
-        new T.IcosahedronGeometry(1, 0)
+        new T.IcosahedronGeometry(1, 1)
           .scale(0.15 + 0.09 * rng(), 0.15 + 0.04 * rng(), 0.23 + 0.04 * rng())
           .rotateY(rng() * 0.75)
           .translate(x, height + 0.049, z),

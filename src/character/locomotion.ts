@@ -48,6 +48,13 @@ export class Locomotion {
   landTime = Infinity
   /** Head yaw relative to the body, in radians. */
   gaze = 0
+  breath = 0
+  glance = 0
+  settleRoll = 0
+  private elapsed = 0
+  private resting = 0
+  private exertion = 0
+  private inhale = 0
   /** Forward lean and sideways bank in radians (positive: forward, right). */
   pitch = 0
   roll = 0
@@ -111,6 +118,20 @@ export class Locomotion {
     const speed = grounded ? pose.speed : 0
     const moving = smooth(0.05, 0.45, speed)
     const running = smooth(1.9, 2.8, speed)
+    // Slow weight transfers between planted feet. A sprint leaves the
+    // traveller breathing faster for several seconds after the stop.
+    this.elapsed += dt
+    this.exertion += (running-this.exertion)*(1-Math.exp(-dt*(running>this.exertion ? 1.2 : .36)))
+    this.inhale += dt*(1.65+1.8*this.exertion)
+    const rest = grounded && speed<.08 && Math.abs(pose.turn)<.18
+    this.resting = rest ? this.resting+dt : 0
+    const quiet = smooth(.3,1.6,this.resting)
+    this.breath = Math.sin(this.inhale)*(.009+.013*this.exertion)*(1-moving)
+    this.settleRoll = .018*quiet*Math.sin(this.elapsed*1.04)
+    const scan = this.elapsed%12
+    const glance = .19*(smooth(2,2.54,scan)-smooth(3.72,4.58,scan))
+      -.14*(smooth(8,8.44,scan)-smooth(9.06,9.87,scan))
+    this.glance += (quiet*glance-this.glance)*(1-Math.exp(-dt*8))
     const f = pose.forward,
       s = pose.side
     const total = Math.abs(f) + Math.abs(s)
@@ -167,7 +188,9 @@ export class Locomotion {
       fall: inAir * (1 - rising) * falling,
       land: (1 - inAir) * landWeight,
     }
-    const k = 1 - Math.exp(-12 * dt)
+    // Allow more time for the hips to follow the leading foot in a pivot.
+    const pivot = grounded ? smooth(.65,3.5,Math.abs(pose.turn)) : 0
+    const k = 1 - Math.exp(-(12 - 3*pivot) * dt)
     for (const c of clips) this.weights[c] += (targets[c] - this.weights[c]) * k
 
     // Lean into acceleration and sprinting, bank into turns.

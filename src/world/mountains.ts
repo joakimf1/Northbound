@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cover } from './seasons.ts'
 import * as T from 'three'
 import { n, smooth, random } from './cove.ts'
@@ -33,15 +34,54 @@ export function mountainHeight(
     3
   )
 }
+// Cross two spruce profiles at the tree axis. At this range the cutout
+// preserves the broken silhouette of the boughs without drawing every twig.
+function skylineTrees() {
+  const rng = random(782)
+  const image = document.createElement('canvas')
+  image.width = 96
+  image.height = 192
+  const ctx = image.getContext('2d')!
+  ctx.fillStyle = '#ddd'
+  ctx.fillRect(46, 3, 4, 189)
+  for (let i=0;i<45;i++) {
+    const y=3+i*3.66
+    const w=(.17+.83*Math.pow(y/168,.8))*(27+19*rng())
+    for (const side of [-1,1]) {
+      const x=48+side*w
+      const tip=y+6+12*rng()
+      const light=185+Math.floor(70*rng())
+      ctx.fillStyle='rgb('+light+','+light+','+light+')'
+      ctx.beginPath()
+      ctx.moveTo(48,y-3)
+      ctx.lineTo(x,tip)
+      ctx.lineTo(48,y+10)
+      ctx.fill()
+      ctx.strokeStyle=ctx.fillStyle
+      ctx.lineWidth=2
+      for(let j=0;j<9;j++){
+        const t=j/9
+        const u=48+side*w*t, v=y+(tip-y)*t
+        ctx.beginPath()
+        ctx.moveTo(u,v)
+        ctx.lineTo(u+side*4,v+2+9*rng())
+        ctx.stroke()
+      }
+    }
+  }
+  const panel=new T.PlaneGeometry(2,1).translate(0,.5,0)
+  return new T.InstancedMesh(
+    mergeGeometries([panel,panel.clone().rotateY(Math.PI/2)])!,
+    new T.MeshBasicMaterial({map:new T.CanvasTexture(image),alphaTest:.38,side:T.DoubleSide,fog:false}),
+    6000,
+  )
+}
+
 export function mountains() {
   const root = new T.Group()
   const rng = random(712)
   const grove = random(864)
-  const pines = new T.InstancedMesh(
-    new T.ConeGeometry(1, 1, 5).translate(0, 0.5, 0),
-    new T.MeshBasicMaterial({ fog: false }),
-    6000,
-  )
+  const pines = skylineTrees()
   pines.count = 0
   const pine = new T.Object3D()
   const masses = [
@@ -116,7 +156,8 @@ export function mountains() {
           continue
         const size = 2.4 + grove() * 4
         pine.position.set(x, y - 1, z)
-        pine.scale.set(size * 0.19, size, size * 0.19)
+        pine.rotation.y = x*31+z
+        pine.scale.set(size * 0.23, size, size * 0.23)
         pine.updateMatrix()
         pines.setColorAt(
           pines.count,

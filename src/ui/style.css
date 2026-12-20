@@ -590,8 +590,8 @@ body.clean canvas {
 
 #bout {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: 72px;
+  right: 3vw;
   padding: 5px 12px;
   background: #0a1820d0;
   border: 1px solid #e8dcc244;

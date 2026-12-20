@@ -186,13 +186,13 @@ export function weather(
       .waterColor!.value.set(0x0e3846)
       .multiplyScalar(0.19 + 0.81 * day.value)
     fog.density =
-      0.012 + 0.039 * mist * (1 - 0.45 * Math.min(1, Math.max(0, p.y / 75)))
+      0.012 + .0045*dawn + 0.039 * mist * (1 - 0.45 * Math.min(1, Math.max(0, p.y / 75)))
     fog.color
       .set(0x7a97ae)
-      .lerp(dusk, levels.warmth * 0.38)
+      .lerp(dusk, levels.warmth * (0.37 + .16*(1-cloud)))
       .lerp(haze, mist)
       .lerp(nightFog, 1 - day.value)
-    banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.48 + mist * 0.48))
+    banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48))
     for (const m of materials) {
       // Transparency selects a different shader variant (OPAQUE forces
       // alpha to 1), so the material must recompile when it flips.
@@ -267,6 +267,7 @@ export function weather(
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
 interface SurfaceExposure {
   terrain?: boolean
+  patina?: boolean
   absorption?: number
   damp?: number
   wetRoughness?: number
@@ -276,6 +277,7 @@ export function exposed(
   material: T.MeshStandardMaterial,
   {
     terrain = false,
+    patina = false,
     absorption = 1,
     damp = 0,
     wetRoughness = 0.085,
@@ -293,10 +295,11 @@ export function exposed(
       value: new T.Vector4(absorption, damp, wetRoughness, poolLight),
     }
     s.vertexShader =
-      'varying vec3 place;\n' +
+      (terrain ? 'attribute vec3 cartLane; varying vec3 laneOffset;\n' : '') + 'varying vec3 place;\n' +
       s.vertexShader.replace(
         '#include <project_vertex>',
         `
+ ${terrain ? 'laneOffset=cartLane;' : ''}
  vec4 surfacePoint=vec4(transformed,1.);
  #ifdef USE_INSTANCING
  surfacePoint=instanceMatrix*surfacePoint;
@@ -305,6 +308,7 @@ export function exposed(
  #include <project_vertex>`,
       )
     s.fragmentShader =
+      (terrain ? 'varying vec3 laneOffset;\n' : '') +
       `varying vec3 place;uniform vec3 cover;uniform float wet,clouds,blow,sunlight,rainfall;uniform vec4 surfaceExposure;
  float cloudHash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
  float cloudNoise(vec2 p){
@@ -324,6 +328,14 @@ export function exposed(
  float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
  roughnessFactor=mix(roughnessFactor,surfaceExposure.z,film);
  diffuseColor.rgb*=1.-.36*film-(.08+.23*clouds)*shade;
+ ${patina ? `
+ vec2 timber = vec2(place.x+place.z*.81,place.y);
+ float bleaching = cloudNoise(timber*vec2(1.6,4.));
+ float streaks = cloudNoise(timber*vec2(15.,.85));
+ float lichen = smoothstep(.6,.84,.58*bleaching+.26*streaks+.16*cloudNoise(place.xz*16.));
+ diffuseColor.rgb *= .78 + .35*streaks;
+ diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.21,.166,.119),.27*bleaching);
+ diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.071,.095,.035),lichen*(.55+.21*wet));` : ''}
  diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
  `}
  `,
@@ -334,5 +346,5 @@ export function exposed(
         poolShader + '\n#include <opaque_fragment>',
       )
   }
-  material.customProgramCacheKey = () => 'exposed:' + terrain + ':' + material.onBeforeCompile.toString()
+  material.customProgramCacheKey = () => 'exposed:' + patina + ':' + terrain + ':' + material.onBeforeCompile.toString()
 }

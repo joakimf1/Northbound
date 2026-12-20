@@ -67,7 +67,7 @@ export const tips: readonly Tip[] = [
   },
   {
     id: 'blade',
-    text: 'Blade drawn: click or Z strikes, B guards, X puts it away. Brand in the yard spars with anyone who comes close with a drawn blade.',
+    text: 'Click or press Z to strike, 5 to kick and X to stow. Hold B to guard. Step with A or D to cover that side.',
     when: (c) => c.drawn,
   },
   {

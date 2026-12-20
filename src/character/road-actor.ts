@@ -15,7 +15,7 @@ export function roadActor(file:'merchant'|'guard'|'raider'){
     mixer=new AnimationMixer(model)
     for(const clip of clips){
       const action=mixer.clipAction(clip)
-      if(['Left_Slash','Hit_React'].includes(clip.name)){
+      if(['Left_Slash','Hit_React','Hit_React_2','Surrender'].includes(clip.name)){
         action.setLoop(LoopOnce,1)
         action.clampWhenFinished=true
       }

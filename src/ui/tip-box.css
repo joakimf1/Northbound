@@ -1,5 +1,6 @@
 /* Low on the left, above the gait readout; the ledger's ink and brass. */
 #tip {
+  display: block;
   position: fixed;
   left: 32px;
   bottom: 96px;
@@ -21,6 +22,6 @@
   text-transform: uppercase;
   color: #d8b77a;
 }
-#tip p { margin: 0; }
+#tip p { position: static; margin: 0; width: auto; text-align: left; }
 body.clean #tip, body.touch-panel #tip { display: none; }
 body.touch #tip { left: 12px; bottom: 140px; font-size: 13px; }

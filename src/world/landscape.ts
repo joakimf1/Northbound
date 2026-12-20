@@ -1,3 +1,4 @@
+import { cartTracks } from './cart-tracks.ts'
 import { house, shed } from './homestead-layout.ts'
 import { dwellings } from './ravnhavn-layout.ts'
 import { cleared } from './sites.ts'
@@ -21,6 +22,7 @@ export function ground(land: Land) {
   geometry.setAttribute('position', new T.BufferAttribute(land.positions, 3))
   geometry.setIndex(new T.BufferAttribute(land.indices, 1))
   geometry.computeVertexNormals()
+  cartTracks(geometry)
   const colors = [],
     rng = random(713)
   const p = geometry.attributes.position!,

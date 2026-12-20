@@ -56,10 +56,12 @@ export function footprints(time: T.IUniform<number>) {
       void main(){
         float toe = length((boot-vec2(.07,.32))*vec2(1.19,1.53));
         float heel = length((boot-vec2(-.05,-.62))*vec2(1.42,3.12));
-        float d = min(toe,heel);
+        float d = min(toe,heel) + .043*sin(boot.x*23.)*sin(boot.y*17.);
+        float displaced = smoothstep(.75,.96,d)*(1.-snow);
         float tread = .76+.17*smoothstep(-.5,.6,sin(boot.y*35.+abs(boot.x)*3.));
         float rim = smoothstep(.82,1.,d);
         vec3 col = mix(vec3(.031,.015,.007),vec3(.17,.24,.32),snow);
+        col += displaced*vec3(.123,.072,.031);
         col += rim*vec3(.38,.4,.39)*snow;
         gl_FragColor = vec4(col*(.09+.91*day),alpha*tread*(1.-smoothstep(.82,1.12,d)));
         #include <colorspace_fragment>

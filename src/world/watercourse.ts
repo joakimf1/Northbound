@@ -1,3 +1,4 @@
+import { stone as riverRock } from './fjord-forms.ts'
 import * as T from 'three'
 import { creek, random, smooth } from './cove.ts'
 import { river, spring } from './ecology.ts'
@@ -22,7 +23,7 @@ function shelves(z: number, span: number) {
       const edge = 1.74 + rng()*1.44
       const x = creek(along) + edge*side
       const y = regionHeight(x,along)
-      const stone = new T.IcosahedronGeometry(1,1)
+      const stone = riverRock(i+side,true)
       const p = stone.attributes.position!
       const colours = []
       const width = (.69 + rng()*1.14) * (.68+.32*smooth(i/4))

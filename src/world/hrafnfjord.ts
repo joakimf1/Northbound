@@ -48,16 +48,16 @@ const segments = roads.flatMap(path => path.slice(1).map(([x,z,y],i) => {
     bottom: Math.min(z,b)-32, top: Math.max(z,b)+32}
 }))
 export function road(x:number,z:number) {
-  let distance=Infinity, level=0
+  let distance=Infinity, level=0, offsetX=0, offsetZ=0
   if(x>=-32 && x<=1192 && z>=-12 && z<1203)
     for(const s of segments) {
       if(x<s.left || x>s.right || z<s.bottom || z>s.top) continue
       const u=x-s.a, v=z-s.b
       const t=Math.min(1,Math.max(0,(u*s.dx+v*s.dz)*s.inv))
       const d=(u-t*s.dx)**2+(v-t*s.dz)**2
-      if(d<distance){ distance=d; level=s.c+t*s.dy }
+      if(d<distance){ distance=d; level=s.c+t*s.dy; offsetX=u-t*s.dx; offsetZ=v-t*s.dz }
     }
-  return {distance:Math.sqrt(distance),level}
+  return {distance:Math.sqrt(distance),level,offsetX,offsetZ}
 }
 function ease(v:number) {
   const t=Math.max(0,Math.min(1,v))

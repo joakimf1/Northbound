@@ -36,6 +36,7 @@ export class Guard {
     return this.held && this.weight >= covering
   }
 
+  angle = 0
   bonus = 0
   counter = 0
   /** A confirmed parry opens a brief riposte, even after releasing guard. */
@@ -46,6 +47,7 @@ export class Guard {
   }
 
   reset() {
+    this.angle = 0
     this.counter = 0
     this.weight = 0
     this.time = blockClip.from
@@ -53,7 +55,7 @@ export class Guard {
     this.held = false
   }
 
-  update(dt: number, want: boolean, sheath: Sheath, strike?: Strike) {
+  update(dt: number, want: boolean, sheath: Sheath, strike?: Strike, side = 0) {
     const step = Math.max(0, dt)
     this.counter = strike?.playing ? 0 : Math.max(0,this.counter-step)
     const ready = sheath.state === 'drawn' && !strike?.playing
@@ -64,6 +66,8 @@ export class Guard {
     } else if (held) this.age += step
     else this.age = Infinity
     this.held = held
+    const targetAngle = held ? Math.max(-1,Math.min(1,side))*.67 : 0
+    this.angle += (targetAngle-this.angle)*(1-Math.exp(-16*step))
     if (held)
       this.time = Math.min(blockClip.hold, this.time + step * blockClip.rate)
     const target = held ? 1 : 0
