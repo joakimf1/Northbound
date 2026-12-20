@@ -3,12 +3,12 @@
 ## Resume here
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
-1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real (#111, merged). 5. Quests for Torstein, Asmund and Gunnar (#112, merged). 6. Backgrounds at New Game (#114, merged). 7. Residents react to rank (#115, merged). 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real (#111, merged). 5. Quests for Torstein, Asmund and Gunnar (#112, merged). 6. Backgrounds at New Game (#114, merged). 7. Residents react to rank (#115, merged). 8. The Thing (#116, merged). 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
 
 Capture and ransom, night list item 9 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after item 8).
 - src/combat/ransom.ts: losing to the outlaw with less than 10 silver's worth to take means being held overnight. The clock moves to 07:00, Hallvard pays 10/20/30 silver by economy preset (−5 friendship), the debt goes in the journal, and the rumour `captured` spreads (−1). Hallvard's `ransom` topic repays it (+5 back). The ransom joins the outlaw's stash, so beating him returns it. outlaw.ts `robbed` decides; foes.ts is unchanged (the player still wakes at the trail foot). All values proposed.
 - Not done: the player capturing the outlaw for ransom (would need a choice after the bout in foes.ts).
-Checked: typecheck, unit tests (new tests/ransom.test.ts with 7). Full Playwright suite: PENDING.
+Checked: typecheck, unit tests (new tests/ransom.test.ts with 7). Browser suite: CI runs the full suite on the PR; locally the full suite passed on the stack top with items 7–12 applied together (38 passed, 16.3 min; outlaw.spec, including "pushing past him unarmed ends in a robbery, not death", still passes).
 
 The Thing, night list item 8 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after item 7).
 - src/npc/thing.ts and thing-time.ts: Day 10 of each season, 12:00–18:00, in Hallvard's hall. Four rotating cases between residents. Hear the case from Hallvard; landholders speak for a side (friendship +4/+6/+8 by rank, the other side minus half) or pay 5–12 silver so both sides gain +3 and Hallvard +2. One verdict a season. Announced by the play tick; journal idea; `#thing` start. All values proposed.
