@@ -348,7 +348,7 @@ async function start() {
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         const chat = topics(game, contest)
-        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers)
+        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers, chat.hail)
         loaded.setVisible(motor === outside)
       })
       .catch((error) => console.warn('Residents unavailable', error))
