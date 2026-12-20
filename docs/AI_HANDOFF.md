@@ -16,9 +16,9 @@ A soak balance pass, night list item 12 (Claude, claude/happy-maxwell-dldu4m, 20
 - tools/soak.ts: the bot now buys a knarr of its own once it can (an improvement like the others), takes in what she brings home, and sends her south at 18:00 whenever she is home and the chest holds 15 or more spare dried fish, wool or boards (the flock's barley and the goods kept for the longhouse stay). It also hears the case at each Thing and speaks for side a, and lets rank news spread. New table column "Knarr".
 - Found and fixed: a voyage loaded every stack of barley, including the flock's winter fodder (src/economy/voyage.ts `cargoGoods` is now dried fish, wool and boards).
 - Results (PROPOSED balance, nothing else changed): normal buys the knarr on day 94, two voyages bring 528 by day 120, silver on day 120 is 1,512 (was 2,505); easy buys her on day 88, 887 back, 2,121; hard never affords her, 800. No problems on any preset. docs/SOAK_REPORT.md and docs/LONG_TERM.md updated.
-Checked: typecheck, unit tests (tests/soak.test.ts 6/6, tests/voyage.test.ts 8/8). Full Playwright suite: PENDING.
+Checked: typecheck, unit tests (tests/soak.test.ts 6/6, tests/voyage.test.ts 8/8). Browser suite: CI runs the full suite on the PR; locally the full suite passed on this stack top (38 passed, 16.3 min).
 
-A browser tour of every place, night list item 11 (Claude, claude/happy-maxwell-dldu4m, after the quest marks).
+A browser tour of every place, night list item 11 (Claude, claude/happy-maxwell-dldu4m, after the quest marks, #121, merged).
 - tests/tour.spec.ts: one game with ?dev. It travels through the developer tools to every destination in turn. At each stop it expects the travel toast, a detailed frame (a screenshot over 40 KB) and no page or console errors, and keeps each stop's screenshot in the test output.
 - src/dev/tools.ts: the travel list gains the hall inside, the houses by the wood, the sheep pasture, the cascade, the ferry pier, the sailboat mooring, the caravan road and the ambush pass (25 places).
 Checked: dev-tools unit tests. tour.spec passed locally (2.9 min, all 25 places; again 3.0 min on main with #119's outposts). Browser suite: CI runs the full suite on the PR; locally the full suite passed on the stack top with items 7–12 applied together (38 passed, 16.3 min).
