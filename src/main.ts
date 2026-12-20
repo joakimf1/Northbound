@@ -116,6 +116,7 @@ import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
 import { known } from './npc/whereabouts.ts'
 import { chooseBackground } from './npc/backgrounds.ts'
+import { questMarks } from './npc/quest-marks.ts'
 import { elkAbroad, elkGround, elkQuest, ketil } from './npc/elk-hunt.ts'
 import { stageOf } from './npc/quests.ts'
 import { arrivalCard } from './ui/arrival.ts'
@@ -318,6 +319,7 @@ async function start() {
   motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
   // Ravnhavn's residents load in the background; the game never waits for them.
   let residents: Residents | undefined
+  let markClock = 1
   let talking: ReturnType<typeof talk> | undefined
   panels.register('talking', () => !!talking?.active)
   // Ketil's challenge at the archery range.
@@ -948,6 +950,12 @@ async function start() {
         const honour = joinFeast(game, pose)
         if (honour) menu.say(honour)
         villageGear?.restore()
+        // Quest marks over heads (src/npc/quest-marks.ts), twice a second.
+        markClock += frame
+        if (residents && markClock > 0.5) {
+          markClock = 0
+          residents.setMarks(questMarks(game))
+        }
         residents?.update(alpha, pose, frame)
         villageGear?.update()
         villageStyles?.update(expressionTime, talking?.speaking)

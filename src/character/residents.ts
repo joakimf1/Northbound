@@ -9,7 +9,11 @@ import { sigrid } from '../world/market-day.ts'
 // missing or slow file never blocks play, and they stop animating when far.
 import {
   AnimationMixer,
+  CanvasTexture,
   CylinderGeometry,
+  SRGBColorSpace,
+  Sprite,
+  SpriteMaterial,
   Mesh,
   MeshStandardMaterial,
   TorusGeometry,
@@ -31,6 +35,7 @@ import { Village } from '../npc/village.ts'
 import type { AgentSample } from '../npc/agent.ts'
 import type { Point } from '../npc/agent.ts'
 import { residents, type Resident } from '../world/roster.ts'
+import type { Mark } from '../npc/quest-marks.ts'
 
 const base = '/assets/characters/'
 /** Seconds to blend between clips. */
@@ -38,6 +43,28 @@ const fade = 0.35
 // Beyond this distance a resident is hidden; beyond `awake` it is frozen.
 const hideBeyond = 90
 const awake = 45
+/** Quest marks (src/npc/quest-marks.ts) show within this distance. */
+const markBeyond = 45
+
+/** A brass '!' or '?' on a dark rim, drawn once per mark. */
+function markMaterial(mark: Mark) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 96
+  const g = canvas.getContext('2d')!
+  g.font = '700 84px Georgia, serif'
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.lineJoin = 'round'
+  g.lineWidth = 10
+  g.strokeStyle = '#1a1209'
+  g.strokeText(mark, 32, 52)
+  g.fillStyle = '#f2c45c'
+  g.fillText(mark, 32, 52)
+  const map = new CanvasTexture(canvas)
+  map.colorSpace = SRGBColorSpace
+  return new SpriteMaterial({ map, transparent: true, depthWrite: false, toneMapped: false, fog: false })
+}
 /** Residents glance at a player this close, within these limits. */
 const lookRange = 4.5
 const lookYaw = (70 * Math.PI) / 180
@@ -272,6 +299,27 @@ export async function loadResidents(
   group.name = 'ravnhavn:residents'
   for (const npc of loaded) group.add(npc.root)
   scene.add(group)
+  // Quest marks over heads: one sprite each, shown by `setMarks`.
+  let marks: ReadonlyMap<string, Mark> = new Map()
+  const materials = new Map<Mark, SpriteMaterial>()
+  const materialFor = (mark: Mark) => {
+    let m = materials.get(mark)
+    if (!m) materials.set(mark, (m = markMaterial(mark)))
+    return m
+  }
+  const stature = new Map(residents.map((r) => [r.id, r.stature]))
+  const markers = new Map(
+    loaded.map((npc) => {
+      const sprite = new Sprite()
+      sprite.name = npc.id + ':quest-mark'
+      sprite.scale.set(0.38, 0.57, 1)
+      sprite.visible = false
+      sprite.renderOrder = 2
+      group.add(sprite)
+      return [npc.id, sprite] as const
+    }),
+  )
+  let markTime = 0
   return {
     group,
     village,
@@ -282,15 +330,29 @@ export async function loadResidents(
     },
     /** Call each frame with the player's interpolated position. */
     update(alpha: number, player: Point & { y: number }, dt: number) {
+      markTime += dt
       for (const s of village.sample(alpha)) {
         const npc = byId.get(s.id)!
         const distance = Math.hypot(s.x - player.x, s.z - player.z)
         npc.root.visible = distance < hideBeyond && !s.hidden
+        const marker = markers.get(s.id)!
+        const mark = marks.get(s.id)
+        marker.visible = !!mark && npc.root.visible && distance < markBeyond && !village.get(s.id)?.talking
+        if (marker.visible) {
+          marker.material = materialFor(mark!)
+          // A slow bob, out of step from one resident to the next.
+          const bob = 0.05 * Math.sin(markTime * 2.2 + s.x)
+          marker.position.set(s.x, s.y + (stature.get(s.id) ?? 1.8) + (s.seated ? -0.25 : 0.42) + bob, s.z)
+        }
         // Far residents still move with the simulation; only their
         // animation sleeps.
         if (distance < awake) npc.update(s, dt, player, village.get(s.id)?.talking ?? false)
         else npc.place(s)
       }
+    },
+    /** Which residents carry a quest mark ('!' or '?'). */
+    setMarks(next: ReadonlyMap<string, Mark>) {
+      marks = next
     },
     /** Where each loaded resident stands, for the motor's colliders. */
     bodies(): ResidentBody[] {
