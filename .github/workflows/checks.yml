@@ -18,10 +18,12 @@ jobs:
       - run: npm run build
   # The browser suite renders WebGL in SwiftShader on the CPU. Each shard
   # gets its own runner and one Playwright worker, so tests do not compete
-  # for the four cores and fall over the per-test timeout.
+  # for the four cores and fall over the per-test timeout. Shard 4 holds the
+  # 12-minute tour of every place and now takes 14 to 20 minutes, so the job
+  # gets 30.
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
