@@ -41,6 +41,7 @@ export function levyRate(game: GameState) {
     (owns(game, 'lower-field') ? 5 : 0) +
     (owns(game, 'own-boat') ? 10 : 0) +
     (owns(game, 'faering') ? 10 : 0) +
+    (owns(game, 'own-knarr') ? 20 : 0) +
     5 * shares(game).length
   return r === 'hersir' ? Math.ceil(full / 2) : full
 }
