@@ -3,12 +3,12 @@
 ## Resume here
 
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
-1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
+1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real (#111, merged). 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
 
 Village quests, night list item 5 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after item 4).
 - src/npc/village-quests.ts: "Bog iron" (Torstein wants 4 Ironwood bog ore, from day 2; 15 silver), "Asmund's tally" (collect 10 silver from the East Landing reeve with K and bring it back; 3 silver and two stews), "Gunnar's trade" (speak to Eirik; pay 20 silver or 6 boards for Gunnar's keep; Gunnar's friendship +20 and a new topic). All proposed balance.
 - The quest book (missing-boat.ts `quests`) now lists the village quests first, so the reeve offers Asmund's step before the new boat's buy-back. Topics in conversations.ts; journal ideas until each quest starts.
-Checked: typecheck, 564 unit tests (new tests/village-quests.test.ts with 6). Full Playwright suite: PENDING.
+Checked: typecheck, 564 unit tests (new tests/village-quests.test.ts with 6). Full Playwright suite: 35 passed (12.8 min).
 
 Ketil's elk, night list item 4 (Claude, claude/happy-maxwell-dldu4m, 2026-12-19, after item 3).
 - The hunt was offered since the first village test but could not be done ("when the first snow comes"). Winter is 72 real hours into a game, so it now waits on skill instead: Ketil's offer says to learn the bow first, and his topic "Shall we go after the elk?" refuses until archery experience reaches 6 (a few rounds at his mark or two deer). Proposed balance.
