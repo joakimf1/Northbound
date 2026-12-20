@@ -18,6 +18,7 @@ export function journalPanel(
   panel.tabIndex = -1
   panel.setAttribute('aria-label', 'Journal')
   document.body.append(panel)
+  const shortcut = document.querySelector<HTMLButtonElement>('#journal-shortcut')
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') => {
     const node = document.createElement(tag)
@@ -122,13 +123,24 @@ export function journalPanel(
 
   function show() {
     panel.hidden = false
+    shortcut?.setAttribute('aria-expanded', 'true')
     clearInput()
     render()
     panel.focus({ preventScroll: true })
   }
   function hide() {
+    const restoreFocus = panel.contains(document.activeElement)
     panel.hidden = true
+    shortcut?.setAttribute('aria-expanded', 'false')
     clearInput()
+    if (restoreFocus && shortcut?.getClientRects().length) shortcut.focus({ preventScroll: true })
+  }
+  if (shortcut) {
+    shortcut.hidden = false
+    shortcut.addEventListener('click', () => {
+      if (!panel.hidden) hide()
+      else if (canOpen()) show()
+    })
   }
 
   window.addEventListener(
@@ -136,7 +148,8 @@ export function journalPanel(
     (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
-      if (event.code === 'KeyL' && !event.repeat && panel.hidden && canOpen()) show()
+      if (event.repeat && (event.code === 'KeyL' || event.code === 'Escape')) return
+      if (event.code === 'KeyL' && panel.hidden && canOpen()) show()
       else if (!panel.hidden && (event.code === 'KeyL' || event.code === 'Escape')) hide()
       else if (panel.hidden || !/^(Key[A-Z]|Shift|Digit)/.test(event.code)) return
       event.preventDefault()

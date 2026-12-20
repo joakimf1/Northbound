@@ -2,6 +2,11 @@
 
 ## Resume here
 
+Journal shortcut and pack layout (Codex, codex/journal-shortcut from 1a9075b). The desktop HUD opens the journal from the upper right. It shares the journal's modal guard and restores keyboard focus when closed. The existing touch menu already has Journal. The pack uses light paper tones and displays occupied entries, capacity and carried weight. Its header and item action stay visible while the list scrolls. Selecting a two-handed weapon explains what will happen to the off-hand item. See index.html, src/ui/{journal,inventory}.ts and style.css.
+- Checked build, typecheck and 558 unit tests. The Chromium armoury spec covers the shortcut, keyboard focus, capacity and equipment changes with WebGL draws skipped. Checked the pack layout in the Chromium screenshot.
+- This pass uses text entries. Item art and a live traveller preview belong to a separate pass after a review of the layout.
+
+
 Night list (owner, 2026-12-19: "Ja, flett grønne PR-er", and "det er for lite jobb her … List opp flere ting"). Claude works down it one PR at a time from claude/happy-maxwell-dldu4m, merging each when CI is green:
 1. First day in Ravnhavn (#108, merged). 2. First-time tips (#109, merged). 3. "Where can I find …?" and place names on the map (#110, merged). 4. Ketil's elk hunt made real. 5. Quests for Torstein, Asmund and Gunnar. 6. Backgrounds at New Game. 7. Residents react to rank. 8. The Thing. 9. Capture and ransom. 10. A ship of your own. 11. A browser tour of every place. 12. A soak balance pass.
 
