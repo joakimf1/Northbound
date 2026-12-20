@@ -1,7 +1,7 @@
 // A ship of your own (night list item 10). A freeholder can have Eirik build a
 // knarr (the improvement 'own-knarr'). Asmund knows the markets and sends her
-// trading with what is in your smallholding chest: dried fish, barley, wool
-// and pine boards. South to Kaupang is a long voyage that pays best and
+// trading with what is in your smallholding chest: dried fish, wool and pine
+// boards. South to Kaupang is a long voyage that pays best and
 // brings back salt and iron; the northern fairs are shorter and pay less. The
 // crew want their wage before they row out. Storm days at sea cut what she
 // earns and may cost the cargo (never the ship). When she is home, the silver
@@ -23,8 +23,12 @@ export const asmund = 'ravnhavn:npc/merchant'
 const silver = 'northbound:silver-penny'
 /** The crew's wage for one voyage, paid from the bag. */
 export const crewWage = 15
-/** What a market wants from Ravnhavn. */
-export const cargoGoods: readonly string[] = [goods.driedFish, goods.barley, goods.wool, goods.board]
+/**
+ * What a market wants from Ravnhavn: stockfish, wool and boards. Not barley,
+ * which the flock and the feasts need at home (the soak found voyages taking
+ * the winter fodder).
+ */
+export const cargoGoods: readonly string[] = [goods.driedFish, goods.wool, goods.board]
 
 export type PortId = 'south' | 'north'
 export interface Port {
@@ -95,7 +99,7 @@ export function sendVoyage(game: GameState, port: PortId) {
   if (!hasKnarr(game) || voyageOf(game)) return undefined
   const chest = chestInventory(game)
   const load = cargoGoods.map((item) => [item, chest.count(item)] as const).filter(([, n]) => n > 0)
-  if (!load.length) return 'Your chest holds nothing a market wants. Fill it with dried fish, barley, wool or boards first.'
+  if (!load.length) return 'Your chest holds nothing a market wants. Fill it with dried fish, wool or boards first.'
   if (game.bag.inventory.count(silver) < crewWage) return `The crew want ${crewWage} silver before they row out.`
   game.bag.inventory.take(silver, crewWage)
   let value = 0
@@ -160,7 +164,7 @@ export function voyageReply(game: GameState, speaker: string, topic: string) {
 export function voyageNotes(game: GameState) {
   if (!hasKnarr(game)) return []
   const v = voyageOf(game)
-  if (!v) return ['Your knarr · At her moorings by the boatyard. Fill your chest with dried fish, barley, wool or boards, and Asmund will send her trading.']
+  if (!v) return ['Your knarr · At her moorings by the boatyard. Fill your chest with dried fish, wool or boards, and Asmund will send her trading.']
   const d = dateOf(v.b * SECONDS_PER_DAY)
   const season = d.season[0]!.toUpperCase() + d.season.slice(1)
   return [`Your knarr · Bound for ${ports[v.p].name}, due home on Day ${d.dayOfSeason} of ${season}.`]

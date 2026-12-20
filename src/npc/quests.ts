@@ -107,6 +107,23 @@ export function questBook(quests: readonly QuestDefinition[]) {
       const found = find(game, place)
       return found && take(game, found.quest, found.step)
     },
+    /**
+     * The mark over a speaker for this topic (src/npc/quest-marks.ts): '!'
+     * when an open step would begin its quest, '?' when it would move a quest
+     * under way on (a new stage or a new clue). A step that would refuse now
+     * (too little silver, too little skill) marks nothing.
+     */
+    mark(game: GameState, speaker: string, topic: string): '!' | '?' | undefined {
+      let mark: '!' | undefined
+      for (const s of all) {
+        if (s.step.at !== speaker || s.step.topic !== topic || !open(game, s.quest, s.step)) continue
+        const moves = s.step.to !== undefined || (s.step.learns ?? []).some((n) => !knows(game, s.quest, n))
+        if (!moves || s.step.refuse?.(game)) continue
+        if (stageOf(game, s.quest) !== 'none') return '?'
+        mark = '!'
+      }
+      return mark
+    },
     /** Journal lines for quests under way. */
     notes(game: GameState) {
       return quests.flatMap((quest) => {
