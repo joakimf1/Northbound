@@ -34,6 +34,7 @@ export type ImprovementId =
   | 'high-seat'
   | 'hangings'
   | 'horns'
+  | 'own-knarr'
 
 export interface Improvement {
   id: ImprovementId
@@ -194,6 +195,21 @@ export const improvements: readonly Improvement[] = [
     requires: (game) => hallBuilt(game),
     say: 'Twelve horns, rimmed and footed with silver. A guest who drinks from one will tell of it.',
   },
+  // A ship of your own (src/economy/voyage.ts).
+  {
+    id: 'own-knarr',
+    name: 'A knarr of your own',
+    maker: 'ravnhavn:npc/shipwright',
+    topic: 'own-knarr',
+    silver: 900,
+    materials: [
+      { item: goods.board, count: 30 },
+      { item: goods.iron, count: 6 },
+    ],
+    effect: 'A trading ship: Asmund sends her to market with the goods in your chest.',
+    requires: (game) => owns(game, 'freehold'),
+    say: 'A deep-bellied knarr, oak-keeled, with a hold for a season’s goods. She will be tied at my yard. Ask Asmund where to send her; he knows the markets.',
+  },
 ]
 /** Friendship with Hallvard before he sells the freehold. */
 export const freeholdFriendship = 20
@@ -273,6 +289,7 @@ const prompts: Record<ImprovementId, string> = {
   'high-seat': 'Would you carve me a high seat for my hall?',
   hangings: 'Would you weave hangings for my hall from my wool?',
   horns: 'Would you make me drinking horns mounted in silver?',
+  'own-knarr': 'Would you build me a trading ship, a knarr of my own?',
 }
 const promptOf = (i: Improvement) => prompts[i.id]
 

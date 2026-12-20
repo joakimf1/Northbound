@@ -11,6 +11,8 @@ import { dateOf, formatDate } from '../simulation/calendar.ts'
 import { weatherNote } from '../simulation/weather.ts'
 import { curingNotes, onRacks } from '../economy/curing.ts'
 import { outlawNotes } from '../combat/outlaw.ts'
+import { ransomNotes } from '../combat/ransom.ts'
+import { voyageNotes } from '../economy/voyage.ts'
 import { missingBoat, quests } from './missing-boat.ts'
 import { asmundTally, bogIron, gunnarTrade } from './village-quests.ts'
 import { stageOf } from './quests.ts'
@@ -30,6 +32,7 @@ import { hasHolding, roofCost, roofFixed } from '../world/holding-state.ts'
 import { elkHunt } from './conversations.ts'
 import { feastNote } from './feast.ts'
 import { deliveryId } from './market-job.ts'
+import { thingIdea } from './thing.ts'
 
 export interface Acquaintance {
   name: string
@@ -77,6 +80,7 @@ export function journal(game: GameState): JournalView {
     ...requestNotes(game),
     ...curingNotes(game),
     ...outlawNotes(game),
+    ...ransomNotes(game),
   ]
   if (standing.quest(deliveryId) === 'active')
     jobs.push('Sigrid · Take her barley basket to Asmund at the market (4 silver).')
@@ -110,6 +114,8 @@ export function journal(game: GameState): JournalView {
     ideas.push('Torstein’s forge looks short of iron.')
   if (stageOf(game, gunnarTrade) === 'none' && game.clock.state.seconds >= 86400)
     ideas.push('Gunnar carries for everyone and has no trade of his own. Ask him what he would choose.')
+  const thing = thingIdea(game)
+  if (thing) ideas.push(thing)
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
   ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear east of the trail.')
@@ -181,6 +187,7 @@ function estateNotes(game: GameState) {
   if (arne) notes.push(arne)
   notes.push(...longhouseNotes(game))
   notes.push(...knarrNotes(game))
+  notes.push(...voyageNotes(game))
   const live = inWell(game)
   if (live) notes.push(`Your færing · ${live} cod alive in the well.`)
   if (hasHolding(game) && notes.length + ledgerNotes(game).length) {

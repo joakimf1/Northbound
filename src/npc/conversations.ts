@@ -118,6 +118,14 @@ const written: readonly Conversation[] = [
         prompt: 'I would swear to you, and hold my land as hersir.',
         lines: ['Would you?'],
       },
+      // The Thing (src/npc/thing.ts): only while it is gathered; prompts and
+      // answers come from the case of the season.
+      { id: 'thing', prompt: 'Hear the case before the Thing.', lines: ['Listen, then.'] },
+      { id: 'thing-a', prompt: 'Speak for the one who brings it.', lines: ['The Thing hears you.'] },
+      { id: 'thing-b', prompt: 'Speak for the one it is brought against.', lines: ['The Thing hears you.'] },
+      { id: 'thing-settle', prompt: 'Pay the compensation yourself.', lines: ['So be it.'] },
+      // Capture and ransom (src/combat/ransom.ts): while the debt stands.
+      { id: 'ransom', prompt: 'Repay my ransom.', lines: ['Well?'] },
       {
         id: 'take-smallholding',
         prompt: 'Is there a place I could make my home?',
@@ -356,6 +364,12 @@ const written: readonly Conversation[] = [
         lines: ['Perhaps.'],
       },
       {
+        // A ship of your own (src/economy/voyage.ts): for a freeholder.
+        id: 'own-knarr',
+        prompt: 'Would you build me a trading ship?',
+        lines: ['Perhaps.'],
+      },
+      {
         id: 'faering',
         prompt: 'Would you build me a bigger boat?',
         lines: ['Bigger?'],
@@ -510,6 +524,9 @@ const written: readonly Conversation[] = [
         effects: [{ kind: 'trade' }],
         lines: ['Fish, barley, salt and stew. Let’s see what you have.'],
       },
+      // A ship of your own (src/economy/voyage.ts): while your knarr is home.
+      { id: 'voyage-south', prompt: 'Send my knarr south.', lines: ['South, then.'] },
+      { id: 'voyage-north', prompt: 'Send my knarr north.', lines: ['North, then.'] },
       {
         id: 'news',
         prompt: 'Any news from the coast?',

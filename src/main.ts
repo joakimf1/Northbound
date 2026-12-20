@@ -117,6 +117,7 @@ import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
 import { known } from './npc/whereabouts.ts'
+import { chooseBackground } from './npc/backgrounds.ts'
 import { elkAbroad, elkGround, elkQuest, ketil } from './npc/elk-hunt.ts'
 import { stageOf } from './npc/quests.ts'
 import { arrivalCard } from './ui/arrival.ts'
@@ -350,7 +351,7 @@ async function start() {
         villageGear = residentProps(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         const chat = topics(game, contest)
-        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers)
+        talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers, chat.hail)
         loaded.setVisible(motor === outside)
       })
       .catch((error) => console.warn('Residents unavailable', error))
@@ -385,7 +386,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...frontier.life.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -511,7 +512,8 @@ async function start() {
           startFrom('#view-pier')
           arrive(game)
           refreshBelongings()
-          arrival.open((guided) => {
+          arrival.open((guided, background) => {
+            chooseBackground(game, background)
             if (!guided) skipGuide(game)
             refreshBelongings()
           })
@@ -682,7 +684,7 @@ async function start() {
     }, menu.say, trading.open, refreshBelongings, {
       dress: at=>watch.stone.claim(at) ?? hunting.dress(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
-    })
+    }, frontier.life.neighbour)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),combatFeedback)
@@ -751,6 +753,7 @@ async function start() {
         view.reset()
       }
       if (motor === outside) {
+        frontier.life.step(step, motor.current, cycle.clock.state.seconds)
         residents?.step(
           step,
           ferry.aboard ? ferry.sample(1) :
@@ -817,7 +820,10 @@ async function start() {
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
     frontier.root.visible=outsideVisible
-    if(outsideVisible)frontier.update(pose.x,pose.z,frame)
+    if (outsideVisible) {
+      frontier.update(pose.x, pose.z, frame)
+      frontier.life.update(alpha, pose, frame)
+    }
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence())
@@ -1083,7 +1089,7 @@ async function start() {
     if (motor === outside)
       for (const body of solidBodies()) {
         const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

@@ -1,6 +1,9 @@
 import { spoil } from '../economy/curing.ts'
 import { settleEstate } from '../economy/estate.ts'
 import { spread } from '../npc/rumours.ts'
+import { noticeRank } from '../npc/rank-talk.ts'
+import { thingCall } from '../npc/thing.ts'
+import { voyageHome } from '../economy/voyage.ts'
 import type { GameState } from '../save/session.ts'
 
 /** How often rumours travel, fresh cod is checked and the estate settled, in seconds of play. */
@@ -16,7 +19,7 @@ export interface PlayHooks {
 
 /**
  * One fixed step of play, run only while no panel is open: play time, the
- * autosave schedule, and every two seconds rumours spreading, fresh cod
+ * autosave schedule, and every two seconds a new rank told, rumours spreading, fresh cod
  * spoiling and the estate's days settled (src/npc/rumours.ts,
  * src/economy/curing.ts, src/economy/estate.ts).
  */
@@ -24,6 +27,8 @@ export function playTick(game: GameState, step: number, hooks: PlayHooks) {
   game.playSeconds += step
   hooks.tick(step)
   if (Math.floor(game.playSeconds / beat) === Math.floor((game.playSeconds - step) / beat)) return
+  // A new rank is told before the beat's rumours travel (src/npc/rank-talk.ts).
+  noticeRank(game)
   spread(game)
   // One caption a beat: a second line would replace the first before it is read.
   const said: string[] = []
@@ -33,5 +38,12 @@ export function playTick(game: GameState, step: number, hooks: PlayHooks) {
     hooks.refresh()
   }
   said.push(...settleEstate(game))
+  const thing = thingCall(game)
+  if (thing) said.push(thing)
+  const home = voyageHome(game)
+  if (home) {
+    said.push(home)
+    hooks.refresh()
+  }
   if (said.length) hooks.say(said.join(' '))
 }

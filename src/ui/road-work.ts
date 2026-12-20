@@ -6,7 +6,8 @@ import type { Pose } from '../character/motor.ts'
 
 export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
   arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void,
-  hunting: Pick<ReturnType<typeof import('../world/hunt.ts').hunt>, 'dress' | 'hint'>) {
+  hunting: Pick<ReturnType<typeof import('../world/hunt.ts').hunt>, 'dress' | 'hint'>,
+  neighbour: (at: {x:number;z:number}, greet?: boolean) => string | undefined) {
   const heading=document.querySelector('body > header h1')!
   const hint=document.createElement('div')
   hint.id='road-work'
@@ -18,8 +19,17 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     return nearest(at)
   }
   window.addEventListener('keydown',e=>{
-    if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.code!=='KeyN' ||
+    if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || (e.code!=='KeyN' && e.code!=='KeyF') ||
       e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
+    if (e.code === 'KeyF') {
+      if (!enabled() || !pose().grounded) return
+      const reply = neighbour(pose(), true)
+      if (reply) {
+        e.preventDefault()
+        say(reply)
+      }
+      return
+    }
     const j=current()
     if(!j){
       if(!enabled() || !pose().grounded)return
@@ -49,6 +59,10 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     } else if(enabled() && town)
       text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace east · Fish buyer west':'Drying racks east · Iron buyer west · Passage at the pier')
     if(!text && enabled())text=hunting.hint(pose())
+    const person = enabled() && outdoors && pose().grounded ? neighbour(at) : undefined
+    if (person) {
+      text = j ? person + '  ·  ' + text : [town?.name, person].filter(Boolean).join('  ·  ')
+    }
     const sign=enabled()?directions(at.x,at.z):undefined
     hint.classList.toggle('directions',!!sign)
     if(sign)text=sign+(text?'\n'+text:'')
