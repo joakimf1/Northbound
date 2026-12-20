@@ -111,6 +111,8 @@ import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
+import { packPortrait } from './ui/pack-art.ts'
+import './ui/fieldbook.css'
 import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
@@ -264,6 +266,7 @@ async function start() {
   }
   const appearance = meshy && appearanceEditor(meshy.model)
   const belongings = inventoryPanel(bag, {
+    portrait: meshy && packPortrait(body),
     appearance,
     changed: () => {
       arms.bagChanged()

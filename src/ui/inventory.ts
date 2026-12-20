@@ -1,3 +1,4 @@
+import { itemDrawing } from './pack-art.ts'
 import { finishNames } from '../items/palettes.ts'
 import { finishFor } from '../items/finishes.ts'
 import { meal } from '../npc/market-job.ts'
@@ -59,6 +60,7 @@ type Selection =
 export function inventoryPanel(
   bag: Bag,
   options: {
+    portrait?: () => HTMLCanvasElement
     appearance?: (panel: HTMLElement, back: () => void) => void
     changed: () => void
     canOpen: () => boolean
@@ -72,6 +74,7 @@ export function inventoryPanel(
   panel.setAttribute('aria-label', 'Inventory')
   document.body.append(panel)
 
+  let filter = 'All'
   let selected: Selection
   let message = ''
 
@@ -121,7 +124,10 @@ export function inventoryPanel(
         for (const name of finishNames) select.append(new Option(name, name))
         select.value = finish
         select.addEventListener('change', () => {
-          if (equipment.setVariant(position, select.value)) options.changed()
+          if (equipment.setVariant(position, select.value)) {
+            options.changed()
+            options.portrait?.()
+          }
           select.blur()
         })
         label.append(select)
@@ -208,13 +214,14 @@ export function inventoryPanel(
     function select(next: Selection, button: HTMLButtonElement) {
       selected = next
       message = ''
-      body.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false')
+      body.querySelector('.slot[aria-pressed=true], .worn [aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
       button.setAttribute('aria-pressed', 'true')
       const updated = describe()
       detail.replaceWith(updated)
       detail = updated
     }
     const outfit = make('section')
+    if (options.portrait) outfit.append(options.portrait())
     outfit.append(make('h3', 'Equipped'))
     const worn = make('ul', '', 'worn')
     for (const position of equipmentRows(equipped.map((e) => e.position))) {
@@ -235,13 +242,29 @@ export function inventoryPanel(
     }
     outfit.append(equipped.length ? worn : make('div', 'Nothing equipped.', 'hint'))
     const pack = make('section')
-    pack.append(make('h3', 'In the pack'))
+    const filters = make('div', '', 'pack-filters')
+    const categories = ['All', 'Gear', 'Supplies']
+    for (const category of categories) {
+      const button = make('button', category)
+      button.setAttribute('aria-pressed', String(category === filter))
+      button.onclick = () => {
+        filter = category
+        selected = undefined
+        message = ''
+        render()
+        panel.querySelector<HTMLButtonElement>('.pack-filters [aria-pressed=true]')?.focus()
+      }
+      filters.append(button)
+    }
+    pack.append(filters)
     const grid = make('div', '', 'grid')
     for (const { index, stack } of packed) {
       const b = make('button', '', 'slot filled')
       b.type = 'button'
       const item = inventory.registry.get(stack.item)
-      b.append(make('span', item.name))
+      if (filter === 'Gear' && !item.equip) continue
+      if (filter === 'Supplies' && item.equip) continue
+      b.append(itemDrawing(item), make('span', item.name))
       if (stack.count > 1) b.append(make('span', '×' + stack.count, 'facts'))
       const finish = finishFor(item.id, stack.variant)
       if (finish && finish !== 'Original') b.append(make('span', finish, 'facts'))
@@ -251,12 +274,13 @@ export function inventoryPanel(
       if (item.equip) b.addEventListener('dblclick', equip)
       grid.append(b)
     }
-    pack.append(packed.length ? grid : make('div', 'Your pack is empty.', 'hint'))
+    pack.append(grid.childElementCount ? grid : make('div', packed.length ? 'No items in this group.' : 'Your pack is empty.', 'hint'))
     body.append(outfit, pack)
     panel.append(body, detail)
   }
 
   function open() {
+    filter = 'All'
     selected = undefined
     message = ''
     render()

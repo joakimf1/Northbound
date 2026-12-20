@@ -11,6 +11,10 @@ The first time something new happens, a tip appears low on the left for a few se
 
 To find people, ask anyone **“Who else should I know here?”**: they name two people you have not met, with their trade and where to find them. Everyone you have met or heard of is on the local map (M) where they are right now, dark dots for people you have spoken to and pale ones for people you have only heard of. Click a dot, or a name in the row under the map, and the compass follows that person until you reach them. On the first day a red ring marks the step under way. The journal lists people heard of as “not met yet”.
 
+## Pack, journal and map
+
+Press I to see the traveller and carried items. Filter by Gear or Supplies, then select an item for its actions. The Journal button in the upper right or L opens Tasks. Choose People or Skills & estate for other records. On the local map (M), expand Follow on compass to choose a person. Select the same person again to stop following.
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.

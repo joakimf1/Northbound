@@ -103,6 +103,9 @@ export function journalPanel(
       section('Skills', skills),
       ...(view.estate.length ? [section('Estate', list(view.estate, '', 'journal-estate'))] : []),
       ...(view.kit.length ? [section('Improvements', list(view.kit, '', 'journal-kit'))] : []),
+    )
+    const residents = make('div')
+    residents.append(
       section(
         'People',
         view.people.length
@@ -110,7 +113,25 @@ export function journalPanel(
           : make('p', 'You have not met anyone yet. Ask anyone “Who else should I know here?”', 'journal-empty'),
       ),
     )
-    columns.append(left, right)
+    const navigation = make('nav', '', 'book-pages')
+    navigation.setAttribute('aria-label', 'Journal pages')
+    const pages = [left, residents, right]
+    const labels = ['Tasks', 'People', 'Skills & estate']
+    pages.forEach((page, index) => {
+      const button = make('button', labels[index])
+      button.type = 'button'
+      page.hidden = index !== 0
+      button.setAttribute('aria-pressed', String(!page.hidden))
+      button.onclick = () => {
+        pages.forEach((other, i) => {
+          other.hidden = i !== index
+          navigation.children[i]!.setAttribute('aria-pressed', String(!other.hidden))
+        })
+        columns.scrollTop = 0
+      }
+      navigation.append(button)
+      columns.append(page)
+    })
 
     const foot = make('footer', '', 'ledger-foot')
     const close = make('button', 'Close')
@@ -118,7 +139,7 @@ export function journalPanel(
     close.append(make('kbd', 'L'))
     close.onclick = hide
     foot.append(make('p', 'Jobs, people and skills change as you live in Ravnhavn.'), close)
-    panel.append(head, columns, foot)
+    panel.append(head, navigation, columns, foot)
   }
 
   function show() {
