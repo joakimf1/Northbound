@@ -301,20 +301,21 @@ export async function loadMeshyTraveller() {
     right.set(Math.cos(yaw), 0, -Math.sin(yaw))
     ahead.set(-Math.sin(yaw), 0, -Math.cos(yaw))
     root.updateMatrixWorld(true)
+    const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, flinched, weapon?.reach ?? 0)
+    const idle = floor ? free*loco.weights.idle : 0
     for (const bone of spine) {
       bone.getWorldQuaternion(spineWorld)
       bend
-        .setFromAxisAngle(right, -loco.pitch / spine.length)
-        .multiply(tmp.setFromAxisAngle(ahead, loco.roll / spine.length))
+        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch) / spine.length)
+        .multiply(tmp.setFromAxisAngle(ahead, (loco.roll+idle*loco.settleRoll) / spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
     // The neck partly stabilises the horizon while the torso banks.
     // Leave the weapon and impact clips in control during combat.
-    const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, flinched)
     if (floor && free > .001) {
       bones.head.getWorldQuaternion(spineWorld)
-      bend.setFromAxisAngle(up, loco.gaze * free)
-        .multiply(tmp.setFromAxisAngle(ahead, -.58 * loco.roll * free))
+      bend.setFromAxisAngle(up, loco.gaze * free + loco.glance*idle)
+        .multiply(tmp.setFromAxisAngle(ahead, -.58 * (loco.roll * free + idle*loco.settleRoll)))
       setWorldRotation(bones.head, spineWorld.premultiply(bend))
     }
     // Jump_Air holds a tucked pose. Ease the feet under the pelvis on the

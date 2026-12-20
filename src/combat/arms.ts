@@ -259,7 +259,7 @@ export function arms(host: ArmsHost) {
       if (input.takeBow() && !onBoat && !busy && liveView) {
         if (bow.state !== 'away') bow.toggle()
         else if (blade.state !== 'sheathed')
-          host.say(sheathable ? 'Sheathe the seax first (X).' : 'Put down what you hold first (X).')
+          host.say(sheathable ? 'Stow your weapon first (X).' : 'Put down what you hold first (X).')
         else if (!readyBow()) host.say('You carry no bow.')
         else bow.toggle()
       }
@@ -272,8 +272,10 @@ export function arms(host: ArmsHost) {
           else host.say('Equip a throwing spear first.')
         }
       }
-      if (carried && live && !bowOut && (attack || heavy || throwing || input.guarding) && blade.state !== 'drawn')
-        blade.ready(true)
+      if (carried && live && !bowOut && (attack || heavy || throwing || input.guarding) && blade.state === 'sheathed') {
+        if (sheathable) blade.toggle()
+        else blade.ready(true)
+      }
       if ((attack || heavy || throwing) && live && !bowOut && meshy?.canStrike) {
         const kind = shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
           guard.counter>0 ? 'counter' : input.guarding && shield ? 'bash' : 'light'
@@ -287,7 +289,8 @@ export function arms(host: ArmsHost) {
       // Hit-stop: the fighters' clocks slow for a moment after a blow.
       const fight = frame * impact.update(frame)
       view.shake(impact.shake)
-      blade.update(fight)
+      // A loop on the belt or a back sling releases faster than a scabbard.
+      blade.update(carried && sheathable ? fight*3.2 : fight)
       const swingBefore = strike.time
       strike.update(fight, blade)
       guard.update(

@@ -209,3 +209,19 @@ test('gaze leads a turn, stays bounded and recentres in the air', () => {
   run(l, { grounded: false, turn: -6 }, .8)
   assert.ok(Math.abs(l.gaze) < .002)
 })
+
+test('quiet glances settle when moving and breathing recovers after a sprint',()=>{
+  const l=new Locomotion()
+  run(l,{},3)
+  assert.ok(l.glance>.15 && Math.abs(l.settleRoll) <= .018)
+  run(l,{speed:5,forward:5},4)
+  assert.ok(Math.abs(l.glance)<.001)
+  let peak=0
+  for(let i=0;i<60;i++){
+    l.update(still,STEP)
+    peak=Math.max(peak,Math.abs(l.breath))
+  }
+  assert.ok(peak>.014)
+  run(l,{},13)
+  assert.ok(Math.abs(l.breath)<.01)
+})

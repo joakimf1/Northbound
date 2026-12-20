@@ -228,7 +228,7 @@ async function start() {
   let villageStyles: ReturnType<typeof styleVillage> | undefined
   let expressionTime = 0
   let villageGear: ReturnType<typeof residentProps> | undefined
-  const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel) : undefined
+  const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel, true) : undefined
   function syncGear() {
     worn?.sync(bag.equipment)
     for (const { stack } of bag.equipment.entries()) {
@@ -1024,8 +1024,8 @@ async function start() {
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
-      const rightGrip = carried && bag.equipment.mainHand() ? 1 : sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : 0
-      const supporting = carried && twoHands(bag.equipment.mainHand()?.id)
+      const rightGrip = sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : Number(carried && !!bag.equipment.mainHand())
+      const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
       const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
         onBoat ? 0 : rightGrip * (1 - bow.inHand), onBoat ? 0 : leftGrip)

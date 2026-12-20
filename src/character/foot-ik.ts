@@ -184,17 +184,20 @@ export function footPlanter(model: Object3D, legs: readonly Leg[]) {
           solveTwoBone(leg.upper, leg.lower, leg.foot, target, hint)
         // Tilt the foot toward the slope under it while it is low.
         const planted = support[i]!
-        const d = 0.12
+        // Sample a longer sole along the direction of travel than across it.
+        // Reject a split tread along either local axis independently.
+        const d = .145, width = .075
+        const rx=right.x, rz=right.z
         // Reject discontinuous samples across risers instead of tilting
         // the sole into the gap. Smooth slopes have a small second difference.
         const centre = heights[i]!
-        const west = floor(target.x - d, ground, target.z)
-        const east = floor(target.x + d, ground, target.z)
-        const north = floor(target.x, ground, target.z - d)
-        const south = floor(target.x, ground, target.z + d)
-        const dx = Math.abs(west + east - 2 * centre) < .045 ? west - east : 0
-        const dz = Math.abs(north + south - 2 * centre) < .045 ? north - south : 0
-        normal.set(dx, 2 * d, dz).normalize()
+        const inside = floor(target.x-width*rx,ground,target.z-width*rz)
+        const outside = floor(target.x+width*rx,ground,target.z+width*rz)
+        const toe = floor(target.x+d*rz,ground,target.z-d*rx)
+        const heel = floor(target.x-d*rz,ground,target.z+d*rx)
+        const side = Math.abs(inside+outside-2*centre)<.045 ? (inside-outside)/(2*width) : 0
+        const along = Math.abs(toe+heel-2*centre)<.045 ? (heel-toe)/(2*d) : 0
+        normal.set(side*rx+along*rz,1,side*rz-along*rx).normalize()
         if (normal.y < Math.cos(.45)) normal.lerp(up, .65).normalize()
         tmp.setFromUnitVectors(up, normal)
         tmp.slerp(identity, 1 - planted * weight)

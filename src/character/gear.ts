@@ -20,7 +20,8 @@ import {
 } from 'three'
 import type { Equipment } from '../items/equipment.ts'
 import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
-import { findBone, grips, holsters, sockets, type Socket } from './sockets.ts'
+import { heldProps } from '../items/ravnhavn-set.ts'
+import { haftGrip, findBone, grips, holsters, sockets, type Socket } from './sockets.ts'
 import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
@@ -40,6 +41,27 @@ const box = (w: number, h: number, d: number, m = steel) =>
   new Mesh(new BoxGeometry(w, h, d), m)
 const rod = (r: number, h: number, m = wood) =>
   new Mesh(new CylinderGeometry(r, r, h, 8), m)
+
+// Reuse fittings across equipment swaps. The scabbard and sling remain
+// attached to the body as the weapon itself transfers to the hand.
+const collar = new CylinderGeometry(.037,.037,.046,20,1,true)
+const scabbard = new CylinderGeometry(.034,.053,.79,20).scale(.68,1,1)
+function hanger(family:string) {
+  const g = new Group()
+  if (family==='sword') {
+    g.add(part(new Mesh(scabbard,leather),0,.5,0))
+    for (const y of [.126,.19,.87]) {
+      const band=part(new Mesh(collar,brass),0,y,0)
+      band.scale.set(.99,.42,y>.8 ? 1 : 1.48)
+      g.add(band)
+    }
+  } else {
+    const loop=part(new Mesh(collar,leather),0,.135,0)
+    loop.scale.setScalar(.86)
+    g.add(loop)
+  }
+  return g
+}
 
 /** A held weapon: grip at the origin, long axis along +Y. */
 function weapon(family: string | undefined, twoHanded: boolean) {
@@ -209,7 +231,7 @@ interface Sheathed {
  * Keeps `model`'s sockets in step with worn equipment. Call `sync` whenever
  * equipment changes.
  */
-export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
+export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, carryWeapons=false) {
   const bones = new Map<string, Object3D>()
   model.traverse((node) => {
     if ((node as { isBone?: boolean }).isBone) bones.set(node.name, node)
@@ -248,7 +270,8 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
       for (const [slot, item] of wanted) {
         if (shown.has(slot)) continue
         const family = item.equip?.family ?? ''
-        const socket =
+        const carry = carryWeapons && slot==='mainHand' && heldProps.has(item.id)
+        const socket = carry ? haftGrip :
           (slot === 'mainHand' ? grips[rigId]?.[family] : undefined) ??
           sockets[rigId]![slot]!
         const bone = bones.get(findBone(socket, names) ?? '')
@@ -276,7 +299,8 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver) {
           ? tuckHair(model, bone.name, shell, scale.x || 1)
           : undefined
         // A sheath goes on its holster; the item starts sheathed.
-        const sheath = node.userData.sheath as Object3D | undefined
+        const sheath = (node.userData.sheath as Object3D | undefined) ?? (carry ? hanger(family) : undefined)
+        if (carry && sheath) sheath.name = 'carry:'+family
         const holster = holsters[rigId]?.[family]
         const belt = holster && bones.get(findBone(holster, names) ?? '')
         let sheathed: Sheathed | undefined
