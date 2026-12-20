@@ -383,7 +383,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...frontier.life.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -681,7 +681,7 @@ async function start() {
     }, menu.say, trading.open, refreshBelongings, {
       dress: at=>watch.stone.claim(at) ?? hunting.dress(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
-    })
+    }, frontier.life.neighbour)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),combatFeedback)
@@ -750,6 +750,7 @@ async function start() {
         view.reset()
       }
       if (motor === outside) {
+        frontier.life.step(step, motor.current, cycle.clock.state.seconds)
         residents?.step(
           step,
           ferry.aboard ? ferry.sample(1) :
@@ -816,7 +817,10 @@ async function start() {
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
     frontier.root.visible=outsideVisible
-    if(outsideVisible)frontier.update(pose.x,pose.z,frame)
+    if (outsideVisible) {
+      frontier.update(pose.x, pose.z, frame)
+      frontier.life.update(alpha, pose, frame)
+    }
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence())
@@ -1082,7 +1086,7 @@ async function start() {
     if (motor === outside)
       for (const body of solidBodies()) {
         const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

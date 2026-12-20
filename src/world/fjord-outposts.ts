@@ -1,8 +1,9 @@
+import { yards, flutter } from './outpost-yards.ts'
 import { lamps } from './daylight.ts'
 import { fjordSmoke } from './fjord-smoke.ts'
 import { signBoards } from './wayposts.ts'
 import * as T from 'three'
-import { regionalWorker } from '../character/residents.ts'
+import { outpostLife } from '../character/outpost-life.ts'
 import { Yard, materials, edge, oak, tar, slate } from './fjord-carpentry.ts'
 import { houses, iron, vik, sites, type Site } from './hrafnfjord.ts'
 import { regionHeight } from './region.ts'
@@ -19,8 +20,36 @@ function stall(b:Yard,x:number,z:number,cloth:number) {
   b.box(x,.48,z-.83,3.48,.91,.74,oak)
   b.box(x,.97,z-.83,3.62,.09,.86,edge)
   b.barrel(x+2,z-.54)
-  for(const s of [-1,1])for(let j=0;j<4;j++)
-    b.box(x+s*(.55+j*.16),1.13,z-.83,.141,.19,.46,cloth,'cloth')
+  // A horn lantern suspended just under the front eave.
+  const lampX = x - 1.42
+  b.beam([lampX,2.43,z-1.05],[lampX,2.12,z-1.05],.015)
+  b.part(new T.CylinderGeometry(.124,.124,.32,8).translate(lampX,1.96,z-1.05),0xffb34b,'pane')
+  for (const y of [1.79,2.13])
+    b.part(new T.CylinderGeometry(.137,.16,.064,8).translate(lampX,y,z-1.05),tar)
+  for (const side of [-1,1])
+    b.beam([lampX+.106*side,1.78,z-1.11],[lampX+.106*side,2.13,z-1.11],.012)
+  // Pegged planks, a woven runner and each trader's actual wares.
+  for (let i=-5;i<=5;i++) {
+    b.box(x+i*.31,.48,z-1.21,.294,.86,.05,i%2 ? oak : 0x845438)
+    for (const y of [.15,.77]) b.box(x+i*.31,y,z-1.25,.038,.038,.025,tar)
+  }
+  for (const y of [.15,.77]) b.box(x,y,z-1.237,3.44,.091,.032,tar)
+  b.box(x,.67,z-1.285,.74,.7,.026,cloth,'cloth')
+  for (const dx of [-.31,.31]) b.box(x+dx,.66,z-1.302,.03,.68,.012,edge,'cloth')
+  b.box(x,.65,z-1.304,.27,.27,.012,edge,'cloth',Math.PI/4)
+  b.box(x,.65,z-1.313,.18,.18,.012,cloth,'cloth',Math.PI/4)
+  for (let i=0;i<3;i++) {
+    const px = x-1.18+.38*i
+    b.part(new T.SphereGeometry(1,10,8).scale(.214,.25,.2).translate(px,1.22,z-.86),0xb59a67,'cloth')
+    b.part(new T.CylinderGeometry(.09,.045,.11,9).translate(px,1.47,z-.86),edge,'cloth')
+    b.part(new T.TorusGeometry(.063,.013,5,10).rotateX(1.57).translate(px,1.425,z-.86),tar)
+  }
+  for(let j=0;j<6;j++) {
+    const px = x+.28+j*.19
+    b.part(new T.SphereGeometry(1,9,6).scale(.084,.069,.26).translate(px,1.085,z-.88),
+      j%2 ? 0xaa8e5f : 0x96754c, 'cloth')
+    b.part(new T.ConeGeometry(.08,.14,4).rotateX(-1.57).translate(px,1.085,z-.58),oak)
+  }
 }
 
 function harbour(b:Yard) {
@@ -34,6 +63,18 @@ function harbour(b:Yard) {
     b.origin(vik.x+x,regionHeight(vik.x+x,7),7)
     b.rack(0,0)
     b.barrel(2,0)
+  }
+  // Cargo stands clear of the landing and the passage prompt.
+  for (const side of [-1,1]) {
+    for (let i=0;i<3;i++) {
+      const x = vik.x+side*(3.55+i*.71), z = 9.8+.35*Math.sin(i*2)
+      b.origin(x, regionHeight(x,z), z, side*.13)
+      b.barrel(0,0,.89+.12*Math.cos(i))
+      for (let k=0;k<7;k++) {
+        const a = k*Math.PI*2/7
+        b.beam([.34*Math.sin(a),.06,.34*Math.cos(a)],[.32*Math.sin(a),.78,.32*Math.cos(a)],.013,tar)
+      }
+    }
   }
   b.origin(vik.x,vik.y,vik.z)
   b.rack(-5,-6)
@@ -124,21 +165,25 @@ function roadside(b:Yard,s:Site) {
   }
 }
 
-const workers = [
-  ['fisherman','Idle',1154,15.1],['merchant','Talk',1165,15.1],['shipwright','Idle',1172,9],
-  ['smith','Idle_Alt',605.7,1170],['merchant','Talk',616,1171.1],['peasant','Idle_02',614,1159],
-] as const
-
 export function outposts() {
   const root=new T.Group(), mat=materials()
   const smoke=fjordSmoke()
   root.add(smoke.mesh)
   const live=new Map<string,T.Group>()
-  const actors=new Map<T.Group,T.AnimationMixer[]>()
+  const cloth = mat.cloth.clone()
+  cloth.side = T.DoubleSide
+  const laundry = new Map<T.Group, T.Mesh[]>()
+  const life = outpostLife()
+  const firelight = new T.PointLight(0xff802c, 0, 6, 1.7)
+  firelight.visible = false
+  root.add(firelight)
+  let time = 0
+  root.add(life.root)
   const places=[...sites,vik,iron]
   function load(p:typeof places[number]) {
     const b=new Yard()
     let labels:T.Group|undefined
+    let strips: T.Mesh[] = []
     if('kind' in p) labels=roadside(b,p)
     else {
       houses.forEach((house,i)=>{
@@ -146,49 +191,51 @@ export function outposts() {
       })
       if(p===vik) harbour(b)
       else works(b)
+      strips = yards(b, p === vik, cloth)
     }
     const group=b.finish(mat)
     if(labels)group.add(labels)
+    if (strips.length) {
+      group.add(...strips)
+      laundry.set(group, strips)
+    }
     group.name='hrafnfjord:'+p.name
     group.traverse(node=>node.layers.set(1))
-    const mixers:T.AnimationMixer[]=[]
-    if(!('kind' in p)){
-      actors.set(group,mixers)
-      for(const [file,clip,x,z] of workers) {
-        if(Math.abs(p.x-x)>35) continue
-        void regionalWorker(file).then(({root:model,clips})=>{
-          if(!actors.has(group))return
-          model.position.set(x,regionHeight(x,z),z)
-          model.rotation.y=Math.PI
-          model.traverse(o=>{o.layers.set(1);o.castShadow=true})
-          group.add(model)
-          const mixer=new T.AnimationMixer(model)
-          const action=clips.find(c=>c.name===clip)??clips[0]
-          if(action)mixer.clipAction(action).play()
-          mixers.push(mixer)
-        }).catch(e=>console.warn('Worker model unavailable',file,e))
-      }
-    }
     live.set(p.name,group)
     root.add(group)
   }
   function update(x:number,z:number,dt:number) {
     smoke.update(x,z,dt)
+    time += dt
+    // One local light shared between the two distant settlements.
+    const harbourLight = lamps.value > .03 && Math.hypot(x-vik.x, z-vik.z) < 44
+    firelight.visible = harbourLight || Math.hypot(x-604, z-1169) < 44
+    if (harbourLight) {
+      firelight.position.set(vik.x+3.58, vik.y+1.96, vik.z-6.34)
+      firelight.distance = 10
+      firelight.intensity = lamps.value * (12 + .5*Math.sin(time*8))
+    } else if (firelight.visible) {
+      firelight.position.set(604, 92.8, 1168.8)
+      firelight.distance = 6
+      firelight.intensity = 6.4 + Math.sin(time*12) + .6*Math.sin(time*17)
+    }
     mat.pane.color.setScalar(.057+lamps.value*1.48)
     for(const p of places) {
       const d=Math.hypot(x-p.x,z-p.z), range='kind' in p ? 82 : 144
       const group=live.get(p.name)
       if(!group && d<range)load(p)
+      const line = group && laundry.get(group)
+      if (line && d < 50) flutter(line)
       if(group && d>range+20){
         root.remove(group)
         for(const mesh of group.children)
           if(mesh instanceof T.Mesh)mesh.geometry.dispose()
         group.traverse(node=>{if(node instanceof T.SkinnedMesh)node.skeleton.dispose()})
+        laundry.delete(group)
         group.clear()
-        actors.delete(group)
         live.delete(p.name)
-      } else if(group && d<58) for(const mixer of actors.get(group)??[])mixer.update(dt)
+      }
     }
   }
-  return {root,update}
+  return {root,update,life}
 }

@@ -76,9 +76,26 @@ export class Yard {
       const r=1.33-i*.103
       this.part(new T.CylinderGeometry(r,r+.04,.14,14).translate(x,.16+i*.42,z),0x393431,'rock')
     }
-    this.box(x,.64,z-1.16,1.02,1.25,.33,tar,'rock')
-    this.box(x,.54,z-1.35,.75,.84,.06,0xff6c18,'glow')
-    this.box(x,.31,z-1.39,.56,.38,.07,0xffdc77,'glow')
+    // Fired clay throat ringed by rough voussoirs, with a dark ash lip.
+    this.box(x,.43,z-1.26,.96,.86,.25,0x251d1a,'rock')
+    this.box(x,.35,z-1.395,.72,.46,.04,0xa5310e,'glow')
+    for (let i=0;i<11;i++) {
+      const angle = Math.PI*i/10
+      const block = new T.DodecahedronGeometry(1).scale(.2,.17,.21).rotateZ(angle)
+      this.part(block.translate(x+.53*Math.cos(angle),.42+.54*Math.sin(angle),z-1.38),
+        i%2 ? 0x695043 : 0x786556, 'rock')
+    }
+    for (let i=0;i<22;i++) {
+      const coal = new T.IcosahedronGeometry(.077+.045*Math.sin(i)**2)
+      this.part(coal.translate(x+.39*Math.sin(i*2.4),.12+.14*Math.cos(i)**2,z-1.49+.06*Math.sin(i)),
+        i%3 ? 0x30241e : 0xff9818, i%3 ? 'rock' : 'glow')
+    }
+    for (let i=-2;i<=2;i++) {
+      const h = .25+.17*Math.cos(i)**2
+      this.part(new T.ConeGeometry(.09,h,6).rotateZ(.17*i).translate(x+.12*i,.3+h/2,z-1.45),
+        i%2 ? 0xff7c17 : 0xffcb51,'glow')
+    }
+    this.box(x,.065,z-1.7,1.32,.14,.42,0x473935,'rock')
     this.part(new T.CylinderGeometry(.52,.52,.05,16).translate(x,2.57,z),0xff8b28,'glow')
   }
   house({x,z,h,w,d,yaw,style}:House,y:number, n:number) {
