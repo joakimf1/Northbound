@@ -1,3 +1,6 @@
+import { pineStem, pineBark } from './tree-bark.ts'
+import { stone as roughStone } from './fjord-forms.ts'
+import { cartTracks } from './cart-tracks.ts'
 import { coarseGrid, regionRanges } from './terrain-lod.ts'
 
 import { vik, iron } from './hrafnfjord.ts'
@@ -18,7 +21,7 @@ export function regionView() {
   const soil = new T.MeshStandardMaterial({
     ...surface('earth'),
     vertexColors: true,
-    flatShading: true,
+    roughness: .95,
   })
   const stone = new T.MeshStandardMaterial({
     ...surface('rock'),
@@ -32,19 +35,15 @@ export function regionView() {
     side: T.DoubleSide,
     vertexColors: true,
   })
-  const wood = new T.MeshLambertMaterial({ color: 0x493327 })
+  const wood = pineBark()
   vegetationWind(needles, 0.034)
   vegetationWind(wood, 0.034)
   const needleDepth = vegetationDepth(0.034, needles.map!)
   const woodDepth = vegetationDepth(0.034)
-  const bark = new T.CylinderGeometry(0.003, 0.021, 1, 8, 2).translate(
-    0,
-    0.48,
-    0,
-  )
+  const bark = pineStem()
   const branches = canopy(9, 6),
     distant = canopy(5, 4),
-    rock = new T.IcosahedronGeometry(1, 1)
+    rock = project(roughStone(17,true))
   const dummy = new T.Object3D()
   const coarse = coarseGrid(span)
   const fullCount = span * span * 6
@@ -59,6 +58,7 @@ export function regionView() {
     geo.setAttribute('position', pos)
     geo.setIndex(new T.BufferAttribute(tile.indices, 1))
     geo.computeVertexNormals()
+    cartTracks(geo)
     const tint = new T.Color(),
       earth = new T.Color(0x825838),
       granite = new T.Color(0x665755)

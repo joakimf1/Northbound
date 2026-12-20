@@ -1,3 +1,6 @@
+import { pineStem, pineBark } from './tree-bark.ts'
+import { stone as roughStone } from './fjord-forms.ts'
+import { project } from './grain.ts'
 import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
 import { exposed } from './weather.ts'
 import { canopy, shoots } from './boughs.ts'
@@ -6,26 +9,10 @@ import * as T from 'three'
 import { random, type Land } from './cove.ts'
 import { cutoff, treeLevels } from './tree-lod.ts'
 
-function trunk() {
-  const g = new T.CylinderGeometry(0.003, 0.021, 1, 9, 2).translate(0, 0.48, 0)
-  const p = g.attributes.position!,
-    colors = []
-  for (let i = 0; i < p.count; i++) {
-    const tint = new T.Color(0x593522).multiplyScalar(
-      1 + 0.26 * Math.cos(i * 2.5),
-    )
-    colors.push(...tint.toArray())
-  }
-  g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  return g
-}
 export function forest(land: Land) {
   const root = new T.Group()
-  const material = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-  })
-  const foliage = material.clone()
+  const material = pineBark()
+  const foliage = new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   foliage.map = shoots()
   foliage.alphaTest = 0.34
   foliage.onBeforeCompile = (s) => {
@@ -55,7 +42,7 @@ export function forest(land: Land) {
   vegetationWind(foliage, 0.034)
   const barkDepth = vegetationDepth(0.034)
   const leafDepth = vegetationDepth(0.034, foliage.map)
-  const bark = trunk(),
+  const bark = pineStem(),
     fine = canopy(),
     coarse = canopy(8, 5),
     distant = canopy(5, 4)
@@ -72,20 +59,13 @@ export function forest(land: Land) {
     dummy.updateMatrix()
     return dummy.matrix.clone()
   })
-  const basalt = new T.IcosahedronGeometry(1, 2)
+  const basalt = project(roughStone(37,true))
   const position = basalt.attributes.position!
   const tint = []
-  for (let i = 0; i < position.count; i++) {
-    const x = position.getX(i),
-      y = position.getY(i),
-      z = position.getZ(i)
-    position.setXYZ(
-      i,
-      x + 0.18 * y + 0.07 * Math.sin(9 * z + y * 6),
-      y + 0.13 * Math.sin(x * 6 + z * 3),
-      z + 0.055 * Math.cos(14 * y - 5 * x),
-    )
-    tint.push(...new T.Color(y > 0.51 ? 0x657054 : 0x605e62).toArray())
+  for (let i=0;i<position.count;i++){
+    const y=position.getY(i)+.13*Math.sin(8*position.getX(i)+4*position.getZ(i))
+    const c=new T.Color(0x605e62).lerp(new T.Color(0x687248),T.MathUtils.smoothstep(y,.3,.83))
+    tint.push(c.r,c.g,c.b)
   }
   basalt.setAttribute('color', new T.Float32BufferAttribute(tint, 3))
   basalt.computeVertexNormals()

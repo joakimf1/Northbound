@@ -53,8 +53,8 @@ export function understory(land: Land) {
   vegetationWind(leaves, 0.25)
   const ferns = new T.InstancedMesh(fern(), leaves, 1200)
   const stones = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
-    new T.MeshStandardMaterial({ roughness: 0.86, flatShading: true }),
+    new T.IcosahedronGeometry(1, 1),
+    new T.MeshStandardMaterial({ roughness: 0.86 }),
     4000,
   )
   ferns.count = stones.count = 0

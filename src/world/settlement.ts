@@ -26,14 +26,14 @@ export function settlement(land: Land) {
     side: T.DoubleSide,
     roughness: 0.91,
   })
-  exposed(wood, { absorption: 0.52, wetRoughness: 0.3, poolLight: 0.1 })
+  exposed(wood, { patina:true, absorption: 0.52, wetRoughness: 0.3, poolLight: 0.1 })
   exposed(stone, {
     absorption: 1.35,
     damp: 0.18,
     wetRoughness: 0.14,
     poolLight: 0.26,
   })
-  exposed(earth, { absorption: 0.85, wetRoughness: 0.59, poolLight: 0.04 })
+  exposed(earth, { patina:true, absorption: 0.85, wetRoughness: 0.59, poolLight: 0.04 })
   const bedding = random(3907)
   const batches = new Map<T.Material, T.BufferGeometry[]>()
   function add(g: T.BufferGeometry, color: number, material: T.Material) {
@@ -139,7 +139,7 @@ export function settlement(land: Land) {
             continue
           const gy = land.height(gx, gz)
           add(
-            new T.IcosahedronGeometry(1, 0)
+            new T.IcosahedronGeometry(1, 1)
               .scale(
                 0.14 + 0.17 * bedding(),
                 0.055 + 0.056 * bedding(),
@@ -193,17 +193,10 @@ export function settlement(land: Land) {
         for (let i = 0; i < 20; i++) {
           const q = rng(),
             along = (rng() - 0.5) * w
-          box(
-            x + along,
-            floor + h + rise * (1 - q) + 0.11,
-            z + (side * q * d) / 2,
-            0.24,
-            0.08,
-            0.2,
-            0x6d753c,
-            earth,
-            side * angle,
-          )
+          const moss = new T.SphereGeometry(1,10,6)
+            .scale(.22+.12*q,.063,.19+.07*Math.sin(i)).rotateX(side*angle)
+            .translate(x+along,floor+h+rise*(1-q)+.118,z+side*q*d/2)
+          add(moss, i%3 ? 0x6d753c : 0x526036, earth)
         }
       } else {
         // Short overlapping courses break up the roof silhouette.

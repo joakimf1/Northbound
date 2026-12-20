@@ -1,3 +1,5 @@
+import { surface, project } from './grain.ts'
+import { stone as shale } from './fjord-forms.ts'
 import * as T from 'three'
 import { cleared } from './sites.ts'
 import { creek, hutDistance, n, pathDistance, random } from './cove.ts'
@@ -27,7 +29,7 @@ export function forestFloor() {
   const stone = new T.Color(0x655f53),
     bark = new T.Color(0x473423)
   const wood = new T.Color(0xa78658)
-  const rock = tinted(new T.IcosahedronGeometry(1, 2), (x, y, z) => {
+  const rock = tinted(project(shale(5,true)), (x, y, z) => {
     const mottling = n(x * 3.4, z * 3.4)
     return stone
       .clone()
@@ -50,8 +52,10 @@ export function forestFloor() {
   )
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
+    ...surface('rock'),
     roughness: 0.94,
   })
+  const timber = new T.MeshStandardMaterial({ ...surface('wood'), vertexColors:true })
   const up = new T.Vector3(0, 1, 0)
   return (
     trees: readonly { x: number; z: number }[],
@@ -122,7 +126,7 @@ export function forestFloor() {
       [log, woodMatrices],
     ] as const) {
       if (!matrices.length) continue
-      const mesh = new T.InstancedMesh(geometry, material, matrices.length)
+      const mesh = new T.InstancedMesh(geometry, geometry===rock ? material : timber, matrices.length)
       matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
       mesh.receiveShadow = true
       mesh.layers.set(1)

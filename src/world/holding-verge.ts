@@ -69,11 +69,11 @@ export function holdingVerge(land: Land) {
   const heather = new T.InstancedMesh(mergeGeometries(colored)!, foliage, 84)
   for (const part of colored) part.dispose()
   const stone = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 1),
+    new T.IcosahedronGeometry(1, 2),
     new T.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.93,
-      flatShading: true,
+
     }),
     66,
   )

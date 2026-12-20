@@ -56,6 +56,9 @@ function atmosphere(time: T.IUniform<number>) {
         float warm=(1.-smoothstep(.01,.38,abs(sun.y)))*exp(-abs(v.y)*4.);
         vec3 horizon=mix(vec3(.87,.22,.11),vec3(.92,.45,.25),.5+.5*sin(rotation));
         sky=mix(sky,horizon,warm*(.15+.66*d));
+        float afterglow = exp(-abs(sun.y+.028)*7.)*exp(-abs(v.y-.1)*6.);
+        sky += afterglow*(.1+.9*d*d)*mix(vec3(.42,.105,.045),vec3(.23,.068,.14),bank);
+        sky += warm*silver*vec3(.58,.19,.055);
         sky=mix(vec3(.008,.019,.047)*(1.-.8*smoothstep(.0,.5,v.y)),sky,day);
         sky += smoothstep(-.15,.03,sun.y)*vec3(1.,.48,.17) * (.51*pow(d,17.) + .85*pow(d,370.))*(1.-.66*clouds);
         sky += smoothstep(-.01,.01,sun.y)*vec3(2.) * smoothstep(.99979,.99982,d);
@@ -220,7 +223,12 @@ function sea() {
          outgoingLight = mix(outgoingLight,bed*(.07+.93*day),shoal*(1.-reflectance)*.87);
          float lace = smoothstep(.06,.36,noise.x+.5*noise.y);
          float breaker = 1.-smoothstep(.018,.096,abs(depth-.22-wave*.72-noise.y*.09));
-         outgoingLight += vec3(.45,.53,.51)*(swash+.57*breaker*lace)*(.05+.95*day);`,
+         float wash = depth-.25-.098*sin(swellTime*1.72+.38*p.x)+.075*noise.z;
+         float strand = 1.-smoothstep(.012,.065,abs(wash));
+         float spume = smoothstep(.04,.39,noise.x-noise.z*.65+.21*sin(8.*p.x+3.*p.y+swellTime));
+         float froth = swash+.57*breaker*lace+strand*(.13+.64*spume)
+                     + .43*spume*(1.-smoothstep(.03,.46,abs(wash)));
+         outgoingLight = mix(outgoingLight,vec3(.74,.84,.81)*(.06+.94*day),min(.92,froth));`,
       )
   water.rotation.x = -Math.PI / 2
   material.uniforms.size!.value = 4

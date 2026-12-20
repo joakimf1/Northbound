@@ -5,22 +5,22 @@ import { stone, stockfish } from './fjord-forms.ts'
 import { exposed } from './weather.ts'
 import type { House } from './hrafnfjord.ts'
 
-type Finish = 'wood'|'rock'|'cloth'|'glow'|'pane'
+type Finish = 'turf'|'wood'|'rock'|'cloth'|'glow'|'pane'
 export function materials() {
   const create = (finish:Exclude<Finish,'glow'|'pane'>) => {
-    const mat = new T.MeshStandardMaterial({...surface(finish),vertexColors:true})
+    const mat = new T.MeshStandardMaterial({...surface(finish==='turf'?'earth':finish),vertexColors:true})
     if (finish === 'cloth') mat.side = T.DoubleSide
-    exposed(mat,{damp:finish==='rock'?.2:0,wetRoughness:.4})
+    exposed(mat,{patina:finish==='wood'||finish==='turf',damp:finish==='rock'?.2:0,wetRoughness:.4})
     return mat
   }
-  return {wood:create('wood'),rock:create('rock'),cloth:create('cloth'),
+  return {turf:create('turf'),wood:create('wood'),rock:create('rock'),cloth:create('cloth'),
     pane:new T.MeshBasicMaterial({vertexColors:true}),
     glow:new T.MeshBasicMaterial({vertexColors:true})}
 }
 export const tar=0x39271e, oak=0x92623e, edge=0xd1ab71, slate=0x55565a
 // Author in local metres, bake the transform and batch by surface per site.
 export class Yard {
-  parts:Record<Finish,T.BufferGeometry[]>={wood:[],rock:[],cloth:[],glow:[],pane:[]}
+  parts:Record<Finish,T.BufferGeometry[]>={turf:[],wood:[],rock:[],cloth:[],glow:[],pane:[]}
   frame=new T.Matrix4()
   origin(x:number,y:number,z:number,yaw=0) {
     this.frame.makeRotationY(yaw).setPosition(x,y,z)
@@ -146,7 +146,15 @@ export class Yard {
     for(const s of [-1,1]) {
       for(const side of [-1,1]) this.box(s*half,h/2,side*face,.24,h+.35,.24,tar)
       const len=Math.hypot(half,rise)+.8
-      this.box(s*half/2,h+rise/2,0,len,.26,d+1.32,coast?0x403733:0x475037,coast?'wood':'rock',-s*slope)
+      this.box(s*half/2,h+rise/2,0,len,.26,d+1.32,coast?0x403733:0x475037,coast?'wood':'turf',-s*slope)
+      if (!coast) {
+        for (let i=0;i<24;i++) {
+          const t=(i*.618+n*.14)%1
+          const patch=new T.SphereGeometry(1,9,5).scale(.42,.09,.33+.18*Math.sin(i))
+          patch.rotateZ(-s*slope).translate(s*half*t,h+rise*(1-t)+.138,(i/23-.5)*d)
+          this.part(patch, i%3?0x626938:0x52623c,'turf')
+        }
+      }
       for(let j=0;j<7;j++) {
         const t=(j+.38)/7
         this.box(s*half*t,h+rise*(1-t)+.15,0,.084,.085,d+1.34,coast?0x584737:0x55533e)
