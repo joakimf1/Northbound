@@ -18,6 +18,7 @@ export function journalPanel(
   panel.tabIndex = -1
   panel.setAttribute('aria-label', 'Journal')
   document.body.append(panel)
+  const shortcut = document.querySelector<HTMLButtonElement>('#journal-shortcut')
 
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = '') => {
     const node = document.createElement(tag)
@@ -102,6 +103,9 @@ export function journalPanel(
       section('Skills', skills),
       ...(view.estate.length ? [section('Estate', list(view.estate, '', 'journal-estate'))] : []),
       ...(view.kit.length ? [section('Improvements', list(view.kit, '', 'journal-kit'))] : []),
+    )
+    const residents = make('div')
+    residents.append(
       section(
         'People',
         view.people.length
@@ -109,7 +113,25 @@ export function journalPanel(
           : make('p', 'You have not met anyone yet. Ask anyone “Who else should I know here?”', 'journal-empty'),
       ),
     )
-    columns.append(left, right)
+    const navigation = make('nav', '', 'book-pages')
+    navigation.setAttribute('aria-label', 'Journal pages')
+    const pages = [left, residents, right]
+    const labels = ['Tasks', 'People', 'Skills & estate']
+    pages.forEach((page, index) => {
+      const button = make('button', labels[index])
+      button.type = 'button'
+      page.hidden = index !== 0
+      button.setAttribute('aria-pressed', String(!page.hidden))
+      button.onclick = () => {
+        pages.forEach((other, i) => {
+          other.hidden = i !== index
+          navigation.children[i]!.setAttribute('aria-pressed', String(!other.hidden))
+        })
+        columns.scrollTop = 0
+      }
+      navigation.append(button)
+      columns.append(page)
+    })
 
     const foot = make('footer', '', 'ledger-foot')
     const close = make('button', 'Close')
@@ -117,18 +139,29 @@ export function journalPanel(
     close.append(make('kbd', 'L'))
     close.onclick = hide
     foot.append(make('p', 'Jobs, people and skills change as you live in Ravnhavn.'), close)
-    panel.append(head, columns, foot)
+    panel.append(head, navigation, columns, foot)
   }
 
   function show() {
     panel.hidden = false
+    shortcut?.setAttribute('aria-expanded', 'true')
     clearInput()
     render()
     panel.focus({ preventScroll: true })
   }
   function hide() {
+    const restoreFocus = panel.contains(document.activeElement)
     panel.hidden = true
+    shortcut?.setAttribute('aria-expanded', 'false')
     clearInput()
+    if (restoreFocus && shortcut?.getClientRects().length) shortcut.focus({ preventScroll: true })
+  }
+  if (shortcut) {
+    shortcut.hidden = false
+    shortcut.addEventListener('click', () => {
+      if (!panel.hidden) hide()
+      else if (canOpen()) show()
+    })
   }
 
   window.addEventListener(
@@ -136,7 +169,8 @@ export function journalPanel(
     (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
-      if (event.code === 'KeyL' && !event.repeat && panel.hidden && canOpen()) show()
+      if (event.repeat && (event.code === 'KeyL' || event.code === 'Escape')) return
+      if (event.code === 'KeyL' && panel.hidden && canOpen()) show()
       else if (!panel.hidden && (event.code === 'KeyL' || event.code === 'Escape')) hide()
       else if (panel.hidden || !/^(Key[A-Z]|Shift|Digit)/.test(event.code)) return
       event.preventDefault()

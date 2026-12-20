@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('armoury equips both hands, bashes and releases a throwing spear', async ({ page }) => {
+test('journal shortcut and pack work with the armoury', async ({ page }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
@@ -24,13 +24,43 @@ test('armoury equips both hands, bashes and releases a throwing spear', async ({
   await page.getByRole('button', { name: 'New Game' }).click()
   await expect(page.locator('#menu')).toBeHidden()
   await frames(2)
+  const shortcut = page.getByRole('button', { name: 'Journal', exact: true })
+  const journal = page.getByRole('region', { name: 'Journal' })
+  await shortcut.click()
+  await expect(journal).toBeVisible()
+  await expect(shortcut).toHaveAttribute('aria-expanded', 'true')
+  await journal.getByRole('button', { name: 'People' }).click()
+  await expect(journal.locator('.journal-jobs')).toBeHidden()
+  await journal.getByRole('button', { name: 'Skills & estate' }).click()
+  await expect(journal.locator('.journal-skills')).toBeVisible()
+  await journal.getByRole('button', { name: 'Tasks' }).click()
+  await expect(journal.getByText('On hand')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(journal).toBeHidden()
+  await expect(shortcut).toBeFocused()
+  await page.keyboard.press('l')
+  await expect(journal).toBeVisible()
+  await page.keyboard.press('l')
+  await expect(journal).toBeHidden()
+  await expect(shortcut).toHaveAttribute('aria-expanded', 'false')
   async function equip(name: string) {
     await page.locator('.slot[title="'+name+'"]').click()
     await page.getByRole('button',{ name:'Equip', exact:true }).click()
     await expect(page.locator('.worn')).toContainText(name)
   }
   await page.keyboard.press('i')
+  await expect(page.locator('#inventory')).toContainText(/\d+ of \d+ pack spaces/)
+  await expect(page.locator('#inventory [aria-label="Empty slot"]')).toHaveCount(0)
+  await expect(page.locator('.pack-portrait')).toBeVisible()
+  await page.getByRole('button', { name: 'Supplies' }).click()
+  await expect(page.locator('.slot[title="Dane axe"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Gear', exact: true }).click()
   await equip('Round shield')
+  await page.locator('.slot[title="Dane axe"]').click()
+  await expect(page.locator('#inventory')).toContainText('Your off-hand item goes back in the bag.')
+  await expect(page.getByRole('heading', { name: 'Belongings' })).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Equip', exact: true })).toBeInViewport()
+  await page.screenshot({ path: testInfo.outputPath('pack.png') })
   await equip('Dane axe')
   await expect(page.locator('.worn')).not.toContainText('Round shield')
   await page.keyboard.press('i')

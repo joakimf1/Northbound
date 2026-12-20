@@ -2,6 +2,11 @@
 
 ## Resume here
 
+Fieldbook UI (Codex, codex/journal-shortcut, merged main 0c96a87). The upper-right desktop Journal button shares the L shortcut's modal guard. Journal pages split tasks, people and skills/estate. The map has a collapsible directory and distance to the tracked person. Inventory shows capacity, filters, equipped items and a two-handed swap hint. src/ui/pack-art.ts draws ink icons and renders the equipped traveller on changes. src/ui/fieldbook.css carries paper tones through the bag, map, journal, conversations, holding and trade. See index.html, main.ts and ui/{inventory,journal,local-map}.ts.
+- Build, typecheck and 564 unit tests passed. Chromium checks in armoury.spec.ts (world draws skipped) and whereabouts.spec.ts. Separate review images in docs/review/2026-12-20 use the live traveller with the background world omitted.
+- Some items share family or category art. The portrait captures the current pose on equipment changes. Check small screens and hardware GPU performance during playtesting. Full browser suite left to CI.
+- Finished by Claude (2026-12-20, Codex out of tokens, owner asked): merged main (README keeps the Journal button sentence). property.spec now opens the journal's "Skills & estate" page before reading the estate. combat.spec presses X again if the bout is still on, since X is ignored while a stab plays or the player reels, and Brand's moves are random (the CI failure on ef3121f was this race). Both specs passed twice locally; typecheck and 603 unit tests passed.
+
 Outpost art direction (owner reminder, codex/living-settlements). Keep the semi-realistic look at ordinary play distance and up close. Avoid visibly faceted props, stiff fabrics and geometric fire effects. In src/world, fjord-forms, fjord-carpentry, fjord-outposts and outpost-yards now use shaped staves, tapered stockfish, draped awnings, continuous cloth normals, varied masonry and rock. night-lights shares the existing moving torch shader with furnaces and campfires. The human and animal meshes remain unchanged.
 - Build and typecheck passed. All 94 unit test files and Chromium harbour-dusk passed before final visual adjustments. Five relevant test files passed again afterwards. Reviewed both final daytime captures in Chromium. Check frame times on target hardware. The branch remains local pending permission to publish.
 

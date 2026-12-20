@@ -1,3 +1,4 @@
+import { itemDrawing } from './pack-art.ts'
 import { finishNames } from '../items/palettes.ts'
 import { finishFor } from '../items/finishes.ts'
 import { meal } from '../npc/market-job.ts'
@@ -9,7 +10,6 @@ import { SLOT_KINDS, type SlotKind } from '../items/definitions.ts'
 import type { Position } from '../items/equipment.ts'
 import type { Bag } from '../items/kit.ts'
 
-const columns = 6
 const reasons = {
   'not-equippable': 'That cannot be worn.',
   'inventory-full': 'No room in the bag for what it would replace.',
@@ -60,6 +60,7 @@ type Selection =
 export function inventoryPanel(
   bag: Bag,
   options: {
+    portrait?: () => HTMLCanvasElement
     appearance?: (panel: HTMLElement, back: () => void) => void
     changed: () => void
     canOpen: () => boolean
@@ -69,9 +70,11 @@ export function inventoryPanel(
   const panel = document.createElement('section')
   panel.id = 'inventory'
   panel.hidden = true
+  panel.tabIndex = -1
   panel.setAttribute('aria-label', 'Inventory')
   document.body.append(panel)
 
+  let filter = 'All'
   let selected: Selection
   let message = ''
 
@@ -100,7 +103,7 @@ export function inventoryPanel(
       return box
     }
     const item = inventory.registry.get(stack.item)
-    box.append(make('b', item.name))
+    box.append(make('h3', item.name))
     const facts = [
       item.category,
       stack.count > 1 ? `×${stack.count}` : '',
@@ -121,13 +124,19 @@ export function inventoryPanel(
         for (const name of finishNames) select.append(new Option(name, name))
         select.value = finish
         select.addEventListener('change', () => {
-          if (equipment.setVariant(position, select.value)) options.changed()
+          if (equipment.setVariant(position, select.value)) {
+            options.changed()
+            options.portrait?.()
+          }
           select.blur()
         })
         label.append(select)
         box.append(label)
       }
     } else if (item.equip) {
+      if (item.equip.twoHanded && equipment.at('offHand/0')) {
+        box.append(make('span', 'Your off-hand item goes back in the bag.', 'hint'))
+      }
       const b = make('button', 'Equip')
       b.type = 'button'
       b.addEventListener('click', () => equip())
@@ -161,6 +170,7 @@ export function inventoryPanel(
     selected = undefined
     options.changed()
     render()
+    panel.focus({ preventScroll: true })
   }
 
   function unequip() {
@@ -170,91 +180,112 @@ export function inventoryPanel(
     if (result.ok) selected = undefined
     options.changed()
     render()
+    panel.focus({ preventScroll: true })
   }
 
   function render() {
     panel.replaceChildren()
     const { inventory, equipment } = bag
+    const packed = inventory.entries()
+    const equipped = equipment.entries()
     const head = make('div', '', 'head')
-    head.append(make('b', 'Belongings'))
+    const title = make('div')
+    const kg = inventory.weight() + equipment.weight()
+    title.append(
+      make('h2', 'Belongings'),
+      make('span', `${packed.length} of ${inventory.capacity} pack spaces · ${kg.toFixed(1)} kg carried`, 'facts'),
+    )
+    head.append(title)
+    const controls = make('div', '', 'bag-controls')
     if (options.appearance) {
       const edit = make('button', 'Appearance')
       edit.onclick = () => options.appearance?.(panel, render)
-      head.append(edit)
+      controls.append(edit)
     }
-    const kg = inventory.weight() + equipment.weight()
-    head.append(make('span', `Carrying ${kg.toFixed(1)} kg`, 'facts'))
+    const closeButton = make('button', 'Close')
+    closeButton.type = 'button'
+    closeButton.onclick = close
+    controls.append(closeButton)
+    head.append(controls)
     panel.append(head)
 
     const body = make('div', '', 'body')
+    let detail = describe()
+    function select(next: Selection, button: HTMLButtonElement) {
+      selected = next
+      message = ''
+      body.querySelector('.slot[aria-pressed=true], .worn [aria-pressed=true]')?.setAttribute('aria-pressed', 'false')
+      button.setAttribute('aria-pressed', 'true')
+      const updated = describe()
+      detail.replaceWith(updated)
+      detail = updated
+    }
+    const outfit = make('section')
+    if (options.portrait) outfit.append(options.portrait())
+    outfit.append(make('h3', 'Equipped'))
     const worn = make('ul', '', 'worn')
-    for (const position of equipmentRows(
-      equipment.entries().map((e) => e.position),
-    )) {
+    for (const position of equipmentRows(equipped.map((e) => e.position))) {
       const stack = equipment.at(position)
+      if (!stack) continue
       const li = make('li')
-      const b = make('button', '', stack ? 'filled' : '')
+      const b = make('button')
       b.type = 'button'
       b.append(
-        make('small', positionLabel(position)),
-        make('span', stack ? inventory.registry.get(stack.item).name : '—'),
+        make('span', positionLabel(position), 'facts'),
+        make('span', inventory.registry.get(stack.item).name),
       )
-      if (stack) {
-        if (selected?.kind === 'worn' && selected.position === position)
-          b.classList.add('selected')
-        b.addEventListener('click', () => {
-          selected = { kind: 'worn', position }
-          message = ''
-          render()
-        })
-        b.addEventListener('dblclick', () => {
-          selected = { kind: 'worn', position }
-          unequip()
-        })
-      } else b.disabled = true
+      b.setAttribute('aria-pressed', String(selected?.kind === 'worn' && selected.position === position))
+      b.addEventListener('click', () => select({ kind: 'worn', position }, b))
+      b.addEventListener('dblclick', unequip)
       li.append(b)
       worn.append(li)
     }
+    outfit.append(equipped.length ? worn : make('div', 'Nothing equipped.', 'hint'))
+    const pack = make('section')
+    const filters = make('div', '', 'pack-filters')
+    const categories = ['All', 'Gear', 'Supplies']
+    for (const category of categories) {
+      const button = make('button', category)
+      button.setAttribute('aria-pressed', String(category === filter))
+      button.onclick = () => {
+        filter = category
+        selected = undefined
+        message = ''
+        render()
+        panel.querySelector<HTMLButtonElement>('.pack-filters [aria-pressed=true]')?.focus()
+      }
+      filters.append(button)
+    }
+    pack.append(filters)
     const grid = make('div', '', 'grid')
-    grid.style.setProperty('--columns', String(columns))
-    for (let i = 0; i < inventory.capacity; i++) {
-      const stack = inventory.at(i)
-      const b = make('button', '', 'slot' + (stack ? ' filled' : ''))
+    for (const { index, stack } of packed) {
+      const b = make('button', '', 'slot filled')
       b.type = 'button'
-      if (stack) {
-        const item = inventory.registry.get(stack.item)
-        b.append(make('span', item.name))
-        if (stack.count > 1) b.append(make('small', '×' + stack.count))
-        const finish = finishFor(item.id, stack.variant)
-        if (finish && finish !== 'Original') b.append(make('small', finish))
-        b.title = item.name
-        if (selected?.kind === 'slot' && selected.index === i)
-          b.classList.add('selected')
-        b.addEventListener('click', () => {
-          selected = { kind: 'slot', index: i }
-          message = ''
-          render()
-        })
-        b.addEventListener('dblclick', () => {
-          selected = { kind: 'slot', index: i }
-          equip()
-        })
-      } else b.setAttribute('aria-label', 'Empty slot')
+      const item = inventory.registry.get(stack.item)
+      if (filter === 'Gear' && !item.equip) continue
+      if (filter === 'Supplies' && item.equip) continue
+      b.append(itemDrawing(item), make('span', item.name))
+      if (stack.count > 1) b.append(make('span', '×' + stack.count, 'facts'))
+      const finish = finishFor(item.id, stack.variant)
+      if (finish && finish !== 'Original') b.append(make('span', finish, 'facts'))
+      b.title = item.name
+      b.setAttribute('aria-pressed', String(selected?.kind === 'slot' && selected.index === index))
+      b.addEventListener('click', () => select({ kind: 'slot', index }, b))
+      if (item.equip) b.addEventListener('dblclick', equip)
       grid.append(b)
     }
-    body.append(worn, grid)
-    panel.append(
-      body,
-      describe(),
-      make('div', 'I  Close   ·   Esc  Close', 'keys'),
-    )
+    pack.append(grid.childElementCount ? grid : make('div', packed.length ? 'No items in this group.' : 'Your pack is empty.', 'hint'))
+    body.append(outfit, pack)
+    panel.append(body, detail)
   }
 
   function open() {
+    filter = 'All'
     selected = undefined
     message = ''
     render()
     panel.hidden = false
+    panel.focus({ preventScroll: true })
   }
 
   function close() {

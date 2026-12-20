@@ -224,6 +224,34 @@ footer > span {
   gap: 8px;
   margin-top: 18px;
 }
+#journal-shortcut {
+  position: absolute;
+  top: 24px;
+  right: 3vw;
+  min-height: 36px;
+}
+#journal-shortcut kbd {
+  margin-inline-start: 7px;
+  opacity: .8;
+}
+#journal-shortcut[aria-expanded='true'] {
+  background: #f4e3c6;
+  color: #132831;
+}
+body.touch #journal-shortcut {
+  display: none;
+}
+@media (max-width: 600px) {
+  #journal-shortcut {
+    top: 9px;
+  }
+  #journal-shortcut kbd {
+    display: none;
+  }
+  body:not(.touch) #compass {
+    width: 44vw;
+  }
+}
 body.clean :is(header, aside, footer, output, #settings) {
   display: none;
 }
@@ -322,107 +350,136 @@ body.clean canvas {
   opacity: 0.6;
   text-align: right;
 }
-/* Inventory (src/ui/inventory.ts). */
+/* The pack uses the warmer paper tones of the map. */
 #inventory {
+  --pack-ink: #30251a;
+  --pack-muted: #655242;
+  --pack-rule: #77583955;
   position: fixed;
-  left: 50%;
-  top: 50%;
+  inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
-  width: min(720px, 94vw);
+  box-sizing: border-box;
+  width: min(740px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
   z-index: 3;
-  padding: 16px 20px 12px;
-  background: #0b1a22ee;
-  border: 1px solid #e8dcc244;
-  border-radius: 4px;
-  box-shadow: 0 8px 30px #0008;
+  padding: clamp(15px, 3vw, 28px);
+  background: radial-gradient(ellipse at 30% 15%, #f6e8ca, #e2c8a0);
+  color: var(--pack-ink);
+  border: 1px solid #90704d;
+  box-shadow: 0 12px 44px #0008, inset 0 0 0 4px #39220e19;
 }
 #inventory .head {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  margin-bottom: 10px;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--pack-rule);
 }
-#inventory .head b {
-  font-weight: 400;
-  font-size: 18px;
+#inventory .head h2 {
+  margin: 0 0 3px;
+  font: 400 clamp(24px, 4vw, 32px)/1.1 Georgia, serif;
+}
+#inventory:has(> .body):not([hidden]) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+#inventory .bag-controls {
+  display: flex;
+  gap: 6px;
 }
 #inventory .facts,
-#inventory .hint,
-#inventory .keys {
-  font: 12px system-ui;
-  opacity: 0.75;
+#inventory .hint {
+  font: 13px/1.4 system-ui, sans-serif;
+  color: var(--pack-muted);
 }
 #inventory .body {
   display: grid;
-  grid-template-columns: 200px 1fr;
-  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  column-gap: 26px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#inventory h3 {
+  margin: 13px 0 6px;
+  font: 600 12px/1.4 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .08em;
 }
 #inventory ul {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: 3px;
-  align-content: start;
+}
+#inventory button {
+  color: var(--pack-ink);
+  background: transparent;
+  border-color: var(--pack-rule);
+}
+#inventory button:hover,
+#inventory button[aria-pressed='true'] {
+  background: #94603529;
+}
+#inventory button:focus-visible,
+#journal-shortcut:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+#inventory ul button,
+#inventory .slot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 9px;
+  width: 100%;
+  padding: 8px 5px;
+  min-height: 34px;
+  border-width: 0 0 1px;
+  text-align: left;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 #inventory ul button {
-  width: 100%;
-  display: flex;
   justify-content: space-between;
-  align-items: baseline;
-  padding: 4px 8px;
-  font-size: 13px;
-  text-align: left;
 }
-#inventory ul button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-#inventory .grid {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), 1fr);
-  gap: 4px;
-  align-content: start;
-}
-#inventory .slot {
-  min-height: 52px;
-  padding: 4px;
-  font-size: 12px;
-  line-height: 1.2;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  text-align: left;
-}
-#inventory .slot:not(.filled) {
-  opacity: 0.4;
-  cursor: default;
-}
-#inventory .selected {
-  border-color: #e5c58f;
-  background: #2b3d44;
-}
-#inventory .detail select {
-  background: #18292f;
-  color: #efd7ac;
-  border: 1px solid #827357;
-  padding: 5px;
-  font: inherit;
+#inventory .slot span:first-child {
+  flex: 1 1 8rem;
 }
 #inventory .detail {
-  flex-wrap: wrap;
-  margin-top: 12px;
-  min-height: 34px;
   display: flex;
-  align-items: center;
-  gap: 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: 34px;
+  margin-top: 14px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--pack-rule);
+}
+#inventory .detail h3 {
+  margin: 0;
+  font: 400 18px/1.2 Georgia, serif;
+  text-transform: none;
+  letter-spacing: normal;
 }
 #inventory .detail button {
-  padding: 4px 14px;
+  background: #553d2b;
+  color: #fff0d6;
 }
-#inventory .keys {
-  text-align: right;
-  margin-top: 6px;
+#inventory .detail button:hover {
+  background: #39291c;
+}
+#inventory select {
+  color: var(--pack-ink);
+  background: #f6e8ca;
+}
+#inventory .appearance legend { color: var(--pack-muted); }
+@media (max-width: 520px) {
+  #inventory .body {
+    grid-template-columns: 1fr;
+  }
 }
 /* Main and pause menus (src/ui/menu.ts). */
 #menu {
@@ -775,7 +832,7 @@ body.touch #dialogue {
 
 /* Small screens: no key hints, fingertip-sized controls, and text of 16 px
    in fields so a phone does not zoom the page when one is touched. */
-body.touch :is(#dialogue, #inventory) .keys {
+body.touch #dialogue .keys {
   display: none;
 }
 body.touch :is(select, input, button) {

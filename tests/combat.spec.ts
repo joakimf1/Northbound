@@ -47,10 +47,14 @@ test('a sparring bout runs without errors', async ({ page }) => {
   }
   expect(toasts.join(' | ')).toMatch(/Touch!|touches you/)
   await expect(page.locator('#bout')).toContainText('●')
-  // Sheathing ends the bout.
-  await frames(15)
-  await page.keyboard.press('x')
-  await frames(20)
+  // Sheathing ends the bout. X is ignored while a stab is still playing or
+  // the player reels from a touch, and Brand's moves are random, so press it
+  // again if the blade stayed out.
+  for (let i = 0; i < 3 && (await page.locator('#bout').isVisible()); i++) {
+    await frames(15)
+    await page.keyboard.press('x')
+    await frames(20)
+  }
   await expect(page.locator('#bout')).toBeHidden()
   expect(errors).toEqual([])
 })

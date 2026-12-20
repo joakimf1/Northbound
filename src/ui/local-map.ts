@@ -276,8 +276,15 @@ export function localMap(
     if (key === crowdKey) return
     crowdKey = key
     crowd.hidden = !list.length
-    crowd.replaceChildren(
-      Object.assign(document.createElement('span'), { textContent: 'Follow' }),
+    const directory = document.createElement('details')
+    directory.open = crowd.querySelector('details')?.open ?? true
+    const heading = document.createElement('summary')
+    heading.textContent = 'Follow on compass'
+    const names = document.createElement('div')
+    names.className = 'map-names'
+    directory.append(heading, names)
+    crowd.replaceChildren(directory)
+    names.append(
       ...list.map((p) => {
         const button = document.createElement('button')
         button.type = 'button'
@@ -367,13 +374,13 @@ export function localMap(
       ctx.lineWidth = 3
       ctx.stroke()
     }
-    const name = list.find((p) => p.id === following)?.name
+    const target = list.find((p) => p.id === following)
     return [
       goal ? `Red ring · ${goal.label}: your next step.` : '',
       list.length
-        ? 'Dark dots are people you have met, pale dots people you have heard of. Tap one, or their name in the list, to follow them with the compass.'
+        ? 'Dark dots mark people you know. Pale dots mark people you’ve heard of. Select a name to follow.'
         : 'Ask anyone “Who else should I know here?” and the people they name appear here.',
-      name ? `Following ${name}.` : '',
+      target ? `Following ${target.name}. ${distanceLabel(Math.hypot(target.x - at.x, target.z - at.z))} away.` : '',
     ]
   }
   function draw() {
