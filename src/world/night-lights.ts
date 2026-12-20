@@ -193,6 +193,45 @@ export function nightLights(land: Land, time: T.IUniform<number>) {
     })
   }
 
+  const { glow, levels } = lightBatch(quads, time)
+  glow.name = 'ravnhavn:night-lights'
+
+  // The torches themselves: a pole in an iron bracket.
+  const iron = new T.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.6, metalness: 0.5 })
+  const wood = new T.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.9 })
+  const hardware = new T.Group()
+  for (const t of torches) {
+    const tilt = new T.Group()
+    tilt.position.set(t.x, t.y, t.z)
+    // Leaning out from the wall.
+    tilt.rotation.set(t.out.z * -0.35, 0, t.out.x * 0.35)
+    const pole = new T.Mesh(new T.CylinderGeometry(0.032, 0.026, 0.6, 7), wood)
+    pole.position.y = -0.05
+    const cup = new T.Mesh(new T.CylinderGeometry(0.07, 0.045, 0.13, 8, 1, true), iron)
+    cup.position.y = 0.24
+    tilt.add(pole, cup)
+    const bracket = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.22), iron)
+    bracket.position.set(t.x - t.out.x * 0.1, t.y - 0.08, t.z - t.out.z * 0.1)
+    if (t.out.x !== 0) bracket.rotation.y = Math.PI / 2
+    hardware.add(tilt, bracket)
+  }
+  hardware.traverse((o) => o.layers.set(1))
+
+  const root = new T.Group()
+  root.add(glow, hardware)
+  return {
+    root,
+    /** `lamps`: 0 by day … 1 at night (daylight.ts). */
+    update(hour: number, lamps: number) {
+      const dark = T.MathUtils.clamp(lamps * 1.4, 0, 1)
+      for (const { slot, hours } of lit) levels.value[slot] = dark * hearthLevel(hours, hour)
+      levels.value[torchSlot] = dark
+      glow.visible = dark > 0.01
+    },
+  }
+}
+
+function lightBatch(quads: Quad[], time: T.IUniform<number>) {
   // One mesh of quads.
   const position: number[] = [],
     corner: number[] = [],
@@ -241,42 +280,29 @@ export function nightLights(land: Land, time: T.IUniform<number>) {
     polygonOffsetUnits: -2,
   })
   const glow = new T.Mesh(geometry, material)
-  glow.name = 'ravnhavn:night-lights'
   glow.frustumCulled = false
   glow.layers.set(1)
   glow.renderOrder = 2
 
-  // The torches themselves: a pole in an iron bracket.
-  const iron = new T.MeshStandardMaterial({ color: 0x2a2623, roughness: 0.6, metalness: 0.5 })
-  const wood = new T.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.9 })
-  const hardware = new T.Group()
-  for (const t of torches) {
-    const tilt = new T.Group()
-    tilt.position.set(t.x, t.y, t.z)
-    // Leaning out from the wall.
-    tilt.rotation.set(t.out.z * -0.35, 0, t.out.x * 0.35)
-    const pole = new T.Mesh(new T.CylinderGeometry(0.032, 0.026, 0.6, 7), wood)
-    pole.position.y = -0.05
-    const cup = new T.Mesh(new T.CylinderGeometry(0.07, 0.045, 0.13, 8, 1, true), iron)
-    cup.position.y = 0.24
-    tilt.add(pole, cup)
-    const bracket = new T.Mesh(new T.BoxGeometry(0.05, 0.05, 0.22), iron)
-    bracket.position.set(t.x - t.out.x * 0.1, t.y - 0.08, t.z - t.out.z * 0.1)
-    if (t.out.x !== 0) bracket.rotation.y = Math.PI / 2
-    hardware.add(tilt, bracket)
-  }
-  hardware.traverse((o) => o.layers.set(1))
+  return { glow, levels }
+}
 
-  const root = new T.Group()
-  root.add(glow, hardware)
-  return {
-    root,
-    /** `lamps`: 0 by day … 1 at night (daylight.ts). */
-    update(hour: number, lamps: number) {
-      const dark = T.MathUtils.clamp(lamps * 1.4, 0, 1)
-      for (const { slot, hours } of lit) levels.value[slot] = dark * hearthLevel(hours, hour)
-      levels.value[torchSlot] = dark
-      glow.visible = dark > 0.01
-    },
+// Reuse the torch shader for the open hearths. A batch shares one clock and
+// one draw call regardless of how many tongues of fire are burning.
+export function openFires(centres: T.Vector3[], time: T.IUniform<number>) {
+  const quads: Quad[] = []
+  for (const centre of centres) {
+    quads.push({ points: [centre], kind: 1, gain: .65, slot: 0, size: [1.65, 1.25] })
+    for (let j = -3; j <= 3; j++) {
+      const phase = j * 3.67 + centre.x
+      const height = .67 - .075 * Math.abs(j) + .16 * Math.sin(phase)
+      const offset = new T.Vector3(j * .084, height / 2 - .23, .066 * Math.sin(j))
+      const width = .58 + .17 * Math.cos(phase)
+      quads.push({ points: [centre.clone().add(offset)], kind: 2, gain: .48, slot: 0, size: [width, height] })
+    }
   }
+  const { glow, levels } = lightBatch(quads, time)
+  levels.value[0] = 1
+  glow.name = 'hrafnfjord:hearths'
+  return glow
 }

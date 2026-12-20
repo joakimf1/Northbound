@@ -1,3 +1,4 @@
+import { stone } from './fjord-forms.ts'
 import * as T from 'three'
 import { edge, oak, slate, tar, type Yard } from './fjord-carpentry.ts'
 import { iron, vik } from './hrafnfjord.ts'
@@ -5,18 +6,18 @@ import { windTime, windStrength } from './weather.ts'
 
 function rope(b: Yard, x: number, z: number, base = 0) {
   for (let i = 0; i < 4; i++) {
-    const coil = new T.TorusGeometry(.29 - i * .012, .025, 5, 20)
+    const coil = new T.TorusGeometry(.29 - i * .012, .025, 8, 32)
     b.part(coil.rotateX(Math.PI / 2).translate(x, base + .034 + .043 * i, z), 0xab8755)
   }
 }
 
 function tub(b: Yard, x: number, z: number, coal: boolean) {
-  b.part(new T.CylinderGeometry(.4,.32,.49,12).translate(x,.245,z), oak)
+  b.part(new T.CylinderGeometry(.4,.32,.49,24).translate(x,.245,z), oak)
   for (const y of [.1,.38]) {
-    b.part(new T.CylinderGeometry(.33+y*.18,.33+y*.18,.045,12).translate(x,y,z), tar)
+    b.part(new T.CylinderGeometry(.33+y*.18,.33+y*.18,.045,24).translate(x,y,z), tar)
   }
   for (let i = 0; i < 9; i++) {
-    const lump = new T.IcosahedronGeometry(.115, 0)
+    const lump = stone(i).scale(.113,.107,.121)
     const a = i * 2.4, r = Math.sqrt(i) * .093
     b.part(lump.translate(x+r*Math.sin(a), .56-r*.32, z+r*Math.cos(a)),
       coal ? 0x2a2625 : 0xe5d9bb, 'rock')
@@ -42,7 +43,7 @@ function landing(b: Yard) {
     b.beam([x,2,0],[x+.25,.42,0],.009)
     if (i%2 === 0) {
       b.part(new T.SphereGeometry(.082,8,5).translate(x,2,0),edge)
-      b.part(new T.IcosahedronGeometry(.073,1).translate(x,.42,0),slate,'rock')
+      b.part(stone(i).scale(.066,.076,.07).translate(x,.42,0),slate,'rock')
     }
   }
   for (let j = 1; j < 9; j++) b.beam([-1.75,.42+j*.175,0],[1.75,.42+j*.175,0],.009)
@@ -84,7 +85,7 @@ function pit(b: Yard) {
   }
   b.beam([-4.725,3.6,-13.24],[-4.725,3.6,-6.95],.13)
   // A waist-high working face under the smith's hammer.
-  b.part(new T.CylinderGeometry(.31,.4,.74,12).translate(-4.3,.37,-.75),oak)
+  b.part(new T.CylinderGeometry(.31,.4,.74,24).translate(-4.3,.37,-.75),oak)
   b.box(-4.3,.8,-.75,.42,.14,.38,tar,'rock')
   b.box(-4.3,.96,-.75,.25,.26,.3,slate,'rock')
   b.box(-4.3,1.1,-.75,.8,.11,.33,0x383535,'rock')
@@ -99,7 +100,7 @@ function pit(b: Yard) {
     }
   }
   for (let i = 0; i < 32; i++) {
-    const lump = new T.DodecahedronGeometry(.155+.03*Math.cos(i))
+    const lump = stone(i).scale(.15,.13+.03*Math.cos(i),.153)
     b.part(lump.translate(-3.85+i%8*.243,.8+.09*Math.sin(i),9.91+.24*Math.floor(i/8)),
       i%3 ? 0x70422b : slate,'rock')
   }
@@ -127,7 +128,7 @@ export function yards(b: Yard, coast: boolean, fabric: T.Material) {
     b.box(post,3.47,z,.19,.19,.19,edge)
   }
   b.beam([x-2.2,3.1,z],[x+2.2,3.1,z],.019)
-  const cloth = new T.PlaneGeometry(1,1,7,8).toNonIndexed()
+  const cloth = new T.PlaneGeometry(1,1,12,12)
   const strips = []
   for (let i = -2; i <= 2; i++) {
     const g = cloth.clone().scale(.63,.94+i*.08,1)

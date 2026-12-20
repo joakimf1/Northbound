@@ -1,3 +1,5 @@
+import { openFires } from './night-lights.ts'
+import { awning, stone, stockfish } from './fjord-forms.ts'
 import { yards, flutter } from './outpost-yards.ts'
 import { lamps } from './daylight.ts'
 import { fjordSmoke } from './fjord-smoke.ts'
@@ -12,11 +14,14 @@ import { random } from './cove.ts'
 function stall(b:Yard,x:number,z:number,cloth:number) {
   for(const side of [-1,1]) for(const end of [-1,1])
     b.beam([x+side*1.65,0,z+end],[x+side*1.65,2.5,z+end],.07)
-  for(let i=0;i<9;i++){
-    const color=i%2?0xe0c491:cloth
-    b.box(x+(i-4)*.42,2.42,z,.424,.05,2.6,color,'cloth')
-    b.box(x+(i-4)*.42,2.28,z-1.3,.424,.29,.052,color,'cloth')
+  for (const end of [-1,1]) {
+    b.beam([x-1.87,2.37,z+end*1.12],[x+1.87,2.37,z+end*1.12],.05)
+    for (const side of [-1,1])
+      b.beam([x+side*1.65,2.41,z+end*1.14],[x+side*1.65,2.766,z],.049)
   }
+  b.beam([x-1.86,2.642,z],[x+1.86,2.642,z],.056)
+  for(let i=0;i<9;i++)
+    b.part(awning(i).translate(x,0,z),i%2?0xd9c294:cloth,'cloth')
   b.box(x,.48,z-.83,3.48,.91,.74,oak)
   b.box(x,.97,z-.83,3.62,.09,.86,edge)
   b.barrel(x+2,z-.54)
@@ -40,15 +45,14 @@ function stall(b:Yard,x:number,z:number,cloth:number) {
   b.box(x,.65,z-1.313,.18,.18,.012,cloth,'cloth',Math.PI/4)
   for (let i=0;i<3;i++) {
     const px = x-1.18+.38*i
-    b.part(new T.SphereGeometry(1,10,8).scale(.214,.25,.2).translate(px,1.22,z-.86),0xb59a67,'cloth')
-    b.part(new T.CylinderGeometry(.09,.045,.11,9).translate(px,1.47,z-.86),edge,'cloth')
-    b.part(new T.TorusGeometry(.063,.013,5,10).rotateX(1.57).translate(px,1.425,z-.86),tar)
+    b.part(new T.SphereGeometry(1,18,12).scale(.214,.25,.2).translate(px,1.22,z-.86),0xb59a67,'cloth')
+    b.part(new T.CylinderGeometry(.09,.045,.11,18).translate(px,1.47,z-.86),edge,'cloth')
+    b.part(new T.TorusGeometry(.063,.013,8,18).rotateX(1.57).translate(px,1.425,z-.86),tar)
   }
   for(let j=0;j<6;j++) {
     const px = x+.28+j*.19
-    b.part(new T.SphereGeometry(1,9,6).scale(.084,.069,.26).translate(px,1.085,z-.88),
+    b.part(stockfish(j).scale(.83,.59,.91).rotateX(Math.PI/2).translate(px,1.055,z-1.16),
       j%2 ? 0xaa8e5f : 0x96754c, 'cloth')
-    b.part(new T.ConeGeometry(.08,.14,4).rotateX(-1.57).translate(px,1.085,z-.58),oak)
   }
 }
 
@@ -70,10 +74,6 @@ function harbour(b:Yard) {
       const x = vik.x+side*(3.55+i*.71), z = 9.8+.35*Math.sin(i*2)
       b.origin(x, regionHeight(x,z), z, side*.13)
       b.barrel(0,0,.89+.12*Math.cos(i))
-      for (let k=0;k<7;k++) {
-        const a = k*Math.PI*2/7
-        b.beam([.34*Math.sin(a),.06,.34*Math.cos(a)],[.32*Math.sin(a),.78,.32*Math.cos(a)],.013,tar)
-      }
     }
   }
   b.origin(vik.x,vik.y,vik.z)
@@ -104,10 +104,16 @@ function works(b:Yard) {
   // A timbered adit through a fractured outcrop. The central walk is clear.
   const rng=random(183)
   for(const s of [-1,1]){
-    b.box(s*3.6,2.1,23,4,5,11,slate,'rock')
+    b.box(s*3.6,2.1,23,4,5,10,slate,'rock')
+    for(let row=0;row<5;row++) for(let col=0;col<4;col++){
+      const px=2.68+col*1.65+rng()*.5
+      b.part(stone(row*4+col,true).scale(.93+rng()*(col ? .88 : .16),.67+rng()*.46,1+rng()*.74)
+        .rotateZ(.16*s + .33*Math.sin(row)).rotateY((rng()-.5)*.4)
+        .translate(s*px,row*(1.14+.34*Math.sin(col*2.4))+.4*rng(),17.58+rng()*.83),row%2?0x625d51:slate,'rock')
+    }
     for(let i=0;i<27;i++){
       const r=1+rng()*2.5
-      const g=new T.DodecahedronGeometry(1,1)
+      const g=stone(i+s,true)
       g.scale(r,1+rng()*2.2,r*.85).rotateY(.5*rng())
       g.translate(s*(2+r+rng()*5),rng()*3.6,19+rng()*10)
       b.part(g,i%3===0?0x656853:0x535359,'rock')
@@ -121,13 +127,15 @@ function works(b:Yard) {
     }
     b.box(s*.58,.08,21,.09,.09,15,tar)
   }
-  b.box(0,4,23,4,2,11,slate,'rock')
+  b.box(0,4,23,4,2,10,slate,'rock')
+  for (let j=-1;j<=1;j++)
+    b.part(stone(j,true).scale(1.3,1.17,1.4).translate(j*1.94,4.35,17.9),slate,'rock')
   b.box(0,2,29,11,6,1.6,tar,'rock')
   for(let j=0;j<21;j++)b.box(0,.03,14+j*.68,1.63,.055,.19,oak)
   for(let i=0;i<24;i++)
-    b.part(new T.DodecahedronGeometry(.18+rng()*.19).translate(rng()*2.6-1.3,rng()*2.3,28),i%3?0x934b31:0x9d7954,'rock')
+    b.part(stone(i).scale(.24,.23,.26).translate(rng()*2.6-1.3,rng()*2.3,28),i%3?0x934b31:0x9d7954,'rock')
   for(let j=0;j<8;j++)
-    b.part(new T.IcosahedronGeometry(1,1).scale(2.1,1.5,2.5)
+    b.part(stone(j,true).scale(2.1,1.5,2.5)
       .translate(Math.sin(j*3)*1.5,5.3+Math.sin(j*.5),19+j*1.25),slate,'rock')
 }
 function roadside(b:Yard,s:Site) {
@@ -140,8 +148,10 @@ function roadside(b:Yard,s:Site) {
       for(const side of [-1,1]) b.box(.75*side,.92,.3,2.55,.08,3.2,0x917647,'cloth',-side*.87)
       b.beam([0,1.84,-1.6],[0,1.84,2.3],.072)
       b.barrel(1.9,-1)
-      b.box(0,.16,-2.1,.6,.19,.55,0xff7622,'glow')
-      for(let j=0;j<9;j++)b.part(new T.DodecahedronGeometry(.15).translate(Math.cos(j*.7)*.5,.1,-2.1+Math.sin(j*.7)*.5),slate,'rock')
+      for(let j=0;j<13;j++)
+        b.part(stone(j).scale(.115,.08,.11).translate(.29*Math.sin(j*2.4),.1,-2.1+.23*Math.cos(j*3)),
+          j%3?tar:0xff6b17,j%3?'wood':'glow')
+      for(let j=0;j<9;j++)b.part(stone(j).scale(.16,.115,.15).translate(Math.cos(j*.7)*.5,.1,-2.1+Math.sin(j*.7)*.5),slate,'rock')
       break
     case 'sign': return signBoards(b,s.id,regionHeight(s.x,s.z))
     case 'stone':
@@ -170,14 +180,23 @@ export function outposts() {
   const smoke=fjordSmoke()
   root.add(smoke.mesh)
   const live=new Map<string,T.Group>()
-  const cloth = mat.cloth.clone()
-  cloth.side = T.DoubleSide
   const laundry = new Map<T.Group, T.Mesh[]>()
   const life = outpostLife()
   const firelight = new T.PointLight(0xff802c, 0, 6, 1.7)
   firelight.visible = false
   root.add(firelight)
-  let time = 0
+  const clock = { value: 0 }
+  const hearths = [
+    new T.Vector3(iron.x-6, iron.y+.42, iron.z-.56),
+    new T.Vector3(iron.x-9, iron.y+.42, iron.z+1.44),
+  ]
+  for (const s of sites) {
+    const y = regionHeight(s.x,s.z)
+    if (s.kind === 'kiln') hearths.push(new T.Vector3(s.x,y+.42,s.z-1.56))
+    if (s.kind === 'camp') hearths.push(new T.Vector3(s.x,y+.36,s.z-2.1))
+  }
+  const flames = openFires(hearths, clock)
+  root.add(flames)
   root.add(life.root)
   const places=[...sites,vik,iron]
   function load(p:typeof places[number]) {
@@ -191,7 +210,7 @@ export function outposts() {
       })
       if(p===vik) harbour(b)
       else works(b)
-      strips = yards(b, p === vik, cloth)
+      strips = yards(b, p === vik, mat.cloth)
     }
     const group=b.finish(mat)
     if(labels)group.add(labels)
@@ -206,7 +225,9 @@ export function outposts() {
   }
   function update(x:number,z:number,dt:number) {
     smoke.update(x,z,dt)
-    time += dt
+    clock.value += dt
+    const time = clock.value
+    flames.visible = hearths.some(c => Math.hypot(c.x-x,c.z-z) < 64)
     // One local light shared between the two distant settlements.
     const harbourLight = lamps.value > .03 && Math.hypot(x-vik.x, z-vik.z) < 44
     firelight.visible = harbourLight || Math.hypot(x-604, z-1169) < 44
