@@ -4,7 +4,7 @@ import { Guard } from '../src/character/guard.ts'
 import type { Pose } from '../src/character/motor.ts'
 import { Strike } from '../src/character/strike.ts'
 import type { Target } from '../src/combat/arms.ts'
-import { foes, type Foe } from '../src/combat/foes.ts'
+import { foes, type Foe, type FoesHost } from '../src/combat/foes.ts'
 import { Impact } from '../src/combat/impact.ts'
 import { ambush, lurks, nextNightOut } from '../src/combat/outlaw.ts'
 import { Sparring } from '../src/combat/sparring.ts'
@@ -35,7 +35,7 @@ const at = (x: number, z: number, yaw = 0) => ({ x, y: 0, z, yaw }) as Pose
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 /** Foes on a night the outlaw is out, with every call to the host logged. */
-async function night(options: { outside?: boolean; blocked?: boolean } = {}) {
+async function night(options: { outside?: boolean; blocked?: boolean; edge?: FoesHost['edge'] } = {}) {
   const game = newGame()
   game.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
   game.bag.inventory.add({ item: silver, count: 50 })
@@ -52,6 +52,7 @@ async function night(options: { outside?: boolean; blocked?: boolean } = {}) {
   })
   const strike = new Strike()
   const them = foes({
+    edge: options.edge,
     load: async (home, name) => standIn(home, name),
     game,
     strike,
@@ -83,7 +84,7 @@ async function night(options: { outside?: boolean; blocked?: boolean } = {}) {
     for (const key of keys) key(event)
     return taken
   }
-  return { game, them, log, said, shown, targets, state, press }
+  return { game, them, log, said, shown, targets, state, press, strike }
 }
 
 test('both load as blade targets, Brand shown on the trail and the outlaw hidden', async () => {
@@ -211,4 +212,36 @@ test("Brand's bout: a drawn blade near him starts it, and a struck blow counts",
   // Off the trail nothing fights and the score is hidden.
   assert.equal(them.update(near, 1 / 60, true, false, false), undefined)
   assert.equal(log.at(-1), 'score Brand -')
+})
+
+test('a crossing before axe contact closes both damage windows without scoring', async () => {
+  const { them, log, strike } = await night({
+    edge(base, tip) {
+      base.set(yard.x - .85, 1, yard.z - .4)
+      tip.set(yard.x - .85, 1, yard.z + .4)
+      return true
+    },
+  })
+  const player = at(yard.x - 1.5, yard.z, -Math.PI / 2)
+  const tick = () => them.update(player, 1 / 60, true, false, true)
+  tick()
+  const foe = them.nearest(player)!
+  let x = yard.x - .5
+  foe.axe = (base, tip) => {
+    base.set(x, .75, yard.z)
+    tip.set(x, 1.25, yard.z)
+    return true
+  }
+  foe.bout.swept = true
+  tick()
+  foe.bout.state = 'attack'
+  foe.bout.time = foe.bout.timing.attack.hit[0]
+  strike.playing = true
+  strike.time = strike.stroke.hit[0]
+  x = player.x
+  tick()
+  assert.ok(strike.caught && !strike.cutting)
+  assert.ok(foe.bout.opening && !foe.bout.cutting)
+  assert.deepEqual(foe.bout.score, { player: 0, partner: 0 })
+  assert.ok(log.includes('play block') && !log.includes('flinch'))
 })

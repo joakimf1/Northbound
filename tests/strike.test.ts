@@ -159,3 +159,69 @@ test('only a buffered attack plays a follow-up, alternating during a long chain'
   assert.equal(strike.followUp, false)
   assert.equal(strike.count, 5)
 })
+
+test('a caught blow recoils, withdraws and clears on the next stroke', () => {
+  const blade = drawn(),
+    strike = new Strike()
+  strike.press(blade, 'light', 1, 'axe')
+  strike.update(0, blade)
+  strike.update(0.34, blade)
+  const caught = strike.time
+  assert.ok(strike.cutting)
+  strike.contact(true)
+  strike.update(0.06, blade)
+  assert.ok(strike.recoil > 0.95 && strike.sample < caught && !strike.cutting)
+  strike.press(blade, 'light', 1, 'axe')
+  strike.update(0.31, blade)
+  assert.equal(strike.bodyWeight, 0)
+  assert.equal(strike.recoil, 0)
+  while (strike.count === 1 && strike.playing) strike.update(1 / 60, blade)
+  assert.equal(strike.count, 2)
+  assert.ok(!strike.caught)
+  strike.update(0.35, blade)
+  assert.ok(strike.cutting)
+  strike.contact()
+  strike.update(0.05, blade)
+  assert.ok(strike.cutting && strike.recoil > 0.25 && strike.recoil < 0.4)
+  strike.reset()
+  assert.equal(strike.chain, 0)
+  assert.equal(strike.link, 0)
+  assert.equal(strike.recoil, 0)
+})
+
+test('weapon timing crosses phase boundaries independently of update frequency', () => {
+  const blade = drawn()
+  for (const style of ['sword', 'axe', 'dane', 'spear', 'longSpear'] as const) {
+    const run = (n: number) => {
+      const s = new Strike()
+      s.press(blade, 'heavy', 1, style)
+      s.update(0, blade)
+      for (let i = 0; i < n; i++) s.update(1.15 / n, blade)
+      return s.time
+    }
+    assert.ok(Math.abs(run(1) - run(97)) < 1e-7, style)
+  }
+})
+
+test('finishing transfer needs a weak opponent in reach and releases on block', () => {
+  for (const [kind, range, hp, finish] of [
+    ['heavy', 1.3, 1, true],
+    ['heavy', 1.3, 2, false],
+    ['light', 1.3, 1, false],
+    ['heavy', 3, 1, false],
+  ] as const) {
+    const blade = drawn()
+    const strike = new Strike()
+    strike.press(blade, kind, 1, 'axe')
+    strike.update(0, blade)
+    strike.focus(range, false, hp)
+    assert.equal(strike.finishing, finish)
+    for (let i = 0; i < 100 && strike.time < 0.8; i++) strike.update(1 / 60, blade)
+    assert.ok(strike.drive > 0)
+    strike.contact(true)
+    strike.update(0.4, blade)
+    assert.ok(!strike.cutting && !strike.drive)
+    strike.reset()
+    assert.ok(!strike.finishing)
+  }
+})

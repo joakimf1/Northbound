@@ -19,6 +19,8 @@ Press I to see the traveller and carried items. Filter by Gear or Supplies, then
 
 Wheel ruts trace the main trail and the graded roads between settlements. Rain collects in low, level patches and in the ruts. Walk across the mud to leave a trail of boot prints. At the waterline, wind drives the swash and foam. For review, try New Game at `#view-pier` in a downpour or `#view-sailboat` at sunset.
 
+Rain darkens wool and weighs down the cloak. Walking through mud soils the boots. Wade through water to rinse them and watch the hem dry on the bank. Sprinting and fighting change the traveller’s breathing and expression. See [dry and wet clothing](docs/review/traveller-wear/README.md).
+
 ## Moving through rough ground
 
 Press 1 once to sneak, again to crawl and a third time to stand. Shift stands up and sprints. C still toggles careful walking. Staying low reduces noise and lets you approach game more closely. Brush bends as you pass and slows you down.
@@ -29,20 +31,38 @@ Run downhill on a sustained steep grade and you can stumble. Walk for a steadier
 
 Try New Game at `#view-rail` or `#view-log` and press W and Space together. At `#view-ford`, follow the stream toward the fjord. See the [movement study](docs/review/traversal/README.md).
 
+## Rest and provisions
+
+Press 6 near a free bench, a low rock or a fallen log to sit. Away from a seat the traveller sits on the ground and warms both hands near a campfire. Press 6 again or move to rise. Standing idle in cold weather or after rain can trigger a short gesture.
+
+Press 7 at the creek to scoop water or elsewhere to drink from a horn. Shift + 7 uses a waterskin. Drinking and weather gestures are visual. Open the pack with I, select dried fish, smoked game or barley stew and choose Eat. The proposed well-fed bonus is 8% movement speed for 30, 60 or 90 seconds of play respectively. Eating uses one portion immediately.
+
+For review, start New Game at `#view-bench`, `#view-rock`, `#view-log`, `#view-fire`, `#view-ford` or `#view-tracks`.
+
 ## Ravnhavn armoury
 
 Visit Torstein at the forge to buy a bearded axe, Dane axe, hunting spear or throwing spear. The sword and round shield are in the starting pack. The Dane axe and hunting spear require both hands. Equipping one puts the shield back in the bag. In a new game at `#armoury` the four smith weapons are already in the bag for review.
 
 Use I to equip a weapon. X draws or stows the equipped weapon. Short weapons hang at the belt, while the Dane axe and spears travel on the back. Z or a click attacks and another press chains the next stroke. Press 3 for a slower heavy blow. Press 5 with melee gear equipped for a close front kick. Hold B or the right mouse button to guard. A and D angle the guard toward the sidestep. Face the incoming blow and raise the guard just before impact to parry and press Z within 0.72 seconds for a fast counter. B plus Z with a shield bashes unless a counter is available. A shield alone can guard and bash.
 
+You can sidestep or back away during a cut. The traveller tracks a nearby opponent during the wind-up and lowers the weapon against predators. Long points draw back for close thrusts. With a blade out the camera follows a nearby threat. Drag to adjust the view. Watch for an amber warning above an opponent winding up. A flash and a damage number mark a lost segment. The green meter shows how many hits you can still take in this encounter. In a friendly bout the meters count touches remaining. See [helmet and combat review](docs/review/combat-spacing/README.md).
+
+When an opponent has one segment left, press 3 at close range to step into a finishing blow. The weapon can still miss or be blocked. Blood on clothing and steel fades faster in rain. Practising with Brand leaves no stains. See [strike poses](docs/review/combat-weight/README.md).
+
+With a sword, axe or spear, queue one light attack during each swing to chain three strikes. The third attack returns from the left with a sword or axe, or drives forward from the hip with a spear. The Dane axe takes longer to lift and recover. A fresh series starts from the opening strike. When Brand or the outlaw catches one of these weapons in guard, the weapon recoils and that stroke can no longer hit a target behind the guard. See [weapon motion review](docs/review/weapon-chains/README.md).
+
+On foot outdoors, hold a direction and press 8 to sidestep or Shift + 8 to roll. With no direction the traveller retreats. Both moves use normal terrain collision. Rolling lowers the target for incoming axe blows. A low cut can still connect.
+
+Start a new game at `#yard`, equip the sword and draw with X to challenge Brand. The same moves work against the outlaw on the holding lane. Face him within two metres and press 9 to close and shove. Once he loses balance press Shift + 9 to grapple and throw him or 0 to wrench the axe free. Either follow-up scores one touch. A parry or crossed weapons also gives an opening. Blades must meet during both swings before a body hit to stop the cuts. A shove can be interrupted by his axe. He recovers a dropped axe after about three seconds. At three touches the loser falls and the bout ends. See the [motion review](docs/review/close-quarters/README.md).
+
 Equip the throwing spear and press 4 outdoors to throw along the view. Press 4 within three metres of the landed spear to recover it. Only one spear can be out at once. Beyond 50 metres, 4 returns a lost spear to your pack. On loading a mid-flight save the spear waits at the release point.
 
 Follow the cliff path from the hall to the memorial stone between 21:00 and 05:00. Watch for two ravens. Defeat the draug in melee and press N at the stone for Ravnebitt, a blackened axe inlaid with silver ravens. A heavy hit takes two of its three wounds. Losing costs eight hours. The unique axe adds 0.09 seconds to the parry window. New Game at `#barrow` starts near the mound at night.
 
 ## Hunting
-Follow the trail inland beyond the smallholding. Check the east side for paired hoofprints and a direction hint. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. Allow for arrow drop. New Game at `#hunt` starts near the stag.
+Follow the trail inland beyond the smallholding. Check the east side for prints and broken twigs. Press N to kneel and identify the animal and its direction. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. The right hand takes a shaft from the equipped stack, sets it on the string and draws to the cheek. Allow for arrow drop. New Game at `#hunt` starts near the stag.
 
-Approach a downed animal and press N before midnight. Leave space for both meat and a hide. Asmund buys venison and boar meat at the market. Ketil buys hides and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight.
+Approach a downed animal and press N before midnight. Wait for the knife work to finish. Movement cancels the action. Leave space for meat, a hide and, for red deer, a set of antlers. Asmund buys venison and boar meat at the market. Ketil buys hides and stag antlers and sells arrows. A hit gives archery practice. Each clearing replenishes at midnight.
 
 On the way inland, look for the smoke rack, tanning frame and red snare flag, in that order. Press N at the snare, then return in 30 game minutes to collect the hare before midnight. Shooting it uses the same daily catch. Use N at each frame to turn one raw portion into smoked game for Asmund or one hide into leather for Ketil.
 
@@ -94,6 +114,9 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | --- | --- |
 | WASD / C / Shift | Move relative to camera / toggle walking / hold to sprint |
 | 1 | Cycle sneak, crawl and stand |
+| 6 | Sit or rise |
+| 7 / Shift + 7 | Drink at the creek or from a horn / use the waterskin |
+| N at a trail or carcass | Inspect tracks or dress game |
 | Space / G | Jump or climb while moving into an obstacle / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
 | V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |

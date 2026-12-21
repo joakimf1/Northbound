@@ -1,3 +1,6 @@
+import { palmReach } from './limb-reach.ts'
+import { fieldPose } from './field-pose.ts'
+import type { Activity } from './field-actions.ts'
 import { travelPose } from './travel-pose.ts'
 // Meshy-generated traveller (Mixamo-style 24-joint rig, see docs/ASSET_INTAKE.md).
 // Blending is decided in locomotion.ts; this module applies it to the clips,
@@ -208,6 +211,7 @@ export async function loadMeshyTraveller() {
     foot: boneNamed(model, `mixamorig:${side}Foot`),
   }))
   const head = boneNamed(model, 'mixamorig:Head')
+  const act = fieldPose(root, model, boneNamed(model, 'mixamorig:Hips'), spine[1]!, head, legs, [leftArm, rightArm])
   const terrainPose = travelPose(model, spine, head, legs, [leftArm, rightArm])
   // AnimationMixer skips tracks whose sampled value has not changed. Restore
   // its last output first, or procedural offsets accumulate on a held pose.
@@ -225,6 +229,7 @@ export async function loadMeshyTraveller() {
   const kickPoint=new Vector3(), ankle=new Vector3(), supportFoot=new Vector3()
   const loco = new Locomotion()
   let lift = 0
+  let carrying = 0
   let landSeen = Infinity
 
   function update(
@@ -234,6 +239,7 @@ export async function loadMeshyTraveller() {
     weapon?: Sheath,
     strike?: Strike,
     shield?: Guard,
+    activity?: Activity,
   ) {
     loco.update(pose, dt)
     const at = (clip: Clip, phase: number) => {
@@ -257,7 +263,7 @@ export async function loadMeshyTraveller() {
     const guard = armed && weapon ? weapon.guard : 0
     // Keep shoulders square to a handhold instead of playing the idle turn.
     const climbing = pose.travel?.climb
-    const brace = climbing ? Math.min(1, Math.sin(Math.PI*climbing.phase)*3) : 0
+    const brace = climbing ? Math.min(1, Math.sin(Math.PI*climbing.phase)*3) : activity?.weight ?? 0
     if (brace) {
       actions.walk.setEffectiveWeight(loco.weights.walk + loco.weights.idle*brace)
       at('walk', .47)
@@ -270,12 +276,20 @@ export async function loadMeshyTraveller() {
     for (const clip of clips) base += loco.weights[clip]
     const l = weapon?.layers
     const total = armed && l ? l.draw + l.sheathe + l.stance : 0
-    const share = Math.min(0.995, total)
+    // During a weapon chain the full guard already poses the standing
+    // body. A second near-unit upper layer otherwise multiplies the
+    // full-body lunge weight by hundreds, snapping the pelvis on frame two.
+    // Reduce the upper-body layer gradually as a step turns into a cut.
+    // An exponential blend avoids a single-frame snap out of the sprint.
+    const engagement = strike?.playing && strike.style ? 1 : 0
+    carrying += (engagement - carrying) * (1 - Math.exp(-dt * (engagement ? 34 : 12)))
+    const cap = .995 - .515 * carrying
+    const share = Math.min(cap, total)
     const scale = total > 0 ? (base * share) / (1 - share) / total : 0
     for (const key of ['draw', 'sheathe', 'stance'] as const)
       upper[key].setEffectiveWeight((l?.[key] ?? 0) * scale)
     // Running, the free arm and shoulders mostly follow the gait.
-    const rest = Math.min(0.995, (l?.stance ?? 0) * (1 - 0.75 * loco.weights.run))
+    const rest = Math.min(cap, (l?.stance ?? 0) * (1 - 0.75 * loco.weights.run))
     upper.stanceRest.setEffectiveWeight(
       armed && rest > 0 ? (base * rest) / (1 - rest) : 0,
     )
@@ -307,7 +321,7 @@ export async function loadMeshyTraveller() {
     const kickTime = kicking ? strike.time : 0
     const chamber = smooth(.15,.55,kickTime)*(1-smooth(1.04,1.55,kickTime))
     const extendKick = smooth(.48,.79,kickTime)*(1-smooth(.88,1.21,kickTime))
-    const struck = over(stab, strike?.kind==='kick' ? 0 : strike?.weight ?? 0, strike?.time ?? 0)
+    const struck = over(stab, strike?.kind==='kick' ? 0 : strike?.bodyWeight ?? 0, strike?.sample ?? 0)
     flinchTime += dt
     const flinchLength = flinchAction?.getClip().duration ?? 1
     const flinchShare =
@@ -331,12 +345,19 @@ export async function loadMeshyTraveller() {
     root.updateMatrixWorld(true)
     const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, flinched, weapon?.reach ?? 0)
     const idle = floor ? free*loco.weights.idle : 0
+    // Drive the returning cut from the trunk. A hard stop rolls the
+    // shoulders back before the player can recover to guard.
+    const returning = strike?.chain === 2 && strike.playing
+    const twist = returning && strike.style !== 'spear' && strike.style !== 'longSpear'
+      ? (.28 - .56*smooth(.56,1.2,strike.sample))*struck : 0
+    const drive = strike?.drive ?? 0
+    const recoil = strike?.recoil ?? 0
     for (const bone of spine) {
       bone.getWorldQuaternion(spineWorld)
       bend
-        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
+        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch-.105*drive-(strike?.style ? .19 : .41)*(strike?.dip ?? 0)+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
         .multiply(tmp.setFromAxisAngle(ahead, (loco.roll+idle*loco.settleRoll) / spine.length))
-      bend.premultiply(tmp.setFromAxisAngle(up,(shield?.angle ?? 0)*.5/spine.length))
+      bend.premultiply(tmp.setFromAxisAngle(up,((shield?.angle ?? 0)*.5+twist)/spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
     // The neck partly stabilises the horizon while the torso banks.
@@ -373,8 +394,16 @@ export async function loadMeshyTraveller() {
         solveTwoBone(leg.upper, leg.lower, leg.foot, fallingFoot, right)
       }
     }
-    // During a stroke or a flinch the clip's own footwork shows.
-    const plant = loco.plant * (1 - Math.max(struck, flinched))
+    // Keep the planted foot where the clip put it during weight transfer.
+    if (drive && !flinched) {
+      const support = legs[drive > 0 ? 0 : 1]!
+      support.foot.getWorldPosition(supportFoot)
+      model.position.z -= .066 * drive
+      model.position.y -= .031 * Math.abs(drive)
+      model.updateMatrixWorld(true)
+      solveTwoBone(support.upper,support.lower,support.foot,supportFoot,right)
+    }
+    const plant = loco.plant * (1 - Math.max(.68 * struck, flinched, chamber))
     if (floor && plant > 0.01)
       planter.plant(floor, root.position.y, right, dt, plant, pose.forward)
     else planter.reset()
@@ -399,6 +428,7 @@ export async function loadMeshyTraveller() {
       leg.foot.getWorldQuaternion(spineWorld)
       setWorldRotation(leg.foot,spineWorld.premultiply(bend.setFromAxisAngle(right,.86*extendKick)))
     }
+    act(activity, floor, right, ahead)
   }
 
   const reachTo = new Vector3(),
@@ -420,25 +450,30 @@ export async function loadMeshyTraveller() {
     setWorldRotation(arm.hand, handWorld.slerp(rotation, weight))
   }
 
+  const takeGrip = palmReach()
   const aimTo = new Vector3(),
     aimHint = new Vector3()
   /**
    * After `update`: the archer's pose, blended by `weight`. The left hand
    * goes to `bowHand` and the right to `stringHand` (world space), elbows
-   * out to the sides and down.
+   * out to the sides. Return actual palm positions through the targets.
    */
-  function aim(bowHand: Vector3, stringHand: Vector3, weight: number) {
+  function aim(bowHand: Vector3, stringHand: Vector3, weight: number, retrieving = weight) {
     if (weight <= 0.001) return
     const yaw = root.rotation.y
     for (const [limb, target, side] of [
       [leftArm, bowHand, -1],
       [rightArm, stringHand, 1],
     ] as const) {
-      limb.hand.getWorldPosition(aimTo)
-      aimTo.lerp(target, weight)
+      const blend = side === 1 ? retrieving : weight
+      limb.hand.getWorldQuaternion(handWorld)
+      aimTo.set(0,.087,0).applyQuaternion(handWorld)
+      limb.hand.getWorldPosition(reachTo)
+      aimTo.add(reachTo).lerp(target, blend)
       // The bow arm's elbow turns out and down; the drawing elbow out and up.
       aimHint.set(side * Math.cos(yaw), side > 0 ? 0.3 : -0.6, -side * Math.sin(yaw))
-      solveTwoBone(limb.upper, limb.lower, limb.hand, aimTo, aimHint)
+      const palm = takeGrip(limb, aimTo, aimHint, blend)
+      limb.hand.getWorldPosition(target).addScaledVector(palm,.087)
     }
   }
 

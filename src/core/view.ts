@@ -40,6 +40,8 @@ export function createView(canvas: HTMLCanvasElement) {
   let shake = 0,
     shakeTime = 0,
     lockYaw: number | undefined,
+    lowTarget = false,
+    lift = 0,
     sinceDrag = Infinity
   // 0–1 drawing a bow (zoom).
   let aiming = 0
@@ -82,7 +84,7 @@ export function createView(canvas: HTMLCanvasElement) {
     if (e.pointerType === 'touch') return
     if (!canvas.hasPointerCapture(e.pointerId) || !e.buttons) return
     yaw -= e.movementX * 0.006
-    if (e.movementX) sinceDrag = 0
+    if (e.movementX || e.movementY) sinceDrag = 0
     pitch = MathUtils.clamp(pitch + e.movementY * 0.005, -0.22, 1.24)
   })
   canvas.addEventListener(
@@ -97,7 +99,9 @@ export function createView(canvas: HTMLCanvasElement) {
     yaw = 0
     pitch = 0.122
     boom = distance = 3.86
-    phase = landing = offset = 0
+    phase = landing = offset = lift = 0
+    lockYaw = undefined
+    lowTarget = false
     lastY = NaN
     air = false
   }
@@ -127,7 +131,7 @@ export function createView(canvas: HTMLCanvasElement) {
     /** Turns the view by a drag of (dx, dy) pixels (a finger on the screen). */
     turn(dx: number, dy: number) {
       yaw -= dx * 0.008
-      if (dx) sinceDrag = 0
+      if (dx || dy) sinceDrag = 0
       pitch = MathUtils.clamp(pitch + dy * 0.0065, -0.22, 1.24)
     },
     /** Moves the camera in (< 1) or out (> 1), as a pinch does. */
@@ -139,8 +143,9 @@ export function createView(canvas: HTMLCanvasElement) {
       pitch = MathUtils.clamp(toPitch, -0.22, 1.24)
     },
     /** Eases the view toward this yaw (an opponent), or stops with undefined. */
-    lock(target: number | undefined) {
+    lock(target: number | undefined, low = false) {
       lockYaw = target
+      lowTarget = low
     },
     get enhanced() {
       return effects.checked
@@ -154,8 +159,13 @@ export function createView(canvas: HTMLCanvasElement) {
       if (Math.abs(spin) < 0.001 && !wanted) spin = 0
       yaw += spin * 2 * dt
       sinceDrag += dt
-      if (lockYaw !== undefined && !wanted && sinceDrag > 1.2) {
-        const off = Math.atan2(Math.sin(lockYaw - yaw), Math.cos(lockYaw - yaw))
+      // See a low opponent past the traveller's back. Keep the user's pitch
+      // and shoulder preference intact, and yield to manual camera input.
+      const facing = lockYaw
+      const tracking = facing !== undefined && !wanted && sinceDrag > 1.2
+      lift += (Number(tracking && lowTarget) - lift) * followWeight(dt, 6)
+      if (tracking) {
+        const off = Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw))
         yaw += off * followWeight(dt, 3)
       }
       const first =
@@ -186,7 +196,9 @@ export function createView(canvas: HTMLCanvasElement) {
       // Sweep the lateral pivot before the backward boom to prevent peeking
       // around a corner with the camera embedded in the wall.
       // Drawing a bow pulls the view over the right shoulder.
-      const wantedOffset = MathUtils.lerp(Number(framing.value) * 0.64, 0.62, aiming)
+      const shoulder = Number(framing.value)
+      const lateral = MathUtils.lerp(shoulder * 0.64, (shoulder || 1) * 0.78, lift)
+      const wantedOffset = MathUtils.lerp(lateral, 0.62, aiming)
       offset += (wantedOffset - offset) * followWeight(dt, 10)
       side
         .set(Math.cos(yaw), 0, -Math.sin(yaw))
@@ -223,7 +235,8 @@ export function createView(canvas: HTMLCanvasElement) {
       boom = first
         ? roomDistance
         : MathUtils.lerp(boom, roomDistance, followWeight(dt, 8))
-      const angle = MathUtils.lerp(pitch, Math.min(pitch, 0.26), interior)
+      const raised = MathUtils.lerp(pitch, Math.max(pitch, 0.72), lift)
+      const angle = MathUtils.lerp(raised, Math.min(pitch, 0.26), interior)
       direction.set(
         Math.sin(yaw) * Math.cos(angle),
         Math.sin(angle),

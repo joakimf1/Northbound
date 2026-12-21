@@ -80,15 +80,21 @@ test('field dressing is atomic, survives Continue and pays at both traders', () 
     bag.addAll({item:'northbound:seax',count:1})
   assert.match(h.dress(at)!,/room/)
   assert.equal(bag.count('northbound:venison'),0)
-  bag.take('northbound:seax',2)
+  bag.take('northbound:seax',1)
+  assert.match(h.dress(at)!,/antlers/)
+  assert.equal(bag.count('northbound:game-hide'),0)
+  assert.equal(bag.count('northbound:venison'),0)
+  bag.take('northbound:seax',1)
   assert.match(h.dress(at)!,/Venison/)
   assert.equal(bag.count('northbound:venison'),3)
   assert.equal(bag.count('northbound:game-hide'),1)
+  assert.equal(bag.count('northbound:stag-antlers'),1)
   load(game,snapshot(game,undefined,'manual-1','After collection'))
   h.step(.01,at)
   assert.equal(h.dress(at),undefined)
   assert.match(sellGoods(game,'ravnhavn:npc/merchant','northbound:venison',3),/Sold/)
   assert.match(sellGoods(game,'ravnhavn:npc/hunter','northbound:game-hide',1),/Sold/)
+  assert.match(sellGoods(game,'ravnhavn:npc/hunter','northbound:stag-antlers',1),/Sold/)
   assert.ok(bag.count(silver)>0)
   game.clock.state.seconds += SECONDS_PER_DAY
   h.step(.01,at)
@@ -195,4 +201,40 @@ test('shooting the hare precludes a snare reward that day', () => {
   h.step(.01,p)
   assert.match(h.dress(p)!,/empty/)
   assert.equal(game.bag.inventory.count('northbound:game-meat'),1)
+})
+
+test('wolves and bear keep room to swing even while the traveller presses forward', () => {
+  for (const kind of ['wolf', 'bear']) {
+    const h = hunt(newGame(), flat)
+    const foes = h.herd.filter((q) => q.site.kind === kind)
+    const p = { x: foes[0]!.x, z: foes[0]!.z, speed: 3 }
+    for (let i = 0; i < 240; i++) {
+      p.x += 0.025
+      p.z += Math.sin(i / 37) * 0.017
+      h.step(1 / 60, p, 'guard')
+      for (const q of foes)
+        assert.ok(Math.hypot(q.x - p.x, q.z - p.z) > (kind === 'wolf' ? 1.23 : 1.54))
+      if (foes[1]) assert.ok(Math.hypot(foes[0]!.x - foes[1].x, foes[0]!.z - foes[1].z) > 1)
+    }
+    assert.equal(h.remaining(), 3)
+    const q = foes[0]!
+    h.hit(q.site.id, 'blade')
+    assert.ok(q.recoil > 0 && !q.windup)
+    while (q.health) h.hit(q.site.id, 'blade')
+    assert.ok(!h.bodies(p).some((body) => body.id === q.site.id))
+  }
+})
+
+test('moving across a committed bite makes it miss even inside its reach', () => {
+  const h = hunt(newGame(), flat)
+  const wolf = h.herd.find((q) => q.site.kind === 'wolf')!
+  const p = { x: wolf.x + 1.42, z: wolf.z, speed: 0 }
+  h.step(1 / 60, p)
+  assert.ok(wolf.windup)
+  p.x = wolf.x
+  p.z = wolf.z + 1.3
+  const results = []
+  for (let i = 0; i < 40; i++) results.push(h.step(1 / 60, p))
+  assert.ok(results.includes('miss'))
+  assert.equal(h.remaining(), 3)
 })

@@ -1,6 +1,38 @@
-# Northbound handoff — 2026-12-20
+# Northbound handoff — 2026-12-21
 
 ## Resume here
+
+Traveller wear (Codex, codex/traveller-wear, 2/3 on #128).
+- character/{appearance,travel-wear,expression,cloth-motion,meshy,sockets} and main model rain, wading, mud, facial effort, cloak drag, carry clearance and smoother entry into a strike. Cosmetic state resets on load. No save changes.
+- Typecheck, production build (existing chunk warning) and five focused unit files passed. Inspected the dry and wet rig in Chromium, see docs/review/traveller-wear. The comparison uses controlled exposure. Cloth clearance is approximate, especially during rolls. Full browser suite left to CI.
+- Next apply the environment pass, then compare movement in rain and gusts on a desktop GPU.
+
+Combat weight (Codex, codex/combat-weight, 1/3 against main af47499). Includes the four previously unpublished commits below for field actions, weapon chains, close quarters and spacing. The owner requested three PRs. Keep the traveller and weather follow-ups stacked in that order.
+- character/{strike,haft,prop-pose,meshy,appearance,battle-wear}, combat, main and world/{barrow-view,hunt*,road-traffic} add weight transfer, close grip corrections, heavy finishes, recoil, defeat poses and temporary stains. No save changes. Gear refresh clears the blade. Brand remains a friendly bout.
+- Typecheck, build (existing chunk warning), ten focused unit files and a separate gear check passed. Inspected Chromium rig frames in docs/review/combat-weight. The sweep test covers ten weapons against two fixed targets with light and heavy strikes. Full browser suite left to CI.
+- Next check moving targets on slopes with a shield. Paired moves remain limited to Brand and the lane outlaw. The play guide needs the new actions and combat keys from README.
+
+Combat spacing and helmet fit (Codex, codex/combat-spacing on local codex/close-quarters 06ba0fa).
+- character/{sockets,tuck,gear} and items/helmet fit the textured iron helmet to the traveller. See docs/review/combat-spacing for before and after images.
+- combat/{spacing,ambush,road-band,sparring,foes,arms}, character/{motor,strike,haft,meshy,prop-pose}, main and world/{hunt,hunt-view,woodland,barrow-view,road-traffic} add close footwork, solid opponents, directional evasion, low cuts, shorter grips and camera tracking. core/view lifts the boom for low targets. ui/combat-health reads each encounter's wounds or touches and flashes on damage. No save changes. Spacing and recovery rates are proposed balance values.
+- Typecheck and production build passed with the existing bundle size warning. All 104 unit test files passed during development. Repeated 11 combat, collision and rig files after the final adjustments. Chromium passed three tests with drawing skipped (pack defeat, Brand’s remaining touches and sword damage in a pack). Reviewed the helmet at four angles in software WebGL. After the camera adjustment, repeated the arms and camera-clearance tests and rendered the pack encounter again.
+- Next check clearance at the edge of a clearing, narrow obstacles and steep slopes on a hardware GPU. Separation uses body volumes, so individual limbs and equipment can still clip. The full browser suite is left to CI.
+
+Close quarters (Codex, codex/close-quarters on local codex/weapon-chains 8fd1f56).
+- combat/{clash,foes,manoeuvres,sparring}, character/{input,motor,strike,manoeuvre-pose,sparring-partner,dropped-axe,fall}, main and keymap connect swept weapon contact, evasion, grips, axe recovery and a short ground-constrained ragdoll. No save changes. Proposed keys are 8 / Shift + 8, 9 / Shift + 9 and 0. See README and docs/review/close-quarters.
+- The two swept duels are Brand and the lane outlaw. Evasion works on the trail. Road pairs, wildlife, the draug and the fallback rig do not use the paired moves. No individual limb collisions with structures or gear. Next check hand contact on slopes and shield clipping, then decide whether to extend swept duels to the road pair.
+- Typecheck and production build passed with the existing chunk warning. All 103 pre-existing unit files passed during development. Seven combat and rig files including the new manoeuvre suite passed after changes. Repeated the motor and queued throw checks after the facing adjustment. Chromium checked evasion and the two-touch sequence in the yard with intermediate draws skipped. Inspected rendered rig frames separately. Full browser suite left to CI.
+
+Weapon chains (Codex, codex/weapon-chains on local codex/traveller-actions a7ad1ec).
+- character/{strike,weapon-motion,meshy,prop-pose,haft,gear} add a third buffered light strike, distinct wind-up/contact/recovery rates and wrist, shoulder and harness motion. Z or click once per strike. Uses procedural targets over existing clips. Timing values are proposed. combat/{arms,foes} resolve contacts in sweep order and stop a sword, axe or spear when Brand or the outlaw blocks. The seax retains its two-strike sequence.
+- Production build (existing chunk warning), typecheck and all 103 unit test files passed. Six focused test files also passed after simplifying the haft calculations. Chromium armoury.spec passed with world draws skipped. Separate software WebGL captures on the shipped rig include a simulated block. Full browser suite not run.
+- See docs/review/weapon-chains for selected frames. Next suggested check is shield clearance on slopes and moving opponents, followed by weapon-to-weapon contact. No general blade-on-blade physics in this pass.
+
+Traveller field actions 1.7–1.10 (Codex, codex/traveller-actions, based on #126 at 42543a3). Keep #125 and #126 first in merge order. See README and docs/review/actions for controls, review starts and Chromium captures.
+- character/{field-*,rest,obstacles,limb-reach,meshy}, main and UI handle sit/rise (6), drinking (7 or Shift + 7), food from the pack and weather gestures. Uses the existing rig and procedural props. Drinking and warmth are cosmetic. Fish and smoked game extend the existing well-fed system with proposed 30/60 second durations. No save format change.
+- character/quiver and combat/{archery*,arms,bow-flex} animate fetching, nocking and drawing against the equipped stack. world/{traces,hunt*} share visible prints and snapped twigs with N inspection. Dressing can be interrupted. Red stag antlers use the existing inventory and Ketil trade systems. Quest elk rewards are unchanged.
+- Typecheck, production build (existing chunk warning) and all 103 unit test files passed. Two Playwright tests passed in Chromium for a stag hunt and for inspecting, resting, drinking and eating. These skip rasterization. Separate visual checks are in docs/review/actions. The final blended palm adjustment and rock review start were checked via unit tests, not another browser run. Full browser suite left to CI.
+- Review steep banks, large gear and hand contact on a hardware GPU. The fallback rig lacks the new poses. Field actions reset on load. Proposed next round is weapon-specific combat transitions and contact reactions, pending the owner's choice.
 
 Traveller terrain movement 1.1–1.6 (Codex, codex/traveller-terrain, stacked on #125 at 65c7801). See README and docs/review/traversal. Keep #125 first in merge order.
 - character/{motor,obstacles,traversal,travel-pose,foot-ik,meshy} handle low postures, graded balance, safe crossings, downhill recovery and short injury reactions. world/{litter,rails} share positions with collision. Vegetation bends, hunt detection changes with posture, and wading adds drag, wakes and audio. Camera and combat follow the posture.

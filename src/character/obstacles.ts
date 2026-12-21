@@ -1,3 +1,4 @@
+import type { Rest } from './rest.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { litter, localTrees, tileSeed } from '../world/litter.ts'
 import { regionHeight, type Tile } from '../world/region.ts'
@@ -96,6 +97,27 @@ export class Obstacles {
   unload(key: string, colliders: RAPIER.Collider[]) {
     this.bushes.delete(key)
     for (const c of colliders) this.climbable.delete(c.handle)
+  }
+  seat(p:Point & {yaw:number}):Rest|undefined {
+    let seat:Rest|undefined
+    let best=Infinity
+    for(let i=0;i<20;i++) {
+      const yaw=p.yaw+i*Math.PI/10
+      for(const d of [.44,.56,.68,.8]){
+        const x=p.x+Math.sin(yaw)*d,z=p.z+Math.cos(yaw)*d
+        const hit=this.world.castRayAndGetNormal(new RAPIER.Ray({x,y:p.y+.87,z},down),.74,true,undefined,undefined,this.self)
+        if(!hit || hit.normal.y<.81) continue
+        const kind=this.climbable.get(hit.collider.handle)
+        const y=p.y+.87-hit.timeOfImpact
+        if((kind!=='rock' && kind!=='log') || y-p.y>.64 || y-p.y<.16)continue
+        const score=d+.19*(1-Math.cos(yaw-p.yaw))+.5*(1-hit.normal.y)
+        if(score<best) {
+          best=score
+          seat={x,y,z,kind,yaw}
+        }
+      }
+    }
+    return seat
   }
   brush(p: Point) {
     let d = 1

@@ -66,6 +66,12 @@ export class Bow {
     return 0
   }
 
+  /** Travel from the released string to the quiver and back to the bow. */
+  get retrieval() {
+    if (this.state === 'readying') return Math.min(1, this.time / bowTiming.ready)
+    return 1 - this.nocking / bowTiming.nock
+  }
+
   /** True while the archer is drawing or holding a draw. */
   get aiming() {
     return this.state === 'ready' && this.draw > 0.02

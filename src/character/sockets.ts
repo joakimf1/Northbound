@@ -19,7 +19,8 @@ export type Sockets = Partial<Record<SlotKind, Socket>>
 const mixamo: Sockets = {
   mainHand: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [75, 0, 0] },
   offHand: { bone: 'LeftHand$', position: [0, 0.09, 0.02], rotation: [0, 0, 0] },
-  head: { bone: 'Head$', position: [0, 0, 0], rotation: [0, 0, 0] },
+  // Inverse head bind rotation. The joint sits 3 mm to one side of the nose.
+  head: { bone: 'Head$', position: [-.003, 0, 0], rotation: [-6.78, 3.4, 3.82] },
   // Across the back, string outward, from the left hip to the right shoulder.
   ranged: { bone: 'Spine2$', position: [0, 0.02, -0.16], rotation: [0, 180, -38] },
   // The quiver on the back, its mouth by the right shoulder.
@@ -44,10 +45,10 @@ export type Holsters = Partial<Record<string, Socket>>
 // Seax: level across the small of the back on the belt, edge up, the grip
 // out to the right hip where the draw clip reaches for it.
 const mixamoHolsters: Holsters = {
-  sword: { bone: 'Hips$', position: [-.255,.11,-.04], rotation: [54,0,176] },
-  axe: { bone: 'Hips$', position: [-.245,.065,-.11], rotation: [21,0,174] },
-  twoHandedAxe: { bone: 'Spine2$', position: [-.235,.18,-.26], rotation: [0,0,-151] },
-  spear: { bone: 'Spine2$', position: [-.255,.18,-.265], rotation: [0,0,-144] },
+  sword: { bone: 'Hips$', position: [-.282,.11,-.058], rotation: [54,0,176] },
+  axe: { bone: 'Hips$', position: [-.273,.065,-.122], rotation: [21,0,174] },
+  twoHandedAxe: { bone: 'Spine2$', position: [-.266,.18,-.303], rotation: [0,0,-151] },
+  spear: { bone: 'Spine2$', position: [-.28,.18,-.31], rotation: [0,0,-144] },
   seax: { bone: 'Hips$', position: [-0.205, 0.23, -0.125], rotation: [90, 0, -90] },
 }
 

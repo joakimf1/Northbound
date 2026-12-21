@@ -1,5 +1,6 @@
 // Original articulated woodland animals. Local +X is forward. Coordinates in
 // metres relative to the chest, with one batch per independently moving part.
+import {trailMarks} from './traces.ts'
 import * as T from 'three'
 import { batch, oval, woodlandModel } from './game-models.ts'
 import { woodlandDetails } from './woodland-view.ts'
@@ -95,6 +96,8 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
   const ink = new T.MeshBasicMaterial({color:0x20190e,transparent:true,opacity:.68,depthWrite:false})
   const hoof = oval(.072,.009,.024)
   const stamp = new T.Object3D()
+  const bark = new T.MeshStandardMaterial({color:0x503420,roughness:.9})
+  const twig = new T.CylinderGeometry(.007,.014,.23,9)
   const models = herd.map(q=>{
     const elk = q.site.kind==='elk'
     const stag = q.site.kind==='stag' || elk
@@ -104,8 +107,19 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
     const prints = new T.InstancedMesh(hoof,ink,60)
     prints.layers.set(1)
     let n=0
-    for(let x=-1;x>=q.site.low && n<60;x-=hoofed?.6:1.08){
-      const z=q.site.z+(n%4===0?.1:-.1)
+    const twigs=new T.InstancedMesh(twig,bark,12)
+    twigs.count=0
+    twigs.layers.set(1)
+    prints.add(twigs)
+    for(const [i,{x,z}] of trailMarks(q.site).entries()){
+      if(i%5===1) for(const side of [-1,1]){
+        stamp.position.set(x+side*.13,ground(x+side*.13,z+.08)+.021,z+.08)
+        stamp.rotation.set(0,.22*side,Math.PI/2+Math.atan2(ground(x+.12,z)-ground(x-.12,z),.24),'YXZ')
+        stamp.scale.setScalar(1)
+        stamp.updateMatrix()
+        twigs.setMatrixAt(twigs.count++,stamp.matrix)
+      }
+      stamp.rotation.set(0,0,0)
       for(const side of [-1,1]){
         stamp.position.set(x,ground(x,z+side*.03)+.009,z+side*.03)
         stamp.rotation.z=Math.atan2(ground(x+.1,z)-ground(x-.1,z),.2)
@@ -129,19 +143,22 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
       if(!trunk.visible)continue
       const hare = q.site.kind==='hare'
       const lunge = q.windup ? Math.sin(q.windup/(q.site.kind==='bear'?.84:.6)*Math.PI) : 0
+      const recoil=Math.sin(Math.PI*q.recoil/.32)*(1-q.fall)
       const stride = q.speed>2?.55:q.speed>0?.27:0
       const rise = stride*(hare?.23:.108)*Math.sin(q.phase)**2
       const dx=.4*Math.cos(q.yaw), dz=.4*Math.sin(q.yaw)
       const slope = Math.atan2(ground(q.x+dx,q.z+dz)-ground(q.x-dx,q.z-dz),.8)
       const fallen = T.MathUtils.smoothstep(q.fall,0,1)
-      trunk.position.set(q.x,q.y+T.MathUtils.lerp(q.site.chest*(hare?.86:1)+rise+lunge*.08,Math.min(.33,q.site.chest*.38),fallen),q.z)
-      trunk.rotation.set(Math.PI*.5*fallen,-q.yaw,slope+lunge*.36,'YZX')
+      const buckle = q.site.danger ? Math.sin(Math.PI * T.MathUtils.smoothstep(q.fall,0,.64)) : 0
+      const roll = q.site.danger ? T.MathUtils.smoothstep(q.fall,.21,.9) : fallen
+      trunk.position.set(q.x,q.y+T.MathUtils.lerp(q.site.chest*(hare?.86:1)+rise+lunge*.08,Math.min(.33,q.site.chest*.38),fallen)-.12*buckle,q.z)
+      trunk.rotation.set(Math.PI*.5*roll,-q.yaw,slope+lunge*.36+recoil*.21-.2*buckle,'YZX')
       const graze = q.alert || stride ? 0 : (.5+.5*Math.sin(q.time*1.15))
-      neck.rotation.z = (stag?-1.36:-.52)*graze + (.04*Math.sin(q.time*2.3) - .25*lunge)*(1-fallen) - .17*fallen
-      neck.rotation.y = (q.alert ? .26*Math.sin(q.time*1.46) : .08*Math.cos(q.time))*(1-fallen)
+      neck.rotation.z = (stag?-1.36:-.52)*graze + (.04*Math.sin(q.time*2.3) - .25*lunge + .35*recoil)*(1-fallen) - .17*fallen
+      neck.rotation.y = .33*recoil + (q.alert ? .26*Math.sin(q.time*1.46) : .08*Math.cos(q.time))*(1-fallen)
       if (tail) tail.rotation.y = Math.sin(q.time*3.5)*(.12+stride*.35)*(1-fallen)
       for(const {joint,side,end} of legs){
-        joint.rotation.z=stride*Math.sin(q.phase)*(hare?1:side)*end+.42*end*fallen + (end===1?lunge*.72:0)
+        joint.rotation.z=stride*Math.sin(q.phase)*(hare?1:side)*end+.42*end*fallen+.58*end*buckle + (end===1?lunge*.72:0)
         joint.position.y=stride*.19*q.site.chest*Math.max(0,Math.cos(q.phase)*(hare?1:side)*end)
       }
     }
