@@ -15,7 +15,7 @@ import { regionView } from './region-view.ts'
 import { landmarks } from './landmarks.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
-import { Group, Vector2, type Object3D, type Scene } from 'three'
+import { Group, Vector2, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import { createLand } from './cove.ts'
 import { ground, meadow, stream } from './landscape.ts'
 import { forest } from './forest.ts'
@@ -27,9 +27,9 @@ export function mainViewOnly(object: Object3D) {
   object.traverse((part) => part.layers.set(1))
 }
 
-export function addVale(scene: Scene, time: { value: number }) {
-  const region = regionView()
+export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRenderer) {
   const land = createLand()
+  const region = regionView(renderer, land)
   const position = new Vector2()
   const grassExtent = { value: 32 }
   const field = meadow(land, { value: position }, grassExtent),

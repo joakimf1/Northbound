@@ -2,6 +2,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cover } from './seasons.ts'
 import * as T from 'three'
 import { n, smooth, random } from './cove.ts'
+import { surface } from './grain.ts'
 
 // Eroded massifs in metres. Each patch has its own footprint and relief,
 // including its far slopes, so silhouettes separate when traversing the shore.
@@ -70,15 +71,80 @@ function skylineTrees() {
     }
   }
   const panel=new T.PlaneGeometry(2,1).translate(0,.5,0)
-  return new T.InstancedMesh(
-    mergeGeometries([panel,panel.clone().rotateY(Math.PI/2)])!,
-    new T.MeshBasicMaterial({map:new T.CanvasTexture(image),alphaTest:.38,side:T.DoubleSide,fog:false}),
-    6000,
-  )
+  const cross=mergeGeometries([panel,panel.clone().rotateY(Math.PI/2)])!
+  // Light the cards as the crown of a tree, not as two flat boards.
+  const normal=cross.attributes.normal!
+  for(let i=0;i<normal.count;i++) normal.setXYZ(i,0,1,0)
+  const material=new T.MeshLambertMaterial({map:new T.CanvasTexture(image),alphaTest:.38,side:T.DoubleSide})
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.cover=cover
+    shader.fragmentShader='uniform vec3 cover;\n'+shader.fragmentShader
+      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\n normal*=faceDirection;')
+      .replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.48,.54)+diffuseColor.rgb*.4,cover.z*.62);`)
+  }
+  return new T.InstancedMesh(cross,material,6000)
+}
+
+// Rock, snow and forest are placed per pixel from height and slope, broken up
+// by the shared rock grain, so the faces keep their detail between vertices
+// and take the real sun: long shadows of relief at dawn, alpenglow at dusk.
+function massif() {
+  const { map, normalMap } = surface('rock')
+  const material = new T.MeshLambertMaterial({ vertexColors: true })
+  material.onBeforeCompile = shader => {
+    shader.uniforms.cover = cover
+    shader.uniforms.grain = { value: map }
+    shader.uniforms.relief = { value: normalMap }
+    shader.vertexShader = 'varying vec3 rockAt, rockUp;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+       rockAt = position; rockUp = normal;`)
+    shader.fragmentShader = `
+      varying vec3 rockAt, rockUp;
+      uniform vec3 cover; uniform sampler2D grain, relief;
+      vec3 axes;
+      float rockGrain(float s){
+        return dot(vec3(texture2D(grain,rockAt.zy*s).r,texture2D(grain,rockAt.xz*s).r,
+          texture2D(grain,rockAt.xy*s).r),axes);
+      }
+      vec3 rockBump(float s){
+        vec2 a=texture2D(relief,rockAt.zy*s).rg*2.-1.,b=texture2D(relief,rockAt.xz*s).rg*2.-1.,
+          c=texture2D(relief,rockAt.xy*s).rg*2.-1.;
+        return vec3(0.,a.y,a.x)*axes.x+vec3(b.x,0.,b.y)*axes.y+vec3(c,0.)*axes.z;
+      }
+      vec3 rockNormal;
+    ` + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 up = normalize(rockUp);
+        axes = pow(abs(up),vec3(4.)); axes /= axes.x+axes.y+axes.z;
+        float wide = rockGrain(.0047)-.7, close = rockGrain(.019)-.7;
+        rockNormal = normalize(up + rockBump(.0047)*1.1 + rockBump(.019)*.85);
+        float slope = up.y + wide*.5 + close*.35;
+        float high = rockAt.y + wide*58. + close*22.;
+        // Bedding shows on the steep faces as darker, level bands.
+        float bed = .5+.5*sin(rockAt.y*.92+wide*17.+rockAt.x*.05);
+        vec3 rock = diffuseColor.rgb*(.78+.9*close+.55*wide)*(1.-.24*bed*(1.-smoothstep(.45,.8,up.y)));
+        float woods = (1.-smoothstep(17.,31.,high))*smoothstep(.42,.62,slope);
+        rock = mix(rock,vec3(.026,.052,.034)*(1.+1.7*close),woods*.92);
+        float heath = (1.-smoothstep(30.,52.,high))*smoothstep(.5,.76,slope)*(1.-woods);
+        rock = mix(rock,mix(vec3(.077,.088,.042),vec3(.15,.072,.03),cover.y)*(1.+close),heath*.8);
+        float line = mix(66.,2.,cover.z);
+        float snowfall = smoothstep(line-9.,line+13.,high)*smoothstep(.43,.6,slope);
+        diffuseColor.rgb = mix(rock,vec3(.74,.79,.86)*(1.+.25*close),snowfall);
+        rockNormal = normalize(mix(rockNormal,up,snowfall*.62));`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        normal = normalize((viewMatrix*vec4(rockNormal,0.)).xyz);`)
+  }
+  return material
 }
 
 export function mountains() {
   const root = new T.Group()
+  // The far shore of the fjord, in its own group: see followSkyline.
+  const opposite = new T.Group()
+  opposite.name = 'skyline:opposite'
+  const rock = massif()
   const rng = random(712)
   const grove = random(864)
   const pines = skylineTrees()
@@ -99,7 +165,7 @@ export function mountains() {
   ] as const
   for (const [cx, cz, rx, rz, peak] of masses) {
     const seed = rng() * 110
-    const steps = peak > 75 ? 112 : 80
+    const steps = peak > 75 ? 80 : 64
     const geo = new T.PlaneGeometry(2, 2, steps, steps)
     const p = geo.attributes.position!
     for (let i = 0; i < p.count; i++) {
@@ -108,37 +174,17 @@ export function mountains() {
       p.setXYZ(i, cx + u * rx, mountainHeight(u, v, peak, seed), cz + v * rz)
     }
     geo.computeVertexNormals()
-    const accumulation = []
     const normal = geo.attributes.normal!,
       colors = []
     const tint = new T.Color(),
-      haze = new T.Color(0xb9cbd6),
-      snow = new T.Color(0xfff4e2)
+      pale = new T.Color(0x77726c),
+      dark = new T.Color(0x4b4a4d)
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
         z = p.getZ(i),
         y = p.getY(i)
-      const slope = normal.getY(i),
-        detail = n(x * 0.113, z * 0.112)
-      const sun = Math.max(
-        0,
-        0.72 * normal.getX(i) + 0.51 * slope - 0.47 * normal.getZ(i),
-      )
-      tint.set(y < 24 && slope > 0.55 ? 0x153839 : 0x35405a)
-      const strata = n(x*.041+z*.023, y*.43+detail)
-      tint.multiplyScalar(1 + strata*.36*(1-smooth((slope-.42)/.47)))
-      accumulation.push(smooth((y+detail*14-4)/38)*smooth((slope-.33)/.48))
-      const cap =
-        smooth((y - 74 + detail * 26 + normal.getX(i) * 9) / 31) *
-        smooth((slope - 0.3) / 0.4)
-      tint.lerp(snow, cap).multiplyScalar(0.48 + sun * 0.98 + detail * 0.19)
-      const distance = Math.hypot(x, z)
-      tint.lerp(
-        haze,
-        0.035 +
-          0.34 * smooth((distance - 95) / 600) +
-          0.34 * Math.exp(-Math.max(0, y) / 12),
-      )
+      const strata = n(x * 0.041 + z * 0.023, y * 0.43 + n(x * 0.113, z * 0.112))
+      tint.copy(dark).lerp(pale, 0.5 + 0.9 * strata)
       colors.push(...tint.toArray())
     }
     if (peak < 50) {
@@ -161,27 +207,24 @@ export function mountains() {
         pine.updateMatrix()
         pines.setColorAt(
           pines.count,
-          new T.Color(0x203b46).lerp(
-            haze,
-            0.028 + 0.21 * Math.exp(-y / 10) + grove() * 0.018,
-          ),
+          new T.Color(0x2e4a38).multiplyScalar(0.72 + grove() * 0.6),
         )
         pines.setMatrixAt(pines.count++, pine.matrix)
       }
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-    geo.setAttribute('accumulation', new T.Float32BufferAttribute(accumulation, 1))
-    const material = new T.MeshBasicMaterial({ vertexColors: true, fog: false })
-    material.onBeforeCompile = shader => {
-      shader.uniforms.cover = cover
-      shader.vertexShader = 'attribute float accumulation; uniform vec3 cover;\n' +
-        shader.vertexShader.replace('#include <color_vertex>', `
-          #include <color_vertex>
-          vColor.rgb = mix(vColor.rgb,vec3(.54,.64,.72)+vColor.rgb*.28,accumulation*cover.z*.75);
-        `)
-    }
-    root.add(new T.Mesh(geo,material))
+    const across = cz < 0
+    ;(across ? opposite : root).add(new T.Mesh(geo, rock))
   }
-  root.add(pines)
+  opposite.add(pines)
+  root.add(opposite)
   return root
+}
+
+/** Keeps the skyline around the traveller, except that the fjord's far shore
+ *  stays behind the fjord: walking inland, it falls back into the haze. */
+export function followSkyline(backdrop: T.Object3D, at: { x: number; z: number }) {
+  backdrop.position.set(at.x, 0, at.z)
+  const opposite = backdrop.getObjectByName('skyline:opposite')!
+  opposite.position.z = -Math.max(0, at.z) / backdrop.scale.z
 }

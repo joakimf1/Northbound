@@ -11,6 +11,7 @@ import { random, creek, trail } from './cove.ts'
 import { regionHeight, type Tile } from './region.ts'
 import { habitat, spring } from './ecology.ts'
 import { fern } from './understory.ts'
+import type { Parts } from './tree-cards.ts'
 
 function paint(g: T.BufferGeometry, c: number) {
   const tone = new T.Color(c),
@@ -129,7 +130,11 @@ export function wilds() {
       ),
     ),
   )
-  return (tile: Tile, group: T.Group) => {
+  const birch: Parts = [
+    [leafy, canopy],
+    [stem, bark],
+  ]
+  return Object.assign((tile: Tile, group: T.Group) => {
     const rng = random(123 + tile.positions[0]! * 17 + tile.positions[2]! * 53)
     const matrices = new Map<T.BufferGeometry, T.Matrix4[]>()
     const dummy = new T.Object3D()
@@ -258,7 +263,7 @@ export function wilds() {
         )
       },
     }
-  }
+  }, { birch })
 }
 
 // Stone waymarkers and a broken arch above the falls.

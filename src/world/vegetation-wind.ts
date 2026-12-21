@@ -4,6 +4,22 @@ import { windStrength, windTime } from './weather.ts'
 
 export const passer = {value:new T.Vector2(10000,10000)}
 
+/** Leaf colour through the year; `turn` is how much of it goes amber. */
+export const seasonShader = (turn: string) => `
+        vec3 leaf = diffuseColor.rgb;
+        leaf *= mix(vec3(1.),vec3(.82,1.12,.89),cover.x);
+        float pigment = clamp(dot(leaf,vec3(.3,.62,.08)),.018,.62);
+        vec3 amber = pigment * mix(vec3(1.46,.44,.12),vec3(1.74,1.02,.21),smoothstep(.05,.33,pigment));
+        leaf = mix(leaf,amber,cover.y * ${turn});
+        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));
+        diffuseColor.rgb = mix(leaf,winter,cover.z);
+`
+/** Darker, cooler lower tiers and a small difference between spruces. */
+export const crownShader = `
+         diffuseColor.rgb *= mix(vec3(.68,.77,.86),vec3(1.31,1.19,1.02),crown)
+           * mix(vec3(.89,.98,1.06),vec3(1.14,1.035,.91),treeTint);
+`
+
 export function vegetationWind(
   material: T.Material,
   flexibility: number,
@@ -21,13 +37,7 @@ export function vegetationWind(
         '#include <color_fragment>',
         `
         #include <color_fragment>
-        vec3 leaf = diffuseColor.rgb;
-        leaf *= mix(vec3(1.),vec3(.82,1.12,.89),cover.x);
-        float pigment = clamp(dot(leaf,vec3(.3,.62,.08)),.018,.62);
-        vec3 amber = pigment * mix(vec3(1.46,.44,.12),vec3(1.74,1.02,.21),smoothstep(.05,.33,pigment));
-        leaf = mix(leaf,amber,cover.y * ${evergreen ? '.13' : '.89'});
-        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));
-        diffuseColor.rgb = mix(leaf,winter,cover.z);
+        ${seasonShader(evergreen ? '.13' : '.89')}
         `,
       )
     }
@@ -46,8 +56,7 @@ export function vegetationWind(
       shader.fragmentShader = 'varying float crown, treeTint;\n' + shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         diffuseColor.rgb *= mix(vec3(.68,.77,.86),vec3(1.31,1.19,1.02),crown)
-           * mix(vec3(.89,.98,1.06),vec3(1.14,1.035,.91),treeTint);`,
+         ${crownShader}`,
       )
     }
     shader.uniforms.passer = passer

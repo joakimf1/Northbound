@@ -20,15 +20,18 @@ export function contactShadow(scene: T.Scene) {
   canvas.width = canvas.height = 64
   const ctx = canvas.getContext('2d')!
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  gradient.addColorStop(0, '#17130edc')
-  gradient.addColorStop(0.32, '#17130ea0')
-  gradient.addColorStop(0.67, '#17130e37')
-  gradient.addColorStop(1, '#00000000')
+  gradient.addColorStop(0, '#fffd')
+  gradient.addColorStop(0.32, '#fff9')
+  gradient.addColorStop(0.67, '#fff3')
+  gradient.addColorStop(1, '#fff0')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 64, 64)
   const mesh = new T.Mesh(
     new T.PlaneGeometry(1.21, 0.91),
+    // Only the alpha matters: a brown tint read as linear colour glowed on
+    // ground darker than itself, in shade and at night.
     new T.MeshBasicMaterial({
+      color: 0,
       map: new T.CanvasTexture(canvas),
       transparent: true,
       depthWrite: false,

@@ -62,7 +62,7 @@ import './ui/style.css'
 // Kept out of the pure settings and captions modules, which tests import.
 import './ui/ui-scale.css'
 import './ui/captions.css'
-import { WebGLRenderer, PCFShadowMap } from 'three'
+import { MathUtils, WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
 import { createFjord } from './world/fjord.ts'
@@ -87,6 +87,7 @@ import { loadMeshyTraveller } from './character/meshy.ts'
 import { loadResidents, type Residents } from './character/residents.ts'
 import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
+import { followSkyline } from './world/mountains.ts'
 import { loadAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
 import { hunt } from './world/hunt.ts'
@@ -159,7 +160,7 @@ async function start() {
   camera.layers.enable(1)
   const { scene, water, time, light, sun, backdrop } = createFjord()
   const cycle = dayControls()
-  const changeWeather = weather(scene, light, backdrop, cycle.clock, sun, water)
+  const changeWeather = weather(scene, light, cycle.clock, sun, water)
   const post = lighting(renderer, camera, sun)
   const marker = addPier(scene)
   const physics: PhysicsWorld = new FloatTest()
@@ -189,7 +190,7 @@ async function start() {
   resize()
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
-  const vale = addVale(scene, time)
+  const vale = addVale(scene, time, renderer)
   const frontier = outposts()
   scene.add(frontier.root)
   const canSeeFjord = fjordVisibility(vale.land)
@@ -927,7 +928,7 @@ async function start() {
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     tracks.update(motor === outside)
-    backdrop.position.set(pose.x, 0, pose.z)
+    followSkyline(backdrop, pose)
     const hour = (cycle.clock.state.seconds % 86400) / 3600
     vale.update(pose.x, pose.z, settings, hour)
     // Places caption as they come into earshot (every half second).
@@ -958,8 +959,9 @@ async function start() {
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
     body.visible = view.follow(pose, motor, frame) > 0.48
-    water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
+    water.visible = pose.z < 720 && (motor === training || canSeeFjord(camera))
     water.userData.distant = pose.z > 100 && motor !== training
+    water.material.uniforms.inland!.value = motor === training ? 0 : MathUtils.smoothstep(pose.z, 180, 230)
     dummy?.update(frame)
     hallView?.update(frame, pose.x, pose.z)
     arms.straw.update(frame, () => dummyPlace.y)

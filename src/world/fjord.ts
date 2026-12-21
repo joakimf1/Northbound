@@ -1,3 +1,4 @@
+import { air, airShader } from './air.ts'
 import { vik } from './hrafnfjord.ts'
 import { sample } from './region.ts'
 import { moon, rotation, aurora, nightShader } from './night.ts'
@@ -25,6 +26,7 @@ function atmosphere(time: T.IUniform<number>) {
         time: windTime,
         cover: skyCover,
         sun: { value: sun },
+        ...air,
       },
       vertexShader: `
       varying vec3 ray;
@@ -43,6 +45,7 @@ function atmosphere(time: T.IUniform<number>) {
         return mix(mix(hash(a),hash(a+vec2(1,0)),f.x),mix(hash(a+vec2(0,1)),hash(a+1.),f.x),f.y);
       }
       ${nightShader}
+      ${airShader}
       void main(){
         vec3 v = normalize(ray);
         float d = max(0., dot(v,sun));
@@ -65,6 +68,10 @@ function atmosphere(time: T.IUniform<number>) {
         sky += smoothstep(-.01,.01,sun.y)*vec3(2.) * smoothstep(.99979,.99982,d);
         sky+=nightSky(v,clouds);
         sky=mix(sky,vec3(.17,.21,.26)*(.58+clouds)*(.045+.955*day),cover);
+        // The same air as the ground and the mountains, so they meet the sky
+        // without an edge. The sun's own disc still shows through it.
+        float veil = airAmount(v*2600.);
+        sky = mix(sky, airTint(v), veil*sqrt(veil)*(1.-.75*smoothstep(.99979,.99982,d)*day));
         gl_FragColor = vec4(sky,1.);
         #include <colorspace_fragment>
       }`,
@@ -114,6 +121,7 @@ function sea() {
     sunColor: 0xffdcaa,
     waterColor: 0x0e3846,
     distortionScale: 0.66,
+    fog: true,
   })
   // Subdivide the playable shore only. The reflection camera stays planar.
   // Keep the dense grid at both harbours. A pair of deep columns spans
@@ -176,6 +184,7 @@ function sea() {
   material.uniforms.windStrength = windStrength
   material.uniforms.day = day
   material.uniforms.rainfall = rainfall
+  material.uniforms.inland = { value: 0 }
   material.vertexShader =
     'attribute float bedHeight; varying float shoreDepth;\n' + swellShader +
     material.vertexShader.replace(
@@ -191,7 +200,7 @@ function sea() {
     `,
     )
   material.fragmentShader =
-    `varying float shoreDepth; uniform float day, rainfall;
+    `varying float shoreDepth; uniform float day, rainfall, inland;
     float salt(vec2 p) {
       vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
       v+=dot(v,v.yzx+33.33);
@@ -229,6 +238,11 @@ function sea() {
     `,
       )
       .replace('float rf0 = 0.3;', 'float rf0 = 0.065;')
+      // From far inland the band of sea shows only the tone of the sky.
+      .replace(
+        'float theta =',
+        'reflectionSample = mix(reflectionSample, airTint(vec3(0.,1.,0.)), inland);\n float theta =',
+      )
       .replace(
         'vec3( 0.1 ) + reflectionSample * 0.9 + reflectionSample * specularLight',
         'reflectionSample * 0.92',
@@ -266,6 +280,7 @@ function sea() {
   let previous = -Infinity
   water.userData.hz = 30
   water.onBeforeRender = function (...args) {
+    if (material.uniforms.inland!.value >= 1) return
     const camera = args[2],
       now = performance.now()
     const still =
@@ -287,7 +302,8 @@ function sea() {
 export function createFjord() {
   const scene = new T.Scene(),
     time = { value: 0 }
-  scene.fog = new T.FogExp2(0x7a97ae, 0.012)
+  // Turns fog on in every material; src/world/air.ts sets its look.
+  scene.fog = new T.FogExp2(0x9fb6ca, 0.0022)
   const light = new T.DirectionalLight(0xffd398, 1.71)
   light.castShadow = true
   Object.assign(light.shadow.camera, {
@@ -313,7 +329,7 @@ export function createFjord() {
     atmosphere(time),
     light,
     light.target,
-    new T.HemisphereLight(0xb2d3ff, 0x917978, 1.12),
+    new T.HemisphereLight(0xbcd8ff, 0x968374, 1.12),
     backdrop,
     water,
   )

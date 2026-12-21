@@ -1,4 +1,5 @@
 import { advanceCover, cover, rainfall, soilShader, poolShader } from './seasons.ts'
+import { setAir } from './air.ts'
 import { mistBanks, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
@@ -20,7 +21,6 @@ export const windStrength = { value: 1 },
 export function weather(
   scene: T.Scene,
   light: T.DirectionalLight,
-  backdrop: T.Group,
   clock: WorldClock,
   sun: T.Vector3,
   water: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
@@ -82,16 +82,9 @@ export function weather(
     (o) => o instanceof T.DirectionalLight && o !== light,
   ) as T.DirectionalLight
   const newDawn = new T.Color(0xffc69b),
-    dusk = new T.Color(0xffad72),
-    nightFog = new T.Color(0x213653)
+    dusk = new T.Color(0xffad72)
   const fog = scene.fog as T.FogExp2
   const banks = mistBanks(scene, fog.color, windTime)
-  const haze = new T.Color(0x8997a1)
-  const materials = new Set<T.MeshBasicMaterial>()
-  backdrop.traverse((o) => {
-    if (o instanceof T.Mesh && o.material instanceof T.MeshBasicMaterial)
-      materials.add(o.material)
-  })
   let t = 0,
     fall = 0,
     drift = 0,
@@ -162,7 +155,7 @@ export function weather(
     })
     rays.value = levels.direct * (1 - cloud)
     light.intensity =
-      levels.direct * (2.05 - 0.46 * levels.warmth) * (1 - cloud * 0.82) +
+      levels.direct * (3.05 - 1.2 * levels.warmth) * (1 - cloud * 0.82) +
       flash * 5
     light.color.set(0xfff4e0).lerp(dusk, levels.warmth)
     const moonlight =
@@ -177,7 +170,11 @@ export function weather(
     }
     light.userData.direction = lunarKey ? moon.value : sun
     water.material.uniforms.sunDirection!.value.copy(light.userData.direction)
-    hemi.intensity = 0.29 + 0.85 * day.value
+    // Twilight keeps the sky's light on the ground after the sun is gone.
+    hemi.intensity =
+      0.62 +
+      (1.03 - 0.3 * levels.warmth) * day.value +
+      1.7 * day.value * (1 - day.value)
     fill.intensity = 0.15 + 0.48 * day.value
     water.material.uniforms
       .sunColor!.value.copy(light.color)
@@ -185,29 +182,21 @@ export function weather(
     water.material.uniforms
       .waterColor!.value.set(0x0e3846)
       .multiplyScalar(0.19 + 0.81 * day.value)
-    fog.density =
-      0.012 + .0045*dawn + 0.039 * mist * (1 - 0.45 * Math.min(1, Math.max(0, p.y / 75)))
-    fog.color
-      .set(0x7a97ae)
-      .lerp(dusk, levels.warmth * (0.37 + .16*(1-cloud)))
-      .lerp(haze, mist)
-      .lerp(nightFog, 1 - day.value)
+    fog.color.copy(
+      setAir(
+        {
+          daylight: day.value,
+          warmth: levels.warmth,
+          direct: levels.direct,
+          moonlight,
+          cloud,
+          mist,
+          dawn,
+        },
+        light.userData.direction,
+      ),
+    )
     banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48))
-    for (const m of materials) {
-      // Transparency selects a different shader variant (OPAQUE forces
-      // alpha to 1), so the material must recompile when it flips.
-      const transparent = mist > 0.01
-      if (m.transparent !== transparent) {
-        m.transparent = transparent
-        m.needsUpdate = true
-      }
-      m.opacity = 1 - 0.97 * mist
-      m.color
-        .set(0xffffff)
-        .lerp(dusk, 0.18 * levels.warmth)
-        .lerp(nightFog, 1 - day.value)
-        .multiplyScalar(1 - cloud * 0.43)
-    }
     const snowy = snow > rain,
       amount = Math.max(snow, rain)
     drops.visible = !snowy && amount > 0.015
