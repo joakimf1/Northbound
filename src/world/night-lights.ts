@@ -37,7 +37,7 @@ export function hearthLevel(hours: { bed: number; wake: number }, hour: number) 
 interface Quad {
   /** Four world corners (flat), or one centre (billboard). */
   points: T.Vector3[]
-  kind: 0 | 1 | 2 | 3
+  kind: 0 | 1 | 2 | 3 | 4
   slot: number
   size?: [number, number]
   /** Brightness multiplier. */
@@ -48,7 +48,7 @@ const vertexShader = `
 attribute vec2 corner;
 attribute vec2 size;
 attribute vec3 info; // kind, slot, gain
-uniform float levels[8];
+uniform float levels[8], time;
 varying vec2 q;
 varying float kind;
 varying float level;
@@ -60,7 +60,14 @@ void main() {
   q = corner;
   vec4 world = modelMatrix * vec4(position, 1.);
   vec4 view = viewMatrix * world;
-  if (kind > .5 && kind < 2.5) {
+  if (kind > 3.5) {
+    float age = fract(time*(.48+.19*sin(seed*74.))+seed*13.);
+    float swirl = seed*41.+age*6.;
+    view.xyz += mat3(viewMatrix)*vec3(age*(.32+.29*sin(swirl)),
+      age*(1.82-.53*age), age*.24*cos(swirl));
+    view.xy += corner * size * (1.-.48*age);
+    level *= smoothstep(0.,.1,age)*(1.-smoothstep(.36,1.,age));
+  } else if (kind > .5 && kind < 2.5) {
     // Billboards: grow from the centre in view space.
     view.xy += corner * size * .5;
   }
@@ -96,9 +103,13 @@ void main() {
     vec2 p = q * vec2(1., .5) + vec2(0., .5);
     float n = noise(vec2(q.x * 3. + seed, q.y * 2.5 - time * 3.2)) + .5 * noise(vec2(q.x * 7., q.y * 6. - time * 6.));
     float w = (1. - p.y) * .55 * (.75 + .5 * n);
-    float body = smoothstep(w, w * .35, abs(q.x)) * smoothstep(1., .55 + .25 * n, p.y) * smoothstep(-.02, .12, p.y);
-    c = mix(vec3(1., .32, .06), vec3(1., .9, .6), smoothstep(.7, .1, p.y)) * body * 2.2;
+    float lean = p.y*p.y*(.24*sin(seed*2.+time*4.)+.53*(n-.52));
+    float body = (1.-smoothstep(.35*w,w+.001,abs(q.x-lean))) *
+      (1.-smoothstep(.5+.24*n,1.,p.y))*smoothstep(-.02,.12,p.y);
+    c = mix(vec3(1., .32, .06), vec3(1., .9, .6), (1.-smoothstep(.1, .7, p.y))) * body * 2.2;
     flicker = 1.;
+  } else if (kind > 3.5) {
+    c = vec3(1.,.38,.058) * (1.-smoothstep(.12,1.,length(q))) * 1.8;
   } else {
     // Light thrown on the ground or a wall: a soft pool.
     float d = length(q);
@@ -293,6 +304,10 @@ export function openFires(centres: T.Vector3[], time: T.IUniform<number>) {
   const quads: Quad[] = []
   for (const centre of centres) {
     quads.push({ points: [centre], kind: 1, gain: .65, slot: 0, size: [1.65, 1.25] })
+    for (let i=0; i<13; i++) {
+      const offset = new T.Vector3(.18*Math.sin(i*2.4),.08,.12*Math.cos(i*2.4))
+      quads.push({points:[centre.clone().add(offset)],kind:4,slot:0,gain:.94,size:[.014,.029]})
+    }
     for (let j = -3; j <= 3; j++) {
       const phase = j * 3.67 + centre.x
       const height = .67 - .075 * Math.abs(j) + .16 * Math.sin(phase)

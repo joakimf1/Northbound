@@ -40,6 +40,10 @@ test('alternating prints reuse a single bounded buffer and expire', () => {
   for (let i=0;i<capacity+2;i++) tracks.step(trail,i%2*.5)
   const geo = tracks.mesh.geometry
   assert.ok(geo.attributes.position!.getX(0) < geo.attributes.position!.getX(4))
+  // Compare the outside edge at the toe and heel of the two newest prints.
+  const boots = geo.attributes.position!
+  assert.ok(boots.getX(3) < boots.getX(0))
+  assert.ok(boots.getX(6) > boots.getX(5))
   assert.equal(geo.drawRange.count,capacity*6)
   time.value = 32
   tracks.update(true)
@@ -81,4 +85,45 @@ test('the distant ridges keep their perimeter submerged and vary with seed', () 
   for (let i=-10;i<=10;i++)
     assert.equal(mountainHeight(i/10,1,182,11),-3)
   assert.notEqual(mountainHeight(.25,.2,182,11),mountainHeight(.25,.2,182,8))
+})
+
+test('fjord swell stays bounded and crests stand higher than the troughs', async () => {
+  const { swellAt } = await import('../src/world/waves.ts')
+  let lowest = 0,
+    highest = 0
+  for (let i = 0; i < 3000; i++) {
+    const h = swellAt(3, -7, i * 0.04, 2.9)
+    lowest = Math.min(h, lowest)
+    highest = Math.max(h, highest)
+    assert.equal(h, swellAt(3, -7, i * 0.04, 50))
+    assert.ok(Math.abs(h) < 0.27)
+  }
+  assert.ok(highest > 0.18 && highest > -lowest)
+})
+
+test('a hearth batches its sparks with the flames and the ground cover has folded leaves', async () => {
+  const { openFires } = await import('../src/world/night-lights.ts')
+  const { woodSorrel } = await import('../src/world/ground-leaves.ts')
+  const { Vector3 } = await import('three')
+  const glow = openFires([new Vector3()], { value: 0 })
+  const info = glow.geometry.getAttribute('info')
+  assert.ok(Array.from({ length: info.count }, (_, i) => info.getX(i)).includes(4))
+  assert.equal(glow.children.length, 0)
+  const geo = woodSorrel()
+  geo.computeBoundingBox()
+  assert.ok(geo.boundingBox!.max.y < 0.25 && geo.boundingBox!.max.y > 0.12)
+  assert.ok(geo.index && geo.index.count < 1300)
+})
+
+test('only the largest stone in a cluster hosts ground cover', async () => {
+  const { litter } = await import('../src/world/litter.ts')
+  const trees = Array.from({ length: 60 }, (_, i) => ({ x: -40 - i, z: 85 }))
+  const { stones } = litter(trees, () => 3, 79)
+  assert.ok(stones.length > 0)
+  for (let i = 0; i < stones.length; i += 3) {
+    const cluster = stones.slice(i, i + 3)
+    const hosts = cluster.filter((stone) => stone.sheltersLeaves)
+    assert.equal(hosts.length, 1)
+    assert.equal(hosts[0]!.size, Math.max(...cluster.map((stone) => stone.size)))
+  }
 })

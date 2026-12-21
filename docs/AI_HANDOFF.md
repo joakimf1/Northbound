@@ -2,12 +2,20 @@
 
 ## Resume here
 
-Graphics pass, part 1: air, distance, stream and everything that grows (Claude, claude/happy-maxwell-dldu4m, owner request 2026-12-20: "go over all graphics ... free rein"). Merged with main 7bf424e (#128, #129). Codex #130 (codex/fjord-weather) is open and touches forest-floor.ts, vegetation-wind.ts, fjord.ts and tests/atmosphere.test.ts as well; whichever merges second must keep both.
+Graphics pass, part 1: air, distance, stream and everything that grows (Claude, claude/happy-maxwell-dldu4m, owner request 2026-12-20: "go over all graphics ... free rein"). PR #131, merged with main e4fbed0 (#128 to #130, both sides kept).
 - Air (world/air.ts): one haze for terrain, sky and sea, thicker near the water, replacing three's fog chunk. world/horizon.ts draws the land from 165 m to 620 m on a 10 m grid with tree cards baked from the real trees (tree-cards.ts). mountains.ts has lit rock, snow and forest.
 - Stream and falls (watercourse.ts, water-maps.ts): a real bed seen through moving water, sky reflection, foam, wakes round boulders (`boulders`, `wake`), layered sheets at the falls. seasons.ts has the cobble bed and banks.
 - Vegetation: turf.ts lays grass in 8 m tiles round the viewer (replaces `meadow()` and the wilds tufts). boughs.ts, spruce.ts, birch.ts have new shoots and leaf sprays; grove.ts and standing-trees.ts pick near, far or card per tree. boulders.ts replaces forest.ts. nearby.ts draws only the small scatter close to the viewer. understory.ts paints the ferns.
 - Cost: view-market went from about 3.0 M to 2.4 M triangles per frame. No GPU timing.
 - Checked: typecheck, all unit tests, production build, tests/scene.spec.ts and tests/atmosphere.spec.ts in Chromium, and screenshots of the main review starts at several hours and seasons. Remaining browser specs left to CI. Next in this pass: animals, then traveller and residents, buildings and props, sea and sky.
+
+Combat, field actions, helmet fit and hit feedback merged in #128 (b8cf885) after all GitHub checks passed. #129 now targets main.
+
+Fjord weather (Codex, codex/fjord-weather, 3/3 on #129). After #129 merges, retarget #130 to main.
+- CI follow-up in #130. Both tour runs reached the 12-minute screenshot timeout. world/{litter,forest-floor} now put leaf clumps beside the largest of each three stones. tests/atmosphere covers that limit. tests/tour keeps all stops, frames and assertions with a 16-minute CI budget. Local typecheck, build, atmosphere, collision and traversal passed. Recheck GitHub before merging.
+- world/{forest-floor,ground-leaves,vegetation-wind,mist} add folded ground cover, gusts and low drifting banks. world/{waves,fjord,night-lights,fjord-smoke,footprints} share swell with boats, break up whitecaps and backwash, batch sparks with flames, carry smoke downwind and turn out the boot prints. No save changes.
+- All 105 unit files passed on the combined work during development. Six focused files passed on this branch. After adjusting whitecaps, repeated typecheck, production build (existing chunk warning), five weather and sailing files and the storm capture. See docs/review/fjord-weather for software Chromium checks. Intermediate draws skipped. Full browser suite left to CI.
+- Next compare frame times on desktop hardware in a dense forest and check distant foam in motion at higher quality.
 
 Traveller wear (Codex, codex/traveller-wear, 2/3 on #128).
 - character/{appearance,travel-wear,expression,cloth-motion,meshy,sockets} and main model rain, wading, mud, facial effort, cloak drag, carry clearance and smoother entry into a strike. Cosmetic state resets on load. No save changes.
