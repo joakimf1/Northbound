@@ -15,11 +15,12 @@ type Shader = Parameters<MeshStandardMaterial['onBeforeCompile']>[0]
 export function expression(eyes: Vector4, offset: number, units = 1) {
   const state = new Vector4()
   return {
-    update(time: number, speaking: boolean) {
+    update(time: number, speaking: boolean, effort = 0) {
       const syllable = .5 + .5 * Math.sin(22 * time + .72 * Math.sin(time * 10))
       const phrase = MathUtils.smoothstep(Math.sin(4.3 * time), -.92, -.22)
-      state.set(blinkAt(time, offset), speaking ? syllable * phrase : 0,
-        .0014 * Math.sin(time * 1.3 + offset) + (speaking ? .002 * phrase : 0), units)
+      const breath = .5 + .5*Math.sin(time*4.7+.3*Math.sin(1.4*time))
+      state.set(Math.max(blinkAt(time, offset), .17*effort), speaking ? syllable * phrase : effort*(.21+.47*breath),
+        .0014 * Math.sin(time * 1.3 + offset) + (speaking ? .002 * phrase : 0) - .0032*effort, units)
     },
     shader(shader: Shader, point: string) {
       shader.uniforms.eyeLine = { value: eyes }

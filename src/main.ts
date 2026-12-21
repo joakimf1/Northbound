@@ -57,7 +57,7 @@ import { house } from './world/homestead-layout.ts'
 import type { WorldDeltas } from './save/world-deltas.ts'
 import { placesSound } from './world/places-sound.ts'
 import { governor } from './core/device.ts'
-import { contact, footsteps } from './character/steps.ts'
+import { contact, footsteps, footing } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
 import './ui/style.css'
@@ -91,6 +91,9 @@ import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { loadAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
+import { exposure, travelWear } from './character/travel-wear.ts'
+import { hutDistance } from './world/cove.ts'
+import { onHallFloor } from './world/hall-layout.ts'
 import { bladeWear } from './character/battle-wear.ts'
 import { stainCloth } from './character/appearance.ts'
 import { combatHealth } from './ui/combat-health.ts'
@@ -875,7 +878,10 @@ async function start() {
     if (wearing !== game.deltas) {
       wearing = game.deltas
       edgeWear.clear()
-      if (meshy) stainCloth(meshy.model, -1)
+      if (meshy) {
+        stainCloth(meshy.model, -1)
+        travelWear(meshy.model).set(0,0,0,0)
+      }
     }
     edgeWear.step(frame, rainfall.value)
     if (meshy) stainCloth(meshy.model, -frame * (.003 + .04 * rainfall.value))
@@ -1044,7 +1050,15 @@ async function start() {
     arms.straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       expressionTime += frame
-      if (meshy) animateFace(meshy.model, expressionTime)
+      if (meshy) {
+        const exposed = outsideVisible && !onBoat && preview === 'Live' &&
+          !onHallFloor(pose.x,pose.z) && hutDistance(pose.x,pose.z) > 0
+        const dirty = exposed && pose.grounded && wetness.value > .21 &&
+          footing(pose.x,pose.z,false,wetness.value,snowOnGround.value) === 'mud'
+        exposure(travelWear(meshy.model),frame,exposed ? rainfall.value : 0,
+          exposed ? pose.travel?.water ?? 0 : 0,dirty,pose.speed,strike.playing || guard.held)
+        animateFace(meshy.model, expressionTime)
+      }
       poseMove?.restore()
       heldPose?.restore()
       if (motor === outside) {
@@ -1133,7 +1147,7 @@ async function start() {
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
         onBoat || handsDown || freeHands ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
         onBoat || handsDown || freeHands ? (action?.kind === 'stew' ? grip : 0) : leftGrip)
-      if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)
+      if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat, travelWear(meshy.model).x)
       const next = meshy ? meshy.phase : animation.phase
       if (
         preview === 'Live' &&
