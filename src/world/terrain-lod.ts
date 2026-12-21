@@ -28,7 +28,7 @@ export function regionRanges(trees: number) {
   return {
     fine: trees + 6,
     floor: trees + 3,
-    forest: Math.min(135, trees + 73),
+    forest: trees + 38,
     terrain: trees + 80,
   }
 }

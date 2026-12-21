@@ -17,6 +17,23 @@ export function advanceCover(season: Season, snow: number, rain: number, dt: num
   rainfall.value = rain
 }
 
+// Two sizes of rounded cobbles; returns their tone, and their height above
+// the gaps in the second component. Used on the bed and banks of the stream.
+export const cobbleShader = `
+ vec2 cobbles(vec2 p){
+   vec2 cell = floor(p);
+   float first = 9., second = 9., tone = 0.;
+   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+     vec2 q = cell+vec2(i,j);
+     vec2 spot = q+.5+.38*(2.*vec2(cloudHash(q),cloudHash(q+7.7))-1.);
+     float d = length(p-spot);
+     if(d<first){ second = first; first = d; tone = cloudHash(q+3.1); }
+     else second = min(second,d);
+   }
+   return vec2(tone,smoothstep(.02,.42,second-first));
+ }
+`
+
 // The ground and route share world coordinates. Derivatives of height alone
 // depend on camera distance, so use the actual facet slope to place pools.
 export const soilShader = `
@@ -34,13 +51,34 @@ export const soilShader = `
  float ridge = (1.-smoothstep(.015,.059,abs(wheel-.145)))*laneOffset.z;
  float trough = rut * smoothstep(.31,.63,hollows) * smoothstep(.975,.999,up);
  pools = max(pools*.72,trough*smoothstep(.18,.68,wet)*(1.-frost));
- float moisture = max(wet,shore);
+ float moisture = max(wet,shore), stoneRise = 0.;
  vec3 soil = diffuseColor.rgb;
  soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*wet));
  soil *= 1.+.23*ridge-.33*rut;
  soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);
- soil = mix(soil,soil*vec3(1.45,.86,.63),cover.y);
+ soil = mix(soil,soil*vec3(1.17,.89,.62),cover.y);
  soil *= 1.-.34*moisture-.14*pools-(.08+.23*clouds)*shade;
+ // The stream runs over washed stones; the banks grade into the soil.
+ float bank = place.z>.5 && place.z<360. ?
+   abs(place.x-7.-1.55*sin(place.z*.19)-.03*place.z) : 9.;
+ if(bank<3.2){
+   vec2 big = cobbles(place.xz*vec2(5.6,4.7)), small = cobbles(place.xz*vec2(13.,11.5)+4.);
+   float large = step(.45,fract(big.x*7.3))*smoothstep(.1,.5,big.y);
+   vec2 stone = mix(small,big,large);
+   // Past a few pixels a stone, only their average is left.
+   float coarse = smoothstep(.25,1.1,length(fwidth(place.xz))*13.);
+   stone = mix(stone,vec2(.55,.62),coarse);
+   vec3 pebble = mix(vec3(.105,.098,.088),vec3(.29,.265,.225),stone.x*stone.x);
+   pebble = mix(pebble,vec3(.21,.135,.085),step(.84,fract(stone.x*5.7))*.7);
+   pebble *= .30+.80*stone.y;
+   float washed = (1.-smoothstep(1.55,2.75,bank+1.3*(hollows-.5)))*smoothstep(.72,.93,up);
+   frost *= smoothstep(1.35,1.9,bank+.7*(hollows-.5));
+   float damp = 1.-smoothstep(1.35,2.05,bank+.5*(hollows-.5));
+   soil = mix(soil,pebble*(1.-.38*damp),washed);
+   stoneRise = washed*(1.-frost)*stone.y*.022;
+   moisture = max(moisture,damp*.55);
+   pools = 0.;
+ }
  diffuseColor.rgb = mix(soil, vec3(.75,.82,.88)*(.71+.29*hollows),frost);
  roughnessFactor = mix(mix(roughnessFactor,.46,moisture),.085,pools);
  roughnessFactor = mix(roughnessFactor,.91,frost);

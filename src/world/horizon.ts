@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { span, sample, keysAt, tileGrowth } from './region.ts'
-import { habitat } from './ecology.ts'
-import { cardStride, treeCards, type Parts } from './tree-cards.ts'
+import { broadleaf } from './ecology.ts'
+import type { Species } from './grove.ts'
+import { cardStride, treeCards } from './tree-cards.ts'
 
 // The land past the streamed tiles, out to where the haze takes over: a
 // 10 m grid per tile in one mesh, and a card for every tree the full tile
@@ -89,10 +90,9 @@ export function farTile(key: string, tint: Tint) {
   })
   const { trees } = tileGrowth(key)
   const cards = new Float32Array(trees.length * cardStride)
-  trees.forEach(({ x, y, z, size }, n) => {
-    const kind = habitat(x, z, y)
-    cards.set([x, y - 0.22, z, size, kind === 'grove' || kind === 'marsh' ? 1 : 0, 0], n * cardStride)
-  })
+  trees.forEach(({ x, y, z, size }, n) =>
+    cards.set([x, y - 0.22, z, size, broadleaf(x, z, y) ? 1 : 0], n * cardStride),
+  )
   return { position, normal, color, uv, cards }
 }
 
@@ -100,7 +100,7 @@ export function horizon(
   renderer: T.WebGLRenderer,
   soil: T.Material,
   tint: Tint,
-  species: Parts[],
+  species: readonly Species[],
   /** The cove's own trees, which have no tile. */
   local: { x: number; y: number; z: number; size: number }[],
 ) {
@@ -127,7 +127,7 @@ export function horizon(
   land.frustumCulled = false
   const cards = treeCards(renderer, species, slots * 48)
   const cove = new Float32Array(local.length * cardStride)
-  local.forEach(({ x, y, z, size }, n) => cove.set([x, y - 0.22, z, size, 0, 1], n * cardStride))
+  local.forEach(({ x, y, z, size }, n) => cove.set([x, y - 0.22, z, size, 0], n * cardStride))
   const root = new T.Group()
   root.add(land, cards.mesh)
 
@@ -161,16 +161,15 @@ export function horizon(
     tiles.set(key, { slot, cards: made.cards })
     stale = true
   }
-  /** `detail`: what the streamed tile there already draws. */
-  function draw(detail: (key: string) => { ground: boolean; trees: boolean }) {
+  function draw(streamed: { has(key: string): boolean }) {
     const array = index.array as Uint32Array
     let n = 0
     const lists: Float32Array[] = [cove]
     for (const [key, tile] of tiles) {
       if (!tile) continue
-      const shown = detail(key)
-      if (!shown.trees) lists.push(tile.cards)
-      if (shown.ground) continue
+      // Cards fade out by themselves where the modelled trees take over.
+      lists.push(tile.cards)
+      if (streamed.has(key)) continue
       const base = tile.slot * corners
       for (const i of tileIndex) array[n++] = base + i
     }
@@ -185,9 +184,9 @@ export function horizon(
     update(
       x: number,
       z: number,
-      /** The streamed tiles changed what they draw. */
+      /** Tiles started or stopped streaming. */
       changed: boolean,
-      detail: (key: string) => { ground: boolean; trees: boolean },
+      streamed: { has(key: string): boolean },
     ) {
       cards.viewer.set(x, z)
       if (Math.hypot(x - atX, z - atZ) > 20) {
@@ -211,7 +210,7 @@ export function horizon(
       while (wanted.length && performance.now() - start < 2.5) build(wanted.pop()!)
       // A tile that stops streaming must not leave a hole; new land can wait.
       if (changed || (stale && (!wanted.length || start - drawnAt > 200))) {
-        draw(detail)
+        draw(streamed)
         stale = false
         drawnAt = start
       }

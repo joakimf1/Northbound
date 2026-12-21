@@ -3,8 +3,7 @@ import { stone as shale } from './fjord-forms.ts'
 import * as T from 'three'
 import { n } from './cove.ts'
 import { litter } from './litter.ts'
-import { fern } from './understory.ts'
-import { vegetationWind } from './vegetation-wind.ts'
+import { fern, fernLeaves } from './understory.ts'
 
 function tinted(
   geometry: T.BufferGeometry,
@@ -60,11 +59,7 @@ export function forestFloor() {
     ...surface('wood'),
     vertexColors: true,
   })
-  const leaves = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-  })
-  vegetationWind(leaves, 0.18)
+  const leaves = fernLeaves(0.18)
   const spray = fern()
   const up = new T.Vector3(0, 1, 0)
   return (

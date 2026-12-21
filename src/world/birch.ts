@@ -1,38 +1,66 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './cove.ts'
+import { fadeLevels, type Species } from './grove.ts'
+import { vegetationDepth, vegetationWind } from './vegetation-wind.ts'
 
-// One cutout atlas for both levels and the shadow pass. Each spray forks
-// from the centre so that its stem meets the solid limb in the mesh.
+// One cutout picture for both levels and the shadow pass: thin twigs that
+// fork from the middle and hang, with small leaves and air between them.
 export function birchSpray() {
+  const size = 512
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 256
+  canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')!
   const rng = random(9391)
   ctx.lineCap = 'round'
-  for (let j=0;j<19;j++) {
-    const angle = 2.4*j
-    const length = 54+54*rng()
-    const x = Math.cos(angle)*length, y = Math.sin(angle)*length
-    ctx.strokeStyle = '#887b61'
-    ctx.lineWidth = 2.6
-    ctx.beginPath()
-    ctx.moveTo(128,128)
-    ctx.lineTo(128+x,128+y)
-    ctx.stroke()
-    for (let i=0;i<40;i++) {
-      const t = Math.sqrt(rng()), spread = (rng()-.5)*.42
-      const u = 128+x*t-y*spread, v = 128+y*t+x*spread
-      ctx.fillStyle = ['#b2b48d','#d0d8ae','#f1ebbf','#929e78'][i%4]!
+  const leaves: [number, number, number, number][] = []
+  function twig(x: number, y: number, angle: number, length: number, thick: number, depth: number) {
+    let u = x,
+      v = y,
+      a = angle
+    const steps = Math.ceil(length / 9)
+    for (let i = 0; i < steps; i++) {
+      const U = u + Math.cos(a) * 9,
+        V = v + Math.sin(a) * 9
+      ctx.strokeStyle = depth ? '#7d6f58' : '#6b5d4a'
+      ctx.lineWidth = Math.max(1.4, thick * (1 - i / steps))
       ctx.beginPath()
-      ctx.ellipse(u,v,5+rng()*6,3+rng()*3,angle+spread*5,0,2*Math.PI)
-      ctx.fill()
+      ctx.moveTo(u, v)
+      ctx.lineTo(U, V)
+      ctx.stroke()
+      u = U
+      v = V
+      a += (rng() - 0.5) * 0.42 + Math.cos(a) * 0.035
+      if (i > 0) {
+        for (let k = 0; k < (depth ? 2 : 1); k++)
+          leaves.push([u + (rng() - 0.5) * 30, v + (rng() - 0.5) * 26 + 5, a + (rng() - 0.5) * 2, 7 + rng() * 6.5])
+      }
+      if (!depth && i % 2 === 1)
+        twig(u, v, a + (i % 4 === 1 ? 1 : -1) * (0.5 + 0.6 * rng()), length * (0.3 + 0.3 * rng()), 2.4, 1)
     }
   }
+  for (let j = 0; j < 11; j++) twig(size / 2, size / 2, j * 2.4, 150 + 70 * rng(), 5, 0)
+  // Dark leaves first, sunlit ones on top.
+  const tones = ['#77865c', '#93a573', '#b3bf8b', '#cfd8a4', '#f0eec0']
+  leaves.forEach(([x, y, a, r], i) => {
+    if (x < 20 || y < 8 || x > size - 8 || y > size - 8) return
+    const layer = Math.min(4, Math.floor((i / leaves.length) * 3.4 + rng() * 1.7))
+    ctx.fillStyle = tones[layer]!
+    const c = Math.cos(a),
+      s = Math.sin(a)
+    // A pointed birch leaf.
+    ctx.beginPath()
+    ctx.moveTo(x - c * r, y - s * r)
+    ctx.quadraticCurveTo(x - s * r * 0.9 - c * r * 0.2, y + c * r * 0.9 - s * r * 0.2, x + c * r, y + s * r)
+    ctx.quadraticCurveTo(x + s * r * 0.9 - c * r * 0.2, y - c * r * 0.9 - s * r * 0.2, x - c * r, y - s * r)
+    ctx.fill()
+  })
   // Reserve a solid texel patch for the woody limbs.
   ctx.fillStyle = '#fff'
-  ctx.fillRect(0,0,16,16)
+  ctx.fillRect(0, 0, 20, 20)
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
   return map
 }
 
@@ -73,4 +101,97 @@ export function birchBark() {
   map.wrapS = T.RepeatWrapping
   map.anisotropy = 2
   return map
+}
+
+function painted(g: T.BufferGeometry, colour: number) {
+  const { r, g: green, b } = new T.Color(colour)
+  const count = g.attributes.position!.count
+  g.setAttribute('color', new T.Float32BufferAttribute(
+    Array.from({ length: count * 3 }, (_, i) => [r, green, b][i % 3]!), 3))
+  return g
+}
+
+// A birch crown one unit high: limbs climb around the stem and carry hanging
+// sprays of leaves through an egg-shaped crown. The leaves are lit as one
+// rounded crown, not as the flat cards they are drawn on.
+function birchCrown(far = false) {
+  const parts: T.BufferGeometry[] = [],
+    rng = random(418)
+  const middle = new T.Vector3(0, 0.62, 0)
+  const sprays = far ? 24 : 40
+  for (let i = 0; i < sprays; i++) {
+    const t = (i + 0.5) / sprays
+    const a = i * 2.4 + rng() * 0.5,
+      y = 0.34 + 0.63 * t
+    // Widest a little below the middle, thin at the top.
+    const bulge = Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) ** 0.8
+    const r = 0.17 * bulge * (0.35 + 0.65 * Math.sqrt(rng()))
+    const at = new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)
+    if (!far && i % 3 === 0) {
+      const root = new T.Vector3(0, y - 0.05 - r * 0.75, 0)
+      const dir = at.clone().sub(root)
+      const limb = new T.CylinderGeometry(.0022,.0062,dir.length(),5,1,true)
+        .applyQuaternion(new T.Quaternion().setFromUnitVectors(
+          new T.Vector3(0,1,0),dir.clone().normalize()))
+        .translate(...root.clone().add(at).multiplyScalar(.5).toArray())
+      const uv = limb.attributes.uv!
+      for (let j=0;j<uv.count;j++) uv.setXY(j,.018,.982)
+      parts.push(painted(limb,0x655744))
+    }
+    const tint = new T.Color(0x66804a).lerp(new T.Color(0x9bb068), rng() * 0.65 + 0.35 * t)
+    const scale = (far ? 1.24 : 1) * (0.86 + 0.34 * rng()) * (1 - 0.34 * t)
+    for (let k = 0; k < 2; k++) {
+      const spray = new T.PlaneGeometry(.25 * scale, .235 * scale)
+        .rotateX(k ? -1.12 : -.24)
+        .rotateZ((rng() - .5) * .9)
+        .rotateY(a + k * 1.7 + rng())
+        .translate(at.x, at.y, at.z)
+      const uv = spray.attributes.uv!
+      for (let j=0;j<uv.count;j++) uv.setX(j,.045+.955*uv.getX(j))
+      const p = spray.attributes.position!, normal = spray.attributes.normal!
+      const colours = []
+      for (let j=0;j<p.count;j++) {
+        const out = new T.Vector3().fromBufferAttribute(p,j).sub(middle)
+        out.y = out.y * .62 + .06
+        // Deep inside and low in the crown the leaves stand in shade.
+        const open = T.MathUtils.clamp(.52 + 2.1 * Math.hypot(out.x,out.z) + .5 * out.y, .45, 1.1)
+        out.normalize()
+        normal.setXYZ(j,out.x,out.y,out.z)
+        colours.push(tint.r*open,tint.g*open,tint.b*open)
+      }
+      spray.setAttribute('color',new T.Float32BufferAttribute(colours,3))
+      parts.push(spray)
+    }
+  }
+  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
+}
+
+export function birch(): Species {
+  const stem = (sides: number) =>
+    new T.CylinderGeometry(0.003, 0.02, 1, sides).translate(0, 0.48, 0)
+  const bark = new T.MeshLambertMaterial({ map: birchBark() })
+  const leaves = new T.MeshLambertMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    map: birchSpray(),
+    alphaTest: 0.34,
+  })
+  leaves.onBeforeCompile = (shader) => {
+    // Both faces of a leaf card belong to the same side of the crown.
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\n normal *= faceDirection;',
+    )
+  }
+  fadeLevels(leaves)
+  vegetationWind(bark, 0.044)
+  vegetationWind(leaves, 0.044)
+  return {
+    crown: [birchCrown(), birchCrown(true)],
+    stem: [stem(9), stem(5)],
+    leaves,
+    bark,
+    leafDepth: vegetationDepth(0.044, leaves.map!),
+    barkDepth: vegetationDepth(0.044),
+  }
 }

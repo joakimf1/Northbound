@@ -1,4 +1,4 @@
-import { advanceCover, cover, rainfall, soilShader, poolShader } from './seasons.ts'
+import { advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
 import { setAir } from './air.ts'
 import { mistBanks, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
@@ -304,6 +304,7 @@ export function exposed(
  vec2 a=floor(p),f=fract(p);
  f=f*f*(3.-2.*f);
  return mix(mix(cloudHash(a),cloudHash(a+vec2(1,0)),f.x),mix(cloudHash(a+vec2(0,1)),cloudHash(a+1.),f.x),f.y);}
+ ${terrain ? cobbleShader : ''}
  ` +
       s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -326,14 +327,31 @@ export function exposed(
  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.21,.166,.119),.27*bleaching);
  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.071,.095,.035),lichen*(.55+.21*wet));` : ''}
  diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
+ // Snow settles on whatever faces the sky: roofs, rocks, rails and logs.
+ float skyward = (vec4(normalize(vNormal),0.)*viewMatrix).y;
+ float settled = cover.z*smoothstep(.42,.74,skyward+.34*(cloudNoise(place.xz*3.1+place.y)-.5));
+ diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.82,.88)*(.8+.2*cloudNoise(place.xz*1.3)),settled*.94);
+ roughnessFactor = mix(roughnessFactor,.93,settled);
  `}
  `,
       )
     if (terrain)
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        poolShader + '\n#include <opaque_fragment>',
-      )
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <opaque_fragment>',
+          poolShader + '\n#include <opaque_fragment>',
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+ // The cobbles of the stream bed stand up from their gaps.
+ if(stoneRise>0.){
+   vec3 along=dFdx(-vViewPosition), down=dFdy(-vViewPosition);
+   vec3 r1=cross(down,normal), r2=cross(normal,along);
+   float area=dot(along,r1)*faceDirection;
+   normal=normalize(abs(area)*normal-sign(area)*(dFdx(stoneRise)*r1+dFdy(stoneRise)*r2));
+ }`,
+        )
   }
   material.customProgramCacheKey = () => 'exposed:' + patina + ':' + terrain + ':' + material.onBeforeCompile.toString()
 }

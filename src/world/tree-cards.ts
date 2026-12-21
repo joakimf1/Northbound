@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { cover } from './seasons.ts'
-import { cutoff, band } from './tree-lod.ts'
+import type { Species } from './grove.ts'
+import { band, cutoff, farSwitch } from './tree-lod.ts'
 import { crownShader, seasonShader } from './vegetation-wind.ts'
 
 // Trees past the range of the modelled ones: one upright card each, turned
@@ -8,16 +9,14 @@ import { crownShader, seasonShader } from './vegetation-wind.ts'
 // two agree in shape and colour. Two triangles a tree lets the forest run
 // over the hills to the haze.
 
-export type Parts = [T.BufferGeometry, T.Material][]
-
 /** Card picture: the tree is 1 high and stands at the bottom centre. */
 const width = 0.72,
   height = 1.08
 
-/** Values per card: x, y, z, size, species (0 spruce, 1 birch), near fade. */
-export const cardStride = 6
+/** Values per card: x, y, z, size and species (0 spruce, 1 birch). */
+export const cardStride = 5
 
-function portraits(renderer: T.WebGLRenderer, species: Parts[]) {
+function portraits(renderer: T.WebGLRenderer, species: readonly Species[]) {
   const w = 256,
     h = 384
   const target = new T.WebGLRenderTarget(w * species.length, h, {
@@ -35,12 +34,12 @@ function portraits(renderer: T.WebGLRenderer, species: Parts[]) {
   renderer.shadowMap.enabled = false
   renderer.setClearColor(0, 0)
   target.scissorTest = true
-  species.forEach((parts, i) => {
+  species.forEach(({ crown, stem, leaves, bark }, i) => {
     const scene = new T.Scene()
     // Sky above and ground below, so the tiers keep their own shading.
     scene.add(new T.HemisphereLight(0xffffff, 0x6b6b6b, Math.PI))
     const owned: T.Material[] = []
-    for (const [geometry, look] of parts) {
+    for (const [geometry, look] of [[crown[0], leaves], [stem[0], bark]] as const) {
       const { map, alphaTest, color } = look as T.MeshLambertMaterial
       const material = new T.MeshLambertMaterial({
         map,
@@ -50,8 +49,6 @@ function portraits(renderer: T.WebGLRenderer, species: Parts[]) {
         side: T.DoubleSide,
       })
       owned.push(material)
-      // Three trees in one picture would be denser; one, turned a little,
-      // keeps the gaps between the tiers.
       const mesh = new T.Mesh(geometry, material)
       mesh.rotation.y = 0.4
       scene.add(mesh)
@@ -71,7 +68,7 @@ function portraits(renderer: T.WebGLRenderer, species: Parts[]) {
   return target.texture
 }
 
-export function treeCards(renderer: T.WebGLRenderer, species: Parts[], capacity: number) {
+export function treeCards(renderer: T.WebGLRenderer, species: readonly Species[], capacity: number) {
   const plane = new T.PlaneGeometry(width, height).translate(0, height / 2, 0)
   const geometry = new T.InstancedBufferGeometry()
   geometry.index = plane.index
@@ -82,7 +79,7 @@ export function treeCards(renderer: T.WebGLRenderer, species: Parts[], capacity:
     cardStride,
   ).setUsage(T.DynamicDrawUsage)
   geometry.setAttribute('spot', new T.InterleavedBufferAttribute(data, 4, 0))
-  geometry.setAttribute('kind', new T.InterleavedBufferAttribute(data, 2, 4))
+  geometry.setAttribute('kind', new T.InterleavedBufferAttribute(data, 1, 4))
   geometry.instanceCount = 0
   const viewer = { value: new T.Vector2() }
   const material = new T.MeshLambertMaterial({
@@ -92,14 +89,14 @@ export function treeCards(renderer: T.WebGLRenderer, species: Parts[], capacity:
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { cover, viewer })
     shader.vertexShader =
-      `attribute vec4 spot; attribute vec2 kind; uniform vec2 viewer;
+      `attribute vec4 spot; attribute float kind; uniform vec2 viewer;
        varying float species, crown, treeTint, keep;
       ` +
       shader.vertexShader
         .replace(
           '#include <uv_vertex>',
           `#include <uv_vertex>
-           vMapUv.x = (vMapUv.x + kind.x) / ${species.length.toFixed(1)};`,
+           vMapUv.x = (vMapUv.x + kind) / ${species.length.toFixed(1)};`,
         )
         .replace(
           '#include <beginnormal_vertex>',
@@ -112,12 +109,12 @@ export function treeCards(renderer: T.WebGLRenderer, species: Parts[], capacity:
         .replace(
           '#include <begin_vertex>',
           `vec3 transformed = spot.xyz + (aside*position.x + vec3(0.,position.y,0.))*spot.w;
-           species = kind.x;
+           species = kind;
            crown = smoothstep(.19, .97, position.y);
            treeTint = fract(dot(spot.xz, vec2(.137,.291)));
-           // The cove's own trees dissolve over the same band (tree-lod.ts).
-           keep = kind.y < .5 ? 1. :
-             smoothstep(${(cutoff - 2 * band).toFixed(1)}, ${cutoff.toFixed(1)}, distance(spot.xz, viewer));`,
+           // Takes over from the modelled tree across the band in tree-lod.ts.
+           keep = smoothstep(${(farSwitch - band).toFixed(1)}, ${cutoff.toFixed(1)}, distance(spot.xz, viewer));
+           if (keep <= 0.) transformed = spot.xyz;`,
         )
     shader.fragmentShader =
       `uniform vec3 cover; varying float species, crown, treeTint, keep;
@@ -129,7 +126,7 @@ export function treeCards(renderer: T.WebGLRenderer, species: Parts[], capacity:
           `vec4 card = texture2D(map, vMapUv);
            diffuseColor.rgb *= card.rgb / max(card.a, .02);
            diffuseColor.a = card.a;
-           if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) >= keep) discard;`,
+           if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) < 1.-keep) discard;`,
         )
         .replace(
           '#include <color_fragment>',

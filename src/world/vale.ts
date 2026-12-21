@@ -15,10 +15,13 @@ import { regionView } from './region-view.ts'
 import { landmarks } from './landmarks.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
-import { Group, Vector2, type Object3D, type Scene, type WebGLRenderer } from 'three'
+import { nearby } from './nearby.ts'
+import { Group, type InstancedMesh, type Object3D, type Scene, type WebGLRenderer } from 'three'
 import { createLand } from './cove.ts'
-import { ground, meadow, stream } from './landscape.ts'
-import { forest } from './forest.ts'
+import { ground, stream } from './landscape.ts'
+import { turf } from './turf.ts'
+import { boulders } from './boulders.ts'
+import { standingTrees } from './standing-trees.ts'
 import { lodge } from './lodge.ts'
 import { addCourse } from './training.ts'
 
@@ -29,11 +32,9 @@ export function mainViewOnly(object: Object3D) {
 
 export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRenderer) {
   const land = createLand()
-  const region = regionView(renderer, land)
-  const position = new Vector2()
-  const grassExtent = { value: 32 }
-  const field = meadow(land, { value: position }, grassExtent),
-    trees = forest(land),
+  const woods = standingTrees(land)
+  const region = regionView(renderer, land, woods)
+  const field = turf(),
     cabin = lodge()
   const air = ambience(land, time, cabin.lamps)
   const quay = waterfront(land)
@@ -47,8 +48,12 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
   lab.visible = false
   // Skip tiny foreground details in the water reflection pass.
   const details = understory(land)
-  for (const child of [...details.children, ...field.children])
-    child.layers.set(1)
+  for (const child of details.children) child.layers.set(1)
+  const litter = forestFloor()(localTrees(land), land.height, 79)
+  const rocks = boulders(land)
+  const small = [...details.children, ...litter.children].map((mesh) =>
+    nearby(mesh as InstancedMesh, 58),
+  )
   // The holding, its barley and the farm fields sit far up the valley or flat
   // on the ground: they never show in the small, rippled reflection either.
   for (const far of [holding.root, barley.root]) mainViewOnly(far)
@@ -65,14 +70,11 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
     fauna.root,
     evening.root,
     details,
-    forestFloor()(
-      localTrees(land),
-      land.height,
-      79,
-    ),
+    litter,
     ground(land),
-    field,
-    trees.root,
+    field.mesh,
+    rocks.root,
+    woods.root,
     cabin.root,
     stream(time),
   )
@@ -99,16 +101,11 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
       if (!vale.visible) return
       evening.update(hour, lamps.value)
       region.update(x, z, settings.trees)
-      position.set(x, z)
       passer.value.set(x,z)
-      grassExtent.value = settings.grass
-      // A 14 m patch is drawn while any part of it (half-diagonal 9.9 m)
-      // is inside the grass range; its blades fade on their own.
-      const reach = settings.grass + 9.9
-      for (const patch of field.children)
-        patch.visible =
-          position.distanceToSquared(patch.userData.center) < reach ** 2
-      trees.update(x, z, settings.trees)
+      field.update(x, z, settings.grass)
+      woods.update(x, z, settings.trees)
+      rocks.update(x, z)
+      for (const field of small) field.update(x, z)
       fauna.update(x, z)
       quay.update(time.value, windStrength.value)
       air.update(time.value, windStrength.value)
