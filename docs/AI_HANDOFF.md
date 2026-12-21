@@ -2,6 +2,11 @@
 
 ## Resume here
 
+Traveller wear (Codex, codex/traveller-wear, 2/3 on #128).
+- character/{appearance,travel-wear,expression,cloth-motion,meshy,sockets} and main model rain, wading, mud, facial effort, cloak drag, carry clearance and smoother entry into a strike. Cosmetic state resets on load. No save changes.
+- Typecheck, production build (existing chunk warning) and five focused unit files passed. Inspected the dry and wet rig in Chromium, see docs/review/traveller-wear. The comparison uses controlled exposure. Cloth clearance is approximate, especially during rolls. Full browser suite left to CI.
+- Next apply the environment pass, then compare movement in rain and gusts on a desktop GPU.
+
 Combat weight (Codex, codex/combat-weight, 1/3 against main af47499). Includes the four previously unpublished commits below for field actions, weapon chains, close quarters and spacing. The owner requested three PRs. Keep the traveller and weather follow-ups stacked in that order.
 - character/{strike,haft,prop-pose,meshy,appearance,battle-wear}, combat, main and world/{barrow-view,hunt*,road-traffic} add weight transfer, close grip corrections, heavy finishes, recoil, defeat poses and temporary stains. No save changes. Gear refresh clears the blade. Brand remains a friendly bout.
 - Typecheck, build (existing chunk warning), ten focused unit files and a separate gear check passed. Inspected Chromium rig frames in docs/review/combat-weight. The sweep test covers ten weapons against two fixed targets with light and heavy strikes. Full browser suite left to CI.

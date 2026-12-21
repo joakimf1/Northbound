@@ -1,3 +1,4 @@
+import { fabric, travelWear } from './travel-wear.ts'
 import { expression } from './expression.ts'
 import { cloaks, drape, shoulderShape, type Cloak } from './cloaks.ts'
 import { Float32BufferAttribute, Color, Vector4, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
@@ -43,7 +44,7 @@ export function stainCloth(model: Object3D, amount: number) {
 const expressions = new WeakMap<Object3D, ReturnType<typeof expression>>()
 
 export function animateFace(model: Object3D, time: number) {
-  expressions.get(model)?.update(time, false)
+  expressions.get(model)?.update(time, false, travelWear(model).w)
 }
 
 // Bind-space regions for the owner-supplied 1.8 m traveller. Leave other rigs alone.
@@ -72,6 +73,7 @@ export function travellerAppearance(model: Object3D) {
   const blood = { value: 0 }
   stains.set(model, blood)
   material.onBeforeCompile = shader => {
+    shader.uniforms.travelState = { value: travelWear(model) }
     shader.uniforms.blood = blood
     shader.uniforms.mantle = mantle
     shader.uniforms.hairTint = hairTint
@@ -86,7 +88,7 @@ export function travellerAppearance(model: Object3D) {
       `)
     shader.fragmentShader = `
       varying float shoulder; uniform vec3 mantle; varying vec3 bindPoint;
-      uniform vec3 hairTint, clothTint; uniform float blood;
+      uniform vec3 hairTint, clothTint; uniform float blood; uniform vec4 travelState;
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       vec3 c = diffuseColor.rgb;
@@ -101,6 +103,7 @@ export function travellerAppearance(model: Object3D) {
         vec3 hide = mantle*(.82+.27*min(1.,luma*6.)) + seam*vec3(.17,.094,.035);
         diffuseColor.rgb = mix(diffuseColor.rgb,hide,smoothstep(.05,.35,shoulder));
       }
+      ${fabric}
       if (blood > 0. && h > .53 && h < 1.52) {
         vec3 grain = floor(bindPoint*175.);
         float spatter = fract(sin(dot(grain,vec3(17.12,45.41,67.15)))*4187.);
@@ -119,6 +122,10 @@ export function travellerAppearance(model: Object3D) {
     `).replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       if (mantle.r > 0.) normal = normalize(mix(normal,normalize(vNormal),smoothstep(.04,.35,shoulder)));
+    `)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor - wetCloth * .31 + .07 * textile, .22, 1.);
     `)
     face.shader(shader, 'position')
   }

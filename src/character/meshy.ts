@@ -229,6 +229,7 @@ export async function loadMeshyTraveller() {
   const kickPoint=new Vector3(), ankle=new Vector3(), supportFoot=new Vector3()
   const loco = new Locomotion()
   let lift = 0
+  let carrying = 0
   let landSeen = Infinity
 
   function update(
@@ -278,7 +279,11 @@ export async function loadMeshyTraveller() {
     // During a weapon chain the full guard already poses the standing
     // body. A second near-unit upper layer otherwise multiplies the
     // full-body lunge weight by hundreds, snapping the pelvis on frame two.
-    const cap = strike?.style && strike.playing ? .48 : .995
+    // Reduce the upper-body layer gradually as a step turns into a cut.
+    // An exponential blend avoids a single-frame snap out of the sprint.
+    const engagement = strike?.playing && strike.style ? 1 : 0
+    carrying += (engagement - carrying) * (1 - Math.exp(-dt * (engagement ? 34 : 12)))
+    const cap = .995 - .515 * carrying
     const share = Math.min(cap, total)
     const scale = total > 0 ? (base * share) / (1 - share) / total : 0
     for (const key of ['draw', 'sheathe', 'stance'] as const)
