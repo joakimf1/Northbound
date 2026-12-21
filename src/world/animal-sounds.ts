@@ -177,7 +177,8 @@ export function animalSounds() {
   return (kind: AnimalSound, distance: number, side = 0, strength = 1) => {
     if (!enabled?.checked || audio?.state !== 'running') return
     const fall = 1 / (1 + (distance / 6) ** 1.6)
-    if (fall < 0.03) return
+    // Written so that a distance that is no number is silent too.
+    if (!(fall >= 0.03) || !Number.isFinite(side)) return
     const variant = Math.floor(Math.random() * 3)
     const key = kind + variant
     let sample = bank.get(key)

@@ -123,6 +123,7 @@ export function horizon(
   index.setUsage(T.DynamicDrawUsage)
   geometry.setIndex(index)
   const land = new T.Mesh(geometry, soil)
+  land.renderOrder = 2
   land.name = 'land:far'
   land.frustumCulled = false
   const cards = treeCards(renderer, species, slots * 48)

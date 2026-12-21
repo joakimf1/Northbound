@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { cutoff, treeLevels } from './tree-lod.ts'
+import { band, closeRange, cutoff, treeLevels } from './tree-lod.ts'
 
 // Every standing tree of one species near the traveller, whether it grows in
 // the cove or in a streamed tile: one batch per detail level, refilled as the
@@ -14,6 +14,8 @@ export interface Tree {
 export interface Species {
   /** Crown and stem one unit high, detailed and simple. */
   crown: readonly [T.BufferGeometry, T.BufferGeometry]
+  /** What throws the crown's shadow. */
+  shade: T.BufferGeometry
   stem: readonly [T.BufferGeometry, T.BufferGeometry]
   leaves: T.MeshLambertMaterial
   bark: T.Material
@@ -52,12 +54,14 @@ export function placement({ x, y, z, size }: Tree) {
   )
 }
 
+/** Trees farther off than this throw no shadow into the shadow box. */
+const shadowReach = 40
 const capacity = { near: 520, far: 1100 }
 
-export function grove({ crown, stem, leaves, bark, leafDepth, barkDepth }: Species) {
+export function grove({ crown, shade: caster, stem, leaves, bark, leafDepth, barkDepth }: Species) {
   const root = new T.Group()
-  function batch(source: T.BufferGeometry, material: T.Material, level: 0 | 1) {
-    const count = level ? capacity.far : capacity.near
+  function batch(source: T.BufferGeometry, material: T.Material, level: 0 | 1, shadow: 'own' | 'none' | 'only') {
+    const count = level && shadow !== 'only' ? capacity.far : capacity.near
     // Attributes are shared; only the coverage is this batch's own.
     const geometry = new T.BufferGeometry()
     geometry.setIndex(source.index)
@@ -68,9 +72,17 @@ export function grove({ crown, stem, leaves, bark, leafDepth, barkDepth }: Speci
     geometry.setAttribute('lodCoverage', coverage)
     const mesh = new T.InstancedMesh(geometry, material, count)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-    mesh.castShadow = mesh.receiveShadow = !level
+    mesh.castShadow = shadow !== 'none'
+    mesh.receiveShadow = !level
+    if (shadow === 'only') {
+      // Drawn by the shadow pass alone: no other pass gets any triangles.
+      mesh.onBeforeRender = () => geometry.setDrawRange(0, 0)
+      mesh.onBeforeShadow = () => geometry.setDrawRange(0, Infinity)
+    }
     mesh.customDepthMaterial = material === leaves ? leafDepth : barkDepth
     mesh.frustumCulled = false
+    // After the ground and the houses, before the far hills.
+    mesh.renderOrder = 1
     mesh.count = 0
     root.add(mesh)
     return {
@@ -90,8 +102,10 @@ export function grove({ crown, stem, leaves, bark, leafDepth, barkDepth }: Speci
       },
     }
   }
-  const crowns = [batch(crown[0], leaves, 0), batch(crown[1], leaves, 1)] as const,
-    stems = [batch(stem[0], bark, 0), batch(stem[1], bark, 1)] as const
+  const crowns = [batch(crown[0], leaves, 0, 'none'), batch(crown[1], leaves, 1, 'none')] as const,
+    stems = [batch(stem[0], bark, 0, 'own'), batch(stem[1], bark, 1, 'none')] as const
+  const shade = batch(caster, leaves, 1, 'only')
+  const all = [...crowns, ...stems, shade]
   const stands = new Map<string, { trees: readonly Tree[]; matrices: T.Matrix4[] }>()
   let stale = true,
     lastX = Infinity,
@@ -113,17 +127,20 @@ export function grove({ crown, stem, leaves, bark, leafDepth, barkDepth }: Speci
       lastX = x
       lastZ = z
       lastRange = range
-      for (const { mesh } of [...crowns, ...stems]) mesh.count = 0
+      for (const { mesh } of all) mesh.count = 0
+      const close = closeRange(range)
       for (const { trees, matrices } of stands.values())
         trees.forEach((tree, i) => {
           const d = Math.hypot(tree.x - x, tree.z - z)
           if (d > cutoff) return
-          const { near, far } = treeLevels(d, range)
+          const { near, far } = treeLevels(d, close)
           if (near !== undefined) crowns[0].put(matrices[i]!, near)
           if (far !== undefined) crowns[1].put(matrices[i]!, far)
-          stems[near !== undefined ? 0 : 1].put(matrices[i]!, 1)
+          const shaded = d < Math.min(range + band, shadowReach)
+          if (shaded) shade.put(matrices[i]!, 1)
+          stems[shaded ? 0 : 1].put(matrices[i]!, 1)
         })
-      for (const b of [...crowns, ...stems]) b.done()
+      for (const b of all) b.done()
     },
   }
 }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafShadow } from '../core/shadow-filter.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './cove.ts'
 import { fadeLevels, type Species } from './grove.ts'
@@ -163,7 +164,7 @@ function birchCrown(far = false) {
       parts.push(spray)
     }
   }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
+  return mergeGeometries(parts)
 }
 
 export function birch(): Species {
@@ -176,6 +177,7 @@ export function birch(): Species {
     map: birchSpray(),
     alphaTest: 0.34,
   })
+  leafShadow(leaves)
   leaves.onBeforeCompile = (shader) => {
     // Both faces of a leaf card belong to the same side of the crown.
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -188,6 +190,7 @@ export function birch(): Species {
   vegetationWind(leaves, 0.044)
   return {
     crown: [birchCrown(), birchCrown(true)],
+    shade: birchCrown(true),
     stem: [stem(9), stem(5)],
     leaves,
     bark,

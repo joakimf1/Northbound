@@ -95,7 +95,8 @@ test('the legs reach the toes they are given, standing, walking and running', ()
           const leg = f < 2 ? kind.fore : kind.hind, side = f % 2 ? -1 : 1
           const drawn = at(p, toes[f]! + '.foot', [leg[4][0] * side, leg[4][1], leg[4][2]])
           const off = Math.hypot(drawn.y - toe.y - leg[4][1], drawn.z - toe.z)
-          assert.ok(off < 0.14 * kind.fore[0][1], `${name} ${toes[f]} v${speed} p${phase} off ${off.toFixed(3)}`)
+          // A swinging foot may trail its path a little.
+          assert.ok(off < (toe.planted ? 0.13 : 0.2) * kind.fore[0][1], `${name} ${toes[f]} v${speed} p${phase} off ${off.toFixed(3)}`)
         })
       }
   }

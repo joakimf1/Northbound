@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafShadow } from '../core/shadow-filter.ts'
 import { creek, hutDistance, n, pathDistance, radius, random, smooth, trail } from './cove.ts'
 import { habitat, spring } from './ecology.ts'
 import { reserved } from './hrafnfjord.ts'
@@ -14,6 +15,10 @@ import { vegetationWind } from './vegetation-wind.ts'
 export const patch = 8
 const side = 17,
   perPatch = side * side
+/** Every other tuft and one card in three fade out over these metres, while
+ * the rest fill the gaps; patches past them hold only what is left. */
+const thinning = [8, 12.5] as const
+const sparse = Math.ceil(perPatch / 2)
 /** Pictures side by side in the texture. */
 const kinds = { blades: 0, seeding: 1, herbs: 2, flowers: 3 } as const
 
@@ -85,7 +90,8 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   }
 }
 
-/** Matrices, tones and kinds of one patch; missing tufts have no size. */
+/** Matrices, tones and kinds of one patch; missing tufts have no size. The
+ * tufts that thin out at a distance have 4 added to their kind. */
 export function turfPatch(i: number, j: number) {
   const matrix = new Float32Array(perPatch * 16),
     tone = new Float32Array(perPatch * 3),
@@ -126,7 +132,8 @@ export function turfPatch(i: number, j: number) {
       k * 16,
     )
     tuft.tone.toArray(tone, k * 3)
-    kind[k] = tuft.kind
+    // The odd ones make room at a distance (see `thinning`).
+    kind[k] = tuft.kind + (k % 2) * 4
   }
   return { matrix, tone, kind }
 }
@@ -225,17 +232,19 @@ function cards() {
   return map
 }
 
-function tuftShape() {
+/** A tuft of three crossed cards; the last one is `extra` and may go. */
+function tuftShape(count: 2 | 3) {
   const position: number[] = [],
     uv: number[] = [],
     normal: number[] = [],
     color: number[] = [],
+    extra: number[] = [],
     index: number[] = []
   const wide = 0.54,
     tall = 0.46,
     lean = 0.1
-  for (let k = 0; k < 3; k++) {
-    const a = (k * Math.PI) / 3,
+  for (let k = 0; k < count; k++) {
+    const a = ((k * 2 - 1) * Math.PI) / 6,
       dx = Math.cos(a),
       dz = Math.sin(a)
     const base = position.length / 3
@@ -250,6 +259,7 @@ function tuftShape() {
       // Little light reaches the foot of a tuft.
       const light = v ? 1.2 : 0.62
       color.push(light, light, light * 0.96)
+      extra.push(k === 2 ? 1 : 0)
     }
     index.push(base, base + 1, base + 2, base + 2, base + 1, base + 3)
   }
@@ -258,6 +268,7 @@ function tuftShape() {
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
+  g.setAttribute('extra', new T.Float32BufferAttribute(extra, 1))
   g.setIndex(index)
   return g
 }
@@ -274,21 +285,28 @@ export function turf() {
     side: T.DoubleSide,
     vertexColors: true,
   })
+  leafShadow(material)
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { grassViewer: viewer, grassExtent: extent })
     shader.vertexShader =
-      'attribute float kind; uniform vec2 grassViewer; uniform float grassExtent; varying float grassCoverage;\n' +
+      'attribute float kind, extra; uniform vec2 grassViewer; uniform float grassExtent; varying float grassCoverage;\n' +
       shader.vertexShader
         .replace(
           '#include <uv_vertex>',
-          '#include <uv_vertex>\n vMapUv.x = (vMapUv.x+kind)*.25;',
+          '#include <uv_vertex>\n vMapUv.x = (vMapUv.x+mod(kind,4.))*.25;',
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-           // Snow presses the grass down; flowers disappear under it.
-           transformed.y *= 1.-cover.z*(kind>2.5 ? .93 : .58);
-           grassCoverage = 1.-smoothstep(grassExtent-9.,grassExtent,length(instanceMatrix[3].xz-grassViewer));
+           // Snow buries most of the grass; here and there a tuft sticks out.
+           float buried = fract(dot(instanceMatrix[3].xz,vec2(7.13,3.77)));
+           transformed *= 1.-cover.z*(mod(kind,4.)>2.5 || buried>.2 ? 1. : .42);
+           float off = length(instanceMatrix[3].xz-grassViewer);
+           float thin = smoothstep(${thinning[0].toFixed(1)},${thinning[1].toFixed(1)},off);
+           // Kinds from 4 up are the tufts that go.
+           transformed.y *= kind>3.5 ? 1.-thin : (1.-thin*extra)*(1.+.08*thin);
+           transformed.xz *= 1.+.3*thin;
+           grassCoverage = 1.-smoothstep(grassExtent-9.,grassExtent,off);
            transformed.y *= .35+.65*grassCoverage;`,
         )
     shader.fragmentShader =
@@ -318,43 +336,83 @@ export function turf() {
         )
   }
   vegetationWind(material, grassFlex, 'uv.y')
-  const reach = 44 + patch * 0.71,
-    slots = Math.ceil((Math.PI * (reach + patch * 0.71) ** 2) / patch ** 2)
-  const mesh = new T.InstancedMesh(tuftShape(), material, slots * perPatch)
-  mesh.name = 'turf'
-  mesh.frustumCulled = false
-  mesh.receiveShadow = true
-  mesh.count = 0
-  mesh.instanceMatrix.array.fill(0)
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(slots * perPatch * 3), 3)
-  const kind = new T.InstancedBufferAttribute(new Float32Array(slots * perPatch), 1)
-  mesh.geometry.setAttribute('kind', kind)
-  // Too fine for the rippled water reflection.
-  mesh.layers.set(1)
+  const group = new T.Group()
+  group.name = 'turf'
+  const corner = patch * 0.71
 
-  const live = new Map<string, number>()
-  let free: number[] = [],
-    waiting: { key: string; i: number; j: number; d: number }[] = [],
+  /** Room for patches of `per` tufts each. */
+  function field(shape: T.BufferGeometry, per: number, reach: number) {
+    const slots = Math.ceil((Math.PI * (reach + corner) ** 2) / patch ** 2)
+    const mesh = new T.InstancedMesh(shape, material, slots * per)
+    mesh.frustumCulled = false
+    mesh.renderOrder = 1
+    mesh.receiveShadow = true
+    mesh.count = 0
+    mesh.instanceMatrix.array.fill(0)
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(slots * per * 3), 3)
+    const kind = new T.InstancedBufferAttribute(new Float32Array(slots * per), 1)
+    shape.setAttribute('kind', kind)
+    // Too fine for the rippled water reflection.
+    mesh.layers.set(1)
+    group.add(mesh)
+    const free = Array.from({ length: slots }, (_, s) => slots - 1 - s)
+    const used = new Set<number>()
+    const attributes = [mesh.instanceMatrix, mesh.instanceColor, kind] as const
+    return {
+      take(data: Blades): number | undefined {
+        // Lowest slots first, so the drawn count stays small.
+        free.sort((a, b) => b - a)
+        const slot = free.pop()
+        if (slot === undefined) return
+        used.add(slot)
+        ;[data.matrix, data.tone, data.kind].forEach((values, a) => {
+          const attribute = attributes[a]!, size = per * attribute.itemSize
+          attribute.array.set(values, slot * size)
+          attribute.addUpdateRange(slot * size, size)
+          attribute.needsUpdate = true
+        })
+        return slot
+      },
+      drop(slot: number) {
+        used.delete(slot)
+        free.push(slot)
+        const size = per * 16
+        mesh.instanceMatrix.array.fill(0, slot * size, (slot + 1) * size)
+        mesh.instanceMatrix.addUpdateRange(slot * size, size)
+        mesh.instanceMatrix.needsUpdate = true
+      },
+      count() {
+        let last = 0
+        for (const slot of used) last = Math.max(last, slot + 1)
+        mesh.count = last * per
+      },
+    }
+  }
+  type Blades = ReturnType<typeof turfPatch>
+  /** The half of a patch that is seen from afar. */
+  function sparser({ matrix, tone, kind }: Blades): Blades {
+    const out = { matrix: new Float32Array(sparse * 16), tone: new Float32Array(sparse * 3), kind: new Float32Array(sparse) }
+    for (let i = 0; i < sparse; i++) {
+      const k = i * 2
+      out.matrix.set(matrix.subarray(k * 16, k * 16 + 16), i * 16)
+      out.tone.set(tone.subarray(k * 3, k * 3 + 3), i * 3)
+      out.kind[i] = kind[k]!
+    }
+    return out
+  }
+  // A patch is dense until its nearest corner is past the thinning.
+  const dense = thinning[1] + corner + 1.6
+  const fields = [field(tuftShape(3), perPatch, dense), field(tuftShape(2), sparse, 44 + corner)] as const
+
+  const live = new Map<string, { data: Blades; level: 0 | 1; slot: number | undefined }>()
+  let waiting: { key: string; i: number; j: number; d: number }[] = [],
     lastX = Infinity,
     lastZ = Infinity,
     lastExtent = 0
-  for (let s = slots - 1; s >= 0; s--) free.push(s)
-  function put(slot: number, data?: ReturnType<typeof turfPatch>) {
-    for (const [attribute, values] of [
-      [mesh.instanceMatrix, data?.matrix],
-      [mesh.instanceColor!, data?.tone],
-      [kind, data?.kind],
-    ] as const) {
-      const size = perPatch * attribute.itemSize
-      if (values) attribute.array.set(values, slot * size)
-      else attribute.array.fill(0, slot * size, (slot + 1) * size)
-      attribute.addUpdateRange(slot * size, size)
-      attribute.needsUpdate = true
-    }
-  }
+  const show = (data: Blades, level: 0 | 1) => ({ data, level, slot: fields[level].take(level ? sparser(data) : data) })
   return {
-    mesh,
+    group,
     update(x: number, z: number, range: number) {
       viewer.value.set(x, z)
       extent.value = range
@@ -362,7 +420,7 @@ export function turf() {
         lastX = x
         lastZ = z
         lastExtent = range
-        const near = range + patch * 0.71
+        const near = range + corner
         const wanted = new Map<string, (typeof waiting)[number]>()
         const span = Math.ceil(near / patch)
         for (let j = Math.floor(z / patch) - span; j <= Math.floor(z / patch) + span; j++)
@@ -370,26 +428,24 @@ export function turf() {
             const d = Math.hypot(x - (i + 0.5) * patch, z - (j + 0.5) * patch)
             if (d < near) wanted.set(i + ',' + j, { key: i + ',' + j, i, j, d })
           }
-        for (const [key, slot] of live)
-          if (!wanted.has(key)) {
-            live.delete(key)
-            put(slot)
-            free.push(slot)
-          }
-        // Lowest slots first, so the drawn count stays small.
-        free.sort((a, b) => b - a)
+        const moving: (() => void)[] = []
+        for (const [key, { data, level, slot }] of live) {
+          const spot = wanted.get(key), next = spot && spot.d > dense ? 1 : 0
+          if (spot && next === level && slot !== undefined) continue
+          if (slot !== undefined) fields[level].drop(slot)
+          live.delete(key)
+          if (spot) moving.push(() => live.set(key, show(data, next)))
+        }
+        for (const move of moving) move()
         waiting = [...wanted.values()].filter((p) => !live.has(p.key)).sort((a, b) => b.d - a.d)
       }
       const start = performance.now()
-      while (waiting.length && free.length && performance.now() - start < 2.5) {
+      while (waiting.length && performance.now() - start < 2.5) {
         const { key, i, j } = waiting.pop()!
-        const slot = free.pop()!
-        live.set(key, slot)
-        put(slot, turfPatch(i, j))
+        const d = Math.hypot(lastX - (i + 0.5) * patch, lastZ - (j + 0.5) * patch)
+        live.set(key, show(turfPatch(i, j), d > dense ? 1 : 0))
       }
-      let last = 0
-      for (const slot of live.values()) last = Math.max(last, slot + 1)
-      mesh.count = last * perPatch
+      for (const f of fields) f.count()
     },
   }
 }

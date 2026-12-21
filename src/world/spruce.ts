@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { leafShadow } from '../core/shadow-filter.ts'
 import { canopy, shoots } from './boughs.ts'
 import { fadeLevels, type Species } from './grove.ts'
 import { pineBark, pineStem } from './tree-bark.ts'
@@ -12,6 +13,7 @@ export function spruce(): Species {
     map: shoots(),
     alphaTest: 0.34,
   })
+  leafShadow(leaves)
   leaves.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
@@ -23,6 +25,7 @@ export function spruce(): Species {
   vegetationWind(leaves, 0.034)
   return {
     crown: [canopy(), canopy(14, 6, 1)],
+    shade: canopy(12, 5, 1),
     stem: [pineStem(), pineStem(6, 2)],
     leaves,
     bark,

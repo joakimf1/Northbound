@@ -160,8 +160,9 @@ export function pose(kind: Kind, s: Stance, out?: Pose): Pose {
   const slope = Math.atan2(back - front, kind.fore[4][2] - kind.hind[4][2]) * awake
   const middle = (front + back) / 2
   const beat = s.phase * tau
-  const leap = kind.name === 'hare' ? 2.6 : 1
-  const bob = go * tall * (g.walk * 0.014 * Math.cos(beat * 2) + g.trot * 0.045 * Math.cos(beat * 2 - 2.2) + g.gallop * 0.075 * leap * (Math.cos(beat - 4.4) + (leap > 1 ? 0.7 : 0)))
+  // A hare leaps high at speed and hops low when it is calm.
+  const leap = kind.name === 'hare' ? 1.1 + 1.5 * smooth(1, 5, s.speed) : 1
+  const bob = go * tall * (g.walk * 0.014 * Math.cos(beat * 2) + g.trot * 0.045 * Math.cos(beat * 2 - 2.2) + g.gallop * 0.075 * leap * (Math.cos(beat - 4.4) + (leap > 1 ? 0.7 * smooth(1, 5, s.speed) : 0)))
   const rock = go * (g.walk * 0.012 * Math.sin(beat * 2) + g.gallop * 0.1 * Math.sin(beat - 4.1))
   const flex = go * g.gallop * 0.2 * Math.sin(beat - 0.9)
   const breath = Math.sin(s.time * 1.7 + s.seed * 5) * (1 - go)

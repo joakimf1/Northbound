@@ -72,7 +72,7 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
     details,
     litter,
     ground(land),
-    field.mesh,
+    field.group,
     rocks.root,
     woods.root,
     cabin.root,

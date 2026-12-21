@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './cove.ts'
 
 // One spruce bough, trunk end at the top of the canvas: a stem with twigs
@@ -123,5 +124,6 @@ export function canopy(tiers = 24, branches = 7, segments = 2) {
       name,
       new T.Float32BufferAttribute(array, name === 'uv' ? 2 : 3),
     )
-  return g
+  // Neighbouring triangles share their corners.
+  return mergeVertices(g)
 }

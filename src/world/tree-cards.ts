@@ -136,6 +136,7 @@ export function treeCards(renderer: T.WebGLRenderer, species: readonly Species[]
         )
   }
   const mesh = new T.Mesh(geometry, material)
+  mesh.renderOrder = 2
   mesh.name = 'forest:cards'
   mesh.frustumCulled = false
   return {

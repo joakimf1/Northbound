@@ -104,22 +104,21 @@ function massif() {
       varying vec3 rockAt, rockUp;
       uniform vec3 cover; uniform sampler2D grain, relief;
       vec3 axes;
-      float rockGrain(float s){
-        return dot(vec3(texture2D(grain,rockAt.zy*s).r,texture2D(grain,rockAt.xz*s).r,
-          texture2D(grain,rockAt.xy*s).r),axes);
-      }
-      vec3 rockBump(float s){
-        vec2 a=texture2D(relief,rockAt.zy*s).rg*2.-1.,b=texture2D(relief,rockAt.xz*s).rg*2.-1.,
-          c=texture2D(relief,rockAt.xy*s).rg*2.-1.;
-        return vec3(0.,a.y,a.x)*axes.x+vec3(b.x,0.,b.y)*axes.y+vec3(c,0.)*axes.z;
+      // Relief in xyz and grain in w, from three sides.
+      vec4 rockFace(float s){
+        vec3 p = rockAt*s;
+        vec3 g = vec3(texture2D(grain,p.zy).r,texture2D(grain,p.xz).r,texture2D(grain,p.xy).r);
+        vec2 a = texture2D(relief,p.zy).rg*2.-1., b = texture2D(relief,p.xz).rg*2.-1., c = texture2D(relief,p.xy).rg*2.-1.;
+        return vec4(vec3(0.,a.y,a.x)*axes.x+vec3(b.x,0.,b.y)*axes.y+vec3(c,0.)*axes.z,dot(g,axes));
       }
       vec3 rockNormal;
     ` + shader.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 up = normalize(rockUp);
         axes = pow(abs(up),vec3(4.)); axes /= axes.x+axes.y+axes.z;
-        float wide = rockGrain(.0047)-.7, close = rockGrain(.019)-.7;
-        rockNormal = normalize(up + rockBump(.0047)*1.1 + rockBump(.019)*.85);
+        vec4 broad = rockFace(.0047), fine = rockFace(.019);
+        float wide = broad.w-.7, close = fine.w-.7;
+        rockNormal = normalize(up + broad.xyz*1.1 + fine.xyz*.85);
         float slope = up.y + wide*.5 + close*.35;
         float high = rockAt.y + wide*58. + close*22.;
         // Bedding shows on the steep faces as darker, level bands.
@@ -214,7 +213,10 @@ export function mountains() {
     }
     geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
     const across = cz < 0
-    ;(across ? opposite : root).add(new T.Mesh(geo, rock))
+    const hill = new T.Mesh(geo, rock)
+    // Last but for the sky, so that nothing hidden behind the woods is shaded.
+    hill.renderOrder = 3
+    ;(across ? opposite : root).add(hill)
   }
   opposite.add(pines)
   root.add(opposite)

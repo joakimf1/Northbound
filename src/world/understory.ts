@@ -1,5 +1,6 @@
 import { vegetationWind } from './vegetation-wind.ts'
 import * as T from 'three'
+import { leafShadow } from '../core/shadow-filter.ts'
 import { random, type Land, creek, hutDistance, pathDistance } from './cove.ts'
 
 /** One frond: a stem with toothed leaflets, tip at the top of the canvas. */
@@ -57,6 +58,7 @@ export function fernLeaves(flexibility: number) {
     map: (picture ??= frondPicture()),
     alphaTest: 0.4,
   })
+  leafShadow(material)
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
