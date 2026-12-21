@@ -43,6 +43,7 @@ export const hasBow = (bag: Bag) =>
 export interface Target {
   id: string
   capsule: Capsule
+  bleeds?: boolean
   // A low quadruped's head extends in front of the chest.
   head?: Capsule
   health?: () => {name:string;hp:number;max:number;player:number;warning:boolean;engaged:boolean}
@@ -62,6 +63,7 @@ export interface ArmsHost {
   view: ReturnType<typeof createView>
   meshy: Meshy | undefined
   worn: ReturnType<typeof gear> | undefined
+  wound?(force: number): void
   play: Play
   say(text: string): void
   /** Redraws the bag panel (arrows spent, the bow put on). */
@@ -411,8 +413,10 @@ export function arms(host: ArmsHost) {
         // by and roughly ahead.
         strikeCount = strike.count
         strikeFacing = aimAt(pose, view.yaw, 1.65, true)
-        strike.targetDistance=mark?Math.hypot(mark.capsule.x-pose.x,mark.capsule.z-pose.z):Infinity
-        strike.low = !!mark?.head && strike.kind!=='throw' && strike.kind!=='kick'
+        strike.focus(
+          mark ? Math.hypot(mark.capsule.x - pose.x, mark.capsule.z - pose.z) : Infinity,
+          !!mark?.head, mark?.health?.().hp,
+        )
       }
       if (
         strike.playing &&
@@ -518,8 +522,17 @@ export function arms(host: ArmsHost) {
         contacts.sort((a, b) => a.contact.at - b.contact.at)
         for (const { target, contact } of contacts) {
           if (!target.active() || !hitLog.first(strike.count, target.id)) continue
+          const hp = target.health?.().hp
           target.struck(contact, contact.point[0] - pose.x, contact.point[2] - pose.z)
           if (strike.caught) break
+          if (hp !== undefined) {
+            if ((target.health?.().hp ?? hp) >= hp) continue
+            if (target.bleeds && strike.kind !== 'kick' && strike.kind !== 'bash')
+              host.wound?.(strike.force)
+            if (strike.finishing && target === mark) {
+              impact.hit(1)
+            }
+          }
           strike.contact()
         }
       }

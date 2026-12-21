@@ -149,14 +149,16 @@ export function huntView(scene: T.Scene, herd: Quarry[], ground: (x:number,z:num
       const dx=.4*Math.cos(q.yaw), dz=.4*Math.sin(q.yaw)
       const slope = Math.atan2(ground(q.x+dx,q.z+dz)-ground(q.x-dx,q.z-dz),.8)
       const fallen = T.MathUtils.smoothstep(q.fall,0,1)
-      trunk.position.set(q.x,q.y+T.MathUtils.lerp(q.site.chest*(hare?.86:1)+rise+lunge*.08,Math.min(.33,q.site.chest*.38),fallen),q.z)
-      trunk.rotation.set(Math.PI*.5*fallen,-q.yaw,slope+lunge*.36+recoil*.21,'YZX')
+      const buckle = q.site.danger ? Math.sin(Math.PI * T.MathUtils.smoothstep(q.fall,0,.64)) : 0
+      const roll = q.site.danger ? T.MathUtils.smoothstep(q.fall,.21,.9) : fallen
+      trunk.position.set(q.x,q.y+T.MathUtils.lerp(q.site.chest*(hare?.86:1)+rise+lunge*.08,Math.min(.33,q.site.chest*.38),fallen)-.12*buckle,q.z)
+      trunk.rotation.set(Math.PI*.5*roll,-q.yaw,slope+lunge*.36+recoil*.21-.2*buckle,'YZX')
       const graze = q.alert || stride ? 0 : (.5+.5*Math.sin(q.time*1.15))
       neck.rotation.z = (stag?-1.36:-.52)*graze + (.04*Math.sin(q.time*2.3) - .25*lunge + .35*recoil)*(1-fallen) - .17*fallen
       neck.rotation.y = .33*recoil + (q.alert ? .26*Math.sin(q.time*1.46) : .08*Math.cos(q.time))*(1-fallen)
       if (tail) tail.rotation.y = Math.sin(q.time*3.5)*(.12+stride*.35)*(1-fallen)
       for(const {joint,side,end} of legs){
-        joint.rotation.z=stride*Math.sin(q.phase)*(hare?1:side)*end+.42*end*fallen + (end===1?lunge*.72:0)
+        joint.rotation.z=stride*Math.sin(q.phase)*(hare?1:side)*end+.42*end*fallen+.58*end*buckle + (end===1?lunge*.72:0)
         joint.position.y=stride*.19*q.site.chest*Math.max(0,Math.cos(q.phase)*(hare?1:side)*end)
       }
     }

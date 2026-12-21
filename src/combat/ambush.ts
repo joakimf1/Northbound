@@ -34,11 +34,11 @@ export class Ambush {
     this.hits=0
   }
   get attacking(){ return this.windup>0 }
-  strike(damage:1|2=1,zone:HitZone='body'){
+  strike(damage:1|2=1,zone:HitZone='body',force=.6){
     if(!this.health || this.retreat>0)return false
     this.windup=0
-    this.recoil=.22
-    this.stagger=zone==='legs' ? .88 : .55
+    this.recoil=.12+.17*force
+    this.stagger=(zone==='legs' ? .88 : .55) + .18*(force-.6)
     this.clip=zone==='head' ? 'Hit_React_2' : 'Hit_React'
     this.health=Math.max(0,this.health-damage)
     return true

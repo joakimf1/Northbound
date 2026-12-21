@@ -113,7 +113,7 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
       q.away = absent(q)
       if (q.away) continue
       if (q.state !== 'live') {
-        q.fall = Math.min(1, q.fall + dt * 2.6)
+        q.fall = Math.min(1, q.fall + dt * (q.site.kind === 'bear' ? 1.32 : q.site.danger ? 1.68 : 2.6))
         continue
       }
       const distance = Math.hypot(q.x - player.x, q.z - player.z)

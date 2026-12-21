@@ -34,11 +34,13 @@ export function haftPose(arms: Arm[]) {
     guard: number,
     ready: number,
   ) => {
+    // Keep the rear shaft below the jaw and load the axe outside the temple.
     const t = strike?.playing && strike.kind !== 'kick' ? strike.sample : 0
     const heavy = strike?.kind === 'heavy'
     const second = !!strike?.followUp
     const third = strike?.chain === 2
     const rebound = strike?.recoil ?? 0
+    const finish = strike?.finishing ? strike.drive : 0
     const carry = strike?.link ?? 0
     const back = strike?.linkingThird
     const load = smooth(t, 0.15, 0.56)
@@ -57,7 +59,7 @@ export function haftPose(arms: Arm[]) {
       pitch = MathUtils.lerp(spear ? -0.92 : -0.56, tilt, active)
       yaw = MathUtils.lerp(spear ? 0.5 : 0.44, spear ? 0.09 : 1.18 - 2.36 * cut, active)
     } else if (spear) {
-      height = heavy ? 0.24 - 0.39 * cut : second ? 0.13 : -0.1
+      height = heavy ? 0.055 - 0.205 * cut : second ? 0.055 : -0.1
       pitch = MathUtils.lerp(-0.92, -1.52 - (second ? 0.19 : 0), active)
       yaw = 0.5 - (counter ? 0.7 : 0.48) * active
     } else {
@@ -89,18 +91,18 @@ export function haftPose(arms: Arm[]) {
     centre.add(
       delta
         .set(
-          0.06 + 0.1 * active - 0.12 * drive + (back ? -0.16 : 0.1) * carry,
+          0.06 + 0.1 * active - 0.12 * drive + (heavy ? .11 * active * (1 - cut) : 0) + (back ? -0.16 : 0.1) * carry,
           MathUtils.lerp(-0.34 + 0.08 * ready, height, active) - .19*(strike?.dip ?? 0) +
             0.29 * raise +
             (back ? -0.04 : 0.24) * carry +
-            0.05 * rebound,
+            0.05 * rebound - .07 * finish,
           -0.32 -
             0.08 * ready -
             0.21 * drive -
             0.07 * raise +
-            0.12 * active +
+            (heavy && !spear ? .025 : .12) * active +
             0.1 * rebound +
-            withdraw,
+            withdraw - .08 * finish,
         )
         .applyQuaternion(basis),
     )

@@ -45,6 +45,8 @@ Use I to equip a weapon. X draws or stows the equipped weapon. Short weapons han
 
 You can sidestep or back away during a cut. The traveller tracks a nearby opponent during the wind-up and lowers the weapon against predators. Long points draw back for close thrusts. With a blade out the camera follows a nearby threat. Drag to adjust the view. Watch for an amber warning above an opponent winding up. A flash and a damage number mark a lost segment. The green meter shows how many hits you can still take in this encounter. In a friendly bout the meters count touches remaining. See [helmet and combat review](docs/review/combat-spacing/README.md).
 
+When an opponent has one segment left, press 3 at close range to step into a finishing blow. The weapon can still miss or be blocked. Blood on clothing and steel fades faster in rain. Practising with Brand leaves no stains. See [strike poses](docs/review/combat-weight/README.md).
+
 With a sword, axe or spear, queue one light attack during each swing to chain three strikes. The third attack returns from the left with a sword or axe, or drives forward from the hip with a spear. The Dane axe takes longer to lift and recover. A fresh series starts from the opening strike. When Brand or the outlaw catches one of these weapons in guard, the weapon recoils and that stroke can no longer hit a target behind the guard. See [weapon motion review](docs/review/weapon-chains/README.md).
 
 On foot outdoors, hold a direction and press 8 to sidestep or Shift + 8 to roll. With no direction the traveller retreats. Both moves use normal terrain collision. Rolling lowers the target for incoming axe blows. A low cut can still connect.

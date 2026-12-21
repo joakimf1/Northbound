@@ -58,6 +58,28 @@ const smooth = (a: number, b: number, x: number) => {
 export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter' | 'kick'
 
 export class Strike {
+  finishing = false
+  // A heavy attack is still a real sweep. Never award a hit from proximity.
+  focus(distance: number, low: boolean, remaining?: number) {
+    this.targetDistance = distance
+    this.low = low && this.kind !== 'throw' && this.kind !== 'kick'
+    this.finishing = this.kind === 'heavy' && remaining === 1 && distance <= 2.25
+  }
+  get force() {
+    if (this.finishing) return 1
+    const base = this.style === 'dane' ? .8 : this.style === 'axe' ? .69 :
+      this.style === 'longSpear' ? .67 : this.style ? .58 : this.kind === 'kick' ? .68 : .46
+    return Math.min(.98, base + (this.kind === 'heavy' ? .19 : this.chain * .045))
+  }
+  // Settle over the back foot, drive through and recover. Clip time also
+  // controls the wrists, so contact and a caught blade arrest the transfer.
+  get drive() {
+    if (!this.playing || this.kind === 'throw' || this.kind === 'kick') return 0
+    const t = this.sample
+    const wind = smooth(.15, .46, t) * (1 - smooth(.46, .72, t))
+    const push = smooth(.46, .91, t) * (1 - smooth(1.12, 1.8, t))
+    return (push - .53 * wind) * (this.finishing ? 1.35 : this.force) * (1 - this.release)
+  }
   targetDistance=Infinity
   low = false
   // Draw a long point back through the palm when the opponent gets inside
@@ -118,6 +140,7 @@ export class Strike {
   /** Stops at once (sheathed, unequipped, reset). */
   reset() {
     this.playing = false
+    this.finishing = false
     this.targetDistance=Infinity
     this.low=false
     this.kind = this.next = 'light'
@@ -225,7 +248,8 @@ export class Strike {
     const chaining = this.playing
     if (this.playing) {
       this.contactAge += step
-      const delta = step * s.rate * this.pace
+      const thrust = this.finishing ? (this.time < s.hit[0] ? .88 : this.time < s.hit[1] ? 1.24 : .9) : 1
+      const delta = step * s.rate * this.pace * thrust
       this.time = this.style
         ? advanceStroke(this.style, this.time, delta, s.hit, this.kind === 'heavy')
         : this.time + delta
@@ -242,6 +266,7 @@ export class Strike {
       if (!linked) this.lead = 0
       this.style = this.nextStyle
       this.clearContact()
+      this.finishing = false
       this.queued = false
       this.playing = true
       this.time = s.from

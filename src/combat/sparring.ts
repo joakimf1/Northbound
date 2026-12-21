@@ -196,7 +196,7 @@ export class Sparring {
    * The player's blade reached him. Returns 'blocked', 'touched' or
    * 'yielded' (the third touch), or undefined when he is not in a bout.
    */
-  struck(zone?: HitZone, breakGuard = false): 'blocked' | 'touched' | 'yielded' | undefined {
+  struck(zone?: HitZone, breakGuard = false, force = 0): 'blocked' | 'touched' | 'yielded' | undefined {
     if (!this.fighting || this.fallen > 0) return undefined
     if (this.state === 'block' && !breakGuard) return 'blocked'
     this.score.player++
@@ -208,6 +208,7 @@ export class Sparring {
       this.enter('yielded')
       return 'yielded'
     }
+    if (force) this.shove = .095 + .14 * force
     this.enter('flinch')
     return 'touched'
   }

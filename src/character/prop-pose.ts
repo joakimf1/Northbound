@@ -74,6 +74,8 @@ export function propPose(root: Object3D) {
       prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
       prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
       if (twoHands(id)) {
+        if (strike?.shortGrip && id === 'northbound:hunting-spear')
+          prop.translateY(-.61 * strike.shortGrip / scale)
         haft(basis,id==='northbound:hunting-spear',strike,guard,ready)
         return
       }
@@ -204,11 +206,21 @@ export function propPose(root: Object3D) {
           yaw = MathUtils.lerp(yaw, spear ? 0.1 : back ? 0.84 : axe ? 0.05 : -0.88, carry)
         }
       }
+      // Pull the elbow in so a short chop crosses the near shoulder.
+      if (axe && strike?.shortGrip && !strike.followUp && !strike.chain) {
+        x -= .23 * strike.shortGrip
+        z += .15 * strike.shortGrip
+      }
       if(spear && strike?.shortGrip){
         const grip=strike.shortGrip*(id===javelin?.6:1)
         prop.translateY(-.68*grip/scale)
         x-=.14*grip
         z+=.27*grip
+      }
+      if (strike?.finishing) {
+        z -= .09 * strike.drive
+        y -= (spear ? .07 : .14) * strike.drive
+        tilt -= (axe ? .23 : .09) * strike.drive
       }
       const dip=strike?.dip ?? 0
       y-=.26*dip

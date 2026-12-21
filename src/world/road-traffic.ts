@@ -31,7 +31,7 @@ function place(group:Group,p:Spot,yaw:number){
 const face=(p:Spot,q:Spot)=>Math.atan2(p.x-q.x,p.z-q.z)
 type Sound='parry'|'hurt'|'hit'|'swing'|'block'
 export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:()=>Spot,
-  trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void){
+  trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void, force?:()=>number){
   const mat=materials()
   const hint=document.createElement('div')
   hint.setAttribute('role','status')
@@ -59,7 +59,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       const active=()=>actor.root.visible && actor.ready && enabled() && !safe(g,l) && !!band.members[index]!.health
       function struck(contact?:Contact){
         const zone=contact ? hitZone(contact.point[1]-actor.root.position.y) : 'body'
-        if (!active() || !band.strike(index,zone)) return
+        if (!active() || !band.strike(index,zone,contact ? force?.() : undefined)) return
         feedback('hit')
         const health=band.members[index]!.health
         if(band.cleared && bounty(g,l)){
@@ -69,7 +69,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       }
       const health=()=>({name:'Road raider',hp:band.members[index]!.health,max:3,
         player:3-band.hits,warning:band.members[index]!.attacking,engaged:active()})
-      return {id:index ? id+'/flank' : id,actor,capsule,active,struck,health}
+      return {bleeds:true,id:index ? id+'/flank' : id,actor,capsule,active,struck,health}
     })
     for(const prop of [tent,wagon.root])prop.traverse(node=>node.layers.set(1))
     scene.add(tent,wagon.root,guard.root,merchant.root)

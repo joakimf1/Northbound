@@ -1,4 +1,5 @@
 import { Mesh, MeshStandardMaterial, PointLight, type Scene } from 'three'
+import { fallRig } from '../character/fall.ts'
 import { roadActor } from '../character/road-actor.ts'
 import { hitZone } from '../combat/contact.ts'
 import type { Contact } from '../combat/sweep.ts'
@@ -24,20 +25,25 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
   glow.visible=false
   scene.add(draug.root,axe,glow)
   let fight=new Ambush(barrowHome)
+  let collapse: ReturnType<typeof fallRig>
+  let linger = 0
   let loaded=game.deltas, tinted=false, awake=false
   const capsule={x:0,z:0,y0:0,y1:0,radius:.36}
   const active=()=>awake && draug.ready && draug.root.visible && fight.health>0
   function struck(contact:Contact){
-    if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y)))return
+    if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y),strike.force))return
     feedback('hit')
-if (!fight.health) {
+    if (!fight.health) {
       stone.defeat()
-      draug.root.visible=false
+      collapse = fallRig(draug.root, ground)
+      linger = 1.65
       say('The draug fades. Return to the stone and press N.')
     }
   }
   function update(dt:number,at:{x:number;z:number},outside:boolean,defence:Defence,guardYaw?:number){
+    collapse?.restore()
     if(loaded!==game.deltas){
+      linger = 0
       loaded=game.deltas
       fight=new Ambush(barrowHome)
     }
@@ -45,6 +51,28 @@ if (!fight.health) {
     const close=outside && Math.hypot(at.x-barrowHome.x,at.z-barrowHome.z)<13
     const state=stone.state()
     axe.visible=outside && state==='open'
+    if (linger > 0 && close) {
+      linger = Math.max(0, linger - dt)
+      // Keep the fallen pose until the spirit has fully faded.
+      collapse?.update(1, dt, draug.root.rotation.y)
+      draug.root.traverse(o => {
+        if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) {
+          o.material.transparent = true
+          o.material.opacity = Math.min(1, linger / .72)
+        }
+      })
+      if (linger > 0) return
+    }
+    if (collapse) {
+      linger = 0
+      collapse = undefined
+      draug.root.traverse(o => {
+        if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) {
+          o.material.transparent = false
+          o.material.opacity = 1
+        }
+      })
+    }
     if(!close || state!=='awake'){
       if(awake) fight=new Ambush(barrowHome)
       awake=false

@@ -429,7 +429,7 @@ test('the helmet sits level in the bind pose and stays in the head frame', async
   assert.deepEqual(skin.geometry.getAttribute('position').array, original)
 })
 
-test('a low cut with each weapon family sweeps through a close wolf', async (t) => {
+test('light and finishing attacks with each melee weapon reach a close opponent', async (t) => {
   t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
   const { styleFor } = await import('../src/character/weapon-motion.ts')
   const { itemModel } = await import('../src/items/item-models.ts')
@@ -445,48 +445,79 @@ test('a low cut with each weapon family sweeps through a close wolf', async (t) 
     grounded: true,
     turn: 0,
   }
-  const targets = [
+  const wolf = [
     { x: 0, z: -1.42, y0: 0.36, y1: 0.88, radius: 0.34 },
     { x: 0, z: -0.785, y0: 0.73, y1: 0.97, radius: 0.24 },
   ]
   const missed: string[] = []
-  for (const name of [
-    'sword',
-    'seax',
-    'hand-axe',
-    'spear',
-    'dane-axe',
-    'hunting-spear',
-    'javelin',
-  ]) {
-    const id = 'northbound:' + name
-    const actor = await loadMeshyTraveller()
-    const layer = propPose(actor.root)
-    const held = gear(actor.model, actor.rigId!, itemModel)
-    held.sync(Equipment.from(registry, { 'mainHand/0': { item: id, count: 1 } }))
-    const blade = new Sheath(),
-      strike = new Strike()
-    blade.ready(true)
-    const base = new Vector3(),
-      tip = new Vector3()
-    let hit = false
-    for (let i = 0; i < 86; i++) {
-      if (i === 18) strike.press(blade, 'light', 1, styleFor(registry.get(id).equip))
-      layer.restore()
-      blade.update(1 / 60)
-      strike.update(1 / 60, blade)
-      strike.targetDistance = 1.42
-      strike.low = true
-      held.stow('mainHand', false)
-      actor.update(pose, 1 / 60, () => 0, blade, strike)
-      layer.update(strike, 0, blade.guard)
-      const a = base.toArray(),
-        b = tip.toArray()
-      assert.ok(held.bladeSegment('mainHand', base, tip))
-      if (strike.cutting && targets.some((c) => sweepHit(a, b, base.toArray(), tip.toArray(), c)))
-        hit = true
-    }
-    if (!hit) missed.push(name)
-  }
+  for (const low of [true, false])
+    for (const kind of ['light', 'heavy'] as const)
+      for (const name of [
+        'sword',
+        'seax',
+        'hand-axe',
+        'broad-axe',
+        'bearded-axe',
+        'ravenbite',
+        'spear',
+        'dane-axe',
+        'hunting-spear',
+        'javelin',
+      ]) {
+        const targets = low ? wolf : [{ x: 0, z: -1.24, y0: 0.48, y1: 1.5, radius: 0.32 }]
+        const id = 'northbound:' + name
+        const actor = await loadMeshyTraveller()
+        const layer = propPose(actor.root)
+        const held = gear(actor.model, actor.rigId!, itemModel, true)
+        held.sync(Equipment.from(registry, { 'mainHand/0': { item: id, count: 1 } }))
+        const blade = new Sheath(),
+          strike = new Strike()
+        blade.ready(true)
+        const base = new Vector3(),
+          tip = new Vector3()
+        let clearance = Infinity,
+          frame = 0
+        let hit = false
+        for (let i = 0; i < 108; i++) {
+          if (i === 18)
+            strike.press(
+              blade,
+              kind,
+              name === 'dane-axe' ? 0.84 : 1,
+              styleFor(registry.get(id).equip),
+            )
+          layer.restore()
+          blade.update(1 / 60)
+          strike.update(1 / 60, blade)
+          if (i === 18) strike.focus(low ? 1.42 : 1.24, low, 1)
+          held.stow('mainHand', false)
+          actor.update(pose, 1 / 60, () => 0, blade, strike)
+          layer.update(strike, 0, blade.guard)
+          const a = base.toArray(),
+            b = tip.toArray()
+          assert.ok(held.bladeSegment('mainHand', base, tip))
+          if (strike.playing && registry.get(id).equip?.twoHanded) {
+            const head = actor.bones.head.getWorldPosition(new Vector3())
+            head.y += 0.115
+            held.node('mainHand')!.worldToLocal(head)
+            const height = Math.max(
+              name === 'hunting-spear' ? -0.65 : -0.165,
+              Math.min(name === 'hunting-spear' ? 1.54 : 1.19, head.y),
+            )
+            const d = Math.hypot(head.x, head.z, head.y - height)
+            if (d < clearance) {
+              clearance = d
+              frame = i
+            }
+          }
+          if (
+            strike.cutting &&
+            targets.some((c) => sweepHit(a, b, base.toArray(), tip.toArray(), c))
+          )
+            hit = true
+        }
+        assert.ok(clearance > 0.18, name + ' shaft too close to head at frame ' + frame)
+        if (!hit) missed.push(name + ' ' + kind + (low ? ' wolf' : ' raider'))
+      }
   assert.deepEqual(missed, [])
 })

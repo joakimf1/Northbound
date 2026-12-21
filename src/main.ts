@@ -91,6 +91,8 @@ import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { loadAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
+import { bladeWear } from './character/battle-wear.ts'
+import { stainCloth } from './character/appearance.ts'
 import { combatHealth } from './ui/combat-health.ts'
 import { hunt } from './world/hunt.ts'
 import { huntView } from './world/hunt-view.ts'
@@ -236,7 +238,10 @@ async function start() {
   let expressionTime = 0
   let villageGear: ReturnType<typeof residentProps> | undefined
   const worn = meshy ? gear(meshy.model, meshy.rigId, itemModel, true) : undefined
+  const edgeWear = bladeWear()
+  let wearing = game.deltas
   function syncGear() {
+    edgeWear.clear()
     worn?.sync(bag.equipment)
     for (const { stack } of bag.equipment.entries()) {
       const finish = finishFor(stack.item, stack.variant)
@@ -262,6 +267,10 @@ async function start() {
     motor: () => motor,
     archery: () => archery,
     contest: () => contest,
+    wound: force => {
+      edgeWear.stain(worn?.node('mainHand'), force)
+      if (meshy) stainCloth(meshy.model, .24 * force)
+    },
     roadArrow: (id) => traffic.arrow(id),
   })
   const { blade, strike, guard, bow, impact } = arms
@@ -393,7 +402,8 @@ async function start() {
     play: playCombat,
     score,
     terms,
-    flinch: zone => {
+    flinch: (zone, hostile) => {
+      if (hostile && meshy) stainCloth(meshy.model, .58)
       motor.injure(zone ?? 'body')
       field.stop()
       moves.interrupt()
@@ -697,8 +707,9 @@ async function start() {
   const combatFeedback = (sound:'hurt'|'hit'|'swing'|'block'|'parry')=>{
     if (sound==='parry') guard.parried()
     playCombat(sound==='hurt'?'hit':sound==='parry'?'block':sound)
-    if(sound!=='swing')impact.hit(sound==='hit'?.75:.35)
+    if(sound!=='swing')impact.hit(sound==='hit'?strike.force:.35)
     if(sound==='hurt') {
+      if (meshy) stainCloth(meshy.model, .58)
       motor.injure('body')
       field.stop()
       moves.interrupt()
@@ -721,11 +732,11 @@ async function start() {
     }, frontier.life.neighbour)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),combatFeedback)
+    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.force)
   arms.targets.push(...traffic.targets)
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
-      id: q.site.id,
+      id: q.site.id, bleeds: true,
       health:()=>({name:q.site.name,hp:q.health,max:q.site.health,player:hunting.remaining(),
         warning:q.windup>0,engaged:q.chasing||q.recoil>0}),
       head: {
@@ -747,7 +758,7 @@ async function start() {
         const result = hunting.hit(q.site.id, 'blade')
         if (result) {
           playCombat('hit', .8)
-          impact.hit(.65)
+          impact.hit(strike.force)
           if (q.state === 'down') menu.say(result)
         }
       },
@@ -841,6 +852,7 @@ async function start() {
             motor.injure('legs')
             field.stop()
             moves.interrupt()
+            if (meshy) stainCloth(meshy.model, .43)
             meshy?.flinch('legs')
           }
           if (event === 'defeat') {
@@ -860,6 +872,13 @@ async function start() {
     const ashore = motor.sample(preview === 'Live' ? alpha : 1)
     const frame = Math.min(dt, 0.1)
     time.value += frame
+    if (wearing !== game.deltas) {
+      wearing = game.deltas
+      edgeWear.clear()
+      if (meshy) stainCloth(meshy.model, -1)
+    }
+    edgeWear.step(frame, rainfall.value)
+    if (meshy) stainCloth(meshy.model, -frame * (.003 + .04 * rainfall.value))
     if (!menu.active) boarding.advance(frame)
     const atFerry = ferry.aboard || (boarding.active && boardingType === 'ferry')
     const atSailboat = sailing.aboard || (boarding.active && boardingType === 'sailboat')

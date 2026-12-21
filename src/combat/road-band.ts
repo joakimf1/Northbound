@@ -16,9 +16,9 @@ export class RoadBand {
     if (paired) this.members.push(new Ambush({x:home.x+2.6,z:home.z-1.4}))
   }
   get cleared() { return this.members.every(m=>!m.health) }
-  strike(i:number,zone:HitZone) {
+  strike(i:number,zone:HitZone,force?:number) {
     const m=this.members[i]!
-    if (!m.strike(1,zone)) return false
+    if (!m.strike(1,zone,force)) return false
     const other=this.members[1-i]
     // A wounded survivor yields rather than fighting alone to the end.
     if (other && Math.min(m.health,other.health)===0 && Math.max(m.health,other.health)<=1) {

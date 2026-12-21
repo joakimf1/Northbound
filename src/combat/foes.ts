@@ -59,7 +59,7 @@ export interface FoesHost {
   score: Pick<ReturnType<typeof boutScore>, 'show'>
   /** The line under the view with the outlaw's terms (src/ui/encounter-hint.ts). */
   terms: { show(text: string | undefined): void }
-  flinch(zone?: HitZone): void
+  flinch(zone?: HitZone, hostile?: boolean): void
   say(text: string): void
   /** The bag changed: weapons lowered, gear and panel redrawn. */
   refreshBelongings(): void
@@ -88,6 +88,7 @@ export function foes(host: FoesHost) {
     const result = foe.bout.struck(
       zone,
       !!technique || strike.kind === 'kick' || strike.kind === 'bash',
+      technique ? 0 : strike.force,
     )
     if (!result) return
     const { player, partner: his } = foe.bout.score
@@ -99,7 +100,7 @@ export function foes(host: FoesHost) {
     }
     if (technique) foe.bout.releaseHold(technique)
     play('hit')
-    impact.hit(result === 'yielded' ? 1 : 0.75)
+    impact.hit(result === 'yielded' ? 1 : technique ? .75 : strike.force)
     if (result === 'yielded') {
       if (foe === outlaw) {
         encounter = 'hidden'
@@ -146,7 +147,7 @@ export function foes(host: FoesHost) {
         outlaw = loaded
         loaded.root.visible = false
         host.targets.push({
-          id: 'outlaw',
+          id: 'outlaw', bleeds: true,
           health: () => ({
             name: 'Outlaw', hp: 3-loaded.bout.score.player, max:3,
             player:3-loaded.bout.score.partner, warning:loaded.bout.state==='attack' && loaded.bout.time<.66,
@@ -255,7 +256,7 @@ export function foes(host: FoesHost) {
       const { player, partner: his } = foe.bout.score
       if (event.kind === 'swing') play('swing', 0.8)
       if (event.kind === 'touch-player') {
-        host.flinch(event.zone)
+        host.flinch(event.zone, foe === outlaw)
         play('hit')
         impact.hit(0.9)
         say(`${name} touches you, ${player}–${his}.${said('touch-player')}`)

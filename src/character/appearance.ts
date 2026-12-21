@@ -34,6 +34,12 @@ export function readAppearance(raw: string | null): Appearance {
   } catch { return { ...original } }
 }
 
+const stains = new WeakMap<Object3D, { value: number }>()
+export function stainCloth(model: Object3D, amount: number) {
+  const blood = stains.get(model)
+  if (blood) blood.value = MathUtils.clamp(blood.value + amount, 0, 1)
+}
+
 const expressions = new WeakMap<Object3D, ReturnType<typeof expression>>()
 
 export function animateFace(model: Object3D, time: number) {
@@ -63,7 +69,10 @@ export function travellerAppearance(model: Object3D) {
   const clothTint = { value: new Color() }
   const face = expression(new Vector4(-.0015,1.672,.0335,1),0)
   expressions.set(model, face)
+  const blood = { value: 0 }
+  stains.set(model, blood)
   material.onBeforeCompile = shader => {
+    shader.uniforms.blood = blood
     shader.uniforms.mantle = mantle
     shader.uniforms.hairTint = hairTint
     shader.uniforms.clothTint = clothTint
@@ -77,7 +86,7 @@ export function travellerAppearance(model: Object3D) {
       `)
     shader.fragmentShader = `
       varying float shoulder; uniform vec3 mantle; varying vec3 bindPoint;
-      uniform vec3 hairTint, clothTint;
+      uniform vec3 hairTint, clothTint; uniform float blood;
     ` + shader.fragmentShader.replace('#include <map_fragment>', `
       #include <map_fragment>
       vec3 c = diffuseColor.rgb;
@@ -91,6 +100,16 @@ export function travellerAppearance(model: Object3D) {
         float seam = smoothstep(.32,.42,shoulder)*(1.-smoothstep(.42,.52,shoulder));
         vec3 hide = mantle*(.82+.27*min(1.,luma*6.)) + seam*vec3(.17,.094,.035);
         diffuseColor.rgb = mix(diffuseColor.rgb,hide,smoothstep(.05,.35,shoulder));
+      }
+      if (blood > 0. && h > .53 && h < 1.52) {
+        vec3 grain = floor(bindPoint*175.);
+        float spatter = fract(sin(dot(grain,vec3(17.12,45.41,67.15)))*4187.);
+        float drip = sin(254.*bindPoint.x + 15.*h + 97.*front);
+        float spread = length(vec2((h-1.21)*.81,bindPoint.x+.12));
+        float spots = smoothstep(.68,.96,spatter+.13*drip);
+        float splash = 1.-smoothstep(.042,.16,spread+.032*drip+.035*spatter);
+        float mask = max(splash,spots*(1.-smoothstep(.1,.39,spread)));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.11,.004,.002),blood*mask*.87);
       }
       float crown = smoothstep(1.71,1.75,h) + (1.-smoothstep(.01,.055,front))*smoothstep(1.57,1.65,h);
       float chin = (1.-smoothstep(1.59,1.625,h))*smoothstep(.042,.075,front)

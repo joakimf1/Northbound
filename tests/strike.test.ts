@@ -202,3 +202,26 @@ test('weapon timing crosses phase boundaries independently of update frequency',
     assert.ok(Math.abs(run(1) - run(97)) < 1e-7, style)
   }
 })
+
+test('finishing transfer needs a weak opponent in reach and releases on block', () => {
+  for (const [kind, range, hp, finish] of [
+    ['heavy', 1.3, 1, true],
+    ['heavy', 1.3, 2, false],
+    ['light', 1.3, 1, false],
+    ['heavy', 3, 1, false],
+  ] as const) {
+    const blade = drawn()
+    const strike = new Strike()
+    strike.press(blade, kind, 1, 'axe')
+    strike.update(0, blade)
+    strike.focus(range, false, hp)
+    assert.equal(strike.finishing, finish)
+    for (let i = 0; i < 100 && strike.time < 0.8; i++) strike.update(1 / 60, blade)
+    assert.ok(strike.drive > 0)
+    strike.contact(true)
+    strike.update(0.4, blade)
+    assert.ok(!strike.cutting && !strike.drive)
+    strike.reset()
+    assert.ok(!strike.finishing)
+  }
+})

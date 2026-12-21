@@ -345,11 +345,12 @@ export async function loadMeshyTraveller() {
     const returning = strike?.chain === 2 && strike.playing
     const twist = returning && strike.style !== 'spear' && strike.style !== 'longSpear'
       ? (.28 - .56*smooth(.56,1.2,strike.sample))*struck : 0
+    const drive = strike?.drive ?? 0
     const recoil = strike?.recoil ?? 0
     for (const bone of spine) {
       bone.getWorldQuaternion(spineWorld)
       bend
-        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch-(strike?.style ? .19 : .41)*(strike?.dip ?? 0)+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
+        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch-.105*drive-(strike?.style ? .19 : .41)*(strike?.dip ?? 0)+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
         .multiply(tmp.setFromAxisAngle(ahead, (loco.roll+idle*loco.settleRoll) / spine.length))
       bend.premultiply(tmp.setFromAxisAngle(up,((shield?.angle ?? 0)*.5+twist)/spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
@@ -388,8 +389,16 @@ export async function loadMeshyTraveller() {
         solveTwoBone(leg.upper, leg.lower, leg.foot, fallingFoot, right)
       }
     }
-    // During a stroke or a flinch the clip's own footwork shows.
-    const plant = loco.plant * (1 - Math.max(struck, flinched))
+    // Keep the planted foot where the clip put it during weight transfer.
+    if (drive && !flinched) {
+      const support = legs[drive > 0 ? 0 : 1]!
+      support.foot.getWorldPosition(supportFoot)
+      model.position.z -= .066 * drive
+      model.position.y -= .031 * Math.abs(drive)
+      model.updateMatrixWorld(true)
+      solveTwoBone(support.upper,support.lower,support.foot,supportFoot,right)
+    }
+    const plant = loco.plant * (1 - Math.max(.68 * struck, flinched, chamber))
     if (floor && plant > 0.01)
       planter.plant(floor, root.position.y, right, dt, plant, pose.forward)
     else planter.reset()
