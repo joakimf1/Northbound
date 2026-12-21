@@ -17,7 +17,9 @@ Press I to see the traveller and carried items. Filter by Gear or Supplies, then
 
 ## Weather on the road
 
-Wheel ruts trace the main trail and the graded roads between settlements. Rain collects in low, level patches and in the ruts. Walk across the mud to leave a trail of boot prints. At the waterline, wind drives the swash and foam. For review, try New Game at `#view-pier` in a downpour or `#view-sailboat` at sunset.
+Wheel ruts trace the main trail and the graded roads between settlements. Rain collects in low, level patches and in the ruts. Mud and snow hold alternating boot prints. At the waterline, wind drives the swash and foam. For review, try New Game at `#view-pier` in a downpour or `#view-sailboat` at sunset.
+
+Look for low morning mist between the trees and small clusters of leaves around rocks. Gusts lift whitecaps on the fjord and carry smoke away from campfires. See [weather views](docs/review/fjord-weather/README.md).
 
 Rain darkens wool and weighs down the cloak. Walking through mud soils the boots. Wade through water to rinse them and watch the hem dry on the bank. Sprinting and fighting change the traveller’s breathing and expression. See [dry and wet clothing](docs/review/traveller-wear/README.md).
 

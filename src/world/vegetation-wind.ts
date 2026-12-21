@@ -80,7 +80,15 @@ export function vegetationWind(
         float flutter = sin(dot(root,vec2(-.77,.89))+windTime*3.8);
         float surge = sin(dot(root,vec2(.052,.027))-windTime*.53);
         float push = (.53+.30*front+.09*flutter+.15*surge)*windStrength;
-        transformed += wind*(${weight})*push*${flexibility.toFixed(4)};
+        // Tall trunks and branches share a slow gust. Low plants flutter
+        // out of phase even within a single instanced tuft.
+        float tuft = dot(position.xz,vec2(6.3,4.1));
+        float gustPhase = dot(root,vec2(.63,-.38));
+        float rustle = sin(gustPhase+tuft+windTime*${flexibility<.05?'1.26':'4.85'});
+        float tip = ${weight};
+        float windLoad = ${flexibility<.05?'1.0':'.88+.18*rustle'};
+        transformed += wind * tip * push * windLoad * ${flexibility.toFixed(4)};
+        transformed.xz += vec2(-wind.z,wind.x)*tip*rustle*windStrength*${(flexibility*.115).toFixed(5)};
       `,
       )
   }

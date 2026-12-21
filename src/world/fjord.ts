@@ -237,6 +237,17 @@ function sea() {
         'vec3 outgoingLight = albedo;',
         `vec3 outgoingLight = albedo + specularLight*.3*getShadowMask();
          float depth = max(shoreDepth + noise.x*.052,0.);
+         // Break foam into short streaks along the crest. Thin the far
+         // streaks before individual patches become subpixel highlights.
+         if (wave > .073 && windStrength > .95) {
+           float nearCrest = 1.-smoothstep(24.,78.,length(eye.xz-p));
+           vec2 along = vec2(dot(p,vec2(.96,-.44)),dot(p,vec2(.44,.96))-2.35*swellTime);
+           vec2 crestUV = along*vec2(2.9,10.)+noise.xy*.31;
+           float bubbles = .64*seaLace(crestUV)+.36*seaLace(crestUV*2.87+swellTime*.43);
+           float breaking = smoothstep(.073,.155,wave)*smoothstep(.95,2.35,windStrength);
+           float whitecap = breaking*mix(.08,smoothstep(.48,.72,bubbles),nearCrest);
+           outgoingLight += whitecap*vec3(.26,.33,.35)*(.08+.92*day);
+         }
          if(depth<1.56){
          float shoal = 1.-smoothstep(.05,1.56,depth);
          vec3 bed = mix(vec3(.019,.13,.135),vec3(.23,.21,.123),shoal*shoal);
@@ -252,6 +263,11 @@ function sea() {
          float spume = smoothstep(.49,.66,frothNoise+.18*noise.y);
          float froth = swash+.57*breaker*lace+strand*(.13+.64*spume)
                      + .43*spume*(1.-smoothstep(.03,.46,abs(wash)));
+         // A broken band of bubbles left behind as the surge drains back.
+         float retreat = .36+.087*sin((swellTime-.65)*1.72+.38*p.x)+.044*noise.z;
+         float backwash = 1.-smoothstep(.009,.118,abs(depth-retreat));
+         float pockets = smoothstep(.08,.31,abs(frothNoise-.48)+noise.x*.15);
+         froth += .36*backwash*(1.-pockets)*(.5+.5*lace);
          outgoingLight = mix(outgoingLight,vec3(.74,.84,.81)*(.06+.94*day),min(.92,froth));
          }`,
       )

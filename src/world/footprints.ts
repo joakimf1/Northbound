@@ -58,11 +58,16 @@ export function footprints(time: T.IUniform<number>) {
         float heel = length((boot-vec2(-.05,-.62))*vec2(1.42,3.12));
         float d = min(toe,heel) + .043*sin(boot.x*23.)*sin(boot.y*17.);
         float displaced = smoothstep(.75,.96,d)*(1.-snow);
-        float tread = .76+.17*smoothstep(-.5,.6,sin(boot.y*35.+abs(boot.x)*3.));
+        float scuff = sin(boot.x*34.+boot.y*11.)*sin(boot.y*27.-boot.x*7.);
+        float seam = 1.-smoothstep(.025,.079,abs(d-.77+.035*scuff));
+        float tread = .68+.11*scuff+.15*seam+.13*smoothstep(-.63,.02,boot.y);
+        float lip = smoothstep(.61,.86,d)*(1.-smoothstep(.86,1.06,d));
+        float lightEdge = clamp(.43+.43*boot.y-.27*boot.x,0.,1.);
         float rim = smoothstep(.82,1.,d);
         vec3 col = mix(vec3(.031,.015,.007),vec3(.17,.24,.32),snow);
         col += displaced*vec3(.123,.072,.031);
         col += rim*vec3(.38,.4,.39)*snow;
+        col += lip * lightEdge * mix(vec3(.085,.061,.03),vec3(.45,.52,.64),snow);
         gl_FragColor = vec4(col*(.09+.91*day),alpha*tread*(1.-smoothstep(.82,1.12,d)));
         #include <colorspace_fragment>
       }`,
@@ -76,7 +81,8 @@ export function footprints(time: T.IUniform<number>) {
     mesh,
     step(p: Step, phase: number) {
       const side = phase < .5 ? -1 : 1
-      const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
+      const yaw = p.yaw - side*.091
+      const sin = Math.sin(yaw), cos = Math.cos(yaw)
       const x = p.x + side*.105*cos, z = p.z - side*.105*sin
       const kind = printSurface({x,z,y:p.y},cover.value.z,wetness.value)
       if (!kind) return
