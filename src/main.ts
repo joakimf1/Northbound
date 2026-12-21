@@ -90,7 +90,7 @@ import { loadResidents, type Residents } from './character/residents.ts'
 import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { followSkyline } from './world/mountains.ts'
-import { loadAnimals } from './world/animals.ts'
+import { farmAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
 import { exposure, travelWear } from './character/travel-wear.ts'
 import { hutDistance } from './world/cove.ts'
@@ -332,11 +332,8 @@ async function start() {
     .then((loaded) => (hallView = loaded))
     .catch((error) => console.warn('Longhouse unavailable', error))
   // Sheep and hens at the smallholding and ravens on the roofs.
-  let animals: Awaited<ReturnType<typeof loadAnimals>> | undefined
+  const animals = farmAnimals(scene, vale.land.height)
   const listenDir = new V3()
-  loadAnimals(scene, vale.land.height)
-    .then((loaded) => (animals = loaded))
-    .catch((error) => console.warn('Animals unavailable', error))
   let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
   loadDummy(scene)
     .then((loaded) => {

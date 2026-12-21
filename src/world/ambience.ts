@@ -2,6 +2,7 @@ import { windStrength } from './weather.ts'
 import { swellShader } from './waves.ts'
 import { day, lamps as lampLevel } from './daylight.ts'
 import * as T from 'three'
+import { flock } from './birds.ts'
 import { hut, random, type Land } from './cove.ts'
 
 // A shallow grid follows the same seabed samples as collision. Only the
@@ -108,76 +109,27 @@ export function ambience(
   fire.frustumCulled = sparks.frustumCulled = false
   root.add(fire, sparks)
   const temp = new T.Object3D()
-  // Two jointed wing sections per side share one draw with the flock.
-  const gulls = new T.InstancedMesh(
-    new T.SphereGeometry(1, 8, 5),
-    new T.MeshLambertMaterial({ color: 0xffffff }),
-    5 * 5,
-  )
-  const feather = new T.Color()
-  for (let i = 0; i < gulls.count; i++) {
-    feather.set(i % 5 === 0 ? 0xc7c8bd : i % 2 === 0 ? 0x3a4853 : 0x99a4a5)
-    gulls.setColorAt(i, feather)
-  }
-  gulls.frustumCulled = false
-  root.add(gulls)
+  const gulls = flock('gull', 5, false)
+  root.add(gulls.root)
   const body = new T.Object3D()
-  function birdPart(
-    i: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    roll: number,
-  ) {
-    temp.position.set(x, y, z)
-    temp.scale.set(w, h, d)
-    temp.rotation.set(0, 0, roll)
-    temp.updateMatrix()
-    gulls.setMatrixAt(i, temp.matrix.premultiply(body.matrix))
-  }
+  body.scale.setScalar(1.25)
   function update(t: number, windScale = 1) {
     // In rough weather the flock rides the wind farther out and flies lower.
     const rough = T.MathUtils.smoothstep(windScale, 1.15, 2.3)
     const retreat = rough * 28 + (1 - day.value) * 20
+    gulls.begin()
     for (let i = 0; i < 5; i++) {
       const a = t * 0.117 + i * 0.102
-      body.position.set(
-        29 * Math.sin(a) + i * 1.2 - 16,
-        8.6 - 3 * rough + Math.sin(a * 3 + i) * 1.3 + i * 0.58,
-        -29 - retreat + 12 * Math.cos(a) - i * 2,
-      )
-      body.rotation.set(
-        0,
-        Math.atan2(29 * Math.cos(a), -12 * Math.sin(a)),
-        0.15 * Math.sin(a * 3),
-      )
+      const x = 29 * Math.sin(a) + i * 1.2 - 16, z = -29 - retreat + 12 * Math.cos(a) - i * 2
+      body.position.set(x, 8.6 - 3 * rough + Math.sin(a * 3 + i) * 1.3 + i * 0.58, z)
+      // They fly nose first, banked into the turn and pitching as they climb.
+      body.rotation.set(-0.09 * Math.cos(a * 3 + i), Math.atan2(29 * Math.cos(a), -12 * Math.sin(a)), -0.16 + 0.12 * Math.sin(a * 3 + i), 'YXZ')
       body.updateMatrix()
-      birdPart(i * 5, 0, 0, 0, 0.093, 0.08, 0.29, 0)
-      const flap =
-        Math.sin(t * 13 + i * 2) * 0.55 * Math.max(0, Math.sin(t * 1.7 + i)) +
-        0.18
-      for (const s of [-1, 1]) {
-        const j = i * 5 + (s < 0 ? 1 : 3)
-        const x = 0.38 * Math.cos(flap),
-          y = 0.38 * Math.sin(flap),
-          tip = flap - 0.46
-        birdPart(j, s * x * 0.5, y * 0.5, 0, 0.226, 0.041, 0.127, s * flap)
-        birdPart(
-          j + 1,
-          s * (x + 0.2 * Math.cos(tip)),
-          y + 0.2 * Math.sin(tip),
-          -0.062,
-          0.242,
-          0.026,
-          0.082,
-          s * tip,
-        )
-      }
+      // A few beats, then a glide.
+      const beating = Math.max(0, Math.sin(t * 0.9 + i * 1.7))
+      gulls.add(body.matrix, { open: 1, beat: t * 2.6 + i * 0.37, flap: 0.75 * Math.min(1, beating * 2.2), look: 0.35 * Math.sin(t * 0.6 + i * 2), nod: 0.18 })
     }
-    gulls.instanceMatrix.needsUpdate = true
+    gulls.end()
     const wind = windScale * (0.82 + 0.24 * Math.sin(t * 0.71))
     smoke.forEach((p, i) => {
       const age = (t * 0.18 + i / smoke.length) % 1

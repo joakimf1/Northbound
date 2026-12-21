@@ -2,6 +2,7 @@
 // keep the small silhouettes out of the mirror and shadow passes.
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { perched } from './birds.ts'
 
 function batch() {
   const parts: T.BufferGeometry[] = []
@@ -78,42 +79,13 @@ function smithSign() {
   return sign
 }
 
+/** A gull on the stall's roof beam, on the look-out for scraps. */
 function herringGull() {
-  const body = batch(), head = batch()
-  const oval = (x: number, y: number, z: number) => new T.SphereGeometry(1, 16, 10).scale(x, y, z)
-  const white = 0xf7f3e7, slate = 0x8595a5, ink = 0x20212a, foot = 0xca846c
-  body.add(oval(.098, .11, .206).rotateX(-.16), white, 0, .202, 0)
-  body.add(oval(.078, .136, .083).rotateX(.37), white, 0, .287, .126)
-  body.add(oval(.084, .023, .159).rotateX(.13), white, 0, .219, -.156)
-  for (const side of [-1, 1]) {
-    body.add(oval(.046, .076, .192).rotateX(.12), slate, .063 * side, .239, -.04)
-    // Overlap the wing coverts, with a pale trailing edge.
-    for (let i = 0; i < 5; i++) {
-      const y = .21 + .015 * i
-      const x = side * (.094 - .001 * (i - 2) ** 2)
-      body.add(oval(.014, .021, .11).rotateX(-.14), i % 2 ? 0x788ba1 : slate,
-        x, y, -.041 - .008 * i)
-      body.add(oval(.011, .014, .032).rotateX(-.14), 0xc9d2d5,
-        x, y - .013, -.127 - .008 * i)
-    }
-    for (let i = 0; i < 3; i++) {
-      const x = side * (.069 - .015 * i)
-      body.add(oval(.018, .018, .116).rotateX(-.16), ink, x, .219 + .017 * i, -.204 - .012 * i)
-      body.add(oval(.014, .014, .016), white, x, .203 + .017 * i, -.3 - .012 * i)
-    }
-    body.add(new T.CylinderGeometry(.008, .006, .152, 7).rotateX(-.14), foot, side * .043, .079, 0)
-    body.add(oval(.024, .009, .047).rotateX(.47), foot, side * .043, -.01, .036)
-    head.add(oval(.01, .012, .012), 0xf4bc47, side * .065, .054, .049)
-    head.add(oval(.007, .008, .008), ink, side * .071, .054, .05)
-  }
-  head.add(oval(.074, .079, .089), white, 0, .039, .024)
-  head.add(oval(.021, .017, .068).rotateX(.1), 0xe8a428, 0, .027, .131)
-  head.add(oval(.018, .01, .014), 0xcb4825, 0, .016, .175)
-  const bird = body.finish('ravnhavn:market/gull')
-  const neck = head.finish('gull:head')
-  neck.position.set(0, .35, .148)
-  bird.add(neck)
-  bird.position.set(.84, 2.735, 0)
+  const { bird, neck } = perched('gull')
+  bird.name = 'ravnhavn:market/gull'
+  neck.name = 'gull:head'
+  bird.scale.setScalar(1.15)
+  bird.position.set(.84, 2.72 + .11 * 1.15, 0)
   bird.rotation.y = -1.08
   return { bird, neck }
 }
