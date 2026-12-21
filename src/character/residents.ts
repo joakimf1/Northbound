@@ -1,4 +1,5 @@
-import { plantedTime, workMotion } from './work-motion.ts'
+import { plantedTime, workMotion, working } from './work-motion.ts'
+import { settled, stanceAt, stancesOf } from './stances.ts'
 import { deck, onPierDeck } from '../world/course.ts'
 import { walkingHeight } from '../world/hall-layout.ts'
 import { sigrid } from '../world/market-day.ts'
@@ -29,7 +30,7 @@ import {
   type Scene,
 } from 'three'
 import { Models } from '../assets/models.ts'
-import { setWorldRotation } from './foot-ik.ts'
+import { footPlanter, setWorldRotation, type Floor } from './foot-ik.ts'
 import type { ResidentBody } from './motor.ts'
 import { Village } from '../npc/village.ts'
 import type { AgentSample } from '../npc/agent.ts'
@@ -43,6 +44,8 @@ const fade = 0.35
 // Beyond this distance a resident is hidden; beyond `awake` it is frozen.
 const hideBeyond = 90
 const awake = 45
+/** Closer than this, both feet find the slope or the step under them. */
+const planted = 16
 /** Quest marks (src/npc/quest-marks.ts) show within this distance. */
 const markBeyond = 45
 
@@ -107,6 +110,9 @@ const scratch = {
   euler: new Euler(),
 }
 
+/** Workers who share a model still stand out of step with one another. */
+let standIns = 0
+
 export async function spawnResident(resident: Resident) {
   const { root: model, clips, rigId } = await models.instantiate(resident.id)
   if (rigId !== resident.rig) throw new Error('Unexpected rig: ' + rigId)
@@ -155,15 +161,35 @@ export async function spawnResident(resident: Resident) {
     clips.find((c) => c.name === 'Idle') ??
     clips.find((c) => /^Idle/.test(c.name))
   const walk = clips.find((c) => c.name === 'Walking')
-  const work = workMotion(root, resident.id.split('/').at(-1)!)
+  const role = resident.id.split('/').at(-1)!
+  const standing = stancesOf(resident.file, model)
+  const seed = residents.findIndex((r) => r.id === resident.id) + standIns++ * 0.37
+  const work = workMotion(root, role)
+  const held = new Map([...standing?.values() ?? []].map((c) => [c.name, c]))
+  // The short talk clip opens with a shoulder turned to the listener. The
+  // longer one faces them and has more to say with its hands.
+  const speech = clips.find((c) => c.name === 'Talk_Argue')
+  if (speech) held.set('Talk', speech)
+  let idled = seed * 7.7
+  const legs = ['Left', 'Right'].flatMap((side) => {
+    const bone = (name: string) => model.getObjectByName('mixamorig' + side + name)
+    const upper = bone('UpLeg'), lower = bone('Leg'), foot = bone('Foot')
+    return upper && lower && foot ? [{ upper, lower, foot }] : []
+  })
+  const planter = legs.length === 2 ? footPlanter(model, legs) : undefined
+  const legBones = legs.flatMap((l) => [l.upper, l.lower, l.foot])
+  // The mixer skips joints whose keys have not changed, so hand it back the
+  // legs as it left them before it runs again.
+  const mixed = legBones.map((b) => b.quaternion.clone())
+  let stepping = false
   const mixer = new AnimationMixer(model)
   const actions = new Map<string, AnimationAction>()
   const action = (name: string) => {
     let a = actions.get(name)
     if (!a) {
       const clip: AnimationClip | undefined =
-        name === 'Hammer' && work && idle ? idle.clone() :
-          clips.find((c) => c.name === name) ?? idle
+        name === 'Hammer' && work && idle ? (standing?.get('ease') ?? idle).clone() :
+          held.get(name) ?? clips.find((c) => c.name === name) ?? idle
       if (!clip) throw new Error(resident.id + ' has no clip ' + name)
       a = mixer.clipAction(clip)
       a.setLoop(LoopRepeat, Infinity)
@@ -180,6 +206,7 @@ export async function spawnResident(resident: Resident) {
   let lookYawNow = 0
   let lookPitchNow = 0
   let first = true
+  let wasStanding = false
 
   return {
     id: resident.id,
@@ -190,18 +217,29 @@ export async function spawnResident(resident: Resident) {
       root.rotation.y = s.yaw
     },
     /** Poses the model from a sample; `player` turns the head. */
-    update(s: AgentSample, dt: number, player: Point & { y: number }, talking: boolean) {
+    update(s: AgentSample, dt: number, player: Point & { y: number }, talking: boolean, floor?: Floor) {
       this.place(s)
-      const name = s.walking && walk ? walk.name : s.clip
+      let name = s.walking && walk ? walk.name : s.clip
+      // Standing about, people shift their weight and find something to do
+      // with their hands. In company the hands come down.
+      const standsBy = !!standing && !s.walking && !s.seated && /^Idle/.test(name)
+      if (standsBy) {
+        idled += dt
+        const hauling = role === 'fisherman' && !talking && working(role, s, talking)
+        const busy = talking || hauling || !!rightHand?.children.some((c) => c.visible && c.name.startsWith('gear:'))
+        name = standing.get(busy ? 'ease' : stanceAt(role, idled, seed))!.name
+      }
       const wanted = action(name)
       const clip = wanted.getClip()
       wanted.time = s.walking
         ? s.walked * clip.duration
-        : ((s.clipTime % clip.duration) + clip.duration) % clip.duration
+        : (((standsBy ? idled : s.clipTime + (clip === speech ? seed * 4.3 : 0)) % clip.duration) + clip.duration) % clip.duration
       if ((name === 'Hammer' && work && idle) ||
           (name === 'Kneel' && resident.id === sigrid))
         wanted.time = plantedTime(s.clipTime)
-      const step = first ? 1 : dt / fade
+      // Hands move to the belt or a beard at their own pace.
+      const step = first ? 1 : dt / (standsBy && wasStanding ? 1.1 : fade)
+      wasStanding = standsBy
       first = false
       for (const [n, a] of actions) {
         const target = n === name ? 1 : 0
@@ -210,10 +248,22 @@ export async function spawnResident(resident: Resident) {
         weights.set(n, next)
         a.setEffectiveWeight(next)
         // Fading clips keep moving so the blend does not freeze a pose.
-        if (n !== name && next > 0 && !s.walking) a.time += dt
+        if (n !== name && next > 0 && !s.walking) a.time = (a.time + dt) % a.getClip().duration
       }
       work?.restore()
+      if (stepping) {
+        legBones.forEach((b, i) => b.quaternion.copy(mixed[i]!))
+        model.position.y = 0
+      }
       mixer.update(0)
+      stepping = !!floor && !!planter && !s.seated &&
+        Math.hypot(player.x - s.x, player.z - s.z) < planted
+      if (stepping) {
+        legBones.forEach((b, i) => mixed[i]!.copy(b.quaternion))
+        root.updateMatrixWorld(true)
+        scratch.right.set(Math.cos(s.yaw), 0, -Math.sin(s.yaw))
+        planter!.plant(floor!, s.y, scratch.right, dt, 1, s.walking ? s.speed : 0)
+      } else planter?.reset()
       work?.update(s, dt, talking)
       root.updateMatrixWorld(true)
       if (basket && rightHand) {
@@ -286,13 +336,15 @@ export async function loadResidents(
     return []
   })
   const byId = new Map(loaded.map((npc) => [npc.id, npc]))
+  // Walkers keep to the pier, the footbridge deck and the longhouse floor.
+  const footing = (x: number, z: number) => {
+    const ground = height(x, z)
+    return walkingHeight(x, z, onPierDeck(x, z) ? Math.max(deck, ground) : ground)
+  }
+  const floor: Floor = (x, _y, z) => footing(x, z)
   const village = new Village(
     residents.filter((r) => byId.has(r.id)),
-    // Walkers keep to the pier, the footbridge deck and the longhouse floor.
-    (x, z) => {
-      const ground = height(x, z)
-      return walkingHeight(x, z, onPierDeck(x, z) ? Math.max(deck, ground) : ground)
-    },
+    footing,
     (id) => byId.get(id)!.durations,
   )
   const group = new Group()
@@ -346,7 +398,7 @@ export async function loadResidents(
         }
         // Far residents still move with the simulation; only their
         // animation sleeps.
-        if (distance < awake) npc.update(s, dt, player, village.get(s.id)?.talking ?? false)
+        if (distance < awake) npc.update(s, dt, player, village.get(s.id)?.talking ?? false, floor)
         else npc.place(s)
       }
     },
@@ -365,7 +417,8 @@ export async function loadResidents(
 }
 
 // Regional workers share the loaded Ravnhavn rigs and textures.
-export function regionalWorker(file: string) {
+export async function regionalWorker(file: string) {
   const source = residents.find(r => r.file === 'npc-'+file+'.glb')!
-  return models.instantiate(source.id)
+  const worker = await models.instantiate(source.id)
+  return { ...worker, clips: settled(source.file, worker.root, worker.clips) }
 }
