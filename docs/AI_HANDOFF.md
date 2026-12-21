@@ -2,6 +2,13 @@
 
 ## Resume here
 
+Graphics pass, part 1: air, distance, stream and everything that grows (Claude, claude/happy-maxwell-dldu4m, owner request 2026-12-20: "go over all graphics ... free rein"). Merged with main 7bf424e (#128, #129). Codex #130 (codex/fjord-weather) is open and touches forest-floor.ts, vegetation-wind.ts, fjord.ts and tests/atmosphere.test.ts as well; whichever merges second must keep both.
+- Air (world/air.ts): one haze for terrain, sky and sea, thicker near the water, replacing three's fog chunk. world/horizon.ts draws the land from 165 m to 620 m on a 10 m grid with tree cards baked from the real trees (tree-cards.ts). mountains.ts has lit rock, snow and forest.
+- Stream and falls (watercourse.ts, water-maps.ts): a real bed seen through moving water, sky reflection, foam, wakes round boulders (`boulders`, `wake`), layered sheets at the falls. seasons.ts has the cobble bed and banks.
+- Vegetation: turf.ts lays grass in 8 m tiles round the viewer (replaces `meadow()` and the wilds tufts). boughs.ts, spruce.ts, birch.ts have new shoots and leaf sprays; grove.ts and standing-trees.ts pick near, far or card per tree. boulders.ts replaces forest.ts. nearby.ts draws only the small scatter close to the viewer. understory.ts paints the ferns.
+- Cost: view-market went from about 3.0 M to 2.4 M triangles per frame. No GPU timing.
+- Checked: typecheck, all unit tests, production build, tests/scene.spec.ts and tests/atmosphere.spec.ts in Chromium, and screenshots of the main review starts at several hours and seasons. Remaining browser specs left to CI. Next in this pass: animals, then traveller and residents, buildings and props, sea and sky.
+
 Traveller wear (Codex, codex/traveller-wear, 2/3 on #128).
 - character/{appearance,travel-wear,expression,cloth-motion,meshy,sockets} and main model rain, wading, mud, facial effort, cloak drag, carry clearance and smoother entry into a strike. Cosmetic state resets on load. No save changes.
 - Typecheck, production build (existing chunk warning) and five focused unit files passed. Inspected the dry and wet rig in Chromium, see docs/review/traveller-wear. The comparison uses controlled exposure. Cloth clearance is approximate, especially during rolls. Full browser suite left to CI.
