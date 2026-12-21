@@ -5,7 +5,7 @@ import { practice } from '../simulation/skills.ts'
 
 import { huntingCamp } from './hunt-camp.ts'
 import { elkAbroad, elkGround, takeElk } from '../npc/elk-hunt.ts'
-import { passage, predators, travel, type Cover, type Defence } from './woodland.ts'
+import { passage, predators, pursue, spacePredators, predatorGap, travel, type Cover, type Defence } from './woodland.ts'
 
 // Proposed ranges, alert distances and yields. IDs also key the daily save.
 const smallGame = 'northbound:game-meat'
@@ -40,7 +40,7 @@ function animal(site: typeof clearings[number], ground: Ground) {
   return {
     site, x: Number(site.x), z: Number(site.z), y: ground(site.x, site.z),
     speed: 0, yaw: Math.PI, phase: 0, time: 0, alert: false,
-    health:site.health, windup:0, cooldown:0, chasing:false, escape:0, heading:Math.PI,
+    health:site.health, recoil:0, attackAngle:0, windup:0, cooldown:0, chasing:false, escape:0, heading:Math.PI,
     state: 'live' as 'live' | 'down' | 'taken', fall: 0,
     /** Not in the woods now (the elk outside Ketil's hunt): not drawn, hit or hinted. */
     away: false,
@@ -64,6 +64,7 @@ function entry(a: Vec, b: Vec, x: number, y: number, z: number, rx: number, ry: 
 
 export function hunt(game: GameState, ground: Ground, cover?: Cover) {
   const herd = clearings.map(site => animal(site, ground))
+  const dangerous=herd.filter(q=>q.site.danger)
   const trace=inspectTrail(herd)
   const clear = passage(cover,ground)
   const hare = herd.find(q=>q.site.kind==='hare')!
@@ -126,11 +127,8 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
       const toward = Math.atan2(player.z-q.z,player.x-q.x)
       let speed = 0
       if (q.chasing) {
-        // Approach from opposite sides until close enough to bite.
-        const side = site.kind==='wolf' ? (site.id.endsWith('1') ? 1 : -1) : 0
-        q.heading = toward + side*Math.min(.6, Math.max(0,distance-2)*.18)
-        if (q.windup || q.cooldown) q.yaw = toward
-        else speed = site.kind==='bear' ? 4.4 : 5.3
+        pursue(q,player,dt,clear,ground)
+        continue
       } else if (!site.danger && (startled || q.escape>0)) {
         q.escape = startled ? .85 : q.escape-dt
         q.heading = toward+Math.PI
@@ -147,6 +145,7 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
       }
       travel(q,dt,q.heading,speed,clear,ground)
     }
+    spacePredators(dangerous,player,clear,ground)
     return event
   }
   function cast(a: Vec, b: Vec) {
@@ -177,13 +176,14 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     if (!q || q.state !== 'live' || absent(q)) return
     q.windup=0
     q.cooldown=.55
-    q.chasing=false
+    q.recoil=.32
     if (--q.health > 0) {
       // Wounded prey bolts, within its clearing.
       if (!q.site.danger) q.escape = 2
       save(q)
       return q.site.name+' · '+q.health+' hits left'
     }
+    q.chasing=false
     q.state = 'down'
     q.speed = 0
     save(q)
@@ -219,7 +219,7 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
   function hint(p: Walker) {
     const foe = herd.find(q=>q.chasing && q.windup) ?? herd.find(q=>q.chasing)
     if (foe) return (foe.windup ? 'Guard now! ' : '') + foe.site.name +
-      ' · Draw blade · B to guard · '+encounter.remaining()+' hits before defeat · Retreat to the trail'
+      ' · B to guard · 8 to dodge'
     const down = nearby(p)
     if (down) return 'N · Dress ' + down.site.name.toLowerCase()
     const job = camp.work(p,false)
@@ -236,5 +236,9 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     return ''
   }
   sync()
-  return { herd, step, cast, hit, dress, hint, nearby, trace, work:(p:Walker)=>camp.work(p,false) }
+  function bodies(p:Walker){
+    return dangerous.filter(q=>q.state==='live'&&Math.hypot(p.x-q.x,p.z-q.z)<18)
+      .map(q=>({id:q.site.id,x:q.x,y:q.y,z:q.z,stature:q.site.chest+.25,footprint:predatorGap(q)-.33}))
+  }
+  return { herd, bodies, remaining:()=>encounter.remaining(), step, cast, hit, dress, hint, nearby, trace, work:(p:Walker)=>camp.work(p,false) }
 }

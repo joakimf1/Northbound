@@ -1,3 +1,4 @@
+import {separate} from './spacing.ts'
 import { Ambush, type Defence } from './ambush.ts'
 import type { HitZone } from './contact.ts'
 import type { Spot } from '../ui/navigation.ts'
@@ -37,6 +38,7 @@ export class RoadBand {
       const angle=Math.atan2(lead.at.z-at.z,lead.at.x-at.x)+(this.lead ? -1 : 1)*1.42
       const flank={x:at.x+2.55*Math.cos(angle),z:at.z+2.55*Math.sin(angle)}
       wing.step(at,cart,defence,dt,yaw,flank)
+      separate(wing.at,lead.at,1.14,(x,z)=>Math.hypot(x-at.x,z-at.z)>=1)
       if (this.exchange<=0 && !lead.attacking && this.recovering<=0) {
         this.lead=1-this.lead
         this.exchange=3.5
@@ -45,6 +47,7 @@ export class RoadBand {
     }
     lead.hits=this.hits
     const event=lead.step(at,cart,defence,dt,yaw)
+    if(wing?.health)separate(wing.at,lead.at,1.14,(x,z)=>Math.hypot(x-at.x,z-at.z)>=1)
     this.hits=lead.hits
     if (event==='defeat') {
       this.recovering=12

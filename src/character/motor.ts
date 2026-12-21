@@ -53,6 +53,7 @@ export interface Command {
    * Strafe: keep facing this yaw while moving (walk pace only), so sideways
    * and backward input sidesteps and backs up instead of turning around.
    */
+  turnToFace?: boolean
   face?: number
   /** In flight only: up (1) or down (−1). */
   rise?: number
@@ -78,6 +79,8 @@ export interface ResidentBody {
   y: number
   z: number
   stature: number
+  /** Wide quadrupeds use a ground footprint. Projectiles use the hunt ellipsoids. */
+  footprint?: number
 }
 const orientation = (pitch: number) => ({
   x: Math.sin(pitch / 2),
@@ -544,7 +547,7 @@ export class Motor {
     // desired heading without overshooting when a command is released.
     let rate = strafing ? 10 : 15 - 8 * Math.min(1, speed / speeds.sprint)
     // A closing step can turn into a grip even inside the idle turn threshold.
-    if (strafing && !norm && !input.burst) {
+    if (strafing && !norm && !input.burst && !input.turnToFace) {
       const error = Math.abs(wrap(input.face! - p.yaw))
       if (error > 1.1) this.aligning = true
       else if (error < 0.05) this.aligning = false
@@ -580,7 +583,7 @@ export class Motor {
    */
   setResidents(bodies: readonly ResidentBody[]) {
     const seen = new Set<string>()
-    for (const { id, x, y, z, stature } of bodies) {
+    for (const { id, x, y, z, stature, footprint } of bodies) {
       seen.add(id)
       const at = { x, y: y + stature / 2, z }
       const existing = this.residents.get(id)
@@ -596,6 +599,7 @@ export class Motor {
         ),
       )
       this.world.createCollider(
+        footprint ? RAPIER.ColliderDesc.cylinder(stature/2, footprint).setCollisionGroups(0x0004ffff) :
         RAPIER.ColliderDesc.capsule(
           Math.max(0.1, stature / 2 - residentRadius),
           residentRadius,
@@ -680,7 +684,7 @@ export class Motor {
       length,
       true,
       undefined,
-      undefined,
+      0xffff0003,
       this.capsule,
     )
     if (!hit) return undefined

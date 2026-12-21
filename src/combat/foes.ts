@@ -120,6 +120,11 @@ export function foes(host: FoesHost) {
         loaded.root.visible = host.outside()
         host.targets.push({
           id: 'partner',
+          health: () => ({
+            name: 'Brand', hp: 3-loaded.bout.score.player, max:3,
+            player:3-loaded.bout.score.partner, warning:loaded.bout.state==='attack' && loaded.bout.time<.66,
+            engaged:loaded.bout.fighting && loaded.root.visible,
+          }),
           capsule: loaded.target,
           active: () => host.outside() && loaded.bout.fighting && !loaded.bout.fallen,
           struck(contact) {
@@ -142,6 +147,11 @@ export function foes(host: FoesHost) {
         loaded.root.visible = false
         host.targets.push({
           id: 'outlaw',
+          health: () => ({
+            name: 'Outlaw', hp: 3-loaded.bout.score.player, max:3,
+            player:3-loaded.bout.score.partner, warning:loaded.bout.state==='attack' && loaded.bout.time<.66,
+            engaged:loaded.bout.fighting && loaded.root.visible,
+          }),
           capsule: loaded.target,
           active: () => host.outside() && loaded.bout.fighting && !loaded.bout.fallen,
           struck(contact) {

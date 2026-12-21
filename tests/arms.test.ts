@@ -161,3 +161,48 @@ test('a guard catches the edge before it reaches a later target in the same swee
   them.sweep(pose)
   assert.deepEqual(contacts, ['guard'])
 })
+
+test('a drawn weapon follows the nearby opponent and leaves room for lateral footwork', () => {
+  const { them } = armed()
+  const { blade, strike, targets } = them
+  const at = { x: 0, z: 0 }
+  const capsule = { x: 1, z: -1, y0: 0.5, y1: 1.7, radius: 0.3 }
+  targets.push({
+    id: 'fighter',
+    capsule,
+    active: () => true,
+    health: () => ({ name: 'Fighter', hp: 3, max: 3, player: 3, warning: false, engaged: true }),
+    struck() {},
+  })
+  assert.equal(them.follow(at), undefined)
+  blade.setDrawn()
+  assert.equal(them.follow(at), -Math.PI / 4)
+  strike.press(blade, 'light', 1, 'sword')
+  strike.update(0, blade)
+  const step = { x: 1, z: 0, jump: true, pace: 'jog' as const }
+  them.steer(step, at)
+  assert.ok(step.x > 0 && step.x < 1)
+  assert.equal(step.jump, false)
+  capsule.z = -4
+  assert.equal(them.follow(at), undefined)
+})
+
+test('camera lift is reserved for an engaged low target and releases when it goes down', () => {
+  const { them } = armed()
+  let alive = true
+  const at = { x: 0, z: 0 }
+  them.targets.push({
+    id: 'predator',
+    capsule: { x: 0, z: -1.5, y0: 0.36, y1: 0.88, radius: 0.34 },
+    head: { x: 0, z: -0.86, y0: 0.73, y1: 0.97, radius: 0.24 },
+    active: () => alive,
+    health: () => ({ name: 'Wolf', hp: 2, max: 2, player: 3, warning: false, engaged: true }),
+    struck() {},
+  })
+  them.blade.setDrawn()
+  them.follow(at)
+  assert.ok(them.lowFocus)
+  alive = false
+  assert.equal(them.follow(at), undefined)
+  assert.ok(!them.lowFocus)
+})

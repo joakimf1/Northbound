@@ -30,8 +30,7 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
   function struck(contact:Contact){
     if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y)))return
     feedback('hit')
-    if(fight.health) say('Draug · '+fight.health+' hits left')
-    else {
+if (!fight.health) {
       stone.defeat()
       draug.root.visible=false
       say('The draug fades. Return to the stone and press N.')
@@ -84,12 +83,14 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
     const p=fight.at
     const y=ground(p.x,p.z)
     draug.root.position.set(p.x,y,p.z)
-    draug.root.rotation.y=Math.atan2(p.x-at.x,p.z-at.z)
+    draug.root.rotation.y=fight.bearing??Math.atan2(p.x-at.x,p.z-at.z)
     glow.visible=draug.ready
     glow.position.set(p.x+.95*Math.sin(draug.root.rotation.y+Math.PI+.65),y+2,
       p.z+.95*Math.cos(draug.root.rotation.y+Math.PI+.65))
     draug.show(dt,fight.clip)
     Object.assign(capsule,{...p,y0:y+.36,y1:y+1.5})
   }
-  return {stone,update,target:{id:'ravnhavn:barrow/draug',capsule,active,struck}}
+  const health=()=>({name:'Draug',hp:fight.health,max:3,player:3-fight.hits,warning:fight.attacking,engaged:active()})
+  const bodies=()=>active()?[{id:'ravnhavn:barrow/draug',...fight.at,y:draug.root.position.y,stature:1.85}]:[]
+  return {stone,update,bodies,target:{id:'ravnhavn:barrow/draug',capsule,active,struck,health}}
 }

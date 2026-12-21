@@ -65,9 +65,11 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         if(band.cleared && bounty(g,l)){
           yieldTime=5
           report(l.name+' clear for one day. Bounty: 9 silver.'+(due(g)?' Make room and press Y.':''))
-        } else say(health ? 'Road raider · '+health+' hits left' : 'One raider yields. Watch the other.')
+        } else if (!health) say('One raider yields. Watch the other.')
       }
-      return {id:index ? id+'/flank' : id,actor,capsule,active,struck}
+      const health=()=>({name:'Road raider',hp:band.members[index]!.health,max:3,
+        player:3-band.hits,warning:band.members[index]!.attacking,engaged:active()})
+      return {id:index ? id+'/flank' : id,actor,capsule,active,struck,health}
     })
     for(const prop of [tent,wagon.root])prop.traverse(node=>node.layers.set(1))
     scene.add(tent,wagon.root,guard.root,merchant.root)
@@ -140,7 +142,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       raiders.forEach(({actor,capsule},index)=>{
         const member=band.members[index]!
         const foe=member.at
-        place(actor.root,foe,face(foe,distance(at,foe)<17?at:p??centre))
+        place(actor.root,foe,member.bearing??face(foe,distance(at,foe)<17?at:p??centre))
         actor.show(dt,!member.health?'Surrender':member.clip,member.clip==='Walking'?1.28:1)
         const y=actor.root.position.y
         Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})

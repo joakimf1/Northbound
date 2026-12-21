@@ -349,7 +349,7 @@ export async function loadMeshyTraveller() {
     for (const bone of spine) {
       bone.getWorldQuaternion(spineWorld)
       bend
-        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
+        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch-(strike?.style ? .19 : .41)*(strike?.dip ?? 0)+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
         .multiply(tmp.setFromAxisAngle(ahead, (loco.roll+idle*loco.settleRoll) / spine.length))
       bend.premultiply(tmp.setFromAxisAngle(up,((shield?.angle ?? 0)*.5+twist)/spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))

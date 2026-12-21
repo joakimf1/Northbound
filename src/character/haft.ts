@@ -71,7 +71,7 @@ export function haftPose(arms: Arm[]) {
     const tilt = MathUtils.lerp(pitch, spear ? -1.18 : back ? -1.82 : -1.29, carry)
     const across = MathUtils.lerp(yaw, spear ? 0.14 : back ? 0.87 : -0.82, carry)
     frame
-      .setFromEuler(angles.set(tilt + 0.19 * rebound, across - 0.11 * rebound, roll, 'YXZ'))
+      .setFromEuler(angles.set(tilt + 0.19 * rebound - .26*(strike?.dip ?? 0), across - 0.11 * rebound, roll, 'YXZ'))
       .premultiply(basis)
     axis.set(0, 1, 0).applyQuaternion(frame)
     const space = spear ? 0.42 - 0.14 * drive : 0.4 - 0.19 * drive
@@ -90,7 +90,7 @@ export function haftPose(arms: Arm[]) {
       delta
         .set(
           0.06 + 0.1 * active - 0.12 * drive + (back ? -0.16 : 0.1) * carry,
-          MathUtils.lerp(-0.34 + 0.08 * ready, height, active) +
+          MathUtils.lerp(-0.34 + 0.08 * ready, height, active) - .19*(strike?.dip ?? 0) +
             0.29 * raise +
             (back ? -0.04 : 0.24) * carry +
             0.05 * rebound,

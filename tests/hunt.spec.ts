@@ -147,5 +147,29 @@ test('Brand can be shoved, disarmed and thrown for two touches', async ({ page }
     if (key === '0') await frames(31)
   }
   await expect(page.locator('#bout')).toContainText('●●○')
+  await expect(page.getByRole('meter', { name: 'Brand' })).toHaveAttribute('aria-valuenow', '1')
+  expect(errors).toEqual([])
+})
+
+test('a close sword hit updates the wounded wolf’s meter and shows damage', async ({ page }) => {
+  const { frames, errors } = await start(page, 'wolves')
+  await page.keyboard.press('i')
+  await page.locator('.slot[title="Sword"]').first().click()
+  await page.getByRole('button', { name: 'Equip', exact: true }).click()
+  await frames(2)
+  await page.keyboard.press('i')
+  await page.keyboard.press('x')
+  await frames(11)
+  const wolves = page.getByRole('meter', { name: /Grey wolf/ })
+  await expect(wolves).toHaveCount(2)
+  await expect(wolves.first()).toHaveAttribute('aria-valuenow', '2')
+  await page.keyboard.press('z')
+  await frames(5)
+  const struck = page.locator('.combat-meter:visible').filter({
+    has: page.locator('[role=meter][aria-valuemax="2"][aria-valuenow="1"]'),
+  })
+  await expect(struck.locator('b')).toBeVisible()
+  await expect(struck.locator('b')).toHaveText('−1')
+  await expect(page.getByRole('meter', { name: 'You' })).toHaveAttribute('aria-valuenow', '3')
   expect(errors).toEqual([])
 })

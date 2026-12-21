@@ -91,6 +91,7 @@ import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { loadAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
+import { combatHealth } from './ui/combat-health.ts'
 import { hunt } from './world/hunt.ts'
 import { huntView } from './world/hunt-view.ts'
 import { start as trailhead } from './world/cove.ts'
@@ -408,7 +409,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...traffic.bodies(), ...frontier.life.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -725,6 +726,15 @@ async function start() {
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
       id: q.site.id,
+      health:()=>({name:q.site.name,hp:q.health,max:q.site.health,player:hunting.remaining(),
+        warning:q.windup>0,engaged:q.chasing||q.recoil>0}),
+      head: {
+        get x(){return q.x+Math.cos(q.yaw)*q.site.chest*.87},
+        get z(){return q.z+Math.sin(q.yaw)*q.site.chest*.87},
+        get y0(){return q.y+q.site.chest},
+        get y1(){return q.y+q.site.chest+.24},
+        radius:q.site.kind==='bear'?.31:.24,
+      },
       active: () => motor === outside && q.state === 'live',
       capsule: {
         get x() { return q.x },
@@ -738,11 +748,12 @@ async function start() {
         if (result) {
           playCombat('hit', .8)
           impact.hit(.65)
-          menu.say(result)
+          if (q.state === 'down') menu.say(result)
         }
       },
     })
   }
+  const health = combatHealth(camera,arms.targets)
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -776,7 +787,8 @@ async function start() {
         moves.clear()
       } else if (!held) {
         // A clash releases the weapon before the original stroke clip ends.
-        const recovered = !strike.playing || strike.release >= 1
+        const evasive = request === 'step' || request === 'roll'
+        const recovered = !strike.playing || strike.release >= 1 || (evasive && !strike.committed)
         if (request && !field.busy && recovered && !strike.queued && bow.state === 'away' &&
             (blade.state === 'drawn' || blade.state === 'sheathed')) {
           const message = moves.begin(request, outside.current, command, foes.nearest(outside.current))
@@ -840,7 +852,7 @@ async function start() {
             menu.say('Hunters brought you back to Ravnhavn. Half an hour has passed.')
           }
         }
-        outside.setResidents(solidBodies())
+        outside.setResidents([...solidBodies(), ...hunting.bodies(outside.current)])
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -1090,7 +1102,9 @@ async function start() {
           motor.floor(x, y, z),
         )
       // A weapon clash can stop the stroke before either blade reaches a body.
-      view.lock(foes.update(pose, fight, bladeOut, onBoat, motor === outside))
+      const duelYaw = foes.update(pose, fight, bladeOut, onBoat, motor === outside)
+      const focus = duelYaw ?? (outsideVisible && !onBoat ? arms.follow(pose) : undefined)
+      view.lock(focus, duelYaw === undefined && focus !== undefined && arms.lowFocus)
       if (meshy) arms.sweep(pose)
       const rightGrip = sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : Number(carried && !!bag.equipment.mainHand())
       const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
@@ -1179,6 +1193,7 @@ async function start() {
         else if (body.id === 'sparring-partner')
           root.visible = Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
+    health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen())
     renderer.info.reset()
     post.draw(scene, view.enhanced)
     stats(dt)

@@ -43,6 +43,9 @@ export const hasBow = (bag: Bag) =>
 export interface Target {
   id: string
   capsule: Capsule
+  // A low quadruped's head extends in front of the chest.
+  head?: Capsule
+  health?: () => {name:string;hp:number;max:number;player:number;warning:boolean;engaged:boolean}
   active: () => boolean
   struck: (contact: Contact, dx: number, dz: number) => void
 }
@@ -135,13 +138,16 @@ export function arms(host: ArmsHost) {
     valid: false,
   }
   const targets: Target[] = []
+  let focus: Target | undefined
+  let mark: Target | undefined
   let strikeFacing = 0
   let strikeCount = 0
   let mainItem: string | undefined
   /** Faces a target close by within `cone` of `yaw`, or `yaw` itself. */
-  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6) {
+  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6, track=false) {
+    if(track)mark=undefined
     let best = yaw,
-      closest = 2.6
+      closest = 2.92
     for (const target of targets) {
       if (!target.active()) continue
       const dx = target.capsule.x - at.x,
@@ -149,8 +155,10 @@ export function arms(host: ArmsHost) {
       const distance = Math.hypot(dx, dz)
       const toward = Math.atan2(-dx, -dz)
       const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
-      if (distance < closest && Math.abs(off) < cone) {
-        closest = distance
+      const score=distance+.32*Math.abs(off)
+      if (score < closest && Math.abs(off) < cone) {
+        closest = score
+        if(track)mark=target
         best = toward
       }
     }
@@ -213,15 +221,49 @@ export function arms(host: ArmsHost) {
       blade.reset()
       strike.reset()
     },
+    get lowFocus() { return !!focus?.head },
+    /** Stay on the same nearby threat through a swing. Manual camera turns
+     * override this in view.follow, and backing away releases the camera. */
+    follow(at:{x:number;z:number}){
+      if(blade.state!=='drawn' || bow.state!=='away'){focus=undefined;return}
+      let next:Target|undefined,best=Infinity
+      for(const target of targets){
+        if(!target.health || !target.active())continue
+        const {x,z}=target.capsule
+        const d=Math.hypot(at.x-x,at.z-z)
+        if(d>3.35||!target.health().engaged)continue
+        const off=Math.atan2(at.x-x,at.z-z)-view.yaw
+        const score=d-.58*Math.cos(off)-(target===focus ? .48 : 0)-(strike.playing&&target===mark?1.1:0)
+        if(score<best){next=target;best=score}
+      }
+      focus=next
+      if(next)return Math.atan2(at.x-next.capsule.x,at.z-next.capsule.z)
+    },
     /** Fixed tick: a stroke, a drawn bow or a guard decides where the traveller faces. */
     steer(command: Command, at: { x: number; z: number }) {
-      // Committed to a stroke: stand and turn to where it was aimed.
+      // Follow a single opponent during wind-up. Once the edge arrives,
+      // preserve the attack line so a sidestep can still evade it.
       if (strike.committed) {
-        command.x = command.z = 0
         command.jump = false
-        command.face = strikeFacing
-        // Not the careful-walk strafe, which only turns past a threshold.
-        command.pace = 'jog'
+        const target=mark?.active()?mark.capsule:undefined
+        const x=target?target.x-at.x:0,z=target?target.z-at.z:0
+        const d=Math.hypot(x,z)
+        if(target && d<3 && strike.time<strike.stroke.hit[0]){
+          strike.targetDistance=d
+          const angle=Math.atan2(-x,-z)-strikeFacing
+          if(Math.cos(angle)>0)strikeFacing+=Math.atan2(Math.sin(angle),Math.cos(angle))
+        }
+        command.face=strikeFacing
+        command.pace='walk'
+        const stride=strike.kind==='heavy' ? .34 : .7
+        const forward=-Math.sin(strikeFacing)*command.x-Math.cos(strikeFacing)*command.z
+        const close=target && d<1.18 ? Math.max(0,forward) : 0
+        command.x=(command.x+Math.sin(strikeFacing)*close)*stride
+        command.z=(command.z+Math.cos(strikeFacing)*close)*stride
+        command.turnToFace=true
+        if(strike.kind==='throw') {
+          command.x=command.z=0
+        }
       } else if (bow.aiming) {
         // Drawing: walk slowly, facing where the view looks.
         command.jump = false
@@ -295,7 +337,12 @@ export function arms(host: ArmsHost) {
       // A loop on the belt or a back sling releases faster than a scabbard.
       blade.update(carried && sheathable ? fight*3.2 : fight)
       const swingBefore = strike.time
-      strike.update(fight, blade)
+      // Spend less time returning to idle between cuts. Keep the actual hit
+      // window and the slower recovery of a heavy blow.
+      const returning=strike.playing && strike.time>strike.stroke.hit[1] && strike.kind!=='throw'
+      const tempo=returning ? (strike.kind==='heavy' ? 1.16 : strike.queued ? 1.64 : 1.35) : 1
+      strike.update(fight*tempo, blade)
+      if(returning && live && input.guarding && !strike.committed && !strike.queued)strike.reset()
       guard.update(
         fight,
         live && !bowOut && !!meshy?.canGuard && input.guarding,
@@ -363,7 +410,9 @@ export function arms(host: ArmsHost) {
         // A new stroke aims where the camera looks, or at a target close
         // by and roughly ahead.
         strikeCount = strike.count
-        strikeFacing = aimAt(pose, view.yaw)
+        strikeFacing = aimAt(pose, view.yaw, 1.65, true)
+        strike.targetDistance=mark?Math.hypot(mark.capsule.x-pose.x,mark.capsule.z-pose.z):Infinity
+        strike.low = !!mark?.head && strike.kind!=='throw' && strike.kind!=='kick'
       }
       if (
         strike.playing &&
@@ -461,7 +510,9 @@ export function arms(host: ArmsHost) {
         const c = edge.base.toArray(), d = edge.tip.toArray()
         for (const target of targets) {
           if (!target.active()) continue
-          const contact = sweepHit(a, b, c, d, target.capsule)
+          const body = sweepHit(a, b, c, d, target.capsule)
+          const head = target.head && sweepHit(a,b,c,d,target.head)
+          const contact = head && (!body || head.at < body.at) ? head : body
           if (contact) contacts.push({ target, contact })
         }
         contacts.sort((a, b) => a.contact.at - b.contact.at)

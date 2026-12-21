@@ -178,3 +178,19 @@ test('the pier and smithy are connected in both directions', () => {
   }
   motor.dispose()
 })
+
+test('predator footprint stops a charge but does not steal a precise arrow hit', () => {
+  const motor = new Motor()
+  motor.reset(spawn)
+  motor.setResidents([{ ...stander(0, 1), stature: 1, footprint: 0.91 }])
+  for (let i = 0; i < 75; i++) motor.step(STEP, jog(0, -1))
+  assert.ok(motor.current.z - 1 > 1.2 && motor.current.z - 1 < 1.27)
+  assert.equal(
+    motor.castSegment({ x: 0, y: deck + 0.6, z: 2.5 }, { x: 0, y: deck + 0.6, z: 0 }),
+    undefined,
+  )
+  motor.setResidents([])
+  for (let i = 0; i < 50; i++) motor.step(STEP, jog(0, -1))
+  assert.ok(motor.current.z < 1)
+  motor.dispose()
+})

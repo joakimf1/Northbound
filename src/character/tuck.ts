@@ -33,6 +33,7 @@ export function tuckHair(
   headBone: string,
   shell: HairShell,
   metresPerUnit: number,
+  socket?: Object3D,
 ) {
   const undo: (() => void)[] = []
   const toLocal = new Matrix4()
@@ -53,6 +54,13 @@ export function tuckHair(
     const joints = mesh.geometry.attributes.skinIndex!
     const weights = mesh.geometry.attributes.skinWeight!
     toLocal.multiplyMatrices(mesh.skeleton.boneInverses[index]!, mesh.bindMatrix)
+    // Fit hair in the same translated and rotated frame as the brow band.
+    const fit = new Matrix4().makeScale(metresPerUnit, metresPerUnit, metresPerUnit)
+    if (socket) {
+      socket.updateMatrix()
+      fit.copy(socket.matrix).invert()
+    }
+    toLocal.premultiply(fit)
     toMesh.copy(toLocal).invert()
     const moved: [number, number, number, number][] = []
     for (let v = 0; v < position.count; v++) {
@@ -60,7 +68,7 @@ export function tuckHair(
       for (let k = 0; k < 4; k++)
         if (joints.getComponent(v, k) === index) w += weights.getComponent(v, k)
       if (w < minWeight) continue
-      p.fromBufferAttribute(position, v).applyMatrix4(toLocal).multiplyScalar(metresPerUnit)
+      p.fromBufferAttribute(position, v).applyMatrix4(toLocal)
       const dz = p.z - cz
       const behind = shell.dropAt ? Math.min(1, Math.max(0, -dz) / shell.dropAt) : 0
       if (p.y <= shell.above - (shell.drop ?? 0) * behind) continue
@@ -72,7 +80,7 @@ export function tuckHair(
       if (d <= 1) continue
       moved.push([v, position.getX(v), position.getY(v), position.getZ(v)])
       p.set(cx + (p.x - cx) / d, cy + Math.max(0, p.y - cy) / d + Math.min(0, p.y - cy), cz + dz / d)
-      p.divideScalar(metresPerUnit).applyMatrix4(toMesh)
+      p.applyMatrix4(toMesh)
       position.setXYZ(v, p.x, p.y, p.z)
     }
     if (!moved.length) return

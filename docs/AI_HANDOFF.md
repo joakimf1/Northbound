@@ -2,6 +2,12 @@
 
 ## Resume here
 
+Combat spacing and helmet fit (Codex, codex/combat-spacing on local codex/close-quarters 06ba0fa). Keep the existing stack in order. Push and PR pending explicit owner approval.
+- character/{sockets,tuck,gear} and items/helmet fit the textured iron helmet to the traveller. See docs/review/combat-spacing for before and after images.
+- combat/{spacing,ambush,road-band,sparring,foes,arms}, character/{motor,strike,haft,meshy,prop-pose}, main and world/{hunt,hunt-view,woodland,barrow-view,road-traffic} add close footwork, solid opponents, directional evasion, low cuts, shorter grips and camera tracking. core/view lifts the boom for low targets. ui/combat-health reads each encounter's wounds or touches and flashes on damage. No save changes. Spacing and recovery rates are proposed balance values.
+- Typecheck and production build passed with the existing bundle size warning. All 104 unit test files passed during development. Repeated 11 combat, collision and rig files after the final adjustments. Chromium passed three tests with drawing skipped (pack defeat, Brand’s remaining touches and sword damage in a pack). Reviewed the helmet at four angles in software WebGL. After the camera adjustment, repeated the arms and camera-clearance tests and rendered the pack encounter again.
+- Next check clearance at the edge of a clearing, narrow obstacles and steep slopes on a hardware GPU. Separation uses body volumes, so individual limbs and equipment can still clip. The full browser suite is left to CI.
+
 Close quarters (Codex, codex/close-quarters on local codex/weapon-chains 8fd1f56). Keep #125 → #126 → traveller-actions → weapon-chains → close-quarters in order. Publication still needs explicit owner approval.
 - combat/{clash,foes,manoeuvres,sparring}, character/{input,motor,strike,manoeuvre-pose,sparring-partner,dropped-axe,fall}, main and keymap connect swept weapon contact, evasion, grips, axe recovery and a short ground-constrained ragdoll. No save changes. Proposed keys are 8 / Shift + 8, 9 / Shift + 9 and 0. See README and docs/review/close-quarters.
 - The two swept duels are Brand and the lane outlaw. Evasion works on the trail. Road pairs, wildlife, the draug and the fallback rig do not use the paired moves. No individual limb collisions with structures or gear. Next check hand contact on slopes and shield clipping, then decide whether to extend swept duels to the road pair.

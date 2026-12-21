@@ -1,3 +1,4 @@
+import {separate} from './spacing.ts'
 // A sparring partner's mind, kept free of three.js so it can be tested.
 // A bout is fought to three touches. The partner waits until the player
 // comes close with a drawn blade, then keeps a guard facing them, closes the
@@ -112,6 +113,8 @@ export class Sparring {
   readonly timing: SparTiming
   private pause = 1.2
   private shove = 0
+  private side = 1
+  private orbit = 0
   private held = 0
   fallen = 0
   disarmed = 0
@@ -258,7 +261,7 @@ export class Sparring {
     const distance = Math.hypot(dx, dz)
     const toward = Math.atan2(-dx, -dz)
     let wantYaw = toward
-    let move = 0
+    let move = 0, circle = 0
     switch (this.state) {
       case 'waiting': {
         wantYaw = this.home.yaw
@@ -288,11 +291,16 @@ export class Sparring {
         const keep = this.regroup > 0 ? regroupDistance : close
         if (distance > keep + 0.25) move = walkSpeed
         else if (distance < keep - 0.45) move = -walkSpeed * (this.regroup > 0 ? 0.9 : 0.6)
+        this.orbit += step
+        if(!move && this.pause>.32 && !this.disarmed && !this.regroup) {
+          circle=this.side*Math.sin(this.orbit*2.5)*.63
+        }
         if (!this.disarmed) this.pause -= step
         const facing = Math.abs(wrap(toward - this.yaw)) < 0.5
         if (player.strikes && distance < reach + 0.6 && this.random() < 0.4) {
           this.enter('block')
         } else if (!this.disarmed && this.pause <= 0 && distance < reach && facing) {
+          this.side *= -1
           this.enter('attack')
           this.touchedThisSwing = false
           events.push({ kind: 'swing' })
@@ -355,6 +363,10 @@ export class Sparring {
     // when negative), bending round anything in the way.
     let along = this.state === 'waiting' ? this.yaw : toward
     if (move < 0) along += Math.PI
+    if(circle && this.state==='guard'){
+      along+=Math.sign(circle)*Math.PI/2
+      move=Math.abs(circle)
+    }
     let speed = Math.abs(move)
     if (speed > 0) {
       const bend = [0, 0.5, -0.5, 1, -1, 1.5, -1.5].find(
@@ -374,6 +386,7 @@ export class Sparring {
     }
     this.x += -Math.sin(along) * speed * step
     this.z += -Math.cos(along) * speed * step
+    if(this.fighting)separate(this,player,.78,(x,z)=>!this.blocked(x,z),Math.PI/2-this.yaw)
     this.pace = speed / walkSpeed
     return events
   }

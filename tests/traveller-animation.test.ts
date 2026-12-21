@@ -401,3 +401,92 @@ test('disarming the raider separates the actual axe and restores the original me
   assert.ok(!loose.visible)
   assert.equal(skin.geometry, original)
 })
+
+test('the helmet sits level in the bind pose and stays in the head frame', async () => {
+  const { scene, animations } = await traveller()
+  const worn = gear(scene, 'meshy-humanoid-v1')
+  const equipment = Equipment.from(registry, {
+    'head/0': { item: 'northbound:iron-helmet', count: 1 },
+  })
+  const skin = scene.getObjectByName('char1') as SkinnedMesh
+  const original = skin.geometry.getAttribute('position').array.slice()
+  worn.sync(equipment)
+  const helm = worn.node('head')!
+  const head = scene.getObjectByName('mixamorigHead')!
+  assert.equal(helm.parent, head)
+  assert.ok(helm.getWorldQuaternion(new Quaternion()).angleTo(new Quaternion()) < 0.001)
+  assert.ok(Math.abs(helm.getWorldPosition(new Vector3()).x) < 0.001)
+  assert.notDeepEqual(skin.geometry.getAttribute('position').array, original)
+  const local = helm.quaternion.clone()
+  const mixer = new AnimationMixer(scene)
+  for (const clip of animations) {
+    const action = mixer.clipAction(clip).play()
+    mixer.update(0.25)
+    assert.ok(helm.quaternion.equals(local))
+    action.stop()
+  }
+  worn.sync(new Equipment(registry))
+  assert.deepEqual(skin.geometry.getAttribute('position').array, original)
+})
+
+test('a low cut with each weapon family sweeps through a close wolf', async (t) => {
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const { styleFor } = await import('../src/character/weapon-motion.ts')
+  const { itemModel } = await import('../src/items/item-models.ts')
+  const pose = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    speed: 0,
+    side: 0,
+    forward: 0,
+    vy: 0,
+    grounded: true,
+    turn: 0,
+  }
+  const targets = [
+    { x: 0, z: -1.42, y0: 0.36, y1: 0.88, radius: 0.34 },
+    { x: 0, z: -0.785, y0: 0.73, y1: 0.97, radius: 0.24 },
+  ]
+  const missed: string[] = []
+  for (const name of [
+    'sword',
+    'seax',
+    'hand-axe',
+    'spear',
+    'dane-axe',
+    'hunting-spear',
+    'javelin',
+  ]) {
+    const id = 'northbound:' + name
+    const actor = await loadMeshyTraveller()
+    const layer = propPose(actor.root)
+    const held = gear(actor.model, actor.rigId!, itemModel)
+    held.sync(Equipment.from(registry, { 'mainHand/0': { item: id, count: 1 } }))
+    const blade = new Sheath(),
+      strike = new Strike()
+    blade.ready(true)
+    const base = new Vector3(),
+      tip = new Vector3()
+    let hit = false
+    for (let i = 0; i < 86; i++) {
+      if (i === 18) strike.press(blade, 'light', 1, styleFor(registry.get(id).equip))
+      layer.restore()
+      blade.update(1 / 60)
+      strike.update(1 / 60, blade)
+      strike.targetDistance = 1.42
+      strike.low = true
+      held.stow('mainHand', false)
+      actor.update(pose, 1 / 60, () => 0, blade, strike)
+      layer.update(strike, 0, blade.guard)
+      const a = base.toArray(),
+        b = tip.toArray()
+      assert.ok(held.bladeSegment('mainHand', base, tip))
+      if (strike.cutting && targets.some((c) => sweepHit(a, b, base.toArray(), tip.toArray(), c)))
+        hit = true
+    }
+    if (!hit) missed.push(name)
+  }
+  assert.deepEqual(missed, [])
+})

@@ -15,7 +15,7 @@ export interface Stroke {
   rate: number
   /** Clip seconds in which the blade can hit. */
   hit: readonly [number, number]
-  /** Movement is locked from the start until this clip time. */
+  /** Footwork stays in the attack stance until this clip time. */
   commit: number
   /** A press after this clip time is not remembered (too late to chain). */
   buffer: number
@@ -58,6 +58,19 @@ const smooth = (a: number, b: number, x: number) => {
 export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter' | 'kick'
 
 export class Strike {
+  targetDistance=Infinity
+  low = false
+  // Draw a long point back through the palm when the opponent gets inside
+  // the normal thrust. The actual collision edge follows the weapon.
+  get shortGrip(){
+    if(!this.playing || this.kind==='throw' || this.kind==='kick')return 0
+    const t=this.sample
+    return (1-smooth(1.42,2.36,this.targetDistance))*smooth(.15,.56,t)*(1-smooth(1.18,1.8,t))*(1-this.release)
+  }
+  get dip() {
+    if(!this.low || !this.playing)return 0
+    return smooth(.18,.69,this.sample)*(1-smooth(1.13,1.68,this.sample))*(1-this.release)
+  }
   kind: Attack = 'light'
   private next: Attack = 'light'
   private nextStyle?: Style
@@ -105,6 +118,8 @@ export class Strike {
   /** Stops at once (sheathed, unequipped, reset). */
   reset() {
     this.playing = false
+    this.targetDistance=Infinity
+    this.low=false
     this.kind = this.next = 'light'
     this.followUp = false
     this.style = this.nextStyle = undefined
@@ -187,7 +202,7 @@ export class Strike {
     return this.kind !== 'throw' && this.playing && this.time >= a && this.time <= b
   }
 
-  /** True while the player is committed: no walking, no drawing. */
+  /** True while the player is committed to the attack line. */
   get committed() {
     return this.playing && this.time < this.stroke.commit
   }

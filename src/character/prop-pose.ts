@@ -204,6 +204,15 @@ export function propPose(root: Object3D) {
           yaw = MathUtils.lerp(yaw, spear ? 0.1 : back ? 0.84 : axe ? 0.05 : -0.88, carry)
         }
       }
+      if(spear && strike?.shortGrip){
+        const grip=strike.shortGrip*(id===javelin?.6:1)
+        prop.translateY(-.68*grip/scale)
+        x-=.14*grip
+        z+=.27*grip
+      }
+      const dip=strike?.dip ?? 0
+      y-=.26*dip
+      tilt-=.37*dip
       rotation.setFromEuler(angles.set(tilt, yaw, 0, 'YXZ'))
       rotation.multiply(palm)
       poseArm(0, x, y, z, rotation)
