@@ -2,7 +2,7 @@ import * as T from 'three'
 import { houses,iron,sites,vik } from './hrafnfjord.ts'
 import { regionHeight } from './region.ts'
 import { camp,lines,along } from '../economy/caravans.ts'
-import { windTime } from './weather.ts'
+import { windTime, windStrength } from './weather.ts'
 import { day } from './daylight.ts'
 
 export function fires(){
@@ -32,17 +32,20 @@ export function fjordSmoke(){
   const geometry=new T.PlaneGeometry()
   const time={value:0}
   const mat=new T.ShaderMaterial({
-    uniforms:{wind:windTime,clock:time,daylight:day},
+    uniforms:{breeze:windStrength,wind:windTime,clock:time,daylight:day},
     transparent:true,depthWrite:false,
     vertexShader:`
-      uniform float wind,clock;
+      uniform float wind,clock,breeze;
       varying float opacity;
       varying vec2 v;
       void main(){
         float seed=instanceMatrix[3].x*.23+instanceMatrix[3].z*.09;
         float age=fract(clock*.18+float(gl_InstanceID)*.1+seed);
         vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
-        vec3 drift=vec3(age*age*(2.4+.62*sin(wind+seed)),age*4.6,age*.52*cos(seed+wind));
+        float eddy = sin(wind+seed-5.*age);
+        float downwind = age*age*(1.15+1.14*breeze);
+        vec3 drift=vec3(.89*downwind+.37*age*eddy,age*(4.65-.44*breeze),
+                        .46*downwind+.45*age*cos(seed+wind-6.*age));
         p.xyz+=mat3(viewMatrix)*drift;
         p.xy+=position.xy*(.55+age*2.7);
         opacity=.22*smoothstep(0.,.12,age)*(1.-age)*(1.-smoothstep(53.,86.,-p.z));
@@ -54,7 +57,7 @@ export function fjordSmoke(){
       varying vec2 v;
       uniform float daylight;
       void main(){
-        vec2 q=v+.06*sin(v.yx*9.);
+        vec2 q=v+.085*sin(v.yx*7.)+.032*cos(v*16.+v.yx*12.);
         float a=opacity*(1.-smoothstep(.02,1.,dot(q,q)));
         gl_FragColor=vec4(mix(vec3(.073,.071,.08),vec3(.56,.53,.49),daylight),a);
         #include <colorspace_fragment>

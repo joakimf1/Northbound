@@ -2,6 +2,11 @@
 
 ## Resume here
 
+Fjord weather (Codex, codex/fjord-weather, 3/3 on #129). Merge #128 first, then #129, then this change. Retarget dependants to main as each parent merges.
+- world/{forest-floor,ground-leaves,vegetation-wind,mist} add folded ground cover, gusts and low drifting banks. world/{waves,fjord,night-lights,fjord-smoke,footprints} share swell with boats, break up whitecaps and backwash, batch sparks with flames, carry smoke downwind and turn out the boot prints. No save changes.
+- All 105 unit files passed on the combined work during development. Six focused files passed on this branch. After adjusting whitecaps, repeated typecheck, production build (existing chunk warning), five weather and sailing files and the storm capture. See docs/review/fjord-weather for software Chromium checks. Intermediate draws skipped. Full browser suite left to CI.
+- Next compare frame times on desktop hardware in a dense forest and check distant foam in motion at higher quality.
+
 Traveller wear (Codex, codex/traveller-wear, 2/3 on #128).
 - character/{appearance,travel-wear,expression,cloth-motion,meshy,sockets} and main model rain, wading, mud, facial effort, cloak drag, carry clearance and smoother entry into a strike. Cosmetic state resets on load. No save changes.
 - Typecheck, production build (existing chunk warning) and five focused unit files passed. Inspected the dry and wet rig in Chromium, see docs/review/traveller-wear. The comparison uses controlled exposure. Cloth clearance is approximate, especially during rolls. Full browser suite left to CI.

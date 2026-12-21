@@ -3,6 +3,7 @@ import { stone as shale } from './fjord-forms.ts'
 import * as T from 'three'
 import { n } from './cove.ts'
 import { litter } from './litter.ts'
+import { woodSorrel } from './ground-leaves.ts'
 import { fern } from './understory.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 
@@ -65,7 +66,7 @@ export function forestFloor() {
     side: T.DoubleSide,
   })
   vegetationWind(leaves, 0.18)
-  const spray = fern()
+  const spray = fern(), groundLeaves = woodSorrel()
   const up = new T.Vector3(0, 1, 0)
   return (
     trees: readonly { x: number; z: number }[],
@@ -75,7 +76,8 @@ export function forestFloor() {
     const { stones, logs, stumps, shrubs } = litter(trees, heightAt, seed)
     const rockMatrices: T.Matrix4[] = [],
       woodMatrices: T.Matrix4[] = [],
-      sprays: T.Matrix4[] = []
+      sprays: T.Matrix4[] = [],
+      rosettes: T.Matrix4[] = []
     const dummy = new T.Object3D()
     const direction = new T.Vector3()
     for (const { x, y, z, size, tilt, yaw, roll } of stones) {
@@ -108,11 +110,28 @@ export function forestFloor() {
         dummy.updateMatrix()
         sprays.push(dummy.matrix.clone())
       }
+    // Populate the shelter of existing debris. Use short, separate clumps
+    // on the damp side of each stone rather than a continuous turf layer.
+    for (const { x, y, z, size, yaw } of stones) {
+      for (const side of [-1,1]) {
+        const a = yaw + side * .78
+        const u = x + Math.cos(a)*size*1.24, v = z + Math.sin(a)*size
+        const h = heightAt(u,v)
+        if (Math.abs(h-y) > size*.48 || h < .54) continue
+        const scale = (.89 + .33*Math.sin(a*9)) * (1 - .48*T.MathUtils.smoothstep(h,22,97))
+        dummy.position.set(u,h-.016,v)
+        dummy.rotation.set(0,a,0)
+        dummy.scale.set(scale,scale*(1+.22*side),scale)
+        dummy.updateMatrix()
+        rosettes.push(dummy.matrix.clone())
+      }
+    }
     const group = new T.Group()
     for (const [geometry, matrices] of [
       [rock, rockMatrices],
       [log, woodMatrices],
       [spray, sprays],
+      [groundLeaves, rosettes],
     ] as const) {
       if (!matrices.length) continue
       const mesh = new T.InstancedMesh(
