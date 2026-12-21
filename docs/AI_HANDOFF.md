@@ -2,7 +2,10 @@
 
 ## Resume here
 
-Fjord weather (Codex, codex/fjord-weather, 3/3 on #129). Merge #128 first, then #129, then this change. Retarget dependants to main as each parent merges.
+Combat, field actions, helmet fit and hit feedback merged in #128 (b8cf885) after all GitHub checks passed. #129 now targets main.
+
+Fjord weather (Codex, codex/fjord-weather, 3/3 on #129). After #129 merges, retarget #130 to main.
+- CI follow-up in #130. Both tour runs reached the 12-minute screenshot timeout. world/{litter,forest-floor} now put leaf clumps beside the largest of each three stones. tests/atmosphere covers that limit. tests/tour keeps all stops, frames and assertions with a 16-minute CI budget. Local typecheck, build, atmosphere, collision and traversal passed. Recheck GitHub before merging.
 - world/{forest-floor,ground-leaves,vegetation-wind,mist} add folded ground cover, gusts and low drifting banks. world/{waves,fjord,night-lights,fjord-smoke,footprints} share swell with boats, break up whitecaps and backwash, batch sparks with flames, carry smoke downwind and turn out the boot prints. No save changes.
 - All 105 unit files passed on the combined work during development. Six focused files passed on this branch. After adjusting whitecaps, repeated typecheck, production build (existing chunk warning), five weather and sailing files and the storm capture. See docs/review/fjord-weather for software Chromium checks. Intermediate draws skipped. Full browser suite left to CI.
 - Next compare frame times on desktop hardware in a dense forest and check distant foam in motion at higher quality.

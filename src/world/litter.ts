@@ -35,11 +35,13 @@ export function litter(
     const z = tree.z + Math.sin(angle) * (1.3 + rng() * 1.9)
     if (!safe(x, z, 0.7)) continue
     const height = heightAt(x, z)
+    let largest = stones.length
     for (let i = 0; i < 3; i++) {
       const px = x + (rng() - 0.5) * 1.3,
         pz = z + (rng() - 0.5) * 1.3,
         size = 0.12 + 0.26 * rng()
       stones.push({
+        sheltersLeaves: false,
         x: px,
         y: heightAt(px, pz) - size * 0.06,
         z: pz,
@@ -48,7 +50,10 @@ export function litter(
         yaw: angle + i,
         roll: 0.31 * rng(),
       })
+      if (size > stones[largest]!.size) largest = stones.length - 1
     }
+    // One planting site for each cluster, without changing the random sequence.
+    stones[largest]!.sheltersLeaves = true
     if (rng() > 0.49) {
       shrubs.push({ x, y: height, z, angle })
       continue

@@ -110,9 +110,9 @@ export function forestFloor() {
         dummy.updateMatrix()
         sprays.push(dummy.matrix.clone())
       }
-    // Populate the shelter of existing debris. Use short, separate clumps
-    // on the damp side of each stone rather than a continuous turf layer.
-    for (const { x, y, z, size, yaw } of stones) {
+    // Adjacent stones share the same patch of ground cover.
+    for (const { x, y, z, size, yaw, sheltersLeaves } of stones) {
+      if (!sheltersLeaves) continue
       for (const side of [-1,1]) {
         const a = yaw + side * .78
         const u = x + Math.cos(a)*size*1.24, v = z + Math.sin(a)*size

@@ -103,3 +103,16 @@ test('a hearth batches its sparks with the flames and the ground cover has folde
   assert.ok(geo.boundingBox!.max.y < 0.25 && geo.boundingBox!.max.y > 0.12)
   assert.ok(geo.index && geo.index.count < 1300)
 })
+
+test('only the largest stone in a cluster hosts ground cover', async () => {
+  const { litter } = await import('../src/world/litter.ts')
+  const trees = Array.from({ length: 60 }, (_, i) => ({ x: -40 - i, z: 85 }))
+  const { stones } = litter(trees, () => 3, 79)
+  assert.ok(stones.length > 0)
+  for (let i = 0; i < stones.length; i += 3) {
+    const cluster = stones.slice(i, i + 3)
+    const hosts = cluster.filter((stone) => stone.sheltersLeaves)
+    assert.equal(hosts.length, 1)
+    assert.equal(hosts[0]!.size, Math.max(...cluster.map((stone) => stone.size)))
+  }
+})

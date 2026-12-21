@@ -12,7 +12,9 @@ const toast = (page: Page) =>
   })
 
 test('every place can be reached and drawn without errors', async ({ page }, info) => {
-  test.setTimeout(12 * 60_000)
+  // SwiftShader on shared CI runners can take over 12 minutes for the full
+  // route. Leave time for the other tests in the 30-minute job.
+  test.setTimeout((process.env.CI ? 16 : 12) * 60_000)
   const errors: string[] = []
   let at = 'start'
   page.on('pageerror', (error) => errors.push(`${at}: ${error.message}`))
