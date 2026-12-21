@@ -10,6 +10,8 @@ import {
   type AnimationAction,
   type Object3D,
 } from 'three'
+import {fallRig} from './fall.ts'
+import {droppedAxe} from './dropped-axe.ts'
 import { Models } from '../assets/models.ts'
 import { characterUrl } from './residents.ts'
 import type { Capsule } from '../combat/sweep.ts'
@@ -47,7 +49,7 @@ const models = new Models(
 /** Clip per bout state; `walk` replaces `guard` while he steps. */
 const clipFor: Record<SparState | 'walk' | 'flinch2', string> = {
   waiting: 'Idle_12',
-  guard: 'Fight_Idle',
+  guard: 'Alert',
   walk: 'Walking',
   attack: 'Left_Slash',
   block: 'Block',
@@ -110,6 +112,10 @@ export async function loadSparringPartner(
   })
   // With the hand found, his touches are judged by sweeping the axe.
   bout.swept = !!hand
+  const feet = ['LeftFoot', 'RightFoot'].map(key => model.getObjectByName('mixamorig' + key))
+  const foot = new Vector3()
+  const fall=fallRig(model,height)
+  const drop=hand && droppedAxe(model,hand,root,height)
   let showing = ''
   function show(key: string) {
     if (key === showing) return
@@ -128,6 +134,8 @@ export async function loadSparringPartner(
     target,
     /** Call each frame after `bout.update`. */
     update(dt: number) {
+      drop?.restore()
+      fall?.restore()
       const s = bout.state
       const key =
         s === 'flinch'
@@ -151,13 +159,24 @@ export async function loadSparringPartner(
       target.z = bout.z
       target.y0 = ground + 0.55
       target.y1 = ground + 1.55
+      root.updateMatrixWorld(true)
+      // Reaction clips on this rig lift both soles. Ground the lower boot
+      // before launching the fall, keeping the loose axe in the root frame.
+      if (feet[0] && feet[1]) {
+        model.position.y += ground + .13 - Math.min(
+          feet[0].getWorldPosition(foot).y, feet[1].getWorldPosition(foot).y,
+        )
+        model.updateMatrixWorld(true)
+      }
+      fall?.update(bout.fallen,dt,bout.yaw)
+      drop?.update(bout.disarmed,dt,!!bout.fallen)
     },
     /**
      * His axe in world space, from haft to edge, after `update`. False when
      * the model has no right hand.
      */
     axe(base: Vector3, tip: Vector3) {
-      if (!hand) return false
+      if (!hand || bout.disarmed || bout.fallen) return false
       hand.updateWorldMatrix(true, false)
       base.copy(axeHead).multiplyScalar(axeSpan[0]).applyMatrix4(hand.matrixWorld)
       tip.copy(axeHead).multiplyScalar(axeSpan[1]).applyMatrix4(hand.matrixWorld)

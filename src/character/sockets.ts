@@ -19,7 +19,8 @@ export type Sockets = Partial<Record<SlotKind, Socket>>
 const mixamo: Sockets = {
   mainHand: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [75, 0, 0] },
   offHand: { bone: 'LeftHand$', position: [0, 0.09, 0.02], rotation: [0, 0, 0] },
-  head: { bone: 'Head$', position: [0, 0, 0], rotation: [0, 0, 0] },
+  // Inverse head bind rotation. The joint sits 3 mm to one side of the nose.
+  head: { bone: 'Head$', position: [-.003, 0, 0], rotation: [-6.78, 3.4, 3.82] },
   // Across the back, string outward, from the left hip to the right shoulder.
   ranged: { bone: 'Spine2$', position: [0, 0.02, -0.16], rotation: [0, 180, -38] },
   // The quiver on the back, its mouth by the right shoulder.

@@ -1,3 +1,4 @@
+import { limbReach } from './limb-reach.ts'
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { setWorldRotation } from './foot-ik.ts'
 import type { Rig } from './rig.ts'
@@ -51,66 +52,9 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
   const forward = new Vector3(),
     tilt = new Quaternion(),
     torso = new Quaternion()
-  const tipRotation = new Quaternion()
-  const base = new Vector3(),
-    middle = new Vector3(),
-    tip = new Vector3()
-  const axis = new Vector3(),
-    bendAt = new Vector3(),
-    end = new Vector3()
-  const current = new Vector3(),
-    desired = new Vector3()
-  const turn = new Quaternion(),
-    world = new Quaternion()
-  function aim(joint: Object3D, from: Vector3, to: Vector3) {
-    turn.setFromUnitVectors(from.normalize(), to.normalize())
-    joint.getWorldQuaternion(world)
-    setWorldRotation(joint, world.premultiply(turn))
-  }
-  function reach(
-    proximal: Object3D,
-    distal: Object3D,
-    extremity: Object3D,
-    target: Vector3,
-    pole: Vector3,
-  ) {
-    proximal.getWorldPosition(base)
-    distal.getWorldPosition(middle)
-    extremity.getWorldPosition(tip)
-    const upper = base.distanceTo(middle)
-    const lower = middle.distanceTo(tip)
-    axis.subVectors(target, base)
-    const distance = Math.min(
-      upper + lower - 0.002,
-      Math.max(Math.abs(upper - lower) + 0.002, axis.length()),
-    )
-    axis.normalize()
-    const along =
-      (upper * upper - lower * lower + distance * distance) / (2 * distance)
-    // Project the preferred bend direction onto the circle of possible joint positions.
-    bendAt.copy(pole).addScaledVector(axis, -pole.dot(axis))
-    if (bendAt.lengthSq() < 1e-8) bendAt.crossVectors(axis, Math.abs(axis.y) < .9 ? up : forward)
-    bendAt.normalize()
-    bendAt
-      .multiplyScalar(Math.sqrt(Math.max(0, upper * upper - along * along)))
-      .addScaledVector(axis, along)
-      .add(base)
-    end.copy(base).addScaledVector(axis, distance)
-    extremity.getWorldQuaternion(tipRotation)
-    aim(
-      proximal,
-      current.subVectors(middle, base),
-      desired.subVectors(bendAt, base),
-    )
-    extremity.getWorldPosition(tip)
-    distal.getWorldPosition(middle)
-    aim(
-      distal,
-      current.subVectors(tip, middle),
-      desired.subVectors(end, middle),
-    )
-    setWorldRotation(extremity, tipRotation)
-  }
+  const base=new Vector3(),tip=new Vector3(),current=new Vector3(),desired=new Vector3()
+  const turn=new Quaternion()
+  const reach=limbReach()
   return (
     view: Pick<
       ReturnType<typeof skiffView>,

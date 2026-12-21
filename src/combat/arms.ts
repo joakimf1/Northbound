@@ -6,6 +6,7 @@ import { javelin, ravenbite } from '../items/armoury.ts'
 // the rig has moved, poseBow, closeGrip and sweep).
 
 import { Quaternion, Vector3 as V3, type PerspectiveCamera, type Scene } from 'three'
+import { styleFor } from '../character/weapon-motion.ts'
 import { Sheath } from '../character/draw.ts'
 import type { gear } from '../character/gear.ts'
 import { Guard } from '../character/guard.ts'
@@ -19,6 +20,7 @@ import type { GameState } from '../save/session.ts'
 import { drawTime, practice } from '../simulation/skills.ts'
 import { dummyTarget } from '../world/dummy.ts'
 import { strawPuff } from '../world/straw-puff.ts'
+import { fillQuiver, grasp, retrieve } from '../character/quiver.ts'
 import { Bow, type Vec } from './archery.ts'
 import type { loadArchery } from './archery-view.ts'
 import type { archeryContest } from './contest-session.ts'
@@ -41,6 +43,10 @@ export const hasBow = (bag: Bag) =>
 export interface Target {
   id: string
   capsule: Capsule
+  bleeds?: boolean
+  // A low quadruped's head extends in front of the chest.
+  head?: Capsule
+  health?: () => {name:string;hp:number;max:number;player:number;warning:boolean;engaged:boolean}
   active: () => boolean
   struck: (contact: Contact, dx: number, dz: number) => void
 }
@@ -57,6 +63,7 @@ export interface ArmsHost {
   view: ReturnType<typeof createView>
   meshy: Meshy | undefined
   worn: ReturnType<typeof gear> | undefined
+  wound?(force: number): void
   play: Play
   say(text: string): void
   /** Redraws the bag panel (arrows spent, the bow put on). */
@@ -112,8 +119,8 @@ export function arms(host: ArmsHost) {
     return bag.equipment.at('ranged/0')?.item === bowItem
   }
   function spendArrow() {
-    if (bag.equipment.spend('quiver/0', 1)) return
-    bag.inventory.take(arrowItem, 1)
+    if (!bag.equipment.spend('quiver/0', 1)) bag.inventory.take(arrowItem, 1)
+    if (!bag.equipment.at('quiver/0')) readyBow()
   }
   const aimFrom = new V3(),
     aimDir = new V3(),
@@ -133,13 +140,16 @@ export function arms(host: ArmsHost) {
     valid: false,
   }
   const targets: Target[] = []
+  let focus: Target | undefined
+  let mark: Target | undefined
   let strikeFacing = 0
   let strikeCount = 0
   let mainItem: string | undefined
   /** Faces a target close by within `cone` of `yaw`, or `yaw` itself. */
-  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6) {
+  function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6, track=false) {
+    if(track)mark=undefined
     let best = yaw,
-      closest = 2.6
+      closest = 2.92
     for (const target of targets) {
       if (!target.active()) continue
       const dx = target.capsule.x - at.x,
@@ -147,8 +157,10 @@ export function arms(host: ArmsHost) {
       const distance = Math.hypot(dx, dz)
       const toward = Math.atan2(-dx, -dz)
       const off = Math.atan2(Math.sin(toward - yaw), Math.cos(toward - yaw))
-      if (distance < closest && Math.abs(off) < cone) {
-        closest = distance
+      const score=distance+.32*Math.abs(off)
+      if (score < closest && Math.abs(off) < cone) {
+        closest = score
+        if(track)mark=target
         best = toward
       }
     }
@@ -211,15 +223,49 @@ export function arms(host: ArmsHost) {
       blade.reset()
       strike.reset()
     },
+    get lowFocus() { return !!focus?.head },
+    /** Stay on the same nearby threat through a swing. Manual camera turns
+     * override this in view.follow, and backing away releases the camera. */
+    follow(at:{x:number;z:number}){
+      if(blade.state!=='drawn' || bow.state!=='away'){focus=undefined;return}
+      let next:Target|undefined,best=Infinity
+      for(const target of targets){
+        if(!target.health || !target.active())continue
+        const {x,z}=target.capsule
+        const d=Math.hypot(at.x-x,at.z-z)
+        if(d>3.35||!target.health().engaged)continue
+        const off=Math.atan2(at.x-x,at.z-z)-view.yaw
+        const score=d-.58*Math.cos(off)-(target===focus ? .48 : 0)-(strike.playing&&target===mark?1.1:0)
+        if(score<best){next=target;best=score}
+      }
+      focus=next
+      if(next)return Math.atan2(at.x-next.capsule.x,at.z-next.capsule.z)
+    },
     /** Fixed tick: a stroke, a drawn bow or a guard decides where the traveller faces. */
     steer(command: Command, at: { x: number; z: number }) {
-      // Committed to a stroke: stand and turn to where it was aimed.
+      // Follow a single opponent during wind-up. Once the edge arrives,
+      // preserve the attack line so a sidestep can still evade it.
       if (strike.committed) {
-        command.x = command.z = 0
         command.jump = false
-        command.face = strikeFacing
-        // Not the careful-walk strafe, which only turns past a threshold.
-        command.pace = 'jog'
+        const target=mark?.active()?mark.capsule:undefined
+        const x=target?target.x-at.x:0,z=target?target.z-at.z:0
+        const d=Math.hypot(x,z)
+        if(target && d<3 && strike.time<strike.stroke.hit[0]){
+          strike.targetDistance=d
+          const angle=Math.atan2(-x,-z)-strikeFacing
+          if(Math.cos(angle)>0)strikeFacing+=Math.atan2(Math.sin(angle),Math.cos(angle))
+        }
+        command.face=strikeFacing
+        command.pace='walk'
+        const stride=strike.kind==='heavy' ? .34 : .7
+        const forward=-Math.sin(strikeFacing)*command.x-Math.cos(strikeFacing)*command.z
+        const close=target && d<1.18 ? Math.max(0,forward) : 0
+        command.x=(command.x+Math.sin(strikeFacing)*close)*stride
+        command.z=(command.z+Math.cos(strikeFacing)*close)*stride
+        command.turnToFace=true
+        if(strike.kind==='throw') {
+          command.x=command.z=0
+        }
       } else if (bow.aiming) {
         // Drawing: walk slowly, facing where the view looks.
         command.jump = false
@@ -281,7 +327,7 @@ export function arms(host: ArmsHost) {
         const kind = kick ? 'kick' : shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
           guard.counter>0 ? 'counter' : input.guarding && shield ? 'bash' : 'light'
         const pace = kick ? 1 : id==='northbound:dane-axe' ? .84 : id===javelin ? 1.15 : 1
-        strike.press(blade,kind,pace)
+        strike.press(blade,kind,pace,styleFor(bag.equipment.mainHand()?.equip))
       }
       if (draw && live && !bowOut && !strike.playing && !strike.queued) {
         if (sheathable) blade.toggle()
@@ -293,7 +339,12 @@ export function arms(host: ArmsHost) {
       // A loop on the belt or a back sling releases faster than a scabbard.
       blade.update(carried && sheathable ? fight*3.2 : fight)
       const swingBefore = strike.time
-      strike.update(fight, blade)
+      // Spend less time returning to idle between cuts. Keep the actual hit
+      // window and the slower recovery of a heavy blow.
+      const returning=strike.playing && strike.time>strike.stroke.hit[1] && strike.kind!=='throw'
+      const tempo=returning ? (strike.kind==='heavy' ? 1.16 : strike.queued ? 1.64 : 1.35) : 1
+      strike.update(fight*tempo, blade)
+      if(returning && live && input.guarding && !strike.committed && !strike.queued)strike.reset()
       guard.update(
         fight,
         live && !bowOut && !!meshy?.canGuard && input.guarding,
@@ -361,7 +412,11 @@ export function arms(host: ArmsHost) {
         // A new stroke aims where the camera looks, or at a target close
         // by and roughly ahead.
         strikeCount = strike.count
-        strikeFacing = aimAt(pose, view.yaw)
+        strikeFacing = aimAt(pose, view.yaw, 1.65, true)
+        strike.focus(
+          mark ? Math.hypot(mark.capsule.x - pose.x, mark.capsule.z - pose.z) : Infinity,
+          !!mark?.head, mark?.health?.().hp,
+        )
       }
       if (
         strike.playing &&
@@ -378,9 +433,15 @@ export function arms(host: ArmsHost) {
       if (!meshy) return
       const back = worn?.node('ranged')
       if (back) back.visible = bow.inHand <= .5
+      const quiver = worn?.node('quiver')
+      const phase = bow.retrieval
+      const fetching = quiver && bow.inHand > 0 && phase < 1
+      const arrow = bow.inHand > 0 && phase >= grasp && arrowsLeft(bag) > 0
+      if (quiver) fillQuiver(quiver, (bag.equipment.at('quiver/0')?.count ?? 0) - Number(arrow))
       if (bow.inHand > 0 && archery) {
         const { leftShoulder, head } = meshy.bones
-        const raise = Math.min(1, bow.draw * 3)
+        const follow = bow.nocking > 0 ? Math.max(0, 1 - phase * 3) : 0
+        const raise = Math.min(1, bow.draw * 3 + follow)
         bodyRight.set(Math.cos(pose.yaw), 0, -Math.sin(pose.yaw))
         // At rest the bow is held low and forward; drawn, along the view.
         aimDir.set(-Math.sin(pose.yaw), -0.75, -Math.cos(pose.yaw)).normalize()
@@ -395,17 +456,18 @@ export function arms(host: ArmsHost) {
         stringHand
           .copy(bowHand)
           .addScaledVector(aimDir, -0.12)
-          .lerp(cheek, bow.draw)
-        meshy.aim(bowHand, stringHand, bow.inHand)
-        meshy.bones.leftHand.getWorldPosition(bowHand)
-        meshy.bones.rightHand.getWorldPosition(stringHand)
+          .lerp(cheek, Math.max(bow.draw, follow))
+        const reach = fetching ? retrieve(quiver, phase, stringHand, bodyRight) : 0
+        meshy.aim(bowHand, stringHand, bow.inHand, Math.max(reach, bow.inHand))
       }
       archery?.pose(
         bow.inHand,
         bowHand,
         stringHand,
         aimDir,
-        bow.nocking === 0 && arrowsLeft(bag) > 0,
+        arrow,
+        phase,
+        bow.draw,
       )
     },
     /** Closes the hand on the sheathed grip as it draws or lets go. */
@@ -445,23 +507,35 @@ export function arms(host: ArmsHost) {
         held=true
       } else if (strike.kind!=='bash' || !strike.playing)
         held=!!host.worn?.bladeSegment('mainHand', edge.base, edge.tip)
-      if (held && edge.valid && strike.cutting)
+      if (held && edge.valid && strike.cutting) {
+        // Resolve the first obstruction first, regardless of registration order.
+        const contacts: {target: Target; contact: Contact}[] = []
+        const a = edge.last[0].toArray(), b = edge.last[1].toArray()
+        const c = edge.base.toArray(), d = edge.tip.toArray()
         for (const target of targets) {
           if (!target.active()) continue
-          const contact = sweepHit(
-            edge.last[0].toArray(),
-            edge.last[1].toArray(),
-            edge.base.toArray(),
-            edge.tip.toArray(),
-            target.capsule,
-          )
-          if (contact && hitLog.first(strike.count, target.id))
-            target.struck(
-              contact,
-              contact.point[0] - pose.x,
-              contact.point[2] - pose.z,
-            )
+          const body = sweepHit(a, b, c, d, target.capsule)
+          const head = target.head && sweepHit(a,b,c,d,target.head)
+          const contact = head && (!body || head.at < body.at) ? head : body
+          if (contact) contacts.push({ target, contact })
         }
+        contacts.sort((a, b) => a.contact.at - b.contact.at)
+        for (const { target, contact } of contacts) {
+          if (!target.active() || !hitLog.first(strike.count, target.id)) continue
+          const hp = target.health?.().hp
+          target.struck(contact, contact.point[0] - pose.x, contact.point[2] - pose.z)
+          if (strike.caught) break
+          if (hp !== undefined) {
+            if ((target.health?.().hp ?? hp) >= hp) continue
+            if (target.bleeds && strike.kind !== 'kick' && strike.kind !== 'bash')
+              host.wound?.(strike.force)
+            if (strike.finishing && target === mark) {
+              impact.hit(1)
+            }
+          }
+          strike.contact()
+        }
+      }
       edge.valid = held
       edge.last[0].copy(edge.base)
       edge.last[1].copy(edge.tip)

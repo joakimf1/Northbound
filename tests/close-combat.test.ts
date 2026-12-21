@@ -80,3 +80,26 @@ test('a wounded survivor surrenders and cannot award another victory',()=>{
   assert.ok(band.cleared)
   assert.ok(!band.strike(1,'body'))
 })
+
+test('raiders, the draug and a sparring partner separate even from the same starting point', () => {
+  const foe = new Ambush(player)
+  const band = new RoadBand(player, true)
+  const brand = new Sparring({ ...player, yaw: 0 })
+  for (let i = 0; i < 180; i++) {
+    const p = { x: 0.017 * i, z: 0 }
+    foe.step(p, undefined, 'up', 1 / 60)
+    band.step(p, undefined, 'up', 1 / 60)
+    brand.update(1 / 60, { ...p, armed: true, strikes: false, striking: false })
+    for (const q of [foe, ...band.members]) assert.ok(Math.hypot(q.at.x - p.x, q.at.z - p.z) > 0.96)
+    assert.ok(Math.hypot(brand.x - p.x, brand.z - p.z) > 0.77)
+    const [a, b] = band.members
+    assert.ok(Math.hypot(a!.at.x - b!.at.x, a!.at.z - b!.at.z) > 1.13)
+  }
+})
+
+test('the ambusher commits to a direction and can be sidestepped', () => {
+  const foe = new Ambush({ x: 0, z: -1.3 })
+  assert.equal(foe.step(player, undefined, 'none', 0.01), 'swing')
+  assert.equal(foe.step({ x: 1.3, z: -1.3 }, undefined, 'none', 0.6), 'miss')
+  assert.equal(foe.hits, 0)
+})

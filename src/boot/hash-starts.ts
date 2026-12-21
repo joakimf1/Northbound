@@ -29,6 +29,10 @@ export const reviewViews: Record<
   string,
   { x: number; y?: number; z: number; yaw: number; pitch: number }
 > = {
+  'view-fire': { x:697.85,z:316.5,yaw:-1.98,pitch:.28 },
+  'view-rock': { x:65.524,z:18.928,yaw:0,pitch:.24 },
+  'view-bench': { x:20,z:17.16,yaw:0,pitch:.24 },
+  'view-tracks': { x:-2,z:104.63,yaw:0,pitch:.32 },
   'view-rail': { x:1171,z:30.75,yaw:0,pitch:.21 },
   'view-ford': { x:9.7,z:40,yaw:0,pitch:.23 },
   'view-log': { x:18.797,z:6.656,yaw:-2.648,pitch:.26 },

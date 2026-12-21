@@ -1,0 +1,82 @@
+#combat-health {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  color: #fff1cf;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 6px #120e0a;
+}
+body.clean #combat-health,
+#combat-health [hidden] {
+  display: none;
+}
+.combat-meter {
+  position: absolute;
+  width: 106px;
+  text-align: center;
+  transform: translate(-50%, -100%) scale(var(--s, 1));
+  transform-origin: bottom center;
+  font:
+    600 13px/1.6 Georgia,
+    serif;
+  letter-spacing: 0.045em;
+  background: linear-gradient(90deg, transparent, #161410b8 26%, #161410b8 74%, transparent);
+}
+.combat-meter[data-actor='player'] {
+  left: 3vw;
+  bottom: 62px;
+  width: 154px;
+  transform: scale(var(--s, 1));
+  transform-origin: bottom left;
+}
+.health-track {
+  height: 7px;
+  position: relative;
+  background: #241c19;
+  border: 1px solid #ceb886;
+  box-shadow: 0 1px 4px #000;
+}
+.health-track i {
+  position: absolute;
+  inset: 0;
+  background: #f6d99d;
+}
+.health-track i + i {
+  background: linear-gradient(#da7859, #982e24);
+}
+.combat-meter[data-actor='player'] i + i {
+  background: linear-gradient(#aad0ba, #397269);
+}
+.health-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 calc(100% / var(--parts, 3) - 1px),
+    #30271fcc 0 calc(100% / var(--parts, 3))
+  );
+}
+.health-track[aria-valuemax='2'] {
+  --parts: 2;
+}
+.combat-meter b {
+  position: absolute;
+  left: 100%;
+  top: 2px;
+  color: #ffdf9b;
+  font-size: 18px;
+}
+.combat-meter.threat {
+  color: #ffce75;
+}
+.combat-meter.threat .health-track {
+  border-color: #ffbd64;
+  box-shadow: 0 0 7px #d76a26;
+}
+.combat-meter.hit .health-track {
+  box-shadow: 0 0 7px #ffe4bc;
+  border-color: white;
+}

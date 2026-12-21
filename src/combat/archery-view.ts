@@ -3,6 +3,9 @@
 // and its prompt to collect arrows, and the aiming mark. The rules live in
 // archery.ts; this file only draws them and asks the motor what an arrow hits.
 import * as T from 'three'
+import { workingBow } from './bow-flex.ts'
+import { grasp } from '../character/quiver.ts'
+import { smoothStep } from '../character/traversal.ts'
 import { Models } from '../assets/models.ts'
 import {
   crossFace,
@@ -110,6 +113,7 @@ export async function loadArchery(
   }
 
   const handBow = prepare(source.bow)
+  const bend = workingBow(handBow)
   const nocked = prepare(source.arrow)
   handBow.visible = nocked.visible = false
   scene.add(handBow, nocked)
@@ -155,10 +159,12 @@ export async function loadArchery(
       stringHand: T.Vector3,
       aim: T.Vector3,
       showArrow: boolean,
+      phase = 1,
+      draw = 0,
     ) {
       handBow.visible = inHand > 0.5
-      nocked.visible = handBow.visible && showArrow
-      if (!handBow.visible) return
+      nocked.visible = inHand > 0 && showArrow
+      if (!handBow.visible && !nocked.visible) return
       // The bow stands upright, a little canted, string toward the archer.
       dir.copy(aim).setY(0).normalize()
       side.crossVectors(up, dir).normalize()
@@ -169,10 +175,16 @@ export async function loadArchery(
       const back = new T.Vector3().copy(dir).negate()
       basis.makeBasis(new T.Vector3().crossVectors(tilt, back), tilt, back)
       handBow.quaternion.setFromRotationMatrix(basis)
-      handBow.position.copy(bowHand)
+      handBow.position.copy(bowHand).addScaledVector(back, .1)
+      bend(draw, stringHand, phase === 1 && inHand === 1)
       if (nocked.visible) {
         dir.subVectors(bowHand, stringHand)
         if (dir.lengthSq() < 1e-4) dir.copy(aim)
+        if (phase < 1) {
+          const transfer = smoothStep((phase - grasp) / (1 - grasp))
+          dir.normalize().multiplyScalar(transfer).addScaledVector(up, transfer - 1)
+          dir.addScaledVector(side, -.55 * Math.sin(Math.PI * transfer))
+        }
         orient(nocked, stringHand, dir.normalize())
       }
     },

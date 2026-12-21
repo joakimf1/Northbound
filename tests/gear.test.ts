@@ -2,7 +2,8 @@ import { finishNames } from '../src/items/palettes.ts'
 import { finishFor } from '../src/items/finishes.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Bone, Group, Object3D } from 'three'
+import { bladeWear } from '../src/character/battle-wear.ts'
+import { Bone, Group, Mesh, MeshStandardMaterial, Object3D } from 'three'
 import { blockout, gear, visibleGear } from '../src/character/gear.ts'
 import { findBone, sockets, visibleSlots } from '../src/character/sockets.ts'
 import { Equipment } from '../src/items/equipment.ts'
@@ -307,4 +308,23 @@ test('belt and sling hold equipped arms between draws and clear on unequip',asyn
     worn.sync(Equipment.from(registry,{}))
     assert.ok(root.children.every(bone=>bone.children.length===0))
   }
+})
+
+test('a weapon stain never changes the shared finish or the next weapon', () => {
+  const steel = new MeshStandardMaterial()
+  function weapon() {
+    const item = new Group()
+    item.userData.blade = [.1,.8]
+    const edge = new Mesh(undefined,steel)
+    item.add(edge)
+    return {item,edge}
+  }
+  const a = weapon(), b = weapon(), wear = bladeWear()
+  wear.stain(a.item,.7)
+  assert.notEqual(a.edge.material,steel)
+  assert.equal(b.edge.material,steel)
+  wear.stain(b.item,1)
+  assert.equal(a.edge.material,steel)
+  wear.step(20,1)
+  assert.equal(b.edge.material,steel)
 })

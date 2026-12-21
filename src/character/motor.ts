@@ -1,3 +1,4 @@
+import { restAt } from './rest.ts'
 import { Obstacles, crossingAt, type Crossing } from './obstacles.ts'
 import { Footing, immersion, traction, type Stance, type Travel } from './traversal.ts'
 import type { HitZone } from '../combat/contact.ts'
@@ -40,6 +41,8 @@ import { course, deck, posts, spawn } from '../world/course.ts'
 import { furniture, furnitureSize } from '../world/roster.ts'
 
 export interface Command {
+  /** Metres per second during a committed dodge or closing step. */
+  burst?: { x:number; z:number }
   x: number
   z: number
   pace: 'walk' | 'jog' | 'sprint'
@@ -50,6 +53,7 @@ export interface Command {
    * Strafe: keep facing this yaw while moving (walk pace only), so sideways
    * and backward input sidesteps and backs up instead of turning around.
    */
+  turnToFace?: boolean
   face?: number
   /** In flight only: up (1) or down (−1). */
   rise?: number
@@ -75,6 +79,8 @@ export interface ResidentBody {
   y: number
   z: number
   stature: number
+  /** Wide quadrupeds use a ground footprint. Projectiles use the hunt ellipsoids. */
+  footprint?: number
 }
 const orientation = (pitch: number) => ({
   x: Math.sin(pitch / 2),
@@ -413,6 +419,15 @@ export class Motor {
     this.world.step()
     return false
   }
+  rest() {
+    return restAt(this.current,p=>this.obstacles.seat(p),(x,z)=>{
+      for(const body of this.residents.values()){
+        const at=body.translation()
+        if(Math.hypot(x-at.x,z-at.z)<.58)return true
+      }
+      return false
+    })
+  }
   injure(zone:HitZone) {
     if (!this.flight) this.footing.wound(zone)
   }
@@ -501,6 +516,11 @@ export class Motor {
     const blend = Math.min(1, (dt * accelerationLimit) / (change || 1))
     this.vx += dx * blend
     this.vz += dz * blend
+    // Use the same swept capsule, slopes and walls as ordinary movement.
+    if (input.burst && p.grounded) {
+      this.vx = input.burst.x * traction(travel)
+      this.vz = input.burst.z * traction(travel)
+    }
     let vy = jump ? 5.35 : (p.grounded ? 0 : p.vy) - 16 * dt
     this.controller.computeColliderMovement(this.capsule, {
       x: this.vx * dt,
@@ -526,7 +546,8 @@ export class Motor {
     // A sprint traces a wider arc than a pivot. Ease out near the
     // desired heading without overshooting when a command is released.
     let rate = strafing ? 10 : 15 - 8 * Math.min(1, speed / speeds.sprint)
-    if (strafing && !norm) {
+    // A closing step can turn into a grip even inside the idle turn threshold.
+    if (strafing && !norm && !input.burst && !input.turnToFace) {
       const error = Math.abs(wrap(input.face! - p.yaw))
       if (error > 1.1) this.aligning = true
       else if (error < 0.05) this.aligning = false
@@ -562,7 +583,7 @@ export class Motor {
    */
   setResidents(bodies: readonly ResidentBody[]) {
     const seen = new Set<string>()
-    for (const { id, x, y, z, stature } of bodies) {
+    for (const { id, x, y, z, stature, footprint } of bodies) {
       seen.add(id)
       const at = { x, y: y + stature / 2, z }
       const existing = this.residents.get(id)
@@ -578,6 +599,7 @@ export class Motor {
         ),
       )
       this.world.createCollider(
+        footprint ? RAPIER.ColliderDesc.cylinder(stature/2, footprint).setCollisionGroups(0x0004ffff) :
         RAPIER.ColliderDesc.capsule(
           Math.max(0.1, stature / 2 - residentRadius),
           residentRadius,
@@ -662,7 +684,7 @@ export class Motor {
       length,
       true,
       undefined,
-      undefined,
+      0xffff0003,
       this.capsule,
     )
     if (!hit) return undefined

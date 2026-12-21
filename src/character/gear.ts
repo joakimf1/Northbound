@@ -9,9 +9,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  Vector2,
   Vector3,
-  LatheGeometry,
   DoubleSide,
   Euler,
   Matrix4,
@@ -22,11 +20,10 @@ import type { Equipment } from '../items/equipment.ts'
 import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
 import { heldProps } from '../items/ravnhavn-set.ts'
 import { haftGrip, findBone, grips, holsters, sockets, type Socket } from './sockets.ts'
+import { ironHelmet } from '../items/helmet.ts'
 import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
-// Matt, light metal: with no environment map a shiny one only reflects the sky.
-const iron = new MeshStandardMaterial({ color: 0x6f6b66, metalness: 0.35, roughness: 0.62 })
 const brass = new MeshStandardMaterial({ color: 0x9a7b3c, metalness: 0.3, roughness: 0.55, side: DoubleSide })
 const wood = new MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.9 })
 const leather = new MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 })
@@ -46,6 +43,24 @@ const rod = (r: number, h: number, m = wood) =>
 // attached to the body as the weapon itself transfers to the hand.
 const collar = new CylinderGeometry(.037,.037,.046,20,1,true)
 const scabbard = new CylinderGeometry(.034,.053,.79,20).scale(.68,1,1)
+// Anchor the suspended fittings to the belt or back harness on the same
+// bone as the sheath, so they stay taut through a lunge and a torso turn.
+const strap = new CylinderGeometry(.018,.017,1,16).scale(1,1,.28)
+function suspend(sheath: Group, family:string, holster: Socket) {
+  const long = family === 'spear' || family === 'twoHandedAxe'
+  const inverse = sheath.quaternion.clone().invert()
+  for(const sign of [-1,1]) {
+    const from = new Vector3(0,family==='sword' && sign>0 ? .19 : .13,0)
+    const to = long ? new Vector3(-.1,.12+.08*sign,-.1)
+      : new Vector3(-.12,.19,.025+.075*sign)
+    to.sub(new Vector3(...holster.position)).applyQuaternion(inverse)
+    const band = new Mesh(strap,leather)
+    band.position.lerpVectors(from,to,.5)
+    band.scale.y=from.distanceTo(to)
+    band.quaternion.setFromUnitVectors(new Vector3(0,1,0),to.sub(from).normalize())
+    sheath.add(band)
+  }
+}
 function hanger(family:string) {
   const g = new Group()
   if (family==='sword') {
@@ -107,64 +122,6 @@ function shield() {
   return g
 }
 
-/**
- * Sized to the Meshy traveller's head, measured in the head bone's frame
- * (tools: weights > 0.8 on the Head joint): half-width 9.3 cm, nose tip 6.7 cm
- * in front, skull about 9 cm behind, brow near 15 cm and crown at 22.8 cm.
- * Origin at the head bone; +Y up, +Z forward.
- */
-function helmet() {
-  const g = new Group()
-  const brim = 0.148
-  const centre = -0.012
-  const profile = [
-    [0.1, 0],
-    [0.099, 0.02],
-    [0.091, 0.05],
-    [0.074, 0.075],
-    [0.046, 0.092],
-    [0.018, 0.099],
-    [0, 0.102],
-  ].map(([r, y]) => new Vector2(r!, y!))
-  // Shorter over the brow, long over the back of the skull and the knot of
-  // hair, where it also reaches down toward the nape.
-  const shape = (geometry: LatheGeometry) => {
-    const at = geometry.attributes.position!
-    for (let i = 0; i < at.count; i++) {
-      const y = at.getY(i)
-      const z = at.getZ(i)
-      const back = z < 0 ? Math.min(1, -z / 0.1) : 0
-      at.setZ(i, z < 0 ? z * 1.22 : z * 0.82)
-      at.setY(i, y * 1.2 - 0.025 * back * Math.max(0, 1 - y / 0.06))
-    }
-    geometry.computeVertexNormals()
-    return geometry
-  }
-  const dome = new Mesh(shape(new LatheGeometry(profile, 24)), iron)
-  dome.position.set(0, brim, centre)
-  dome.castShadow = true
-  g.add(dome)
-  // Brass brow band around the rim, shaped like the dome so it follows the
-  // lowered back edge instead of disappearing inside it.
-  const rim = [new Vector2(0.104, -0.003), new Vector2(0.104, 0.017)]
-  const band = new Mesh(shape(new LatheGeometry(rim, 24)), brass)
-  band.position.set(0, brim, centre)
-  g.add(band)
-  // Nose guard from the band down to the bridge of the nose.
-  g.add(part(box(0.014, 0.06, 0.01, brass), 0, brim - 0.026, 0.081))
-  // Hair above the band is tucked into this shell, a little inside the dome.
-  const hair: HairShell = {
-    centre: [0, brim, centre],
-    radii: { x: 0.088, up: 0.108, front: 0.068, back: 0.108 },
-    above: brim + 0.004,
-    // The dome's back edge is 2.5 cm lower; tuck down to just above it.
-    drop: 0.024,
-    dropAt: 0.122,
-  }
-  g.userData.hairShell = hair
-  return g
-}
-
 /** A temporary stand-in shape for an item without a model, or undefined. */
 export function blockout(item: Readonly<ItemDefinition>): Object3D | undefined {
   const equip = item.equip
@@ -172,7 +129,7 @@ export function blockout(item: Readonly<ItemDefinition>): Object3D | undefined {
   let shape: Object3D | undefined
   if (equip.slot === 'mainHand') shape = weapon(equip.family, !!equip.twoHanded)
   else if (equip.slot === 'offHand') shape = shield()
-  else if (equip.slot === 'head') shape = helmet()
+  else if (equip.slot === 'head') shape = ironHelmet()
   if (shape) shape.userData.temporary = true
   return shape
 }
@@ -296,7 +253,7 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
         bone.add(node)
         const shell = node.userData.hairShell as HairShell | undefined
         const untuck = shell
-          ? tuckHair(model, bone.name, shell, scale.x || 1)
+          ? tuckHair(model, bone.name, shell, scale.x || 1, node)
           : undefined
         // A sheath goes on its holster; the item starts sheathed.
         const sheath = (node.userData.sheath as Object3D | undefined) ?? (carry ? hanger(family) : undefined)
@@ -309,6 +266,8 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
             n.castShadow = true
           })
           mount(sheath, belt, holster)
+          if (carry && !node.userData.sheath && sheath instanceof Group)
+            suspend(sheath, family, holster)
           sheathed = {
             sheath,
             seat: (sheath.userData.seat as Object3D | undefined) ?? sheath,

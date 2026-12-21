@@ -1,3 +1,4 @@
+import { separate } from './spacing.ts'
 import { guardCovers, type HitZone } from './contact.ts'
 import { distance } from '../economy/caravans.ts'
 import type { Spot } from '../ui/navigation.ts'
@@ -13,7 +14,12 @@ export class Ambush {
   home:Spot
   health=3
   hits=0
-  clip='Fight_Idle'
+  clip='Alert'
+  private attackAngle=0
+  private side=1
+  private recoil=0
+  private time=0
+  get bearing(){return this.windup>0 ? this.attackAngle : undefined}
   private windup=0
   private recovery=0
   private stagger=0
@@ -28,25 +34,42 @@ export class Ambush {
     this.hits=0
   }
   get attacking(){ return this.windup>0 }
-  strike(damage:1|2=1,zone:HitZone='body'){
+  strike(damage:1|2=1,zone:HitZone='body',force=.6){
     if(!this.health || this.retreat>0)return false
     this.windup=0
-    this.stagger=zone==='legs' ? .88 : .55
+    this.recoil=.12+.17*force
+    this.stagger=(zone==='legs' ? .88 : .55) + .18*(force-.6)
     this.clip=zone==='head' ? 'Hit_React_2' : 'Hit_React'
     this.health=Math.max(0,this.health-damage)
     return true
   }
   step(player:Spot,cart:Spot|undefined,defence:Defence,dt:number,guardYaw?:number,flank?:Spot){
+    if(!this.health || dt<=0)return
+    this.time+=dt
+    separate(this.at,player,.97)
+    const angle=Math.atan2(this.at.x-player.x,this.at.z-player.z)
+    const step=(away:number,side:number)=>{
+      this.at.x+=(Math.sin(angle)*away+Math.cos(angle)*side)*dt
+      this.at.z+=(Math.cos(angle)*away-Math.sin(angle)*side)*dt
+      separate(this.at,player,.97)
+    }
     const range=distance(player,this.at)
     this.recovery-=dt
     this.retreat-=dt
     this.stagger-=dt
-    if(this.stagger>0 || !this.health)return
+    if(this.recoil>0){
+      step(1.75*this.recoil/.22,0)
+      this.recoil=Math.max(0,this.recoil-dt)
+    }
+    if(this.stagger>0)return
     if(this.windup>0){
       this.windup-=dt
-      if(this.windup>0)return
+      if(this.windup>0){
+        if(this.windup<.24 && range>1.16)step(-1.22,0)
+        return
+      }
       this.recovery=1.15
-      if(range>2.05)return 'miss'
+      if(range>2.05 || Math.cos(this.attackAngle-angle)<.72)return 'miss'
       if (guardYaw!==undefined) {
         const bearing=Math.atan2(player.x-this.at.x,player.z-this.at.z)
         if (!guardCovers(guardYaw,bearing,false)) defence='none'
@@ -54,6 +77,7 @@ export class Ambush {
       }
       if(defence==='up')return 'block'
       if(defence==='parry'){
+        this.recoil=.26
         this.stagger=1.25
         this.clip='Hit_React'
         return 'parry'
@@ -67,15 +91,26 @@ export class Ambush {
     }
     const chasing=this.retreat<=0 && range<17 && distance(player,this.home)<29
     if (flank && chasing) {
-      this.clip=distance(this.at,flank)>.2 ? 'Walking' : 'Fight_Idle'
-      if (this.clip==='Walking') approach(this.at,flank,2.18,dt)
+      this.clip=distance(this.at,flank)>.2 ? 'Walking' : 'Alert'
+      if (this.clip==='Walking') approach(this.at,flank,2.45,dt)
+      separate(this.at,player,1.16)
       return
     }
     const target=chasing?player:cart && distance(cart,this.home)<14?cart:this.home
     const moving=distance(target,this.at)>(target===this.home?.1:1.45)
-    this.clip=moving?'Walking':'Fight_Idle'
-    if(moving)approach(this.at,target,2.18,dt)
+    this.clip=moving?'Walking':'Alert'
+    if(chasing && this.recovery>0 && range<1.98){
+      this.clip='Walking'
+      step(this.recovery>.76?.64:0,this.side*.81)
+    }
+    else if(moving){
+      approach(this.at,target,chasing?2.55:2.18,dt)
+      if(chasing && range<5)step(0,.47*Math.sin(this.time*2.1))
+      separate(this.at,player,.97)
+    }
     else if(chasing && this.recovery<=0){
+      this.side*=-1
+      this.attackAngle=angle
       this.clip='Left_Slash'
       this.windup=.57
       return 'swing'
