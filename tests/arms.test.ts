@@ -1,12 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Scene } from 'three'
+import { PerspectiveCamera, Scene, type Vector3 } from 'three'
 import type { Motor, Pose } from '../src/character/motor.ts'
 import { arms, arrowItem, arrowsLeft, bowItem, hasBow, type ArmsFrame } from '../src/combat/arms.ts'
 import { newGame } from '../src/save/session.ts'
 
 /** The traveller's weapons with no rig (the #procedural fixture) and every call to the host logged. */
-function armed() {
+function armed(worn?: Parameters<typeof arms>[0]['worn']) {
   const game = newGame()
   const scene = new Scene()
   const log: string[] = []
@@ -17,7 +17,7 @@ function armed() {
     camera: new PerspectiveCamera(),
     view: view as never,
     meshy: undefined,
-    worn: undefined,
+    worn,
     play: (kind) => log.push('play ' + kind),
     say: (text) => log.push('say ' + text),
     redrawBag: () => log.push('redraw'),
@@ -120,4 +120,44 @@ test('rearm and stow put everything away', () => {
   them.rearm()
   assert.equal(them.bow.state, 'away')
   assert.equal(them.blade.state, 'sheathed')
+})
+
+test('a guard catches the edge before it reaches a later target in the same sweep', () => {
+  let x = -1
+  const { them } = armed({
+    bladeSegment(_slot: string, base: Vector3, tip: Vector3) {
+      base.set(x, 1, -0.5)
+      tip.set(x, 1, -1.5)
+      return true
+    },
+  } as Parameters<typeof arms>[0]['worn'])
+  const { blade, strike, targets } = them
+  const contacts: string[] = []
+  for (const [id, at] of [
+    ['behind', 0.55],
+    ['guard', -0.48],
+  ] as const) {
+    targets.push({
+      id,
+      active: () => true,
+      capsule: { x: at, z: -1, y0: 0.5, y1: 1.7, radius: 0.19 },
+      struck() {
+        contacts.push(id)
+        if (id === 'guard') strike.contact(true)
+      },
+    })
+  }
+  const pose = { x: 0, y: 0, z: 0, yaw: 0 } as Pose
+  blade.setDrawn()
+  strike.press(blade, 'light', 1, 'sword')
+  strike.update(0, blade)
+  them.sweep(pose)
+  strike.update(0.3, blade)
+  assert.ok(strike.cutting)
+  x = 1
+  them.sweep(pose)
+  assert.ok(strike.caught && !strike.cutting)
+  x = -1
+  them.sweep(pose)
+  assert.deepEqual(contacts, ['guard'])
 })

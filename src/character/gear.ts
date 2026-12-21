@@ -46,6 +46,24 @@ const rod = (r: number, h: number, m = wood) =>
 // attached to the body as the weapon itself transfers to the hand.
 const collar = new CylinderGeometry(.037,.037,.046,20,1,true)
 const scabbard = new CylinderGeometry(.034,.053,.79,20).scale(.68,1,1)
+// Anchor the suspended fittings to the belt or back harness on the same
+// bone as the sheath, so they stay taut through a lunge and a torso turn.
+const strap = new CylinderGeometry(.018,.017,1,16).scale(1,1,.28)
+function suspend(sheath: Group, family:string, holster: Socket) {
+  const long = family === 'spear' || family === 'twoHandedAxe'
+  const inverse = sheath.quaternion.clone().invert()
+  for(const sign of [-1,1]) {
+    const from = new Vector3(0,family==='sword' && sign>0 ? .19 : .13,0)
+    const to = long ? new Vector3(-.1,.12+.08*sign,-.1)
+      : new Vector3(-.12,.19,.025+.075*sign)
+    to.sub(new Vector3(...holster.position)).applyQuaternion(inverse)
+    const band = new Mesh(strap,leather)
+    band.position.lerpVectors(from,to,.5)
+    band.scale.y=from.distanceTo(to)
+    band.quaternion.setFromUnitVectors(new Vector3(0,1,0),to.sub(from).normalize())
+    sheath.add(band)
+  }
+}
 function hanger(family:string) {
   const g = new Group()
   if (family==='sword') {
@@ -309,6 +327,8 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
             n.castShadow = true
           })
           mount(sheath, belt, holster)
+          if (carry && !node.userData.sheath && sheath instanceof Group)
+            suspend(sheath, family, holster)
           sheathed = {
             sheath,
             seat: (sheath.userData.seat as Object3D | undefined) ?? sheath,

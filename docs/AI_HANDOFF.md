@@ -1,6 +1,11 @@
-# Northbound handoff — 2026-12-20
+# Northbound handoff — 2026-12-21
 
 ## Resume here
+
+Weapon chains (Codex, codex/weapon-chains on local codex/traveller-actions a7ad1ec). Both branches are local. Automatic approval review denied publishing the parent without explicit user approval. Preserve #125 → #126 → traveller-actions → weapon-chains order.
+- character/{strike,weapon-motion,meshy,prop-pose,haft,gear} add a third buffered light strike, distinct wind-up/contact/recovery rates and wrist, shoulder and harness motion. Z or click once per strike. Uses procedural targets over existing clips. Timing values are proposed. combat/{arms,foes} resolve contacts in sweep order and stop a sword, axe or spear when Brand or the outlaw blocks. The seax retains its two-strike sequence.
+- Production build (existing chunk warning), typecheck and all 103 unit test files passed. Six focused test files also passed after simplifying the haft calculations. Chromium armoury.spec passed with world draws skipped. Separate software WebGL captures on the shipped rig include a simulated block. Full browser suite not run.
+- See docs/review/weapon-chains for selected frames. Next suggested check is shield clearance on slopes and moving opponents, followed by weapon-to-weapon contact. No general blade-on-blade physics in this pass.
 
 Traveller field actions 1.7–1.10 (Codex, codex/traveller-actions, based on #126 at 42543a3). Keep #125 and #126 first in merge order. See README and docs/review/actions for controls, review starts and Chromium captures.
 - character/{field-*,rest,obstacles,limb-reach,meshy}, main and UI handle sit/rise (6), drinking (7 or Shift + 7), food from the pack and weather gestures. Uses the existing rig and procedural props. Drinking and warmth are cosmetic. Fish and smoked game extend the existing well-fed system with proposed 30/60 second durations. No save format change.

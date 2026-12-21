@@ -259,3 +259,101 @@ test('rest pins the pelvis to its seat and the horn follows the hand only while 
   const recovered=hips.getWorldPosition(new Vector3())
   assert.ok(recovered.distanceTo(standing)<.01)
 })
+
+test('all three light strikes reach a standing opponent and keep both grips on long weapons', async (t) => {
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const { styleFor } = await import('../src/character/weapon-motion.ts')
+  const { itemModel } = await import('../src/items/item-models.ts')
+  const pose = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    speed: 0,
+    side: 0,
+    forward: 0,
+    vy: 0,
+    grounded: true,
+    turn: 0,
+  }
+  const ranges = {
+    sword: 1.7,
+    'hand-axe': 1.4,
+    'broad-axe': 1.5,
+    'bearded-axe': 1.5,
+    ravenbite: 1.55,
+    spear: 2.35,
+    'hunting-spear': 2.04,
+    'dane-axe': 1.65,
+    javelin: 1.85,
+  }
+  const results = []
+  for (const [name, distance] of Object.entries(ranges)) {
+    const id = 'northbound:' + name,
+      spec = registry.get(id).equip
+    const actor = await loadMeshyTraveller()
+    const layer = propPose(actor.root)
+    const held = gear(actor.model, actor.rigId!, itemModel)
+    held.sync(Equipment.from(registry, { 'mainHand/0': { item: id, count: 1 } }))
+    const blade = new Sheath(),
+      strike = new Strike()
+    blade.ready(true)
+    const base = new Vector3(),
+      tip = new Vector3(),
+      palm = new Vector3()
+    const target = { x: 0, z: -distance, y0: 0.76, y1: 1.55, radius: 0.32 }
+    const hits = new Set<number>()
+    const third: Vector3[] = []
+    let gap = 0,
+      jump = 0
+    for (let i = 0; i < 350; i++) {
+      if (i === 20 || (strike.playing && strike.count < 3 && strike.cutting && !strike.queued))
+        strike.press(
+          blade,
+          'light',
+          name === 'dane-axe' ? 0.84 : name === 'javelin' ? 1.15 : 1,
+          styleFor(spec),
+        )
+      layer.restore()
+      blade.update(1 / 60)
+      const before = strike.count
+      strike.update(1 / 60, blade)
+      actor.update(pose, 1 / 60, () => 0, blade, strike)
+      layer.update(strike, 0, blade.guard)
+      const a = base.toArray(),
+        b = tip.toArray()
+      assert.ok(held.bladeSegment('mainHand', base, tip))
+      if (before && before !== strike.count)
+        jump = Math.max(jump, tip.distanceTo(new Vector3(...b)))
+      if (spec?.twoHanded) {
+        const left = actor.bones.leftHand
+        palm.set(0, 0.102, -0.035).divideScalar(left.getWorldScale(new Vector3()).x)
+        left.localToWorld(palm)
+        held.node('mainHand')!.worldToLocal(palm)
+        gap = Math.max(gap, Math.hypot(palm.x, palm.z))
+      }
+      if (!strike.cutting) continue
+      if (strike.chain === 2) third.push(tip.clone())
+      if (sweepHit(a, b, base.toArray(), tip.toArray(), target)) hits.add(strike.count)
+    }
+    results.push({ name, hits: [...hits], gap, jump, third })
+  }
+  for (const { name, hits, gap, jump, third } of results) {
+    assert.deepEqual(hits, [1, 2, 3], name)
+    assert.ok(gap < 0.006, name + ' palm gap ' + gap)
+    assert.ok(jump < 0.015, name + ' tip discontinuity ' + jump)
+    assert.ok(third.length > 8)
+    if (name.includes('spear') || name === 'javelin') {
+      const z = Math.min(...third.map((v) => v.z))
+      assert.ok(
+        third[0]!.z - z > 0.36 && third.at(-1)!.z - z > 0.13,
+        name + ' must extend and withdraw',
+      )
+    } else {
+      assert.ok(
+        third[0]!.x < -0.3 && third.at(-1)!.x > 0.6,
+        name + ' must cross back from the left',
+      )
+    }
+  }
+})

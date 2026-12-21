@@ -275,12 +275,16 @@ export async function loadMeshyTraveller() {
     for (const clip of clips) base += loco.weights[clip]
     const l = weapon?.layers
     const total = armed && l ? l.draw + l.sheathe + l.stance : 0
-    const share = Math.min(0.995, total)
+    // During a weapon chain the full guard already poses the standing
+    // body. A second near-unit upper layer otherwise multiplies the
+    // full-body lunge weight by hundreds, snapping the pelvis on frame two.
+    const cap = strike?.style && strike.playing ? .48 : .995
+    const share = Math.min(cap, total)
     const scale = total > 0 ? (base * share) / (1 - share) / total : 0
     for (const key of ['draw', 'sheathe', 'stance'] as const)
       upper[key].setEffectiveWeight((l?.[key] ?? 0) * scale)
     // Running, the free arm and shoulders mostly follow the gait.
-    const rest = Math.min(0.995, (l?.stance ?? 0) * (1 - 0.75 * loco.weights.run))
+    const rest = Math.min(cap, (l?.stance ?? 0) * (1 - 0.75 * loco.weights.run))
     upper.stanceRest.setEffectiveWeight(
       armed && rest > 0 ? (base * rest) / (1 - rest) : 0,
     )
@@ -312,7 +316,7 @@ export async function loadMeshyTraveller() {
     const kickTime = kicking ? strike.time : 0
     const chamber = smooth(.15,.55,kickTime)*(1-smooth(1.04,1.55,kickTime))
     const extendKick = smooth(.48,.79,kickTime)*(1-smooth(.88,1.21,kickTime))
-    const struck = over(stab, strike?.kind==='kick' ? 0 : strike?.weight ?? 0, strike?.time ?? 0)
+    const struck = over(stab, strike?.kind==='kick' ? 0 : strike?.bodyWeight ?? 0, strike?.sample ?? 0)
     flinchTime += dt
     const flinchLength = flinchAction?.getClip().duration ?? 1
     const flinchShare =
@@ -336,12 +340,18 @@ export async function loadMeshyTraveller() {
     root.updateMatrixWorld(true)
     const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, flinched, weapon?.reach ?? 0)
     const idle = floor ? free*loco.weights.idle : 0
+    // Drive the returning cut from the trunk. A hard stop rolls the
+    // shoulders back before the player can recover to guard.
+    const returning = strike?.chain === 2 && strike.playing
+    const twist = returning && strike.style !== 'spear' && strike.style !== 'longSpear'
+      ? (.28 - .56*smooth(.56,1.2,strike.sample))*struck : 0
+    const recoil = strike?.recoil ?? 0
     for (const bone of spine) {
       bone.getWorldQuaternion(spineWorld)
       bend
-        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
+        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
         .multiply(tmp.setFromAxisAngle(ahead, (loco.roll+idle*loco.settleRoll) / spine.length))
-      bend.premultiply(tmp.setFromAxisAngle(up,(shield?.angle ?? 0)*.5/spine.length))
+      bend.premultiply(tmp.setFromAxisAngle(up,((shield?.angle ?? 0)*.5+twist)/spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
     // The neck partly stabilises the horizon while the torso banks.

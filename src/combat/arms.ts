@@ -6,6 +6,7 @@ import { javelin, ravenbite } from '../items/armoury.ts'
 // the rig has moved, poseBow, closeGrip and sweep).
 
 import { Quaternion, Vector3 as V3, type PerspectiveCamera, type Scene } from 'three'
+import { styleFor } from '../character/weapon-motion.ts'
 import { Sheath } from '../character/draw.ts'
 import type { gear } from '../character/gear.ts'
 import { Guard } from '../character/guard.ts'
@@ -282,7 +283,7 @@ export function arms(host: ArmsHost) {
         const kind = kick ? 'kick' : shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
           guard.counter>0 ? 'counter' : input.guarding && shield ? 'bash' : 'light'
         const pace = kick ? 1 : id==='northbound:dane-axe' ? .84 : id===javelin ? 1.15 : 1
-        strike.press(blade,kind,pace)
+        strike.press(blade,kind,pace,styleFor(bag.equipment.mainHand()?.equip))
       }
       if (draw && live && !bowOut && !strike.playing && !strike.queued) {
         if (sheathable) blade.toggle()
@@ -453,23 +454,24 @@ export function arms(host: ArmsHost) {
         held=true
       } else if (strike.kind!=='bash' || !strike.playing)
         held=!!host.worn?.bladeSegment('mainHand', edge.base, edge.tip)
-      if (held && edge.valid && strike.cutting)
+      if (held && edge.valid && strike.cutting) {
+        // Resolve the first obstruction first, regardless of registration order.
+        const contacts: {target: Target; contact: Contact}[] = []
+        const a = edge.last[0].toArray(), b = edge.last[1].toArray()
+        const c = edge.base.toArray(), d = edge.tip.toArray()
         for (const target of targets) {
           if (!target.active()) continue
-          const contact = sweepHit(
-            edge.last[0].toArray(),
-            edge.last[1].toArray(),
-            edge.base.toArray(),
-            edge.tip.toArray(),
-            target.capsule,
-          )
-          if (contact && hitLog.first(strike.count, target.id))
-            target.struck(
-              contact,
-              contact.point[0] - pose.x,
-              contact.point[2] - pose.z,
-            )
+          const contact = sweepHit(a, b, c, d, target.capsule)
+          if (contact) contacts.push({ target, contact })
         }
+        contacts.sort((a, b) => a.contact.at - b.contact.at)
+        for (const { target, contact } of contacts) {
+          if (!target.active() || !hitLog.first(strike.count, target.id)) continue
+          target.struck(contact, contact.point[0] - pose.x, contact.point[2] - pose.z)
+          if (strike.caught) break
+          strike.contact()
+        }
+      }
       edge.valid = held
       edge.last[0].copy(edge.base)
       edge.last[1].copy(edge.tip)

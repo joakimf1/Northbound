@@ -4,6 +4,7 @@
 // hit, when the player is committed to it and how far the body is turned
 // to aim the clip's lunge straight ahead. A press while sheathed draws
 // first; a press during a stroke is remembered and plays next.
+import { advanceStroke, type Style } from './weapon-motion.ts'
 import type { Sheath } from './draw.ts'
 
 export interface Stroke {
@@ -59,6 +60,13 @@ export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter' | 'kick'
 export class Strike {
   kind: Attack = 'light'
   private next: Attack = 'light'
+  private nextStyle?: Style
+  style?: Style
+  /** 0 opens the chain. 1 and 2 are the two buffered light cuts. */
+  chain = 0
+  private lead = 0
+  private contactAge = Infinity
+  private caughtAt?: number
   private pace = 1
   private nextPace = 1
   /** True while a stroke plays. */
@@ -69,7 +77,7 @@ export class Strike {
   weight = 0
   /** Counts strokes, so a target is hit at most once per stroke. */
   count = 0
-  /** Alternate only on buffered attacks. A fresh press always opens normally. */
+  /** Use the overhand/second attack path. The seax alternates its two clips. */
   followUp = false
   /** A press waiting to play. */
   queued = false
@@ -82,11 +90,12 @@ export class Strike {
    * The attack button. Draws a sheathed weapon first (and strikes once it
    * is out). Returns false when the press is ignored.
    */
-  press(sheath: Sheath, kind: Attack='light', pace=1) {
+  press(sheath: Sheath, kind: Attack = 'light', pace = 1, style?: Style) {
     if (sheath.state === 'sheathing') return false
     if (this.playing && this.time > this.stroke.buffer) return false
     if (sheath.state === 'sheathed') sheath.toggle()
-    if (this.playing && (this.kind==='throw' || kind==='throw')) return false
+    if (this.playing && (this.kind === 'throw' || kind === 'throw')) return false
+    this.nextStyle = kind === 'light' || kind === 'heavy' || kind === 'counter' ? style : undefined
     this.next = kind
     this.nextPace = pace
     this.queued = true
@@ -98,16 +107,84 @@ export class Strike {
     this.playing = false
     this.kind = this.next = 'light'
     this.followUp = false
+    this.style = this.nextStyle = undefined
+    this.chain = this.lead = 0
+    this.clearContact()
     this.queued = false
     this.time = 0
     this.weight = 0
   }
 
+  private clearContact() {
+    this.contactAge = Infinity
+    this.caughtAt = undefined
+  }
+
+  // A yielding target gives a small kick. A guard catches the blade and
+  // closes its damage window, while the recovery clock keeps running.
+  contact(blocked = false) {
+    if (!this.style || !this.cutting) return
+    if (blocked) this.caughtAt = this.time
+    if (blocked || this.contactAge === Infinity) this.contactAge = 0
+  }
+
+  get caught() {
+    return this.caughtAt !== undefined
+  }
+  get recoil() {
+    const age = this.contactAge
+    return (
+      smooth(0, 0.053, age) *
+      (1 - smooth(0.053, this.caught ? 0.35 : 0.21, age)) *
+      (this.caught ? 1 : 0.32)
+    )
+  }
+  get sample() {
+    return this.caughtAt === undefined
+      ? this.time
+      : this.caughtAt - 0.11 * smooth(0, 0.13, this.contactAge)
+  }
+  get release() {
+    return this.caught ? smooth(0.06, 0.36, this.contactAge) : 0
+  }
+  get bodyWeight() {
+    if (!this.style) return this.weight
+    return (
+      this.weight *
+      smooth(this.stroke.from, 0.4, this.time) *
+      (1 - smooth(this.stroke.commit, this.stroke.to, this.time)) *
+      (1 - this.release)
+    )
+  }
+  private get preparing() {
+    return (
+      this.queued &&
+      !!this.style &&
+      this.style === this.nextStyle &&
+      this.kind === 'light' &&
+      this.next === 'light' &&
+      this.chain < 2
+    )
+  }
+  // A late queue only buys as much anticipation as the remaining time allows.
+  get link() {
+    return (
+      smooth(0, 1, this.lead) *
+      (this.time > this.stroke.commit
+        ? 1
+        : 1 - smooth(this.stroke.from, this.stroke.hit[0], this.time))
+    )
+  }
+  get linkingThird() {
+    return this.time > this.stroke.commit ? this.chain === 1 : this.chain === 2
+  }
+
   /** True while the blade can hit. */
   get cutting() {
+    if (this.caught) return false
     const [a, b] = this.stroke.hit
-    if (this.kind==='kick') return this.playing && this.time>=.57 && this.time<=.97
-    return this.kind!=='throw' && this.playing && this.time >= a && this.time <= b
+    if (this.kind === 'kick') return this.playing && this.time >= 0.57 && this.time <= 0.97
+    return this.kind !== 'throw' && this.playing && this.time >= a && this.time <= b
   }
 
   /** True while the player is committed: no walking, no drawing. */
@@ -117,7 +194,7 @@ export class Strike {
 
   /** Radians to turn the body so the lunge goes where the player faces. */
   get turn() {
-    if (!this.playing || this.kind==='kick') return 0
+    if (!this.playing || this.kind === 'kick') return 0
     const s = this.stroke
     return (
       s.turn *
@@ -132,19 +209,34 @@ export class Strike {
     if (sheath.state !== 'drawn' && sheath.state !== 'drawing') this.reset()
     const chaining = this.playing
     if (this.playing) {
-      this.time += step * s.rate * this.pace
+      this.contactAge += step
+      const delta = step * s.rate * this.pace
+      this.time = this.style
+        ? advanceStroke(this.style, this.time, delta, s.hit, this.kind === 'heavy')
+        : this.time + delta
+      if (this.preparing && this.time > s.commit) this.lead = Math.min(1, this.lead + step / 0.24)
+      else if (this.time >= s.hit[0]) this.lead = Math.max(0, this.lead - step / 0.16)
       if (this.time >= s.to) {
         this.time = s.to
         this.playing = false
       }
     }
     if (!this.playing && this.queued && sheath.state === 'drawn') {
+      const linked = chaining && this.preparing
+      this.chain = linked ? this.chain + 1 : 0
+      if (!linked) this.lead = 0
+      this.style = this.nextStyle
+      this.clearContact()
       this.queued = false
       this.playing = true
       this.time = s.from
-      this.kind=this.next
-      this.pace=this.nextPace * ({light:1,heavy:.73,bash:1.46,throw:1.2,counter:1.55,kick:1.43})[this.kind]
-      this.followUp = this.kind==='heavy' || (this.kind==='light' && chaining && !this.followUp)
+      this.kind = this.next
+      this.pace =
+        this.nextPace *
+        { light: 1, heavy: 0.73, bash: 1.46, throw: 1.2, counter: 1.55, kick: 1.43 }[this.kind]
+      this.followUp =
+        this.kind === 'heavy' ||
+        (this.style ? this.chain === 1 : this.kind === 'light' && chaining && !this.followUp)
       this.count++
     }
     const target = this.playing ? 1 : 0

@@ -82,7 +82,10 @@ export function foes(host: FoesHost) {
             const zone=hitZone(contact.point[1]-loaded.target.y0+.55)
             const result = loaded.bout.struck(zone,strike.kind==='kick' || strike.kind==='bash')
             const { player, partner: his } = loaded.bout.score
-            if (result === 'blocked') play('block')
+            if (result === 'blocked') {
+              strike.contact(true)
+              play('block')
+            }
             else if (result) play('hit')
             if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
             if (result === 'touched')
@@ -112,7 +115,10 @@ export function foes(host: FoesHost) {
             const zone=hitZone(contact.point[1]-loaded.target.y0+.55)
             const result = loaded.bout.struck(zone,strike.kind==='kick' || strike.kind==='bash')
             const { player, partner: his } = loaded.bout.score
-            if (result === 'blocked') play('block')
+            if (result === 'blocked') {
+              strike.contact(true)
+              play('block')
+            }
             else if (result) play('hit')
             if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
             if (result === 'touched') say(`Touch! ${player}–${his}.`)

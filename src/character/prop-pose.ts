@@ -79,7 +79,7 @@ export function propPose(root: Object3D) {
       }
       // Blend a follow-up directly out of and back to ready. Replaying
       // the opener underneath would push the hand forward on recovery.
-      const t = strike?.playing && !strike.followUp && strike.kind!=='kick' ? strike.time : 0
+      const t = strike?.playing && !strike.followUp && strike.chain!==2 && strike.kind!=='kick' ? strike.sample : 0
       const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
       const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
       // The shared body clip gets a separate silhouette for each prop.
@@ -94,7 +94,7 @@ export function propPose(root: Object3D) {
         // The whole body still supplies the step and weight transfer. Build
         // the second stroke from shoulder-relative targets in metres, then
         // solve the arm once. Return to the same grip before another chain.
-        const time = strike.time
+        const time = strike.sample
         const [start, end] = strike.stroke.hit
         const draw = MathUtils.smoothstep(time, strike.stroke.from, start)
         const cut = MathUtils.smoothstep(time, start, end)
@@ -122,6 +122,29 @@ export function propPose(root: Object3D) {
           tilt = MathUtils.lerp(tilt, -.85 - 1.21 * cut, blend)
           yaw = MathUtils.lerp(yaw, -1.15 + 2.52 * cut, blend)
         }
+      }
+      if (strike?.playing && strike.chain === 2) {
+        const time = strike.sample
+        const [start, end] = strike.stroke.hit
+        const swing = MathUtils.smoothstep(time, start, end)
+        const blend =
+          MathUtils.smoothstep(time, strike.stroke.from, start) *
+          (1 - MathUtils.smoothstep(time, end, strike.stroke.commit))
+        const drive = Math.sin(Math.PI * swing)
+        // Return from the low side. A sword rises across the centreline,
+        // a short axe hooks back across the ribs, a spear lifts from the hip.
+        const side = spear ? 0.1 - 0.13 * drive : -0.43 + 0.82 * swing
+        const high = spear ? -0.38 + 0.22 * drive : axe ? -0.13 + 0.07 * drive : -0.4 + 0.6 * swing
+        const angle = spear
+          ? -1.31 - 0.16 * drive
+          : axe
+            ? -1.65 + 0.24 * swing
+            : -2.15 + 1.21 * swing
+        x = MathUtils.lerp(x, side, blend)
+        y = MathUtils.lerp(y, high, blend)
+        z = MathUtils.lerp(z, -0.24 - 0.41 * drive, blend)
+        tilt = MathUtils.lerp(tilt, angle, blend)
+        yaw = MathUtils.lerp(yaw, spear ? 0.08 : 1.18 - 2.36 * swing, blend)
       }
       // Ripostes return across the opponent's open side. Heavy attacks
       // travel a longer arc and recover lower than buffered light cuts.
@@ -161,6 +184,25 @@ export function propPose(root: Object3D) {
         z-=.11*guard
         yaw+=1.29*guard+direction*.58
         tilt-=.5*guard
+      }
+      if (strike?.style && strike.playing) {
+        const { link: carry, linkingThird: back, release, recoil } = strike
+        // Let the wrist give at contact. On a block, abandon the rest
+        // of the arc and draw the weapon back to its normal guard.
+        x = MathUtils.lerp(x, 0.17, release) + 0.07 * recoil
+        y = MathUtils.lerp(y, -0.37 + 0.075 * ready, release) + 0.055 * recoil
+        z = MathUtils.lerp(z, -0.24 - 0.06 * ready, release) + 0.12 * recoil
+        tilt = MathUtils.lerp(tilt, spear ? -0.14 : -0.52, release) + 0.21 * recoil
+        yaw = MathUtils.lerp(yaw, -0.18, release) - 0.14 * recoil
+        // Carry the hand into the queued wind-up, including across
+        // the instant the underlying body clip loops.
+        if (carry) {
+          x = MathUtils.lerp(x, spear ? 0.19 : back ? -0.22 : 0.31, carry)
+          y = MathUtils.lerp(y, back ? -0.26 : axe ? 0.18 : 0.06, carry)
+          z = MathUtils.lerp(z, spear ? -0.13 : -0.27, carry)
+          tilt = MathUtils.lerp(tilt, spear ? -1.18 : back ? -1.57 : axe ? 0.08 : -0.81, carry)
+          yaw = MathUtils.lerp(yaw, spear ? 0.1 : back ? 0.84 : axe ? 0.05 : -0.88, carry)
+        }
       }
       rotation.setFromEuler(angles.set(tilt, yaw, 0, 'YXZ'))
       rotation.multiply(palm)
