@@ -65,7 +65,7 @@ export interface Opponent extends Spot {
 export type SparEvent =
   | { kind: 'challenge' }
   | { kind: 'swing' }
-  | { kind: 'touch-player'; zone?:HitZone }
+  | { kind: 'touch-player'; zone?: HitZone }
   | { kind: 'guarded' }
   | { kind: 'parried' }
   | { kind: 'won' }
@@ -111,6 +111,40 @@ export class Sparring {
   readonly home: Readonly<Spot & { yaw: number }>
   readonly timing: SparTiming
   private pause = 1.2
+  private shove = 0
+  private held = 0
+  fallen = 0
+  disarmed = 0
+
+  get opening() {
+    return (
+      this.state === 'stagger' ||
+      this.state === 'flinch' ||
+      (this.state === 'attack' && this.time > this.timing.attack.hit[1])
+    )
+  }
+  clash() {
+    if (!this.cutting || this.touchedThisSwing) return false
+    this.touchedThisSwing = true
+    this.enter('stagger')
+    this.nextPause()
+    return true
+  }
+  catchHold(kind: 'push' | 'throw' | 'strip') {
+    if (!this.fighting || this.fallen || this.disarmed || this.held || this.cutting) return false
+    if (kind !== 'push' && !this.opening) return false
+    this.enter('stagger')
+    this.held = kind === 'push' ? 0.04 : 0.48
+    this.nextPause()
+    return true
+  }
+  releaseHold(kind: 'push' | 'throw' | 'strip') {
+    this.held = 0
+    if (kind === 'push') this.shove = 0.26
+    if (kind === 'throw') this.fallen = Math.max(this.fallen, 1.92)
+    if (kind === 'strip') this.disarmed = 3.1
+  }
+
   private touchedThisSwing = false
   private regroup = 0
   private readonly random: () => number
@@ -145,6 +179,7 @@ export class Sparring {
   }
 
   private enter(state: SparState) {
+    if (state === 'waiting') this.held = this.shove = this.fallen = this.disarmed = 0
     this.state = state
     this.time = 0
   }
@@ -158,14 +193,15 @@ export class Sparring {
    * The player's blade reached him. Returns 'blocked', 'touched' or
    * 'yielded' (the third touch), or undefined when he is not in a bout.
    */
-  struck(zone?:HitZone, breakGuard=false): 'blocked' | 'touched' | 'yielded' | undefined {
-    if (!this.fighting) return undefined
+  struck(zone?: HitZone, breakGuard = false): 'blocked' | 'touched' | 'yielded' | undefined {
+    if (!this.fighting || this.fallen > 0) return undefined
     if (this.state === 'block' && !breakGuard) return 'blocked'
     this.score.player++
-    this.flinchVariant = zone ? Number(zone!=='body') : 1 - this.flinchVariant
+    this.flinchVariant = zone ? Number(zone !== 'body') : 1 - this.flinchVariant
     this.nextPause()
     this.regroup = regroupTime
     if (this.score.player >= Sparring.touches) {
+      this.fallen = 2.22
       this.enter('yielded')
       return 'yielded'
     }
@@ -188,9 +224,9 @@ export class Sparring {
     // Facing him with the guard up, the player takes it on the arm.
     const guard = player.guard ?? 'none'
     const bearing = Math.atan2(player.x - this.x, player.z - this.z)
-    const facing = player.yaw !== undefined && guardCovers(player.yaw,bearing,false)
+    const facing = player.yaw !== undefined && guardCovers(player.yaw, bearing, false)
     if ((guard !== 'none' && facing) || player.untouchable) {
-      if (guard === 'parry' && facing && guardCovers(player.yaw!,bearing,true)) {
+      if (guard === 'parry' && facing && guardCovers(player.yaw!, bearing, true)) {
         this.enter('stagger')
         this.nextPause()
         return [{ kind: 'parried' }]
@@ -210,6 +246,13 @@ export class Sparring {
     const events: SparEvent[] = []
     const step = Math.max(0, Math.min(dt, 0.1))
     this.time += step
+    this.fallen = Math.max(0, this.fallen - step)
+    this.disarmed = Math.max(0, this.disarmed - step)
+    this.held = Math.max(0, this.held - step)
+    if (this.fallen || this.held) {
+      this.pace = 0
+      return events
+    }
     const dx = player.x - this.x,
       dz = player.z - this.z
     const distance = Math.hypot(dx, dz)
@@ -245,11 +288,11 @@ export class Sparring {
         const keep = this.regroup > 0 ? regroupDistance : close
         if (distance > keep + 0.25) move = walkSpeed
         else if (distance < keep - 0.45) move = -walkSpeed * (this.regroup > 0 ? 0.9 : 0.6)
-        this.pause -= step
+        if (!this.disarmed) this.pause -= step
         const facing = Math.abs(wrap(toward - this.yaw)) < 0.5
         if (player.strikes && distance < reach + 0.6 && this.random() < 0.4) {
           this.enter('block')
-        } else if (this.pause <= 0 && distance < reach && facing) {
+        } else if (!this.disarmed && this.pause <= 0 && distance < reach && facing) {
           this.enter('attack')
           this.touchedThisSwing = false
           events.push({ kind: 'swing' })
@@ -295,6 +338,15 @@ export class Sparring {
           events.push({ kind: 'reset' })
         }
         break
+    }
+    // Keep the dropped weapon on the ground until he can recover it.
+    if (this.disarmed) {
+      move = 0
+      wantYaw = this.yaw
+    }
+    if (this.shove > 0) {
+      move = -4.6 * (this.shove / 0.26)
+      this.shove = Math.max(0, this.shove - step)
     }
     // Turn, then step along the facing (backing off keeps the facing).
     this.yaw += Math.max(-turnRate * step, Math.min(turnRate * step, wrap(wantYaw - this.yaw)))

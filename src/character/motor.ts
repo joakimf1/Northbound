@@ -41,6 +41,8 @@ import { course, deck, posts, spawn } from '../world/course.ts'
 import { furniture, furnitureSize } from '../world/roster.ts'
 
 export interface Command {
+  /** Metres per second during a committed dodge or closing step. */
+  burst?: { x:number; z:number }
   x: number
   z: number
   pace: 'walk' | 'jog' | 'sprint'
@@ -511,6 +513,11 @@ export class Motor {
     const blend = Math.min(1, (dt * accelerationLimit) / (change || 1))
     this.vx += dx * blend
     this.vz += dz * blend
+    // Use the same swept capsule, slopes and walls as ordinary movement.
+    if (input.burst && p.grounded) {
+      this.vx = input.burst.x * traction(travel)
+      this.vz = input.burst.z * traction(travel)
+    }
     let vy = jump ? 5.35 : (p.grounded ? 0 : p.vy) - 16 * dt
     this.controller.computeColliderMovement(this.capsule, {
       x: this.vx * dt,
@@ -536,7 +543,8 @@ export class Motor {
     // A sprint traces a wider arc than a pivot. Ease out near the
     // desired heading without overshooting when a command is released.
     let rate = strafing ? 10 : 15 - 8 * Math.min(1, speed / speeds.sprint)
-    if (strafing && !norm) {
+    // A closing step can turn into a grip even inside the idle turn threshold.
+    if (strafing && !norm && !input.burst) {
       const error = Math.abs(wrap(input.face! - p.yaw))
       if (error > 1.1) this.aligning = true
       else if (error < 0.05) this.aligning = false

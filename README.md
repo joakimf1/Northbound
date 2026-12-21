@@ -45,6 +45,10 @@ Use I to equip a weapon. X draws or stows the equipped weapon. Short weapons han
 
 With a sword, axe or spear, queue one light attack during each swing to chain three strikes. The third attack returns from the left with a sword or axe, or drives forward from the hip with a spear. The Dane axe takes longer to lift and recover. A fresh series starts from the opening strike. When Brand or the outlaw catches one of these weapons in guard, the weapon recoils and that stroke can no longer hit a target behind the guard. See [weapon motion review](docs/review/weapon-chains/README.md).
 
+On foot outdoors, hold a direction and press 8 to sidestep or Shift + 8 to roll. With no direction the traveller retreats. Both moves use normal terrain collision. Rolling lowers the target for incoming axe blows. A low cut can still connect.
+
+Start a new game at `#yard`, equip the sword and draw with X to challenge Brand. The same moves work against the outlaw on the holding lane. Face him within two metres and press 9 to close and shove. Once he loses balance press Shift + 9 to grapple and throw him or 0 to wrench the axe free. Either follow-up scores one touch. A parry or crossed weapons also gives an opening. Blades must meet during both swings before a body hit to stop the cuts. A shove can be interrupted by his axe. He recovers a dropped axe after about three seconds. At three touches the loser falls and the bout ends. See the [motion review](docs/review/close-quarters/README.md).
+
 Equip the throwing spear and press 4 outdoors to throw along the view. Press 4 within three metres of the landed spear to recover it. Only one spear can be out at once. Beyond 50 metres, 4 returns a lost spear to your pack. On loading a mid-flight save the spear waits at the release point.
 
 Follow the cliff path from the hall to the memorial stone between 21:00 and 05:00. Watch for two ravens. Defeat the draug in melee and press N at the stone for Ravnebitt, a blackened axe inlaid with silver ravens. A heavy hit takes two of its three wounds. Losing costs eight hours. The unique axe adds 0.09 seconds to the parry window. New Game at `#barrow` starts near the mound at night.

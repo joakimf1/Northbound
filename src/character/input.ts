@@ -1,3 +1,4 @@
+import type { Move } from '../combat/manoeuvres.ts'
 import type { Stance } from './traversal.ts'
 import type { Command } from './motor.ts'
 
@@ -10,6 +11,7 @@ export const stick = { x: 0, y: 0, active: false }
 export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   const keys = new Set<string>()
   let stance:Stance='stand'
+  let move: Move | undefined
   let auto = false,
     jump = false,
     walk = false,
@@ -21,6 +23,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     guard = false,
     bow = false
   const clear = () => {
+    move = undefined
     guard = false
     bow = false
     auto = false
@@ -108,6 +111,10 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     if (e.code === 'Digit3') heavy = true
     if (e.code === 'Digit4') cast = true
     if (e.code === 'Digit5') kick = true
+    if (e.code === 'Digit8') move = e.shiftKey ? 'roll' : 'step'
+    if (e.code === 'Digit9') move = e.shiftKey ? 'throw' : 'push'
+    if (e.code === 'Digit0') move = 'strip'
+    if (move) auto = false
     // Z stabs, for players without a mouse button to spare.
     if (e.code === 'KeyZ') attack = true
     keys.add(e.code)
@@ -117,6 +124,11 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     /** Developer flight (src/dev/tools.ts): Space rises and C sinks while held. */
     flying: false,
     clear,
+    takeMove() {
+      const pressed = move
+      move = undefined
+      return pressed
+    },
     get auto() {
       return auto
     },

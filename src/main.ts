@@ -105,6 +105,8 @@ import { boutScore } from './ui/bout-score.ts'
 import { combatSounds } from './combat/sounds.ts'
 import { dummyPlace, loadDummy } from './world/dummy.ts'
 import { arms as armsOf, arrowItem, arrowsLeft, hasBow } from './combat/arms.ts'
+import { Manoeuvres } from './combat/manoeuvres.ts'
+import { manoeuvrePose } from './character/manoeuvre-pose.ts'
 import { foes as foesOf } from './combat/foes.ts'
 import { loadSparringPartner } from './character/sparring-partner.ts'
 import { encounterHint } from './ui/encounter-hint.ts'
@@ -273,9 +275,11 @@ async function start() {
   const appearance = meshy && appearanceEditor(meshy.model)
   const outside = new Motor(withEastDeck(vale.land)),
     training = new Motor()
+  const moves = new Manoeuvres()
+  const poseMove = meshy && manoeuvrePose(body, meshy.model, (x,z) => outside.floor(x,outside.current.y,z))
   const { field, eat, gesture, beginHunt } = fieldController(game, outside, hunting,
     () => motor === outside && !aboard() && !boarding.active && panel.preview === 'Live' &&
-      !panels.anyOpen('belongings') && !strike.committed && !bow.aiming,
+      !moves.active && !panels.anyOpen('belongings') && !strike.committed && !bow.aiming,
     () => { input.clear(); arms.stow() }, refreshBelongings, text => menu.say(text), vale.land.height)
   window.addEventListener('keydown', e => { if (!panels.anyOpen()) gesture(e) })
   const belongings = inventoryPanel(bag, {
@@ -374,6 +378,8 @@ async function start() {
   let pace = 1
   const defence = () => defenceOf(guard, immortal)
   const foes = foesOf({
+    moves,
+    edge: (base, tip) => !moves.active && !!worn?.bladeSegment('mainHand', base, tip),
     load:
       location.hash === '#procedural'
         ? undefined
@@ -389,6 +395,7 @@ async function start() {
     flinch: zone => {
       motor.injure(zone ?? 'body')
       field.stop()
+      moves.interrupt()
       meshy?.flinch(zone)
     },
     say: (text) => menu.say(text),
@@ -407,7 +414,7 @@ async function start() {
   const startFrom = (hash: string) =>
     startAt(hash, {
       game,
-      place: (at, y, yaw) => { field.stop(); motor.reset(at, y, yaw) },
+      place: (at, y, yaw) => { moves.clear(); field.stop(); motor.reset(at, y, yaw) },
       aim: (yaw, pitch) => view.aim(yaw, pitch),
       height: vale.land.height,
     })
@@ -440,6 +447,7 @@ async function start() {
     foes.show(!course)
     if (hallView) hallView.root.visible = !course
     archery?.setVisible(!course)
+    moves.clear()
     field.reset()
     arms.settle()
     if (place === 'trail')
@@ -589,6 +597,7 @@ async function start() {
             if (aboard() || boarding.active) return 'Tie up at the pier before travelling.'
             if (motor !== outside) reset('trail', true)
             field.stop()
+            moves.clear()
             outside.reset(to, groundFor(to, vale.land.height), to.yaw)
             view.aim(to.yaw, to.pitch)
             input.clear()
@@ -691,13 +700,14 @@ async function start() {
     if(sound==='hurt') {
       motor.injure('body')
       field.stop()
+      moves.interrupt()
       meshy?.flinch()
     }
   }
   const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
   arms.targets.push(watch.target)
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
-    panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming && !field.busy,
+    panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming && !field.busy && !moves.active,
     () => outside.current, destination => {
       input.clear()
       outside.reset(destination,destination.y,Math.PI)
@@ -760,14 +770,30 @@ async function start() {
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
-      if (preview !== 'Live' || boarding.active || aboard() || motor !== outside || outside.flying) field.stop()
-      else if (!held) {
-        const idle = blade.state === 'sheathed' && bow.state === 'away' && !input.guarding &&
+      const request = input.takeMove()
+      if (preview !== 'Live' || boarding.active || aboard() || motor !== outside || outside.flying) {
+        field.stop()
+        moves.clear()
+      } else if (!held) {
+        // A clash releases the weapon before the original stroke clip ends.
+        const recovered = !strike.playing || strike.release >= 1
+        if (request && !field.busy && recovered && !strike.queued && bow.state === 'away' &&
+            (blade.state === 'drawn' || blade.state === 'sheathed')) {
+          const message = moves.begin(request, outside.current, command, foes.nearest(outside.current))
+          if (message) menu.say(message)
+          if (moves.active) {
+            if (strike.playing) strike.reset()
+            field.stop()
+            guard.reset()
+          }
+        }
+        const idle = !moves.active && blade.state === 'sheathed' && bow.state === 'away' && !input.guarding &&
           !strike.playing && outside.current.speed < .1 && outside.current.grounded &&
           !command.x && !command.z && !command.jump && command.stance === 'stand'
         if (!idle && field.ambient) field.stop()
         field.weather(step, idle, snowOnGround.value, rainfall.value)
         field.step(step, outside.current, command)
+        moves.step(step, outside.current, command, foes.resolve)
       }
       if (preview !== 'Live') input.clear()
       else if (boarding.active || aboard()) {
@@ -802,6 +828,7 @@ async function start() {
             impact.hit(.6)
             motor.injure('legs')
             field.stop()
+            moves.interrupt()
             meshy?.flinch('legs')
           }
           if (event === 'defeat') {
@@ -987,6 +1014,7 @@ async function start() {
     if (!panel.paused) {
       expressionTime += frame
       if (meshy) animateFace(meshy.model, expressionTime)
+      poseMove?.restore()
       heldPose?.restore()
       if (motor === outside) {
         const honour = joinFeast(game, pose)
@@ -1031,13 +1059,13 @@ async function start() {
         pose,
         frame,
         onBoat,
-        busy: panels.anyOpen() || handsDown,
+        busy: panels.anyOpen() || handsDown || !!moves.active,
         live: preview === 'Live',
         outside: motor === outside,
         input,
       })
       const bladeOut = blade.state === 'drawn' || blade.state === 'drawing'
-      view.lock(foes.update(pose, fight, bladeOut, onBoat, motor === outside))
+      const freeHands = !!moves.active && moves.active.kind !== 'step'
       if (meshy) {
         meshy.update(
           pose,
@@ -1048,28 +1076,30 @@ async function start() {
           guard,
           field.active,
         )
-        worn?.stow('mainHand', !blade.inHand)
-        const handsFree = !handsDown && !onBoat && bow.inHand <= .5
+        worn?.stow('mainHand', !blade.inHand || freeHands)
+        const handsFree = !freeHands && !handsDown && !onBoat && bow.inHand <= .5
         worn?.showHeld(handsFree)
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
         arms.poseBow(pose)
         if (handsFree) heldPose?.update(strike, guard.weight, blade.guard, guard.angle)
         // Close the hand on the sheathed grip as it draws or lets go.
         arms.closeGrip()
-        // The blade sweeps from last frame's place to this one's.
-        arms.sweep(pose)
+        poseMove?.update(moves.active, fight)
       } else
         animation.update(rig, pose, frame, preview, (x, y, z) =>
           motor.floor(x, y, z),
         )
+      // A weapon clash can stop the stroke before either blade reaches a body.
+      view.lock(foes.update(pose, fight, bladeOut, onBoat, motor === outside))
+      if (meshy) arms.sweep(pose)
       const rightGrip = sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : Number(carried && !!bag.equipment.mainHand())
       const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
       const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
       const action = field.active
       const grip = action && ['dress','horn','skin','stew','fish','meat'].includes(action.kind) ? action.weight * .8 : 0
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
-        onBoat || handsDown ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
-        onBoat || handsDown ? (action?.kind === 'stew' ? grip : 0) : leftGrip)
+        onBoat || handsDown || freeHands ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
+        onBoat || handsDown || freeHands ? (action?.kind === 'stew' ? grip : 0) : leftGrip)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat)
       const next = meshy ? meshy.phase : animation.phase
       if (
@@ -1114,7 +1144,7 @@ async function start() {
       ? 'Aboard sailboat'
       : trip.aboard
         ? 'Aboard skiff'
-        : field.label ?? travelMotion(pose.travel) ?? (!pose.grounded
+        : moves.label ?? field.label ?? travelMotion(pose.travel) ?? (!pose.grounded
           ? 'Airborne'
           : pose.speed < 0.07
             ? 'Idle'

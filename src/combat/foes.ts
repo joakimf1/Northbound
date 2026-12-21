@@ -3,6 +3,8 @@
 // guard, the outlaw's demand, toll and robbery, and the score and view lock
 // that follow whichever bout is on. Both use Brand's model and bout.
 
+import { clash } from './clash.ts'
+import type { Manoeuvres, Hold } from './manoeuvres.ts'
 import { hitZone, type HitZone } from './contact.ts'
 import { Vector3, type Object3D } from 'three'
 import type { Guard } from '../character/guard.ts'
@@ -13,7 +15,18 @@ import type { GameState } from '../save/session.ts'
 import type { boutScore } from '../ui/bout-score.ts'
 import type { Play, Target } from './arms.ts'
 import type { Impact } from './impact.ts'
-import { ambush, beaten, demand, escape, escaped, hail, lurks, pay, robbed, toll } from './outlaw.ts'
+import {
+  ambush,
+  beaten,
+  demand,
+  escape,
+  escaped,
+  hail,
+  lurks,
+  pay,
+  robbed,
+  toll,
+} from './outlaw.ts'
 import { remark } from './remarks.ts'
 import type { Opponent, SparEvent } from './sparring.ts'
 import { sweepHit, type Capsule } from './sweep.ts'
@@ -29,6 +42,8 @@ const swing = (): Swing => ({
 })
 
 export interface FoesHost {
+  moves?: Manoeuvres
+  edge?(base: Vector3, tip: Vector3): boolean
   /**
    * Loads a foe on Brand's model, at `home` (Brand's yard by default) under
    * `name`; undefined (#procedural) loads neither.
@@ -44,7 +59,7 @@ export interface FoesHost {
   score: Pick<ReturnType<typeof boutScore>, 'show'>
   /** The line under the view with the outlaw's terms (src/ui/encounter-hint.ts). */
   terms: { show(text: string | undefined): void }
-  flinch(zone?:HitZone): void
+  flinch(zone?: HitZone): void
   say(text: string): void
   /** The bag changed: weapons lowered, gear and panel redrawn. */
   refreshBelongings(): void
@@ -60,7 +75,8 @@ export interface FoesHost {
 
 export function foes(host: FoesHost) {
   const { game, strike, guard, impact, play, score, terms, say } = host
-  const axe = swing(),
+  const weapon = swing(),
+    axe = swing(),
     outlawAxe = swing()
   const playerCapsule: Capsule = { x: 0, z: 0, y0: 0, y1: 0, radius: 0.32 }
   // Brand spars in the yard: draw a blade near him to start a bout.
@@ -68,6 +84,34 @@ export function foes(host: FoesHost) {
   let partnerSaw = 0
   /** His swings the player has guarded in a row, for a remark. */
   let guardedRun = 0
+  function award(foe: Foe, zone: HitZone, technique?: Hold) {
+    const result = foe.bout.struck(
+      zone,
+      !!technique || strike.kind === 'kick' || strike.kind === 'bash',
+    )
+    if (!result) return
+    const { player, partner: his } = foe.bout.score
+    if (result === 'blocked') {
+      strike.contact(true)
+      play('block')
+      impact.hit(0.3)
+      return
+    }
+    if (technique) foe.bout.releaseHold(technique)
+    play('hit')
+    impact.hit(result === 'yielded' ? 1 : 0.75)
+    if (result === 'yielded') {
+      if (foe === outlaw) {
+        encounter = 'hidden'
+        say(beaten(game))
+        host.refreshBelongings()
+      } else say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
+    } else {
+      const label =
+        technique === 'strip' ? 'Disarmed!' : technique === 'throw' ? 'Takedown!' : 'Touch!'
+      say(`${label} ${player}–${his}.` + (foe === partner ? ' ' + remark('touched') : ''))
+    }
+  }
   if (host.load)
     host
       .load()
@@ -77,21 +121,10 @@ export function foes(host: FoesHost) {
         host.targets.push({
           id: 'partner',
           capsule: loaded.target,
-          active: () => host.outside() && loaded.bout.fighting,
+          active: () => host.outside() && loaded.bout.fighting && !loaded.bout.fallen,
           struck(contact) {
-            const zone=hitZone(contact.point[1]-loaded.target.y0+.55)
-            const result = loaded.bout.struck(zone,strike.kind==='kick' || strike.kind==='bash')
-            const { player, partner: his } = loaded.bout.score
-            if (result === 'blocked') {
-              strike.contact(true)
-              play('block')
-            }
-            else if (result) play('hit')
-            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
-            if (result === 'touched')
-              say(`Touch! ${player}–${his}. ${remark('touched')}`)
-            if (result === 'yielded')
-              say(`Brand yields, ${player}–${his}. "Well struck. Again?"`)
+            const zone = hitZone(contact.point[1] - loaded.target.y0 + 0.55)
+            award(loaded, zone)
           },
         })
       })
@@ -110,23 +143,10 @@ export function foes(host: FoesHost) {
         host.targets.push({
           id: 'outlaw',
           capsule: loaded.target,
-          active: () => host.outside() && loaded.bout.fighting,
+          active: () => host.outside() && loaded.bout.fighting && !loaded.bout.fallen,
           struck(contact) {
-            const zone=hitZone(contact.point[1]-loaded.target.y0+.55)
-            const result = loaded.bout.struck(zone,strike.kind==='kick' || strike.kind==='bash')
-            const { player, partner: his } = loaded.bout.score
-            if (result === 'blocked') {
-              strike.contact(true)
-              play('block')
-            }
-            else if (result) play('hit')
-            if (result) impact.hit(result === 'blocked' ? 0.3 : result === 'yielded' ? 1 : 0.75)
-            if (result === 'touched') say(`Touch! ${player}–${his}.`)
-            if (result === 'yielded') {
-              encounter = 'hidden'
-              say(beaten(game))
-              host.refreshBelongings()
-            }
+            const zone = hitZone(contact.point[1] - loaded.target.y0 + 0.55)
+            award(loaded, zone)
           },
         })
       })
@@ -170,22 +190,44 @@ export function foes(host: FoesHost) {
     const events = foe.bout.update(fight, opponent)
     foe.update(fight)
     const axeHeld = foe.axe(swing.base, swing.tip)
-    if (axeHeld && swing.valid && foe.bout.cutting) {
+    if (axeHeld && swing.valid && foe.bout.cutting && fight > 0) {
       playerCapsule.x = at.x
       playerCapsule.z = at.z
       playerCapsule.y0 = at.y + 0.3
-      const lowering=.38*(at.travel?.sneak ?? 0)+.58*(at.travel?.crawl ?? 0)
-      playerCapsule.y1 = at.y + 1.5-lowering
+      const lowering = 0.38 * (at.travel?.sneak ?? 0) + 0.58 * (at.travel?.crawl ?? 0)
+      const duck = Math.max(lowering, host.moves?.lowering ?? 0)
+      playerCapsule.y1 = at.y + 1.5 - duck
       const contact = sweepHit(
-          swing.last[0].toArray(),
-          swing.last[1].toArray(),
-          swing.base.toArray(),
-          swing.tip.toArray(),
-          playerCapsule,
+        swing.last[0].toArray(),
+        swing.last[1].toArray(),
+        swing.base.toArray(),
+        swing.tip.toArray(),
+        playerCapsule,
+      )
+      if (weapon.valid && strike.cutting && strike.kind !== 'kick' && strike.kind !== 'bash') {
+        const oldBase = weapon.last[0].toArray(),
+          oldTip = weapon.last[1].toArray()
+        const base = weapon.base.toArray(),
+          tip = weapon.tip.toArray()
+        const body = sweepHit(oldBase, oldTip, base, tip, foe.target)
+        const cross = clash(
+          [oldBase, oldTip],
+          [base, tip],
+          [swing.last[0].toArray(), swing.last[1].toArray()],
+          [swing.base.toArray(), swing.tip.toArray()],
+          Math.min(body?.at ?? 1, contact?.at ?? 1),
         )
-      if (contact) {
+        if (cross && foe.bout.clash()) {
+          strike.contact(true)
+          impact.hit(0.8)
+          play('block', 1.3)
+          say('Blades crossed · Step in to throw or disarm')
+        }
+      }
+      if (contact && foe.bout.cutting) {
         for (const event of foe.bout.axeLanded(opponent)) {
-          if (event.kind==='touch-player') event.zone=hitZone((contact.point[1]-at.y)*1.8/(1.8-lowering))
+          if (event.kind === 'touch-player')
+            event.zone = hitZone(((contact.point[1] - at.y) * 1.8) / (1.8 - duck))
           events.push(event)
         }
       }
@@ -225,6 +267,24 @@ export function foes(host: FoesHost) {
   }
 
   return {
+    nearest(pose: Pose) {
+      return [partner, outlaw]
+        .filter((f): f is Foe => !!f && f.root.visible && f.bout.fighting)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.bout.x - pose.x, a.bout.z - pose.z) -
+            Math.hypot(b.bout.x - pose.x, b.bout.z - pose.z),
+        )[0]
+    },
+    resolve(foe: Foe, kind: Hold) {
+      if (!foe.bout.fighting || !foe.root.visible) return
+      if (kind === 'push') {
+        foe.bout.releaseHold(kind)
+        play('block', 0.5)
+        impact.hit(0.32)
+        say('Off balance · Shift + 9 to throw · 0 to disarm')
+      } else award(foe, 'body', kind)
+    },
     /** Brand, and the outlaw once he has stepped out, are solid. */
     bodies() {
       return {
@@ -247,16 +307,20 @@ export function foes(host: FoesHost) {
      * while a bout is fought.
      */
     update(pose: Pose, fight: number, bladeOut: boolean, onBoat: boolean, outside: boolean) {
+      const valid = bladeOut && outside && !onBoat && !!host.edge?.(weapon.base, weapon.tip)
+      weapon.valid = weapon.valid && valid
       // Brand watches the player's blade and fights back.
       if (partner && outside) {
         const events = duel(partner, axe, partnerSaw, bladeOut, pose, fight)
         partnerSaw = strike.count
         for (const event of events) {
           const { player, partner: his } = partner.bout.score
-          if (event.kind === 'challenge')
-            say('Brand: "Three touches wins. Guard yourself!"')
-          if (event.kind === 'won')
+          if (event.kind === 'challenge') say('Brand: "Three touches wins. Guard yourself!"')
+          if (event.kind === 'won') {
+            strike.reset()
+            host.moves?.defeat(pose)
             say(`Brand wins the bout, ${his}–${player}. "Again?"`)
+          }
         }
         aftermath(events, partner, 'Brand')
       }
@@ -294,11 +358,13 @@ export function foes(host: FoesHost) {
             encounter = 'hidden'
             const said = robbed(game)
             host.refreshBelongings()
-            // After this frame: he leaves the player at the foot of the trail.
-            queueMicrotask(() => {
+            const wake = () => {
               host.wake()
               say(said)
-            })
+            }
+            strike.reset()
+            if (host.moves) host.moves.defeat(pose, wake)
+            else queueMicrotask(wake)
           }
         }
         outlawSaw = strike.count
@@ -314,8 +380,13 @@ export function foes(host: FoesHost) {
             : undefined,
         )
       } else terms.show(undefined)
+      weapon.last[0].copy(weapon.base)
+      weapon.last[1].copy(weapon.tip)
+      weapon.valid = valid
       // The score and the view follow whichever bout is on.
-      const foe = !outside ? undefined : [outlaw, partner].find((f) => f && f.bout.state !== 'waiting')
+      const foe = !outside
+        ? undefined
+        : [outlaw, partner].find((f) => f && f.bout.state !== 'waiting')
       score.show(foe?.bout.score, foe === outlaw ? 'Outlaw' : 'Brand')
       return foe?.bout.fighting ? Math.atan2(pose.x - foe.bout.x, pose.z - foe.bout.z) : undefined
     },

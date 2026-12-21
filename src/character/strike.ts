@@ -123,7 +123,7 @@ export class Strike {
   // A yielding target gives a small kick. A guard catches the blade and
   // closes its damage window, while the recovery clock keeps running.
   contact(blocked = false) {
-    if (!this.style || !this.cutting) return
+    if (!this.cutting || (!blocked && !this.style)) return
     if (blocked) this.caughtAt = this.time
     if (blocked || this.contactAge === Infinity) this.contactAge = 0
   }
@@ -148,7 +148,7 @@ export class Strike {
     return this.caught ? smooth(0.06, 0.36, this.contactAge) : 0
   }
   get bodyWeight() {
-    if (!this.style) return this.weight
+    if (!this.style) return this.weight * (1 - this.release)
     return (
       this.weight *
       smooth(this.stroke.from, 0.4, this.time) *

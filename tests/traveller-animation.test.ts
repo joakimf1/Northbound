@@ -3,6 +3,9 @@ import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { Group, Quaternion, Vector3, AnimationMixer, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { fallRig } from '../src/character/fall.ts'
+import { droppedAxe } from '../src/character/dropped-axe.ts'
 import { loadMeshyTraveller } from '../src/character/meshy.ts'
 import { propPose } from '../src/character/prop-pose.ts'
 import { Strike } from '../src/character/strike.ts'
@@ -18,8 +21,9 @@ import { oarGrip } from '../src/character/oar-grip.ts'
 
 // Test the shipped player as well as the procedural fixture. Remove only the
 // image references so the GLB can be sampled without a browser image decoder.
-async function traveller() {
-  const file = readFileSync('public/assets/characters/meshy-traveller-male.glb')
+const traveller = () => rigAsset('meshy-traveller-male')
+async function rigAsset(name: string) {
+  const file = readFileSync('public/assets/characters/' + name + '.glb')
   const size = file.readUInt32LE(12)
   const json = JSON.parse(file.toString('utf8', 20, 20 + size))
   json.materials = json.materials.map(() => ({}))
@@ -29,7 +33,7 @@ async function traveller() {
   assert.ok(header.length <= size)
   file.fill(32, 20, 20 + size)
   header.copy(file, 20)
-  return new GLTFLoader().parseAsync(Uint8Array.from(file).buffer, '')
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(file).buffer, '')
 }
 
 test('all traveller clips keep the skinned skeleton finite throughout playback', async () => {
@@ -356,4 +360,44 @@ test('all three light strikes reach a standing opponent and keep both grips on l
       )
     }
   }
+})
+
+test('both duel rigs fall onto the ground, then restore the animated skeleton', async () => {
+  for (const name of ['meshy-traveller-male', 'npc-frostfang-raider']) {
+    const { scene } = await rigAsset(name)
+    const fall = fallRig(scene, () => 0)
+    assert.ok(fall)
+    const hips = scene.getObjectByName('mixamorigHips')!
+    const head = scene.getObjectByName('mixamorigHead')!
+    const at = new Vector3()
+    const original = hips.position.clone()
+    const rotation = hips.quaternion.clone()
+    for (let i = 0; i < 90; i++) {
+      fall.restore()
+      fall.update(2.35 - i / 60, 1 / 60, 0)
+    }
+    assert.ok(hips.getWorldPosition(at).y > .1 && at.y < .35, name)
+    assert.ok(head.getWorldPosition(at).y > 0 && at.y < .6, name + ' ' + at.y)
+    fall.restore()
+    fall.update(0, 1 / 60, 0)
+    assert.ok(hips.position.equals(original))
+    assert.ok(hips.quaternion.equals(rotation))
+  }
+})
+
+test('disarming the raider separates the actual axe and restores the original mesh', async () => {
+  const { scene } = await rigAsset('npc-frostfang-raider')
+  const hand = scene.getObjectByName('mixamorigRightHand')!
+  const skin = scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh
+  const original = skin.geometry
+  const drop = droppedAxe(scene, hand, scene, () => 0)
+  assert.ok(drop)
+  for (let i = 0; i < 60; i++) drop.update(3.1 - i / 60, 1 / 60)
+  const loose = scene.getObjectByName('fallen-axe') as SkinnedMesh
+  assert.ok(loose?.visible && loose.position.y < .15)
+  assert.ok(loose.geometry.index!.count > 60)
+  assert.equal(skin.geometry.index!.count + loose.geometry.index!.count, original.index!.count)
+  drop.update(0, 1 / 60)
+  assert.ok(!loose.visible)
+  assert.equal(skin.geometry, original)
 })
