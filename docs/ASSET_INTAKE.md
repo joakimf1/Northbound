@@ -174,3 +174,24 @@ blender -b --python tools/row-grip.py -- public/assets/characters/meshy-travelle
 ```
 
 The runtime aligns the wrists to the oars, closes the hands during the grasp and releases them when putting the oars away. The shape is specific to this traveller and this oar diameter. Recheck the hands after any model or oar change. This pass uses no new finger bones. The procedural fallback keeps its original hand shape.
+
+## Third batch: 31 unrigged Meshy models, reviewed 2026-12-22
+
+Nothing here is committed or used yet. The names are Meshy's file names. The buildings and ships are in the release `mostly_buildings_and_other_stuff_1.zip`; the owner holds the originals of the rest. All uses below are proposals.
+
+**License: open.** Most files were downloaded from meshy.ai, and some names suggest other people's Community models. Before any file is committed, record for each whether the owner generated it or who published it, and under which terms.
+
+**State.** One mesh and one PBR material each, no skeleton, no clips. 4,500 to 8 million triangles, 2048² to 8192² textures. Characters face +Z and are 0.95 or 1.9 units tall, so scale each to its height.
+
+| Verdict | Models and proposed use |
+| --- | --- |
+| Use first | bandit_n (the outlaw), Bandit_L (leader of the road raiders), Patchwork_Wanderer and ninja_level_1 (road raiders), Arms_Outstretched_Artisan (Stein), The_Spearman_of_Ashwood (Haki; he carries no spear), Medieval_Peasant (Toke), The_Weathered_Matriarch (Bera), Ironclad_Matron (Liv), Full_body_character_reference (Vigdis; warm the skin), The_Weathered_Wanderer (new: a wandering storyteller), Dragonship_at_Dusk (an empty hull with an open deck, for the pier) |
+| Adapt | one of the two monks (a traveller from the south), Medieval_Blacksmith_Workshop_Tools and Rustic_Medieval_Workshop_Props (split into single props), Rustic_Butcher_s_Stall (market day; replace the white trays), Viking_Armory (already in public/assets/props; split off shields), Ragged_Mantle and Viking_Woodsman_Attire (player clothing; the outfit has no head or hands), Blacksmith_Forge_Hut, Dragonroof_Longhall, Thatched_Log_Cabin and Realistic_Vikingstyle (new places, not replacements), Long_Ship (its crew is part of the mesh: far out on the fjord only), Dire_Wolf (a rare beast of folklore; needs a four-legged rig and calmer eyes) |
+| Skip | Wasteland_Sun_Pilgrim (modern kit, hands fused in prayer), Peasant_Girl_with_Wooden_Bucket (painted light, doll-like face, bucket fused), Medieval_Armory_Stall (high medieval), Viking_Roundhouse (a version is already in public/assets/buildings, unused), Vikingstyle (near copy of Realistic_Vikingstyle) |
+
+### Recipe that worked (tested on bandit_n and The_Weathered_Matriarch)
+1. Reduce in two passes with meshoptimizer `simplifyWithAttributes` (UV and normal weights): first the body with the head locked, then the head with the body locked. About 9,000 triangles for the head and 13,000 for the body kept the faces of three figures; 15,000 spread evenly tore them at the UV seams. Then `compactPrimitive`, or the unused vertices stay in the file. 1.7 to 3.3 MB with 2048² WebP, before gltfpack.
+2. Place the joints by hand from front and side views. Blender's automatic weights work on the clean low meshes; on reduced heavy meshes they fail, so weight a 12 mm voxel shell instead and copy to the nearest points.
+3. Bend the limbs to the traveller's rest directions with those weights, keep the traveller's joint rotations and move only the joints. The clips then play without retargeting; scale the hip translation by hip height.
+
+Still to solve: legs show through long skirts, the hands have no finger bones, small dark flecks remain at some seams, and the figures have not been seen in the game's own light.
