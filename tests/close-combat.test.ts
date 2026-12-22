@@ -35,7 +35,6 @@ test('kick contact is confined to the extension and interrupts a raised shield',
   strike.update(.01,blade)
   assert.ok(!strike.cutting)
   strike.update(.25,blade)
-  assert.equal(strike.turn,0)
   assert.ok(strike.cutting)
   const foe=new Sparring({...player,yaw:0})
   foe.state='block'

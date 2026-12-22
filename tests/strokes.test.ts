@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Vector3 } from 'three'
+import { Quaternion, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { choose, forms, stepped, weapons, type FormId, type Way } from '../src/character/forms.ts'
 import { Sheath } from '../src/character/draw.ts'
@@ -67,8 +67,9 @@ function string(style: Strike['style'], kinds: ('light' | 'heavy')[], pause = 0)
 
 test('presses in a row play the string, a heavy one ends it by its length', () => {
   const { light, heavy } = weapons.sword
-  assert.deepEqual(string('sword', ['light', 'light', 'light', 'light']), light)
-  assert.deepEqual(string('sword', ['light', 'light', 'light', 'light', 'light']), [...light, light[0]])
+  const whole = light.map(() => 'light' as const)
+  assert.deepEqual(string('sword', whole), light)
+  assert.deepEqual(string('sword', [...whole, 'light']), [...light, light[0]])
   assert.deepEqual(string('sword', ['heavy']), [heavy[0]])
   assert.deepEqual(string('sword', ['light', 'heavy']), [light[0], heavy[1]])
   assert.deepEqual(string('sword', ['light', 'light', 'heavy', 'light']), [light[0], light[1], heavy[2], light[0]])
@@ -111,20 +112,20 @@ test('mighty blows are the finishers and the heavy ones', () => {
   }
   assert.ok(!blow('light', 'hew').mighty)
   assert.ok(blow('light', 'smash').mighty)
-  assert.ok(blow('heavy', 'cleave').mighty)
-  assert.ok(blow('heavy', 'cleave').force > blow('light', 'cleave').force)
+  assert.ok(blow('heavy', 'riser').mighty)
+  assert.ok(blow('heavy', 'riser').force > blow('light', 'riser').force)
 })
 
 test('every stroke of every weapon lands on people and beasts at fighting distance', async (t) => {
   t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
   const missed: string[] = []
   // A knife and the shortest cuts need another step at the far end.
-  const far = (name: string, id: FormId) => (name === 'seax' || ['sweep', 'hook', 'cleave'].includes(id) ? 1.6 : 1.9)
+  const far = (name: string, id: FormId) => (name === 'seax' || id === 'sweep' ? 1.6 : 1.9)
   for (const name of melee) {
     const f = await fighter(name)
     for (const id of used(f.style ?? 'seax')) for (const low of [false, true]) {
       // Nobody hews a wolf in a leap or with a level sweep (Strike.focus).
-      if (low && (id === 'leap' || id === 'sweep' || id === 'hook')) continue
+      if (low && (id === 'leap' || id === 'sweep')) continue
       for (const distance of low ? [1.2, 1.5] : [1, 1.4, far(name, id)]) {
         f.reset()
         for (let i = 0; i < 8; i++) f.step()
@@ -150,6 +151,44 @@ test('every stroke of every weapon lands on people and beasts at fighting distan
     }
   }
   assert.deepEqual(missed, [])
+})
+
+test('a fighter looks at the opponent, stands on the feet and never breaks a wrist', async (t) => {
+  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+  const spot = () => new Vector3(), turn = new Quaternion(), degrees = 180 / Math.PI
+  for (const name of ['seax', 'sword', 'bearded-axe', 'spear', 'dane-axe', 'hunting-spear']) {
+    const f = await fighter(name)
+    const at = (bone: string, prefix = 'mixamorig') => f.actor.model.getObjectByName(prefix + bone)!.getWorldPosition(spot())
+    const wrist = (side: string) => {
+      const fingers = spot().set(0, 1, 0).applyQuaternion(f.actor.model.getObjectByName(`mixamorig${side}Hand`)!.getWorldQuaternion(turn))
+      return fingers.angleTo(at(side + 'Hand').sub(at(side + 'ForeArm'))) * degrees
+    }
+    for (const id of used(f.style ?? 'seax')) {
+      f.reset()
+      for (let i = 0; i < 40; i++) f.step()
+      f.strike.press(f.blade, 'light', 1, f.style)
+      f.strike.update(0, f.blade)
+      f.strike.id = id
+      f.strike.form = forms[id]
+      f.strike.time = 0
+      const feet = () => [at('LeftToeBase'), at('RightToeBase')]
+      let before = feet(), slid = 0
+      while (f.strike.playing) {
+        f.step(1 / 60, 1.5)
+        const what = `${name} ${id} at ${f.strike.time.toFixed(2)}`
+        const gaze = at('headfront', '').sub(at('Head')).setY(0)
+        assert.ok(gaze.angleTo(spot().set(0, 0, -1)) * degrees < 8, what + ': looks away')
+        assert.ok(wrist('Right') < 62, `${what}: right wrist ${wrist('Right').toFixed(0)} degrees`)
+        assert.ok(wrist('Left') < 62, `${what}: left wrist ${wrist('Left').toFixed(0)} degrees`)
+        const now = feet()
+        if (id !== 'leap') assert.ok(Math.min(now[0]!.y, now[1]!.y) < 0.12, what + ': off the ground')
+        // The foot that slides least is the one stood on.
+        slid += Math.min(...now.map((p, i) => Math.hypot(p.x - before[i]!.x, p.z - before[i]!.z)))
+        before = now
+      }
+      assert.ok(slid < 0.45, `${name} ${id}: skates ${slid.toFixed(2)} m`)
+    }
+  }
 })
 
 test('one stroke runs into the next without whipping round, and back to rest', async (t) => {

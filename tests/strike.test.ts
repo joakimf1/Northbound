@@ -7,7 +7,7 @@ import { HitLog, closestSegments, sweepHit, type Capsule } from '../src/combat/s
 import { Sway } from '../src/world/dummy.ts'
 import { combatWave } from '../src/combat/sounds.ts'
 
-const stab = forms.stab
+const thrust = forms.thrust
 const drawn = () => {
   const s = new Sheath()
   s.toggle()
@@ -29,32 +29,29 @@ test('a press while sheathed draws first, then strikes', () => {
   assert.equal(sheath.state, 'drawing')
   tick(sheath, strike, 0.5)
   assert.equal(strike.playing, false, 'waits for the blade to be out')
-  tick(sheath, strike, 2)
+  for (let i = 0; i < 120 && !strike.playing; i++) tick(sheath, strike, 1 / 60)
   assert.equal(sheath.state, 'drawn')
   assert.equal(strike.playing, true)
   assert.equal(strike.count, 1)
 })
 
-test('the hit window, commitment and turn follow the stroke', () => {
+test('the hit window and commitment follow the stroke', () => {
   const sheath = drawn()
   const strike = new Strike()
   strike.press(sheath)
   strike.update(0, sheath)
-  assert.equal(strike.time, stab.from)
+  assert.equal(strike.time, thrust.from)
   assert.equal(strike.cutting, false)
   assert.equal(strike.committed, true)
-  assert.equal(strike.turn, 0)
-  const at = (time: number) => {
+  const cutsAt = (time: number) => {
     strike.time = time
-    return { cutting: strike.cutting, turn: strike.turn }
+    return strike.cutting
   }
-  assert.equal(at(stab.hit[0] - 0.01).cutting, false)
-  assert.equal(at(stab.hit[0]).cutting, true)
-  assert.equal(at(stab.hit[1] + 0.01).cutting, false)
-  assert.ok(Math.abs(at(1.0).turn - stab.turn) < 1e-9, 'fully turned in the lunge')
-  assert.equal(at(stab.to).turn, 0)
-  strike.time = stab.from
-  tick(sheath, strike, (stab.to - stab.from) / stab.rate + 0.05)
+  assert.equal(cutsAt(thrust.hit[0] - 0.01), false)
+  assert.equal(cutsAt(thrust.hit[0]), true)
+  assert.equal(cutsAt(thrust.hit[1] + 0.01), false)
+  strike.time = thrust.from
+  tick(sheath, strike, (thrust.to - thrust.from) / thrust.rate + 0.05)
   assert.equal(strike.playing, false)
   assert.equal(strike.committed, false)
   tick(sheath, strike, 0.5)
@@ -67,7 +64,7 @@ test('a press during a stroke plays next; a late one is dropped', () => {
   strike.press(sheath)
   tick(sheath, strike, 0.3)
   assert.equal(strike.press(sheath), true)
-  tick(sheath, strike, (stab.link - stab.from) / stab.rate)
+  tick(sheath, strike, (thrust.link - thrust.from) / thrust.rate)
   assert.equal(strike.count, 2, 'the remembered press took over')
   assert.equal(strike.id, weapons.seax.light[1])
   strike.time = strike.form.buffer + 0.01
@@ -198,7 +195,7 @@ test('a finisher needs a weak opponent in reach, and lets go on a block', () => 
   for (const [style, kind, range, hp, finish] of [
     ['axe', 'heavy', 1.3, 1, 'leap'],
     ['axe', 'heavy', 1.3, 2, 'leap'],
-    ['longSpear', 'heavy', 1.3, 1, 'lowThrust'],
+    ['longSpear', 'heavy', 1.3, 1, 'lowPike'],
     ['axe', 'heavy', 1.3, 3, undefined],
     ['axe', 'light', 1.3, 1, undefined],
     ['axe', 'heavy', 3, 1, undefined],
@@ -214,13 +211,9 @@ test('a finisher needs a weak opponent in reach, and lets go on a block', () => 
     assert.equal(strike.mighty, kind === 'heavy')
     for (let i = 0; i < 100 && !strike.cutting; i++) strike.update(1 / 60, blade)
     assert.ok(strike.cutting)
-    if (style === 'longSpear') {
-      while (strike.time < 0.85) strike.update(1 / 60, blade)
-      assert.ok(strike.drive > 0, 'the hips push a thrust')
-    }
     strike.contact(true)
     strike.update(0.4, blade)
-    assert.ok(!strike.cutting && !strike.drive && !strike.lunge)
+    assert.ok(!strike.cutting && !strike.lunge)
     strike.reset()
     assert.ok(!strike.finishing)
   }
@@ -232,7 +225,7 @@ test('low prey is hewn from the ground, not in a leap', () => {
   strike.update(0, blade)
   assert.equal(strike.id, 'leap')
   strike.focus(1.4, true, 2)
-  assert.equal(strike.id, 'cleave')
+  assert.equal(strike.id, 'smash')
   for (let i = 0; i < 100 && !strike.cutting; i++) strike.update(1 / 60, blade)
   assert.ok(strike.dip > 0.5, 'and stooping')
 })

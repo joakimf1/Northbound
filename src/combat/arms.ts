@@ -16,7 +16,7 @@ import type { Command, Motor, Pose } from '../character/motor.ts'
 import { speeds } from '../character/motor.ts'
 import { reachOf } from '../character/prop-pose.ts'
 import { Strike } from '../character/strike.ts'
-import type { Way } from '../character/forms.ts'
+import { forms, type Way } from '../character/forms.ts'
 import type { createView } from '../core/view.ts'
 import { heldProps } from '../items/ravnhavn-set.ts'
 import type { GameState } from '../save/session.ts'
@@ -523,7 +523,7 @@ export function arms(host: ArmsHost) {
     },
     /** The blade sweeps from last frame's place to this one's; each target is hit once a stroke. */
     sweep(pose: Pose) {
-      if (strike.playing && strike.kind==='throw' && strike.time>=.83 && released!==strike.count) {
+      if (strike.playing && strike.kind==='throw' && strike.time>=forms.cast.hit[0] && released!==strike.count) {
         const item=host.worn?.node('mainHand')
         if (item?.visible && item.name==='gear:'+javelin) {
           released=strike.count

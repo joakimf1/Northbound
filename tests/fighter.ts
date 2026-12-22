@@ -8,6 +8,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Sheath } from '../src/character/draw.ts'
 import { gear } from '../src/character/gear.ts'
 import { loadMeshyTraveller } from '../src/character/meshy.ts'
+import { playerStrokes } from '../src/character/player-strokes.ts'
 import { propPose, reachOf } from '../src/character/prop-pose.ts'
 import { Strike } from '../src/character/strike.ts'
 import { styleFor } from '../src/character/weapon-motion.ts'
@@ -44,7 +45,7 @@ export async function fighter(weapon: string, shield = false) {
     ...(shield ? { 'offHand/0': { item: 'northbound:round-shield', count: 1 } } : {}),
   }))
   held.stow('mainHand', false)
-  const layer = propPose(actor.root)
+  const layer = propPose(actor.root), strokes = playerStrokes(actor.root, actor.model)
   const blade = new Sheath(), strike = new Strike()
   strike.length = reachOf(held.node('mainHand'))
   blade.ready(true)
@@ -52,10 +53,11 @@ export async function fighter(weapon: string, shield = false) {
   const pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, side: 0, forward: 0, vy: 0, grounded: true, turn: 0 }
   const prop = held.node('mainHand')!
   return {
-    actor, held, blade, strike, base, tip, pose, prop,
+    actor, held, blade, strike, strokes, base, tip, pose, prop,
     style: styleFor(spec),
     twoHanded: !!spec?.twoHanded,
     reset() {
+      strokes.restore()
       layer.restore()
       strike.reset()
       actor.reset()
@@ -67,6 +69,7 @@ export async function fighter(weapon: string, shield = false) {
      * the edge meets one of `bodies` in it.
      */
     step(dt = 1 / 60, target?: number, bodies: readonly Capsule[] = [], guard = 0) {
+      strokes.restore()
       layer.restore()
       blade.update(dt)
       strike.update(dt, blade)
@@ -78,6 +81,8 @@ export async function fighter(weapon: string, shield = false) {
       actor.root.position.z = pose.z
       actor.root.updateMatrixWorld(true)
       layer.update(strike, guard, blade.guard)
+      actor.root.updateMatrixWorld(true)
+      strokes.update(dt, strike, () => 0, { ...actor.stance, guard: { weight: guard, angle: 0 } })
       actor.root.updateMatrixWorld(true)
       const a = base.toArray(), b = tip.toArray()
       assert.ok(held.bladeSegment('mainHand', base, tip))

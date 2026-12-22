@@ -1,0 +1,89 @@
+// The traveller's strokes (strike.ts) shown by a fighter's body
+// (fight-body.ts), with the weapon turned in the fist to match. It comes last,
+// over the clips and the carried pose (prop-pose.ts), and is taken off again
+// before the next frame.
+import { Quaternion, type Object3D } from 'three'
+import { javelin, twoHands } from '../items/armoury.ts'
+import { fightBody, type Shown } from './fight-body.ts'
+import type { Floor } from './foot-ik.ts'
+import { inHand } from './prop-pose.ts'
+import type { Strike } from './strike.ts'
+
+const daneAxe = 'northbound:dane-axe'
+/** Metres a weapon is drawn back through the hands at close quarters. */
+const drawnBack: Readonly<Record<string, number>> = { 'northbound:spear': 0.68, 'northbound:hunting-spear': 0.61, [javelin]: 0.41, [daneAxe]: 0.3 }
+
+/** How the fighter stands between the strokes. */
+export interface Stance {
+  /** 0–1: standing still with the weapon out. */
+  still: number
+  /** The guard, as in guard.ts. */
+  guard?: { weight: number; angle: number }
+  /** 0–1: reeling from a blow. */
+  struck?: number
+}
+
+/** The layers of a stroke: what is left of the last one, and the new. */
+export function strokeLayers(strike: Strike): Shown['layers'] {
+  const { form, past } = strike
+  const now = strike.bodyWeight
+  const last = past?.form.pose
+  return [
+    ...(last ? [{ id: last, time: past!.time, weight: form.pose ? past!.weight : past!.weight * (1 - now) }] : []),
+    ...(form.pose && now > 0 ? [{ id: form.pose, time: strike.sample, weight: now }] : []),
+  ]
+}
+
+export function playerStrokes(root: Object3D, model: Object3D) {
+  const body = fightBody(root, model)
+  const hands = ['Right', 'Left'].map((side) => model.getObjectByName(`mixamorig${side}Hand`)!)
+  const seat = new Quaternion()
+  let seax: Object3D | undefined
+  let breath = 0
+  return {
+    body,
+    restore() {
+      body.restore()
+      // The seax stays in the grip it was drawn with; carried items are laid
+      // in the hand anew every frame.
+      seax?.quaternion.copy(seat)
+      seax = undefined
+    },
+    update(dt: number, strike: Strike, floor: Floor, { still, guard, struck = 0 }: Stance = { still: 0 }) {
+      const held = inHand(hands[0]!)
+      const id = held?.name.slice(5)
+      const shield = hands[1]!.children.some((node) => node.visible && node.name === 'gear:northbound:round-shield')
+      const both = twoHands(id)
+      const { form } = strike
+      // A recorded stroke has the body to itself.
+      const rest = still * (1 - strike.recorded)
+      breath += dt
+      const share = body.update(dt, {
+        layers: [
+          { id: !both ? 'stand' : id === 'northbound:hunting-spear' ? 'standPike' : 'standHaft', time: breath, weight: rest },
+          ...(guard && !shield ? [{ id: both ? 'bar' : 'parry', time: breath, weight: rest * guard.weight } as const] : []),
+          ...strokeLayers(strike),
+        ],
+        step: form.pose && strike.playing ? { id: form.pose, time: strike.time, count: strike.count } : undefined,
+        both, freeHand: !shield && !both, dip: strike.dip, give: strike.recoil, yields: struck,
+        aside: guard && rest * guard.weight * guard.angle,
+      }, (x, z) => floor(x, root.position.y, z))
+      if (!held || !id) return
+      const back = drawnBack[id]
+      if (back && id !== daneAxe) {
+        // A spear swung like a staff also strikes with its shaft.
+        held.userData.point ??= held.userData.blade
+        const swung = strike.playing && !!strike.form.pose && !/thrust|pike|cast/i.test(strike.id)
+        held.userData.blade = swung ? [0.35, held.userData.point[1]] : held.userData.point
+      }
+      if (!share) return
+      if (id === 'northbound:seax') {
+        seat.copy(held.quaternion)
+        seax = held
+      }
+      held.quaternion.slerp(body.lies, share)
+      if (back) held.translateY((-back * strike.shortGrip) / held.parent!.getWorldScale(held.scale.clone()).x)
+      held.updateMatrixWorld(true)
+    },
+  }
+}

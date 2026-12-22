@@ -1,8 +1,8 @@
 // Attacks with a drawn weapon, kept free of three.js so they can be tested.
 // From presses of the attack button and the frame time this decides which
-// stroke plays (forms.ts), where in its clip, how strongly it shows, when the
-// blade can hit, when the player is committed to it, how far the body is
-// turned to aim it and how fast the feet carry it forward. A press while
+// stroke plays (forms.ts), where in it, how strongly it shows, when the blade
+// can hit, when the player is committed to it and how fast the feet carry it
+// forward. A press while
 // sheathed draws first. A press during a stroke is remembered and takes over
 // as soon as the blade is through; one soon after it carries on the string.
 import type { Sheath } from './draw.ts'
@@ -37,8 +37,8 @@ export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter' | 'kick'
 const heft = { seax: 0.85, sword: 1.05, axe: 1.14, dane: 1.32, spear: 1.02, longSpear: 1.16 } as const
 
 export class Strike {
-  id: FormId = 'stab'
-  form: Readonly<Form> = forms.stab
+  id: FormId = 'thrust'
+  form: Readonly<Form> = forms.thrust
   /** The stroke this one took over from, still showing underneath. */
   past?: { form: Readonly<Form>; id: FormId; time: number; weight: number }
   kind: Attack = 'light'
@@ -47,7 +47,7 @@ export class Strike {
   chain = 0
   /** True while a stroke plays. */
   playing = false
-  /** Current time in the stroke clip, in clip seconds. */
+  /** Current time in the stroke, in its own seconds. */
   time = 0
   /** 0–1: how far the stroke has faded in. */
   weight = 0
@@ -81,14 +81,14 @@ export class Strike {
     // End a fight with a leap, but stay on the ground over low prey.
     if (this.time > this.form.from) return
     if (this.low) {
-      if (this.id === 'leap') this.take('cleave')
-    } else if (this.finishing) this.take(this.style === 'longSpear' ? 'lowThrust' : 'leap')
+      if (this.id === 'leap') this.take('smash')
+    } else if (this.finishing) this.take(this.style === 'longSpear' ? 'lowPike' : this.style === 'spear' ? 'lowThrust' : 'leap')
   }
 
   private take(id: FormId) {
     this.id = id
     this.form = forms[id]
-    this.time = this.kind === 'heavy' ? (this.form.wind ?? this.form.from) : this.form.from
+    this.time = this.form.from
   }
 
   /** Wounds twice, breaks a guard and ends the string. */
@@ -103,25 +103,17 @@ export class Strike {
     return Math.min(0.98, base + (this.kind === 'heavy' ? 0.12 : 0.03 * this.chain))
   }
 
-  // Settle over the back foot, drive through and recover. The clips that
-  // swing the weapon have this in them; a thrust gets it here.
-  get drive() {
-    if (!this.playing || this.kind === 'throw' || this.form.hand === 'clip') return 0
-    const t = this.sample
-    const wind = smooth(0.15, 0.46, t) * (1 - smooth(0.46, 0.72, t))
-    const push = smooth(0.46, 0.91, t) * (1 - smooth(1.12, 1.8, t))
-    return (push - 0.53 * wind) * (this.finishing ? 1.35 : this.force) * (1 - this.release)
-  }
-
   // Draw a long point back through the palm when the opponent gets inside
-  // the normal thrust. The actual collision edge follows the weapon.
+  // the normal thrust, and take a long axe nearer the head over low prey.
+  // The actual collision edge follows the weapon.
   get shortGrip() {
-    if (!this.playing || this.kind === 'throw' || this.form.hand === 'clip') return 0
-    const t = this.sample
+    const point = /thrust|pike/i.test(this.id)
+    if (!this.playing || !(point || (this.style === 'dane' && this.low))) return 0
+    const { hit, link } = this.form
     return (
-      (1 - smooth(1.42, 2.36, this.targetDistance)) *
-      smooth(0.15, 0.56, t) *
-      (1 - smooth(1.18, 1.8, t)) *
+      (point ? 1 - smooth(1.42, 2.36, this.targetDistance) : 1) *
+      smooth(0, hit[0], this.sample) *
+      (1 - smooth(link, link + 0.3, this.sample)) *
       (1 - this.release)
     )
   }
@@ -131,8 +123,8 @@ export class Strike {
     if (!this.low || !this.playing) return 0
     const { from, hit, link } = this.form
     return (
-      smooth(from, hit[0] + 0.12, this.sample) *
-      (1 - smooth(hit[1] - 0.05, Math.max(link, hit[1] + 0.3), this.sample)) *
+      smooth(from, hit[0] + 0.05, this.sample) *
+      (1 - smooth(hit[1], link + 0.35, this.sample)) *
       (1 - this.release)
     )
   }
@@ -198,7 +190,7 @@ export class Strike {
   get sample() {
     return this.caughtAt === undefined
       ? this.time
-      : this.caughtAt - 0.11 * smooth(0, 0.13, this.contactAge)
+      : this.caughtAt - (this.form.pose ? 0.04 : 0.11) * smooth(0, 0.13, this.contactAge)
   }
   get release() {
     return this.caught ? smooth(0.06, 0.36, this.contactAge) : 0
@@ -207,18 +199,16 @@ export class Strike {
   get bodyWeight() {
     return smooth(0, 1, this.weight) * (1 - this.release)
   }
-  /** The same for the weapon hand, where a clip swings it. */
-  get swing() {
-    return this.share((form) => form.hand === 'clip')
+  /** The same where a clip supplies it: the kick and the shove. */
+  get recorded() {
+    return this.form.clip ? this.bodyWeight : 0
   }
-  /** The same for a knife, which only turns in the fist for a cut. */
-  get slash() {
-    return this.share((form) => form.hand === 'clip' && !form.point)
-  }
-  private share(counts: (form: Readonly<Form>) => boolean) {
+
+  /** The share fight-body.ts supplies, with what is left of the last stroke. */
+  get told() {
     const now = this.bodyWeight
-    const before = this.past && counts(this.past.form) ? this.past.weight : 0
-    return (counts(this.form) ? now : 0) + (1 - now) * before
+    const before = this.past?.form.pose ? this.past.weight : 0
+    return this.form.pose ? 1 - (1 - now) * (1 - before) : (1 - now) * before
   }
 
   /** True while the blade can hit. */
@@ -230,11 +220,6 @@ export class Strike {
   /** True while the player is committed to the attack line. */
   get committed() {
     return this.playing && this.time < this.form.commit
-  }
-
-  /** Radians to turn the body so the stroke goes where the player faces. */
-  get turn() {
-    return this.playing || this.weight ? turnOf(this.form, this.time) : 0
   }
 
   /** Metres a second the feet carry the fighter forward now. */
@@ -287,15 +272,13 @@ export class Strike {
     this.take(
       kind === 'kick' ? 'kick'
         : kind === 'bash' ? 'bash'
-        : kind === 'throw' ? 'thrust'
+        : kind === 'throw' ? 'cast'
         : choose(style, kind, this.chain, { way, last }),
     )
-    // Use half of the wind-up to come out of the last stroke, and more with a
-    // long axe or where the weapon turns over between a cut and a thrust.
+    // Half of the wind-up is there to come out of the last stroke.
     const windup = (this.form.hit[0] - this.time) / this.form.rate
-    const turned = style === 'dane' || (this.past && (this.past.form.hand === 'clip') !== (this.form.hand === 'clip'))
-    this.fadeIn = Math.min(0.22, Math.max(0.11, windup * (turned ? 0.9 : 0.5)))
-    this.pace = pace * { light: 1, heavy: 0.86, bash: 1, throw: 1.2, counter: 1.3, kick: 1 }[kind]
+    this.fadeIn = Math.min(0.16, Math.max(0.11, windup * 0.5))
+    this.pace = pace * { light: 1, heavy: 0.86, bash: 1, throw: 1, counter: 1.2, kick: 1 }[kind]
   }
 
   update(dt: number, sheath: Sheath) {
@@ -319,9 +302,4 @@ export class Strike {
       if (this.weight === 1 || !this.playing) this.past = undefined
     }
   }
-}
-
-/** How far a stroke turns the body at clip time `t`. */
-export function turnOf({ turn, turnIn, turnOut }: Readonly<Form>, t: number) {
-  return turn * (turnIn ? smooth(...turnIn, t) : 1) * (turnOut ? 1 - smooth(...turnOut, t) : 1)
 }

@@ -19,6 +19,7 @@ import { ferryView } from './seafaring/ferry-view.ts'
 import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
 import { applyFinish, finishFor } from './items/finishes.ts'
 import { propPose, residentProps } from './character/prop-pose.ts'
+import { playerStrokes } from './character/player-strokes.ts'
 import { heldProps } from './items/ravnhavn-set.ts'
 import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
@@ -253,6 +254,7 @@ async function start() {
   const bag = game.bag
   const standing = game.standing
   const heldPose = meshy && propPose(body)
+  const strokes = meshy && playerStrokes(meshy.root, meshy.model)
   let villageStyles: ReturnType<typeof styleVillage> | undefined
   let expressionTime = 0
   let villageGear: ReturnType<typeof residentProps> | undefined
@@ -1118,6 +1120,7 @@ async function start() {
         animateFace(meshy.model, expressionTime)
       }
       poseMove?.restore()
+      strokes?.restore()
       heldPose?.restore()
       if (motor === outside) {
         const honour = joinFeast(game, pose)
@@ -1185,7 +1188,10 @@ async function start() {
         worn?.showHeld(handsFree)
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
         arms.poseBow(pose)
-        if (handsFree) heldPose?.update(strike, guard.weight, blade.guard, guard.angle)
+        if (handsFree) {
+          heldPose?.update(strike, guard.weight, blade.guard, guard.angle)
+          strokes?.update(fight, strike, (x, y, z) => motor.floor(x, y, z), { ...meshy.stance, guard })
+        }
         // Close the hand on the sheathed grip as it draws or lets go.
         arms.closeGrip()
         poseMove?.update(moves.active, fight)
