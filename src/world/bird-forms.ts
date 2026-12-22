@@ -1,4 +1,4 @@
-// Hens, the cockerel, ravens and gulls, sculpted in rigid parts that the game
+// Hens, the cockerel, ravens, gulls and black grouse, sculpted in rigid parts that the game
 // moves itself. Pure. Frame: metres, +Y up, facing +Z; every part has its
 // origin at its joint. Drawing is in birds.ts.
 import { eye, joinSkins, mirror, sculpt, touch, tube, type Flesh, type Skin, type V } from './beast-form.ts'
@@ -14,8 +14,9 @@ const step = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t)
 }
 
-/** One flight or tail feather: a keeled blade from `root` along `dir`. */
-export function feather(root: V, dir: V, up: V, length: number, width: number, droop: number, tone: (t: number, edge: number) => V, blunt = 0.5): Skin {
+/** One flight or tail feather: a keeled blade from `root` along `dir`, which
+ * bends down by `droop` and sideways by `sweep`. */
+export function feather(root: V, dir: V, up: V, length: number, width: number, droop: number, tone: (t: number, edge: number) => V, blunt = 0.5, sweep = 0): Skin {
   const rows = 7, cols = 2, count = (rows + 1) * (cols + 1)
   const l = Math.hypot(...dir), d: V = [dir[0] / l, dir[1] / l, dir[2] / l]
   let s: V = [up[1] * d[2] - up[2] * d[1], up[2] * d[0] - up[0] * d[2], up[0] * d[1] - up[1] * d[0]]
@@ -34,7 +35,7 @@ export function feather(root: V, dir: V, up: V, length: number, width: number, d
       const w = width * 0.5 * Math.min(1, 0.35 + t * 5) * Math.max(0.04, 1 - Math.max(0, (t - blunt) / (1 - blunt)) ** 2) ** 0.6
       const drop = -droop * t * t * length - Math.abs(e) * w * 0.22
       for (let c = 0; c < 3; c++) {
-        skin.position[o * 3 + c] = root[c]! + d[c]! * t * length + s[c]! * e * w + n[c]! * drop
+        skin.position[o * 3 + c] = root[c]! + d[c]! * t * length + s[c]! * (e * w - sweep * t ** 2.4 * length) + n[c]! * drop
         skin.normal[o * 3 + c] = n[c]! * 0.95 + s[c]! * e * 0.3
         skin.comb[o * 3 + c] = d[c]!
       }
@@ -129,32 +130,44 @@ function hen(cock: boolean): Record<string, Skin> {
   }
 }
 
-// -------------------------------------------------------- ravens and gulls
+// ------------------------------------------------ ravens, gulls and grouse
 export interface Flyer { body: Skin; head: Skin; folded: Skin; armL: Skin; armR: Skin; handL: Skin; handR: Skin }
 
-function flyer(gull: boolean): Flyer {
-  const main = gull ? hex(0xf4f3ee) : hex(0x15151b), back = gull ? hex(0x8a98a5) : hex(0x101015), tip = gull ? hex(0x121215) : hex(0x0b0b10)
-  const bill = gull ? hex(0xe0a62e) : hex(0x16161a), foot = gull ? hex(0xd2907a) : hex(0x131316)
+export type Fowl = 'raven' | 'gull' | 'grouse'
+function flyer(kind: Fowl): Flyer {
+  const gull = kind === 'gull', grouse = kind === 'grouse', white = hex(0xe9e6dc)
+  const main = grouse ? hex(0x141a2a) : gull ? hex(0xf4f3ee) : hex(0x15151b), back = grouse ? hex(0x35271f) : gull ? hex(0x8a98a5) : hex(0x101015), tip = grouse ? hex(0x2a1f19) : gull ? hex(0x121215) : hex(0x0b0b10)
+  const bill = gull ? hex(0xe0a62e) : hex(0x16161a), foot = grouse ? hex(0x4a4038) : gull ? hex(0xd2907a) : hex(0x131316)
   const trunk = [
     shape([
       f([0, -0.004, 0.085], [0, 0, -0.04], 0.058, 0.066, main, { wide: 1, blend: 0.04 }),
       f([0, 0.002, -0.04], [0, 0.004, -0.15], 0.064, 0.026, main, { wide: 1, blend: 0.04 }),
       f([0, 0.052, 0.13], [0, 0.012, 0.07], 0.043, 0.058, main, { blend: 0.035 }),
       ...(gull ? [f([0, 0.05, 0.03], [0, 0.035, -0.09], 0.02, 0.02, back, { wide: 2.4, blend: 0.02 })] : []),
+      ...(grouse ? [f([0, -0.018, 0.05], [0, -0.014, -0.05], 0.074, 0.072, main, { wide: 1.08, blend: 0.05 }), f([0, -0.02, -0.12], [0, -0.012, -0.165], 0.036, 0.024, white, { blend: 0.02 })] : []),
     ], 0.0105),
   ]
-  // A wedge tail for the raven, a square one for the gull.
-  for (let i = 0; i < 5; i++)
+  // A wedge tail for the raven, a square one for the gull, and for the grouse
+  // a lyre whose outer feathers curl away.
+  if (grouse)
+    for (let i = 0; i < 7; i++) {
+      if (i < 4) trunk.push(...pair(feather([0.004 + i * 0.006, 0.006, -0.14], [i * 0.09, -0.1, -1], [0, 1, 0], 0.115, 0.036, 0.03, () => white, 0.8)))
+      const out = Math.max(0, i - 2) / 4
+      trunk.push(...pair(feather([0.004 + i * 0.005, 0.014, -0.13], [0.03 + i * 0.05, 0.2, -1], [out * 0.35, 1, 0], 0.15 + 0.05 * out, 0.036 - 0.006 * out, 0.04 * out, () => main, 0.85, 0.72 * out)))
+    }
+  else for (let i = 0; i < 5; i++)
     trunk.push(...pair(feather([0.004 + i * 0.005, 0.01 - i * 0.0012, -0.13], [i * 0.075, -0.05, -1], [0, 1, 0], (gull ? 0.155 : 0.215) - i * (gull ? 0.002 : 0.014), 0.034, 0.02, () => (gull ? main : tip), 0.8)))
   const skull = [
     f([0, 0.02, 0.045], [0, 0.018, 0.02], 0.034, 0.04, main, { blend: 0.025 }),
     f([0, 0.012, 0.02], [0, -0.012, -0.01], 0.038, 0.044, main, { blend: 0.03 }),
-    ...(gull ? [] : [f([0, -0.012, 0.045], [0, -0.035, 0.01], 0.02, 0.032, main, { blend: 0.02 })]),
+    ...(gull || grouse ? [] : [f([0, -0.012, 0.045], [0, -0.035, 0.01], 0.02, 0.032, main, { blend: 0.02 })]),
   ]
   const at = touch(skull, [0.01, 0.028, 0.052], [1, 0.1, 0.35])
-  const long = gull ? 0.062 : 0.072, deep = gull ? 0.0105 : 0.0155
+  const long = grouse ? 0.03 : gull ? 0.062 : 0.072, deep = grouse ? 0.0125 : gull ? 0.0105 : 0.0155
   const head = joinSkins([
     shape(skull, 0.0062),
+    // The red comb over the grouse's eye.
+    ...(grouse ? [shape([f([0.022, 0.05, 0.05], [0.026, 0.049, 0.026], 0.0085, 0.0075, red, { hair: 0, gloss: 0.25, wide: 0.7, blend: 0.004 })], 0.0032)] : []),
     // The bill: deep at the root, hooked at the tip.
     tube(0, [[0, 0.018, 0.068], [0, 0.02, 0.068 + long * 0.4], [0, 0.0175, 0.068 + long * 0.8], [0, 0.009, 0.068 + long]], [deep, deep * 0.92, deep * 0.62, deep * 0.12], () => bill, 8, 0.55),
     tube(0, [[0, 0.007, 0.066], [0, 0.0055, 0.068 + long * 0.45], [0, 0.006, 0.068 + long * 0.84]], [deep * 0.62, deep * 0.55, deep * 0.15], (t) => (gull && t > 0.55 ? hex(0xb03a20) : bill), 6, 0.5),
@@ -170,11 +183,13 @@ function flyer(gull: boolean): Flyer {
   ]
   for (let i = 0; i < 5; i++)
     folded.push(...pair(feather([0.05 - i * 0.004, 0.03 - i * 0.005, -0.06 - i * 0.008], [-0.13 - i * 0.02, 0.02, -1], [0.75, 0.6, 0], 0.2 + i * 0.012, 0.03, 0.02, (t) => (gull ? mix(back, t > 0.93 ? main : tip, step(0.45, 0.6, t)) : tip), 0.8)))
+  // The white patch at the grouse's folded wrist, and the bar behind it.
+  if (grouse) for (let i = 0; i < 4; i++) folded.push(...pair(feather([0.079 - i * 0.002, 0.012 - i * 0.012, 0.03 - i * 0.022], [-0.1, 0, -1], [1, 0.25, 0], 0.055, 0.022, 0.05, () => white, 0.6)))
   // Open: an arm with secondaries and a hand with fingered primaries.
   const flat = { across: [0, 1, 0] as V, wide: 0.42 }
   const arm = [limb([f([0, 0, 0.012], [0.19, 0.004, 0.034], 0.03, 0.02, back, { ...flat, blend: 0.02 }), f([0.01, 0.004, -0.02], [0.18, 0.005, 0.0], 0.034, 0.026, back, { ...flat, wide: 0.3, blend: 0.02 })], 0.0095)]
   for (let i = 0; i < 9; i++)
-    arm.push(feather([0.012 + i * 0.021, 0.003 - (i % 2) * 0.0015, 0], [0.03 + i * 0.022, 0, -1], [0, 1, 0], 0.142 + i * 0.002, 0.034, 0.05, (t) => (gull ? mix(back, main, step(0.7, 0.86, t)) : tip), 0.82))
+    arm.push(feather([0.012 + i * 0.021, 0.003 - (i % 2) * 0.0015, 0], [0.03 + i * 0.022, 0, -1], [0, 1, 0], 0.142 + i * 0.002, 0.034, 0.05, (t) => (grouse ? mix(white, tip, step(0.42, 0.52, t)) : gull ? mix(back, main, step(0.7, 0.86, t)) : tip), 0.82))
   const hand = [limb([f([-0.005, 0, 0.004], [0.11, 0, -0.01], 0.021, 0.01, back, { ...flat, blend: 0.01 })], 0.008)]
   for (let i = 0; i < 9; i++) {
     const a = 0.28 + (i / 8) ** 1.1 * 1.12
@@ -188,7 +203,7 @@ const once = <P>(make: () => P) => {
   let made: P | undefined
   return () => (made ??= make())
 }
-export const birds = { hen: once(() => hen(false)), cock: once(() => hen(true)), raven: once(() => flyer(false)), gull: once(() => flyer(true)) }
+export const birds = { hen: once(() => hen(false)), cock: once(() => hen(true)), raven: once(() => flyer('raven')), gull: once(() => flyer('gull')), grouse: once(() => flyer('grouse')) }
 /** Where the head, the wings' shoulders and wrists and the legs are jointed. */
 export const joints = {
   henNeck: [0, 0.085, 0.092] as V, henHips: [[0.045, -0.06, -0.008], [-0.045, -0.06, -0.008]] as V[],

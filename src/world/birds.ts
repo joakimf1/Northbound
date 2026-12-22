@@ -1,7 +1,7 @@
 // Draws the birds: each part of bird-forms.ts as one instanced batch, with
 // overlapping feathers in the shader and a colour of its own for every bird.
 import * as T from 'three'
-import { birds, joints } from './bird-forms.ts'
+import { birds, joints, type Fowl } from './bird-forms.ts'
 import { skinGeometry } from './beasts.ts'
 import type { Skin, V } from './beast-form.ts'
 
@@ -95,8 +95,8 @@ export interface Wings {
   nod: number
 }
 
-/** A flock of ravens or gulls: `add` each bird between `begin` and `end`. */
-export function flock(kind: 'raven' | 'gull', count: number, shadows = true) {
+/** A flock of one kind of bird: `add` each bird between `begin` and `end`. */
+export function flock(kind: Fowl, count: number, shadows = true) {
   const parts = birds[kind]()
   const material = plumage()
   const b = Object.fromEntries(Object.entries(parts).map(([k, s]) => [k, new Batch(s, material, count, shadows)])) as Record<keyof typeof parts, Batch>
@@ -154,7 +154,7 @@ export function poultry(hens: number) {
 }
 
 /** One standing bird whose head can be turned. */
-export function perched(kind: 'raven' | 'gull') {
+export function perched(kind: Fowl) {
   const parts = birds[kind](), material = plumage(false)
   const part = (s: Skin) => {
     const mesh = new T.Mesh(skinGeometry(s), material)
