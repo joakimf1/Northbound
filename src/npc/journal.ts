@@ -118,13 +118,13 @@ export function journal(game: GameState): JournalView {
   if (thing) ideas.push(thing)
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
-  ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear east of the trail.')
+  ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear west of the trail.')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
   if (game.bag.inventory.count('northbound:fresh-cod') && !onRacks(game))
     ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')
   ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
   if (standing.quest(elkHunt) === 'offered')
-    ideas.push('Ketil will send you after his elk once you can shoot: try his archery mark beyond the hall, or a deer east of the inland trail.')
+    ideas.push('Ketil will send you after his elk once you can shoot: try his archery mark beyond the hall, or a deer west of the inland trail.')
   // Improvements the player could afford now.
   const purse = game.bag.inventory.count('northbound:silver-penny')
   const offered = improvementNotes(game).offered

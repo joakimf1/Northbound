@@ -610,7 +610,7 @@ const written: readonly Conversation[] = [
         ],
         lines: [
           'Not with those boots. But I will remember you asked.',
-          'Learn the bow first: my straw on the meadow beyond the hall, or a deer east of the inland trail. Then come and find me.',
+          'Learn the bow first: my straw on the meadow beyond the hall, or a deer west of the inland trail. Then come and find me.',
         ],
       },
       {
@@ -622,7 +622,7 @@ const written: readonly Conversation[] = [
       {
         id: 'elk-where',
         prompt: 'Where was the elk again?',
-        lines: ['East of the trail.'],
+        lines: ['West of the trail.'],
       },
       {
         id: 'elk-down',
@@ -640,8 +640,8 @@ const written: readonly Conversation[] = [
         id: 'woods',
         prompt: 'What is in the woods?',
         lines: [
-          'Follow the inland trail past the smallholding. Look east for hoofprints. Red deer feed there, and boar a little farther uphill.',
-          'Walk quietly. The wolves east of the deer hunt together. Stay on the trail past the boar if you want to avoid the bear.',
+          'Follow the inland trail past the smallholding. Look west for hoofprints. Red deer feed there, and boar a little farther uphill.',
+          'Walk quietly. The wolves west of the deer hunt together. Stay on the trail past the boar if you want to avoid the bear.',
           'Try the hare snare by the red flag. Smoke the meat and tan the hides at the frames above the smallholding. Asmund buys meat, I buy leather.',
         ],
       },

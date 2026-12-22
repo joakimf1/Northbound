@@ -57,7 +57,7 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
       text=left===0 ? (j.daily?'Back tomorrow · '+j.label:'Searched · '+j.label.slice(9)) :
         'N · '+j.label+(j.daily?' · '+left+' left today':'')
     } else if(enabled() && town)
-      text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace east · Fish buyer west':'Drying racks east · Iron buyer west · Passage at the pier')
+      text=town.name+'  ·  '+(town.name==='Ironwood'?'Mine uphill · Furnace west · Fish buyer east':'Drying racks west · Iron buyer east · Passage at the pier')
     if(!text && enabled())text=hunting.hint(pose())
     const person = enabled() && outdoors && pose().grounded ? neighbour(at) : undefined
     if (person) {

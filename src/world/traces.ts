@@ -29,11 +29,11 @@ export function inspectTrail(herd: Quarry[]) {
         const direction =
           Math.abs(dx) > Math.abs(dz)
             ? dx < 0
-              ? 'east'
-              : 'west'
+              ? 'west'
+              : 'east'
             : dz > 0
-              ? 'north'
-              : 'south'
+              ? 'south'
+              : 'north'
         const sign =
           i % 5 === 1
             ? 'Freshly snapped twigs'

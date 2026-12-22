@@ -230,8 +230,8 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     for (const q of [...herd].sort((a, b) => +(b.site.kind === 'elk') - +(a.site.kind === 'elk'))) {
       if (q.state === 'taken' || absent(q) || Math.abs(p.z-q.z)>6 || p.x < q.site.low-3 || p.x > 3) continue
       if (q.state === 'down') return q.site.name + ' down · Approach to collect'
-      if (q.site.danger) return q.site.name + ' tracks · Beware of predators east of the trail'
-      return q.site.name + ' tracks · ' + (p.x > q.x ? 'East' : 'West') + ' · C to walk quietly'
+      if (q.site.danger) return q.site.name + ' tracks · Beware of predators west of the trail'
+      return q.site.name + ' tracks · ' + (p.x > q.x ? 'West' : 'East') + ' · C to walk quietly'
     }
     return ''
   }

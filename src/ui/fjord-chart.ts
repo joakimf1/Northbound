@@ -12,6 +12,45 @@ export function chartSpot(px:number,py:number,wide=false) {
   return [...ports,...sites].find(p=>Math.hypot(p.x-spot.x,p.z-spot.z)<27)??spot
 }
 const coastlines=new Map<boolean,HTMLCanvasElement>()
+/** Where the compass points on the sheets, which have inland (south) at the top. */
+export function compassRose(ctx:CanvasRenderingContext2D,x:number,y:number,r=25) {
+  ctx.save()
+  ctx.translate(x,y)
+  ctx.lineWidth=1.2
+  ctx.strokeStyle='#5a3a26'
+  ctx.beginPath()
+  ctx.arc(0,0,r*.62,0,Math.PI*2)
+  ctx.stroke()
+  // Eight points, the four between them shorter; each is half in shade.
+  for(let i=0;i<8;i++) {
+    const long=i%2===1
+    ctx.save()
+    ctx.rotate((long ? i-1 : i+1)*Math.PI/4)
+    const tip=long ? r : r*.56, waist=r*.17
+    for(const s of [-1,1]) {
+      ctx.beginPath()
+      ctx.moveTo(0,0)
+      ctx.lineTo(s*waist,-waist)
+      ctx.lineTo(0,-tip)
+      ctx.closePath()
+      ctx.fillStyle=s<0 ? '#f3e2b8' : '#5a3a26'
+      ctx.fill()
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.lineWidth=3.5
+  ctx.strokeStyle='#e9d7ac'
+  for(const [name,dx,dy] of [['N',0,1],['E',-1,0],['S',0,-1],['W',1,0]] as const) {
+    ctx.font=name==='N' ? 'bold 17px Georgia' : '13px Georgia'
+    ctx.strokeText(name,dx*(r+9),dy*(r+10))
+    ctx.fillStyle=name==='N' ? '#8c2f1c' : '#392c20'
+    ctx.fillText(name,dx*(r+9),dy*(r+10))
+  }
+  ctx.restore()
+}
 export interface RoadMark extends Spot { kind:'wagon'|'raider'|'watch' }
 export function chart(ctx:CanvasRenderingContext2D,at:Spot,markers:Spot[],wide=false,traffic:RoadMark[]=[]) {
   const X=(x:number)=>wide ? 315-x*.1575 : 556-x*.39
@@ -67,6 +106,7 @@ export function chart(ctx:CanvasRenderingContext2D,at:Spot,markers:Spot[],wide=f
   }
   label('Hrafnfjord',22,35,26)
   label('↑ Inland',525,34)
+  compassRose(ctx,577,86)
   for(const site of sites)dot(site,4,'#764123')
   for(const p of ports) {
     dot(p,7,'#70351f')
