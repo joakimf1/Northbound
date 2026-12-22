@@ -4,7 +4,7 @@
 
 PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix), PR #133 (compass, hunting camp and stone), PR #134 (market day and ice fishing, deff065) and PR #135 (bodies for outlaws, outpost residents and market visitors, 68f26e4) are merged into main, all on 2026-12-22 with every GitHub check green.
 
-**Open:** claude/inspiring-darwin-3bi8qs (fighting, the inventory, the mist and the developer tools, below) is finished and pushed, without a pull request. The owner wants Codex/ChatGPT to merge it (2026-12-22). It sits on top of main. Checked on the last code: typecheck, 836 unit tests and the build; the 44 browser tests passed before the traveller's own reactions to a blow were changed, and are being run again. Nothing else is agreed next; ask the owner.
+**Open:** claude/inspiring-darwin-3bi8qs (fighting, the inventory, the mist and the developer tools, below) is finished and pushed, without a pull request. The owner wants Codex/ChatGPT to merge it (2026-12-22). It sits on top of main. Checked on the last code: typecheck, 836 unit tests, the build and all 44 browser tests. Nothing else is agreed next; ask the owner.
 
 Fighting and the inventory (Claude, claude/inspiring-darwin-3bi8qs, 2026-12-22, owner request in four points: developer tools gone, odd mist with sharp edges at the start, fighting is dull with one kind of stroke, rebuild the inventory after a reference picture). Balance is PROPOSED. SYSTEMS.md has "Fighting" and "Items"; the README has the keys.
 - Developer tools: `devEnabled` knows a Codespace's address again, also behind `npm run preview`.
