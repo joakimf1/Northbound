@@ -5,7 +5,6 @@
 // axe and shield built in (sparring-partner.ts).
 import { Group, MathUtils, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three'
 import { itemModel } from '../items/item-models.ts'
-import { withStrokes } from './axe-chop.ts'
 import { registry } from '../items/kit.ts'
 import { figure } from './figure-models.ts'
 import { cast, figures, type Person as Anyone } from './figures.ts'
@@ -31,7 +30,7 @@ export const roadBands: Readonly<Record<'salt' | 'fish' | 'iron', readonly Perso
 
 // The bar in the closed fist, the board clear of the knuckles and sleeve. The
 // clips set the wrist for this (tools/assemble-figure.mjs).
-const shieldGrip: Socket = { bone: 'LeftHand$', position: [0, -0.018, -0.018], rotation: [0, 90, 0] }
+const shieldGrip: Socket = { bone: 'LeftHand$', position: [0, -0.018, -0.0585], rotation: [0, 90, 0] }
 
 /** Puts an item model in a socket at its true size, whatever the bone's scale. */
 export function hold(root: Object3D, item: string, socket: Socket) {
@@ -60,7 +59,7 @@ export interface Fighter {
 }
 
 /** Their own clips for what the fights call by the names of Brand's. */
-const armedClips: Readonly<Record<string, string>> = { Left_Slash: 'Axe_Chop', Walking: 'Armed_Walk' }
+const armedClips: Readonly<Record<string, string>> = { Walking: 'Armed_Walk' }
 
 /** One person, armed, with the fingers closed round what they carry. */
 export async function brigand(person: Person): Promise<Fighter> {
@@ -70,7 +69,7 @@ export async function brigand(person: Person): Promise<Fighter> {
     if (clip) clip.name = name
     return clip ? [clip] : []
   })
-  return { ...equip(root, cast(person).id as Brigand), root, clips: withStrokes([...clips.filter((c) => !(c.name in armedClips)), ...own]) }
+  return { ...equip(root, cast(person).id as Brigand), root, clips: [...clips.filter((c) => !(c.name in armedClips)), ...own] }
 }
 
 export function equip(root: Object3D, id: Brigand): { weapon?: Object3D; shield?: Object3D } {

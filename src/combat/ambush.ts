@@ -142,7 +142,7 @@ export class Ambush {
       this.attackAngle=angle
       // Two of three attacks are a cut and the way back.
       this.again=this.attacks++%3!==0
-      this.clip=this.again ? 'Reap' : 'Left_Slash'
+      this.clip=this.again ? 'reap' : this.attacks%2 ? 'chop' : 'cut'
       this.windup=.57
       return 'swing'
     }

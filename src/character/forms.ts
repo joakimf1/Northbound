@@ -77,7 +77,6 @@ export const forms = {
   lowThrust: told('Driving thrust', 'lowThrust', [0.31, 0.54, 0.66, 1.15], 0.42, { gap: 1.55, mighty: true, force: 0.7 }),
   // The same with a spear in both hands.
   pike: told('Thrust', 'pike', [0.23, 0.42, 0.48, 0.92], 0.3, { gap: 1.5, force: 0.52 }),
-  highPike: told('High thrust', 'highPike', [0.25, 0.44, 0.5, 0.96], 0.3, { gap: 1.5, force: 0.54 }),
   lowPike: told('Driving thrust', 'lowPike', [0.32, 0.55, 0.68, 1.15], 0.42, { gap: 1.55, mighty: true, force: 0.72 }),
   // Lets go of a throwing spear at the first moment it could hit.
   cast: told('Throw', 'cast', [0.5, 0.6, 0.8, 1.25], 0, {}),
@@ -122,9 +121,9 @@ export const weapons: Readonly<Record<Style | 'seax', Weapon>> = {
     counter: 'riser',
   },
   dane: {
-    light: ['hew', 'backhand', 'riser', 'smash'],
+    light: ['hew', 'backhand', 'sweep', 'smash'],
     heavy: ['smash', 'backhand', 'leap'],
-    way: { left: 'sweep', right: 'backhand', rush: 'leap', dodge: 'riser' },
+    way: { left: 'sweep', right: 'backhand', rush: 'leap', dodge: 'cross' },
     counter: 'cross',
   },
   spear: {
@@ -134,10 +133,10 @@ export const weapons: Readonly<Record<Style | 'seax', Weapon>> = {
     counter: 'highThrust',
   },
   longSpear: {
-    light: ['pike', 'highPike', 'backhand', 'sweep', 'lowPike'],
+    light: ['pike', 'backhand', 'sweep', 'lowPike'],
     heavy: ['lowPike', 'sweep', 'smash'],
-    way: { left: 'sweep', right: 'backhand', rush: 'lowPike', dodge: 'highPike' },
-    counter: 'highPike',
+    way: { left: 'sweep', right: 'backhand', rush: 'lowPike', dodge: 'pike' },
+    counter: 'lowPike',
   },
 }
 

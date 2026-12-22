@@ -15,7 +15,8 @@ import {fallRig} from './fall.ts'
 import {droppedAxe} from './dropped-axe.ts'
 import { Models } from '../assets/models.ts'
 import { characterUrl } from './character-files.ts'
-import { withStrokes } from './axe-chop.ts'
+import { foeBody } from './foe-body.ts'
+import { withKick } from './foe-kick.ts'
 import { brigand, brigands } from './brigands.ts'
 import type { Capsule } from '../combat/sweep.ts'
 import { foeAttacks, type FoeAttack } from '../combat/foe-attacks.ts'
@@ -74,6 +75,8 @@ const axeSpan = [0.35, 1.18] as const
 const haftSpan = [0.16, 0.6] as const
 const once = new Set([...Object.keys(foeAttacks), 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
 const fade = 0.2
+/** Slower than this share of his walk he shuffles in his guard. */
+const shuffle = 0.7
 
 /**
  * `home` and `name` let someone else fight the same bout elsewhere: 'outlaw'
@@ -104,8 +107,9 @@ export async function loadSparringPartner(
   const actions = new Map<string, AnimationAction>()
   // What he has the clips for, he can do.
   const repertoire = (Object.keys(foeAttacks) as FoeAttack[]).filter((id) =>
-    clips.some((c) => c.name === foeAttacks[id].clip))
-  for (const [key, name] of [...Object.entries(clipFor), ...repertoire.map((id) => [id, foeAttacks[id].clip] as const)]) {
+    foeAttacks[id].strokes || clips.some((c) => c.name === foeAttacks[id].clip))
+  const recorded = repertoire.flatMap((id) => (foeAttacks[id].clip ? [[id, foeAttacks[id].clip] as const] : []))
+  for (const [key, name] of [...Object.entries(clipFor), ...recorded]) {
     const clip = clips.find((c) => c.name === name)
     if (!clip) throw new Error('Sparring partner lacks clip ' + name)
     // Attacks and reactions must not carry him off his spot.
@@ -126,6 +130,8 @@ export async function loadSparringPartner(
   const feet = ['LeftFoot', 'RightFoot'].map(key => model.getObjectByName('mixamorig' + key))
   const foot = new Vector3()
   const fall=fallRig(model,height)
+  const strokes = foeBody(root, model, axe)
+  let swings = 0, swinging = Infinity
   const drop=hand && (!outlaw || axe) && droppedAxe(model,hand,root,height,axe)
   let showing = ''
   function show(key: string) {
@@ -147,15 +153,16 @@ export async function loadSparringPartner(
     update(dt: number) {
       drop?.restore()
       fall?.restore()
+      strokes.restore()
       const s = bout.state
       const key =
         s === 'flinch'
           ? bout.flinchVariant
             ? 'flinch2'
             : 'flinch'
-          : (s === 'guard' || s === 'waiting') && bout.pace > 0.2
+          : (s === 'guard' && bout.pace > shuffle) || (s === 'waiting' && bout.pace > 0.2)
             ? 'walk'
-            : s === 'attack' ? bout.attack : s
+            : s === 'attack' ? (actions.has(bout.attack) ? bout.attack : 'guard') : s
       // The same one-shot clip again (a second attack): play it from the top.
       const again =
         key === showing && once.has(key) && bout.time < 0.05 && actions.get(key)!.time > 0.3
@@ -180,6 +187,17 @@ export async function loadSparringPartner(
         )
         model.updateMatrixWorld(true)
       }
+      if (s === 'attack') {
+        if (bout.time < swinging) swings++
+        swinging = bout.time
+      } else swinging = Infinity
+      strokes.update(dt, {
+        guard: key === 'guard',
+        attack: s === 'attack' ? bout.attack : undefined,
+        time: bout.time,
+        count: swings,
+        taken: !!bout.fallen || s === 'flinch' || s === 'stagger' || s === 'yielded',
+      }, height)
       fall?.update(bout.fallen,dt,bout.yaw)
       drop?.update(bout.disarmed,dt,!!bout.fallen)
     },
@@ -217,5 +235,5 @@ export async function loadSparringPartner(
 /** Brand's body and arms, which the draug at the barrow has too. */
 export async function frostfang() {
   const { root, clips } = await models.instantiate('sparring-partner')
-  return { root, clips: withStrokes(clips) }
+  return { root, clips: withKick(clips) }
 }

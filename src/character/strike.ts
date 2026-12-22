@@ -78,10 +78,12 @@ export class Strike {
     const { kind } = this
     // A heavy attack is still a real sweep. Never award a hit from proximity.
     this.finishing = kind === 'heavy' && remaining !== undefined && remaining <= 2 && distance <= 2.25
-    // End a fight with a leap, but stay on the ground over low prey.
+    // End a fight with a leap, but stay on the ground over low prey, which no
+    // point from beside the ear comes down to.
     if (this.time > this.form.from) return
     if (this.low) {
       if (this.id === 'leap') this.take('smash')
+      if (this.id === 'highThrust') this.take('lowThrust')
     } else if (this.finishing) this.take(this.style === 'longSpear' ? 'lowPike' : this.style === 'spear' ? 'lowThrust' : 'leap')
   }
 
@@ -220,6 +222,12 @@ export class Strike {
   /** True while the player is committed to the attack line. */
   get committed() {
     return this.playing && this.time < this.form.commit
+  }
+
+  /** Metres this stroke goes ahead in all, as the opponent stands now. */
+  get travel() {
+    const { step, gap } = this.form
+    return this.targetDistance === Infinity ? step[2] : Math.min(step[2] + closing, Math.max(0, this.targetDistance - gap - this.extent))
   }
 
   /** Metres a second the feet carry the fighter forward now. */

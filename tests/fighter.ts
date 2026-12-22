@@ -2,7 +2,7 @@
 // production mixer, sockets, arm solving, strokes and footwork.
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Sheath } from '../src/character/draw.ts'
@@ -52,8 +52,15 @@ export async function fighter(weapon: string, shield = false) {
   const base = new Vector3(), tip = new Vector3(), palm = new Vector3(), size = new Vector3()
   const pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, side: 0, forward: 0, vy: 0, grounded: true, turn: 0 }
   const prop = held.node('mainHand')!
+  const alone = prop.clone(true)
+  alone.position.set(0, 0, 0)
+  alone.quaternion.identity()
+  alone.scale.setScalar(1)
+  alone.updateMatrixWorld(true)
   return {
     actor, held, blade, strike, strokes, base, tip, pose, prop,
+    /** The lower end of the weapon, along it from the fist. */
+    rear: Math.min(0, new Box3().setFromObject(alone).min.y + 0.03),
     style: styleFor(spec),
     twoHanded: !!spec?.twoHanded,
     reset() {

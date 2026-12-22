@@ -334,15 +334,6 @@ function carryShield(mine, theirs) {
   setHand(mine, 'Left', new Quaternion().setFromUnitVectors(face, goal).multiply(mine.get('LeftHand')))
 }
 
-const between = (a, b, w) => w <= 0 ? a : w >= 1 ? b : {
-  local: new Map([...a.local].map(([k, q]) => [k, q.clone().slerp(b.local.get(k), w)])),
-  hips: a.hips.clone().lerp(b.hips, w),
-}
-const ease = (t, from, to) => {
-  const x = Math.min(1, Math.max(0, (t - from) / (to - from)))
-  return x * x * (3 - 2 * x)
-}
-
 /** Writes `length` seconds of `pose(t)` as clip `name`, the lowest sole on the ground in every frame. */
 function write(name, length, pose) {
   const frames = Math.max(2, Math.round(length * 30) + 1)
@@ -434,16 +425,8 @@ if (fights) {
   // they keep his stoop, so it covers the same parts.
   for (const clip of ['Hit_React_2', 'Surrender']) copy(clip, brands(clip, shield ? crouch : still))
 
-  // The chop, in the times Brand's own has (src/character/axe-chop.ts).
-  const { source: attack, length: chopLength, stroke, back } = JSON.parse(
-    readFileSync(new URL('../src/character/axe-chop.json', import.meta.url)))
-  const strokeAt = (t) => {
-    const i = Math.max(1, stroke.findIndex(([at]) => at >= t))
-    const [[t0, s0], [t1, s1]] = [stroke[i - 1], stroke[i]]
-    return s0 + ((s1 - s0) * (t - t0)) / (t1 - t0)
-  }
-  const combo = brands(attack)
-  const guard = combo(0)
+  // The guard he fights from, as Brand has it.
+  const guard = brands('Double_Combo_Attack')(0)
   const spot = guard.hips.clone().setY(0)
   /** Keeps the face turned on the opponent ahead. */
   function watching({ local, hips }, amount) {
@@ -460,10 +443,6 @@ if (fights) {
     }
     return { local: turned, hips }
   }
-  write('Axe_Chop', chopLength, (t) => {
-    const now = watching(between(combo(strokeAt(t)), guard, ease(t, ...back)), 0.7)
-    return { local: now.local, hips: now.hips.clone().sub(spot) }
-  })
   // Waiting for an opening: the same guard, breathing as Brand does on watch.
   const watch = brands('Alert')
   const first = watch(0)

@@ -117,7 +117,7 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
     glow.visible=draug.ready
     glow.position.set(p.x+.95*Math.sin(draug.root.rotation.y+Math.PI+.65),y+2,
       p.z+.95*Math.cos(draug.root.rotation.y+Math.PI+.65))
-    draug.show(dt,fight.clip)
+    draug.show(dt,fight.clip,1,ground)
     Object.assign(capsule,{...p,y0:y+.36,y1:y+1.5})
   }
   const health=()=>({name:'Draug',hp:fight.health,max:fight.max,player:3-fight.hits,warning:fight.attacking,engaged:active()})

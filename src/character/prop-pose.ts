@@ -9,6 +9,7 @@ import { Equipment } from '../items/equipment.ts'
 import { itemModel } from '../items/item-models.ts'
 import { gear } from './gear.ts'
 import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
+import { itemBoard, layShield, seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
 
 const shieldId = 'northbound:round-shield'
@@ -35,7 +36,7 @@ export function propPose(root: Object3D) {
   const basis = new Quaternion()
   const animated = new Vector3()
   const angles = new Euler()
-  const shieldFrame = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2)
+  const faces = new Vector3(), local = new Vector3()
   const palm = new Quaternion().setFromEuler(new Euler(0, Math.PI / 2, -Math.PI / 2, 'YXZ'))
   const arms = ['Right', 'Left'].map((side) => {
     const joint = (part: string) => root.getObjectByName('mixamorig' + side + part)!
@@ -63,7 +64,7 @@ export function propPose(root: Object3D) {
     root.getWorldQuaternion(basis)
     // Recorded strokes, the kick and the shove, move the arms themselves.
     const clip = strike?.recorded ?? 0
-    function poseArm(side: number, x: number, y: number, z: number, orientation: Quaternion) {
+    function poseArm(side: number, x: number, y: number, z: number, orientation?: Quaternion) {
       const { arm, fore, hand } = arms[side]!
       arm.getWorldPosition(target)
       axis.set(x, y, z).applyQuaternion(basis)
@@ -73,9 +74,8 @@ export function propPose(root: Object3D) {
       const sway = side === 1 ? .36 : .2
       target.lerp(animated, MathUtils.lerp(sway, side === 1 && strike?.form.clip ? .3 : .06, strike?.weight ?? 0))
       axis.set(side === 0 ? 1 : -1, 0, 0).applyQuaternion(basis)
-      orientation.premultiply(basis)
       solveTwoBone(arm, fore, hand, target, axis)
-      setWorldRotation(hand, orientation)
+      if (orientation) setWorldRotation(hand, orientation.premultiply(basis))
     }
 
     if (prop) {
@@ -117,16 +117,18 @@ export function propPose(root: Object3D) {
       poseArm(0, x, y, z, rotation)
     }
     if (shield) {
-      const scale = left.hand.getWorldScale(axis).x
-      shield.position.set(0, -.018, -.012).divideScalar(scale)
-      shield.rotation.set(0, -Math.PI / 2, 0)
       const [brace, met] = strike?.form.hit ?? [0, 0]
       const bash = strike?.playing && strike.kind==='bash' ? MathUtils.smoothstep(strike.time,brace-.42,brace+.08)
         *(1-MathUtils.smoothstep(strike.time,met,met+.45)) : 0
       const cover=Math.max(guard,bash)
       rotation.setFromEuler(angles.set(-1.1, -.24 - cover * 1.33 + direction*.51, .04, 'YXZ'))
-      rotation.multiply(shieldFrame)
-      poseArm(1, -.21 + cover * .13 + .19 * bash - .23*direction, -.34 + .21 * cover, -.19 - .31 * cover - .24 * bash, rotation)
+      faces.set(-1, 0, 0).applyQuaternion(rotation).applyQuaternion(basis)
+      poseArm(1, -.21 + cover * .13 + .19 * bash - .23*direction, -.34 + .21 * cover, -.19 - .31 * cover - .24 * bash)
+      // The knuckles behind the boss and the wrist in line with the arm.
+      left.hand.getWorldPosition(target).sub(left.fore.getWorldPosition(axis)).normalize()
+      layShield(itemBoard, target, faces, rotation, local)
+      setWorldRotation(left.hand, rotation)
+      seatShield(shield, local)
     }
   }
   return { restore, update }

@@ -124,8 +124,9 @@ test('every stroke of every weapon lands on people and beasts at fighting distan
   for (const name of melee) {
     const f = await fighter(name)
     for (const id of used(f.style ?? 'seax')) for (const low of [false, true]) {
-      // Nobody hews a wolf in a leap or with a level sweep (Strike.focus).
-      if (low && (id === 'leap' || id === 'sweep')) continue
+      // Nobody goes for a wolf in a leap, from beside the ear or with a level
+      // sweep (Strike.focus).
+      if (low && (id === 'leap' || id === 'sweep' || id === 'highThrust')) continue
       for (const distance of low ? [1.2, 1.5] : [1, 1.4, far(name, id)]) {
         f.reset()
         for (let i = 0; i < 8; i++) f.step()

@@ -7,7 +7,9 @@ import { javelin, twoHands } from '../items/armoury.ts'
 import { fightBody, type Shown } from './fight-body.ts'
 import type { Floor } from './foot-ik.ts'
 import { inHand } from './prop-pose.ts'
+import { seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
+import { inGrip, type Grip } from './stroke-poses.ts'
 
 const daneAxe = 'northbound:dane-axe'
 /** Metres a weapon is drawn back through the hands at close quarters. */
@@ -24,13 +26,13 @@ export interface Stance {
 }
 
 /** The layers of a stroke: what is left of the last one, and the new. */
-export function strokeLayers(strike: Strike): Shown['layers'] {
+export function strokeLayers(strike: Strike, grip: Grip = 'one'): Shown['layers'] {
   const { form, past } = strike
   const now = strike.bodyWeight
   const last = past?.form.pose
   return [
-    ...(last ? [{ id: last, time: past!.time, weight: form.pose ? past!.weight : past!.weight * (1 - now) }] : []),
-    ...(form.pose && now > 0 ? [{ id: form.pose, time: strike.sample, weight: now }] : []),
+    ...(last ? [{ id: inGrip(last, grip), time: past!.time, weight: form.pose ? past!.weight : past!.weight * (1 - now) }] : []),
+    ...(form.pose && now > 0 ? [{ id: inGrip(form.pose, grip), time: strike.sample, weight: now }] : []),
   ]
 }
 
@@ -52,22 +54,24 @@ export function playerStrokes(root: Object3D, model: Object3D) {
     update(dt: number, strike: Strike, floor: Floor, { still, guard, struck = 0 }: Stance = { still: 0 }) {
       const held = inHand(hands[0]!)
       const id = held?.name.slice(5)
-      const shield = hands[1]!.children.some((node) => node.visible && node.name === 'gear:northbound:round-shield')
+      const shield = hands[1]!.children.find((node) => node.visible && node.name === 'gear:northbound:round-shield')
       const both = twoHands(id)
+      const grip = !both ? 'one' : id === 'northbound:hunting-spear' ? 'shaft' : 'haft'
       const { form } = strike
       // A recorded stroke has the body to itself.
       const rest = still * (1 - strike.recorded)
       breath += dt
       const share = body.update(dt, {
         layers: [
-          { id: !both ? 'stand' : id === 'northbound:hunting-spear' ? 'standPike' : 'standHaft', time: breath, weight: rest },
+          { id: ({ one: 'stand', haft: 'standHaft', shaft: 'standPike' } as const)[grip], time: breath, weight: rest },
           ...(guard && !shield ? [{ id: both ? 'bar' : 'parry', time: breath, weight: rest * guard.weight } as const] : []),
-          ...strokeLayers(strike),
+          ...strokeLayers(strike, grip),
         ],
-        step: form.pose && strike.playing ? { id: form.pose, time: strike.time, count: strike.count } : undefined,
-        both, freeHand: !shield && !both, dip: strike.dip, give: strike.recoil, yields: struck,
+        step: form.pose && strike.playing ? { id: inGrip(form.pose, grip), time: strike.time, count: strike.count, travel: strike.travel } : undefined,
+        both, freeHand: !both, cover: shield && !both ? rest * (guard?.weight ?? 0) : undefined, dip: strike.dip, give: strike.recoil, yields: struck,
         aside: guard && rest * guard.weight * guard.angle,
       }, (x, z) => floor(x, root.position.y, z))
+      if (shield && share && !both) seatShield(shield, body.boardFaces, share)
       if (!held || !id) return
       const back = drawnBack[id]
       if (back && id !== daneAxe) {

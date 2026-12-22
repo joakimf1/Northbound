@@ -84,9 +84,9 @@ const leave = 12 // walking this far away ends it
 const close = 1.55 // he keeps about this distance
 const reach = 2.05 // his attack touches within this distance …
 const cone = 1.15 // … and this angle off his facing (radians)
-// His axe head only reaches about 1.2 m ahead in the clip, so he steps in
-// as he swings; a player who steps back makes him miss (when swept).
-const lunge = { from: 0.45, to: 0.8, speed: 1.0, nearest: 0.95 }
+// He steps in with every blow, from so long before it can land until so long
+// after; a player who steps back makes him miss (when swept).
+const lunge = { before: 0.21, after: 0.14, speed: 1.0, nearest: 0.95 }
 const regroupDistance = 2.5 // he backs off to this distance after a touch …
 const regroupTime = 1.3 // … for this long
 const doubleChance = 0.3 // chance to follow a swing at once with another
@@ -213,7 +213,7 @@ export class Sparring {
   private choose(guarding: boolean): FoeAttack {
     const can = (id: FoeAttack) => this.repertoire.includes(id)
     if (guarding && can('kick') && this.random() < 0.55) return 'kick'
-    const swings = (['chop', 'reap', 'combo'] as const).filter(can)
+    const swings = (['chop', 'cut', 'reap', 'combo'] as const).filter(can)
     return swings[Math.min(swings.length - 1, Math.floor(this.random() * swings.length))] ?? 'chop'
   }
 
@@ -365,14 +365,11 @@ export class Sparring {
         break
       case 'attack': {
         // Committed: he turns a little toward the player while winding up.
-        const [first, last] = [this.stroke.hits[0]!, this.stroke.hits.at(-1)!]
         // Between the blows of a string he comes round after a sidestep.
-        if (this.window >= 0 || this.time > last[0]) wantYaw = this.yaw
-        const stepping = (from: number) => this.time >= from + lunge.from && this.time <= from + lunge.to
-        if (distance > lunge.nearest) {
-          if (stepping(0)) move = lunge.speed * (this.attack === 'kick' ? 1.7 : 1)
-          else if (last !== first && stepping(last[0] - first[0])) move = lunge.speed * 1.7
-        }
+        const { hits } = this.stroke
+        if (this.window >= 0 || this.time > hits.at(-1)![0]) wantYaw = this.yaw
+        const blow = hits.findIndex(([at]) => this.time >= at - lunge.before && this.time <= at + lunge.after)
+        if (blow >= 0 && distance > lunge.nearest) move = lunge.speed * (blow || this.attack === 'kick' ? 1.7 : 1)
         if (this.cutting && !this.touchedThisSwing && (!this.swept || this.attack === 'kick')) {
           const off = Math.abs(wrap(toward - this.yaw))
           if (distance < (this.attack === 'kick' ? 1.6 : reach) && off < cone) {
