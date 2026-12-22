@@ -47,7 +47,7 @@ import { fieldController } from './character/field-controller.ts'
 import { rainfall } from './world/seasons.ts'
 import { wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
-import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
+import { weather, windStrength, windTime, wetness, snowOnGround } from './world/weather.ts'
 import { applyDetail, quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
 import { headingOf, readMarkers, writeMarkers, type Spot } from './ui/navigation.ts'
@@ -82,7 +82,9 @@ import { snapToTexels } from './core/shadow-snap.ts'
 import './core/shadow-filter.ts'
 import { shadowRate } from './core/shadow-rate.ts'
 import { reflection } from './core/reflection.ts'
-import { loadHall } from './world/hall.ts'
+import { longhouseView } from './world/hall.ts'
+import { underRoof } from './world/firelight.ts'
+import { lamplight } from './core/lamplight.ts'
 import { archeryContest } from './combat/contest-session.ts'
 import { loadArchery } from './combat/archery-view.ts'
 import { Vector3 as V3 } from 'three'
@@ -253,6 +255,7 @@ async function start() {
   function syncGear() {
     edgeWear.clear()
     worn?.sync(bag.equipment)
+    underRoof(body)
     for (const { stack } of bag.equipment.entries()) {
       const finish = finishFor(stack.item, stack.variant)
       if (!finish) continue
@@ -315,6 +318,7 @@ async function start() {
   panels.register('belongings', () => belongings.active)
   scene.add(body)
   const mirrored = reflection(body)
+  underRoof(body)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
     node.castShadow = true
@@ -333,11 +337,7 @@ async function start() {
   })
     .then((loaded) => (archery = loaded))
     .catch((error) => console.warn('Archery unavailable', error))
-  // The longhouse loads in the background, like the residents.
-  let hallView: Awaited<ReturnType<typeof loadHall>> | undefined
-  loadHall(scene)
-    .then((loaded) => (hallView = loaded))
-    .catch((error) => console.warn('Longhouse unavailable', error))
+  const hallView = longhouseView(scene, windTime)
   // Sheep and hens at the smallholding and ravens on the roofs.
   const animals = farmAnimals(scene, vale.land.height)
   const listenDir = new V3()
@@ -382,6 +382,7 @@ async function start() {
         residents = loaded
         villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
+        underRoof(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         const chat = topics(game, contest)
         talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers, chat.hail)
@@ -464,7 +465,7 @@ async function start() {
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
     foes.show(!course)
-    if (hallView) hallView.root.visible = !course
+    hallView.root.visible = !course
     archery?.setVisible(!course)
     moves.clear()
     field.reset()
@@ -784,6 +785,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     last = performance.now()
   })
+  const lamps = lamplight(scene)
   renderer.setAnimationLoop((now) => {
     if (document.hidden) return
     const dt = Math.max(0, (now - last) / 1000)
@@ -1054,7 +1056,7 @@ async function start() {
     water.userData.distant = pose.z > 100 && motor !== training
     water.material.uniforms.inland!.value = motor === training ? 0 : MathUtils.smoothstep(pose.z, 180, 230)
     dummy?.update(frame)
-    hallView?.update(frame, pose.x, pose.z)
+    hallView.update(frame, pose.x, pose.z)
     arms.straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       expressionTime += frame
@@ -1236,6 +1238,7 @@ async function start() {
       }
     health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen())
     renderer.info.reset()
+    lamps.update(camera)
     renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
     post.draw(scene, view.enhanced)
     stats(dt)

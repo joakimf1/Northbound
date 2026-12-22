@@ -13,8 +13,6 @@ const arms = armsUrls.map((url) => readFileSync('dist' + url).toString('base64')
 const dummyUrl = '/assets/props/training-dummy.glb'
 const archeryUrls = ['/assets/items/bow.glb', '/assets/props/archery-target.glb']
 const archeryData = archeryUrls.map((url) => readFileSync('dist' + url).toString('base64'))
-const hallUrls = ['/assets/buildings/longhouse.glb', '/assets/buildings/longhouse-light.webp']
-const hallData = hallUrls.map((url) => readFileSync('dist' + url).toString('base64'))
 const dummy = readFileSync('dist' + dummyUrl).toString('base64')
 const page = html
   .replace(
@@ -39,17 +37,12 @@ const page = html
       armsUrls.forEach((url, i) => {
         code = code.replace(url, 'data:model/gltf-binary;base64,' + arms[i])
       })
-      code = code
-        .replace(hallUrls[0], 'data:model/gltf-binary;base64,' + hallData[0])
-        .replace(hallUrls[1], 'data:image/webp;base64,' + hallData[1])
       // The bow file is read by the item models and the archery view.
       archeryUrls.forEach((url, i) => {
         code = code.replaceAll(url, 'data:model/gltf-binary;base64,' + archeryData[i])
       })
       if (archeryData.some((data) => !code.includes(data)))
         throw new Error('Archery URL not found')
-      if (hallData.some((data) => !code.includes(data)))
-        throw new Error('Longhouse URL not found')
       if (!code.includes(asset) || !code.includes(meshy) || !code.includes(seax) ||
         !code.includes(dummy) || arms.some((data) => !code.includes(data)))
         throw new Error('Model URL not found')

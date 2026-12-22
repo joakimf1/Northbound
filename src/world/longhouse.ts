@@ -1,6 +1,6 @@
 // The outside of the chieftain's hall and its footbridge, built by the
-// carpenter in joinery.ts on the numbers of hall-layout.ts. The inside, with
-// its baked hearth light, is the Blender model (see hall.ts).
+// carpenter in joinery.ts on the numbers of hall-layout.ts. The inside is in
+// hall-interior.ts.
 // Everything is in the hall's own metres: the origin is the middle of the
 // floor, x runs along the ridge and -z faces the harbour.
 import { Color, Vector3 } from 'three'

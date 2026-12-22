@@ -1,7 +1,7 @@
 // Ravnhavn's longhouse: the chieftain's hall on the meadow east of the creek,
 // reached by a footbridge from the market. Pure data shared by the terrain,
-// vegetation clearance, Rapier colliders, the camera and the model, which is
-// built in Blender by tools/longhouse_model.py with the same numbers.
+// vegetation clearance, Rapier colliders, the camera and the building
+// (longhouse.ts outside, hall-interior.ts inside).
 // Metres; the hall's long axis runs along x. Its floor is at `floor`.
 
 export const hall = {

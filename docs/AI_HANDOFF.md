@@ -16,6 +16,17 @@ Graphics pass, part 2: animals, birds and the cost of it all (Claude, same branc
 - Fixed: Herd.step with a zero-length first frame filled the herd with NaN, and the first bleat then stopped the game loop. Covered in tests/animals.test.ts.
 - Checked on the branch merged with e4fbed0: typecheck, all 682 unit tests, production build, and hunt, scene, touch, atmosphere and road-life specs in Chromium (14 of 14). The remaining browser specs are left to CI. Next in this pass: traveller and residents, buildings and props, sea and sky.
 
+Graphics pass, part 4: the chieftain's hall, and drawing less (Claude, same branch and PR #131). Start here for anything about speed.
+- Hall: world/hall-interior.ts builds the room with joinery.ts (staves, roof, carved posts and braces, benches with hides, hearth with coals, Hallvard's seat, woven friezes, shields and a spear rack). longhouse.glb, its baked light and tools/longhouse_model.py are gone. Colliders and seats are unchanged; tests/hall-interior.test.ts keeps the doorways, aisles and sitters clear.
+- Firelight: world/firelight.ts lights the room and any figure given `underRoof` from the hearth, and takes the sky and the fill light away inside. Before, people in the hall were blue at night. New figures or clothes that can be in the hall need `underRoof` after their materials are made.
+- Lamps: core/lamplight.ts turns every PointLight in the scene into a mark, and three real lights take the places of the nearest ones in view. Seven were on for every pixel of everything before, and the outposts changed the number, which built every shader anew. Add lamps as ordinary PointLights before the loop starts in main.ts.
+- Trees and grass: grove.ts and turf.ts leave out what is behind the camera and draw the rest nearest first. Shadows of trees still count all round. The shadow shapes of spruce and birch are opaque leaves (boughs.ts `canopyShade`, birch.ts `birchShade`), which also removes the square patches under birches.
+- Ground: world/soil.ts sorts triangles into plain, crag and stream, each with its own shader (seasons.ts `soilShader`), since a software renderer, and perhaps some cards, runs both sides of a branch.
+- Also: core/shadow-rate.ts redraws shadows every other frame below about 22 fps, core/reflection.ts leaves figures 10 m ashore out of the fjord's mirror, lighting.ts has a cheaper ambient occlusion that stops at 50 m, and beasts.ts draws fur from the outside in.
+- Cost, software Chromium, ms a frame at 800 x 480 with the steps of the tour test: view-market 977 on main, 977 on 3d4807e and 743 now; hunt 1060, 1100 and 746. No timing on a real GPU.
+- Why it matters: CI draws in software. On 3d4807e the touch and tour specs ran past their limits. The limits are unchanged; the game got faster.
+- Checked: on d52f371 (everything here but the hall, firelight and lamps) typecheck, unit tests, build and all 42 browser tests in Chromium. With the hall, firelight and lamps: typecheck, all 708 unit tests, build and tools/portable.mjs; the browser suite was still running when this was committed, with 25 of 42 passed and none failed.
+
 Graphics pass, part 3: people, buildings, sea and outposts (Claude, same branch and PR #131).
 - People: character/stances.ts, residents, garments in village-style.ts and outpost-life.ts give each resident a stance, planted feet and their own dye.
 - Buildings: world/joinery.ts builds logs, boards, sheets, rocks and turned parts from one seeded plan. craft.ts makes a full and a plain version of each plan and swaps them by distance. Used by cottage.ts, longhouse.ts, settlement.ts, hall.ts, waterfront.ts, homestead.ts, lodge.ts, outpost-houses.ts (Vikstrand and Ironwood), jetty.ts (all three piers and the channel buoy) and mine.ts (the Ironwood adit). Colliders, deck heights and post positions are unchanged.
@@ -26,7 +37,7 @@ Graphics pass, part 3: people, buildings, sea and outposts (Claude, same branch 
 - Added after that: black grouse (bird-forms.ts `grouse`, flown by woodland-view.ts), a dun fjord horse (beast-kinds.ts `horse`, and `carthorse` in harness) that draws the three road carts between shafts (road-props.ts `horseCart`, road-traffic.ts). The horse is solid; the cart itself is still not. The merchant walks at its head.
 - Light: lamps and fires are amber instead of red, lantern halos fade out without an edge, sparks no longer fill the picture near the lens, nights have a blue sky light and a stronger moon (weather.ts), and the haze takes the colour of the afterglow at dusk (air.ts `twilight`). These are look values, not balance.
 - Known mismatch, not touched: the compass has east at -x (ui/navigation.ts), while East Landing, the range notes and the calendar's sun treat +x as east. So the compass says southwest on the way to East Landing, and the sun sets in its northeast. Needs the owner's choice, since names and dialogue depend on it.
-- Known gaps: rock faces are soft at arm's length, and nothing has been timed on a real GPU.
+- Known gaps: rock faces are soft at arm's length, the stations in the hunting camp (woodland-view.ts) are simple, and nothing has been timed on a real GPU.
 
 Combat, field actions, helmet fit and hit feedback merged in #128 (b8cf885) after all GitHub checks passed. #129 now targets main.
 

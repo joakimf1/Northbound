@@ -13,6 +13,10 @@ ShaderChunk.lights_fragment_begin =
   `
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0 && UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS
       {
+        #ifdef USE_ROOM
+          // Under a roof (world/firelight.ts).
+          directLight.color *= 1. - .92 * roomShade;
+        #endif
         vec3 unlitGloss = reflectedLight.directSpecular;
         ${call}
         reflectedLight.directSpecular = unlitGloss;

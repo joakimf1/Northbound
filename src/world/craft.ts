@@ -32,15 +32,18 @@ class Crafted extends T.LOD {
 }
 
 /** Runs the plan twice, in full and plainly. The plan may return places for
- * grass on its roof. `frame` moves the finished work. */
+ * grass on its roof. `frame` moves the finished work. Work that is `indoors`
+ * throws no shadow of the sun and is left out of the fjord's reflection. */
 export function crafted(seed: number, plan: (j: Joinery) => readonly RoofSpot[] | void,
-  { name = '', frame = undefined as T.Matrix4 | undefined, reach = 30 } = {}) {
+  { name = '', frame = undefined as T.Matrix4 | undefined, reach = 30, materials = villageMaterials(), indoors = false } = {}) {
   const [close, far] = [false, true].map((plain) => {
     const j = new Joinery(seed, plain), spots = plan(j), group = new T.Group()
     for (const [finish, geometry] of j.build(frame)) {
-      const mesh = new T.Mesh(geometry, villageMaterials()[finish])
+      const mesh = new T.Mesh(geometry, materials[finish])
       mesh.name = name
-      mesh.castShadow = mesh.receiveShadow = true
+      mesh.castShadow = !indoors
+      mesh.receiveShadow = true
+      if (indoors) mesh.layers.set(1)
       group.add(mesh)
     }
     if (spots?.length && !plain) {
