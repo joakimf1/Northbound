@@ -19,6 +19,7 @@ import { ferryView } from './seafaring/ferry-view.ts'
 import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
 import { applyFinish, finishFor } from './items/finishes.ts'
 import { propPose, residentProps } from './character/prop-pose.ts'
+import { playerStrokes } from './character/player-strokes.ts'
 import { heldProps } from './items/ravnhavn-set.ts'
 import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
@@ -136,8 +137,9 @@ import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
-import { packPortrait } from './ui/pack-art.ts'
+import { packView } from './ui/pack-view.ts'
 import './ui/fieldbook.css'
+import './ui/inventory.css'
 import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
@@ -253,6 +255,7 @@ async function start() {
   const bag = game.bag
   const standing = game.standing
   const heldPose = meshy && propPose(body)
+  const strokes = meshy && playerStrokes(meshy.root, meshy.model)
   let villageStyles: ReturnType<typeof styleVillage> | undefined
   let expressionTime = 0
   let villageGear: ReturnType<typeof residentProps> | undefined
@@ -262,6 +265,7 @@ async function start() {
   function syncGear() {
     edgeWear.clear()
     worn?.sync(bag.equipment)
+    appearance?.cloak(!!bag.equipment.at('cloak/0'))
     underRoof(body)
     for (const { stack } of bag.equipment.entries()) {
       const finish = finishFor(stack.item, stack.variant)
@@ -322,14 +326,15 @@ async function start() {
   })
   const winterIce = iceView(scene)
   const belongings = inventoryPanel(bag, {
-    portrait: meshy && packPortrait(body),
-    appearance,
+    view: meshy && packView(body, meshy.model),
+    appearance: appearance?.open,
     changed: () => {
       arms.bagChanged()
       syncGear()
     },
     canOpen: () => !panels.anyOpen('belongings'),
     use: eat,
+    go: (code) => dispatchEvent(new KeyboardEvent('keydown', { code })),
   })
   panels.register('belongings', () => belongings.active)
   scene.add(body)
@@ -530,7 +535,7 @@ async function start() {
   let tipAt = -Infinity
   // Developer tools (src/dev/tools.ts): Esc → Settings → Developer, and O
   // to fly, in a dev build or with ?dev in the address.
-  const developer = devEnabled(import.meta.env.DEV, location.search)
+  const developer = devEnabled(import.meta.env.DEV, location.search, location.hostname)
   let flight = false
   const setFlying = (on: boolean) => {
     flight = on
@@ -557,7 +562,7 @@ async function start() {
   }
   const menu = menus(
     {
-      appearance,
+      appearance: appearance?.open,
       newGame() {
         setFlying(false)
         resetGame(game)
@@ -768,7 +773,7 @@ async function start() {
     at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.force)
+    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.blow)
   arms.targets.push(...traffic.targets)
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
@@ -829,7 +834,12 @@ async function start() {
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
-      const request = input.takeMove()
+      let request = input.takeMove()
+      // With a fight on, Space springs aside (with Shift: a roll) instead of up.
+      if (command.jump && !request && !held && motor === outside && arms.engaged(motor.current)) {
+        request = command.pace === 'sprint' ? 'roll' : 'step'
+        command.jump = false
+      }
       if (preview !== 'Live' || boarding.active || aboard() || motor !== outside || outside.flying) {
         field.stop()
         moves.clear()
@@ -1113,6 +1123,7 @@ async function start() {
         animateFace(meshy.model, expressionTime)
       }
       poseMove?.restore()
+      strokes?.restore()
       heldPose?.restore()
       if (motor === outside) {
         const honour = joinFeast(game, pose)
@@ -1158,6 +1169,7 @@ async function start() {
         frame,
         onBoat,
         busy: panels.anyOpen() || handsDown || !!moves.active,
+        evading: moves.active?.kind === 'step' || moves.active?.kind === 'roll',
         live: preview === 'Live',
         outside: motor === outside,
         input,
@@ -1179,7 +1191,10 @@ async function start() {
         worn?.showHeld(handsFree)
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
         arms.poseBow(pose)
-        if (handsFree) heldPose?.update(strike, guard.weight, blade.guard, guard.angle)
+        if (handsFree) {
+          heldPose?.update(strike, guard.weight, blade.guard, guard.angle, blade.state === 'sheathed' && !freeHands)
+          strokes?.update(fight, strike, (x, y, z) => motor.floor(x, y, z), { ...meshy.stance, guard })
+        }
         // Close the hand on the sheathed grip as it draws or lets go.
         arms.closeGrip()
         poseMove?.update(moves.active, fight)
@@ -1279,13 +1294,16 @@ async function start() {
         else if (body.id === 'sparring-partner')
           root.visible = Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
-    health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen())
+    health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen(),arms.strike)
     renderer.info.reset()
     lamps.update(camera)
     renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
-    post.draw(scene, view.enhanced)
+    // The inventory covers the world and has a picture of its own to draw.
+    if (!belongings.active) {
+      post.draw(scene, view.enhanced)
+      if (watchdog.frame(dt) && view.lower()) watchdog.settle()
+    }
     stats(dt)
-    if (watchdog.frame(dt) && view.lower()) watchdog.settle()
   })
 }
 

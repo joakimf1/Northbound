@@ -32,9 +32,9 @@ export function defenceOf(guard: { up: boolean; parrying: boolean }, immortal: b
   return guard.parrying ? 'parry' : guard.up || immortal ? 'up' : 'none'
 }
 
-/** Whether the tools are offered: a dev build, or ?dev in the address. */
-export function devEnabled(dev: boolean, search: string) {
-  return dev || new URLSearchParams(search).has('dev')
+/** Whether the tools are offered: a dev build, a Codespace, or ?dev in the address. */
+export function devEnabled(dev: boolean, search: string, host = '') {
+  return dev || new URLSearchParams(search).has('dev') || host.endsWith('.app.github.dev')
 }
 
 const today = (game: GameState) => Math.floor(game.clock.state.seconds / SECONDS_PER_DAY)

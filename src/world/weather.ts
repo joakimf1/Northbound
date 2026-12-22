@@ -2,7 +2,7 @@ import { cragMap } from './crag-map.ts'
 import { boulderShader, advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
 import { setAir } from './air.ts'
 import type { Soil } from './soil.ts'
-import { mistBanks, morningMist } from './mist.ts'
+import { mistLayer, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
 import * as T from 'three'
@@ -88,7 +88,7 @@ export function weather(
     nightSky = new T.Color(0x86aef5),
     nightGround = new T.Color(0x56607a)
   const fog = scene.fog as T.FogExp2
-  const banks = mistBanks(scene, fog.color, windTime)
+  const mistOver = mistLayer()
   let t = 0,
     fall = 0,
     drift = 0,
@@ -206,7 +206,7 @@ export function weather(
         day.value > 0.01 ? sun : light.userData.direction,
       ),
     )
-    banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48))
+    mistOver(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48), windTime.value * 0.05, dt)
     const snowy = snow > rain,
       amount = Math.max(snow, rain)
     drops.visible = !snowy && amount > 0.015

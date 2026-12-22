@@ -30,7 +30,7 @@ export const roadBands: Readonly<Record<'salt' | 'fish' | 'iron', readonly Perso
 
 // The bar in the closed fist, the board clear of the knuckles and sleeve. The
 // clips set the wrist for this (tools/assemble-figure.mjs).
-const shieldGrip: Socket = { bone: 'LeftHand$', position: [0, -0.018, -0.018], rotation: [0, 90, 0] }
+const shieldGrip: Socket = { bone: 'LeftHand$', position: [0, -0.018, -0.0585], rotation: [0, 90, 0] }
 
 /** Puts an item model in a socket at its true size, whatever the bone's scale. */
 export function hold(root: Object3D, item: string, socket: Socket) {
@@ -59,7 +59,7 @@ export interface Fighter {
 }
 
 /** Their own clips for what the fights call by the names of Brand's. */
-const armedClips: Readonly<Record<string, string>> = { Left_Slash: 'Axe_Chop', Walking: 'Armed_Walk' }
+const armedClips: Readonly<Record<string, string>> = { Walking: 'Armed_Walk' }
 
 /** One person, armed, with the fingers closed round what they carry. */
 export async function brigand(person: Person): Promise<Fighter> {

@@ -198,7 +198,7 @@ Eleven are in the game: the outlaw, the three road raiders and the seven settler
 | `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 0.89 MB | 1.78 m | bearded axe |
 | `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.51 MB | 1.74 m | hand axe |
 
-The 24 joints of `meshy-humanoid-v1` at the traveller's rest rotations. Colour 2048², normal 1024², roughness 512², WebP. Clips: Idle, Walking and Running (the traveller's, unarmed); Idle_12, Alert, Armed_Walk, Axe_Chop, Block, Hit_React, Hit_React_2, Surrender and Shrug (Brand's, turned over bone by bone). The weapons are the game's own item models, not part of the figures.
+The 24 joints of `meshy-humanoid-v1` at the traveller's rest rotations. Colour 2048², normal 1024², roughness 512², WebP. Clips: Idle, Walking and Running (the traveller's, unarmed); Idle_12, Alert, Armed_Walk, Axe_Chop, Block, Hit_React, Hit_React_2, Surrender and Shrug (Brand's, turned over bone by bone). The weapons are the game's own item models, not part of the figures. `Axe_Chop` is no longer played: the strokes are told in the game (`src/character/stroke-poses.ts`).
 
 ### In the game: the settlers of the outposts
 
@@ -227,3 +227,15 @@ Outfits (`src/character/outfits.ts`): five people per figure, dyed, woven, beard
 Hands have no finger bones. For anyone who holds a tool `fist.ts` refines the hand and rolls the fingers round a shaft of the given radius, thumb across them. Look at the grip up close, from the front, the side and the back, before calling a clip done; tests/hammer-work.test.ts measures the wrists and where the head lands.
 
 Limits: legs can show through long skirts, idle hands are open, and the source models are not in the repository.
+
+## Weapons, shield and item pictures — 2026-12-22
+
+One-off changes to the item models. Each tool writes over its file and says how to run it; those marked "once" refuse or must not be repeated on their own result.
+- `round-shield.glb`: `tools/shield-grip.mjs` (once, after the Blender script) opens the board behind the boss for the knuckles and lays a long tapering bar across it, riveted to the planks. The bar lies 11.5 mm out from the board. `src/character/shield-grip.ts` has the same number.
+- `sword.glb`: `tools/sword-hilt.mjs` (once) brings the guard from 23 to 11.5 cm with a thinner pommel and grip, like the finds. It also turns the sword a quarter about its length: every weapon has its edge along z, and the game strikes with −z. The scabbard is turned in `src/character/gear.ts`.
+- `spear.glb`: `tools/edge-forward.mjs` turns it a quarter for the same reason. Safe to run again, on any weapon.
+- `bow.glb`: `tools/quiver-model.mjs` gives the quiver a round body of grained leather with a rolled mouth, bands and stitches. `src/character/quiver.ts` draws the arrows in it.
+- `npc-frostfang-raider.glb`: `tools/split-long-triangles.mjs` splits triangles that stretched across his skin in the strokes.
+- `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
+
+`items/pictures.webp` (2048 × 1536, 48 pictures, 0.4 MB) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark` and `rough_wood`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.

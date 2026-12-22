@@ -1,11 +1,13 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { Sheath } from '../src/character/draw.ts'
-import { Strike, seaxStab } from '../src/character/strike.ts'
+import { forms, weapons } from '../src/character/forms.ts'
+import { Strike } from '../src/character/strike.ts'
 import { HitLog, closestSegments, sweepHit, type Capsule } from '../src/combat/sweep.ts'
 import { Sway } from '../src/world/dummy.ts'
 import { combatWave } from '../src/combat/sounds.ts'
 
+const thrust = forms.thrust
 const drawn = () => {
   const s = new Sheath()
   s.toggle()
@@ -27,32 +29,29 @@ test('a press while sheathed draws first, then strikes', () => {
   assert.equal(sheath.state, 'drawing')
   tick(sheath, strike, 0.5)
   assert.equal(strike.playing, false, 'waits for the blade to be out')
-  tick(sheath, strike, 2)
+  for (let i = 0; i < 120 && !strike.playing; i++) tick(sheath, strike, 1 / 60)
   assert.equal(sheath.state, 'drawn')
   assert.equal(strike.playing, true)
   assert.equal(strike.count, 1)
 })
 
-test('the hit window, commitment and turn follow the stroke', () => {
+test('the hit window and commitment follow the stroke', () => {
   const sheath = drawn()
   const strike = new Strike()
   strike.press(sheath)
   strike.update(0, sheath)
-  assert.equal(strike.time, seaxStab.from)
+  assert.equal(strike.time, thrust.from)
   assert.equal(strike.cutting, false)
   assert.equal(strike.committed, true)
-  assert.equal(strike.turn, 0)
-  const at = (time: number) => {
+  const cutsAt = (time: number) => {
     strike.time = time
-    return { cutting: strike.cutting, turn: strike.turn }
+    return strike.cutting
   }
-  assert.equal(at(seaxStab.hit[0] - 0.01).cutting, false)
-  assert.equal(at(seaxStab.hit[0]).cutting, true)
-  assert.equal(at(seaxStab.hit[1] + 0.01).cutting, false)
-  assert.ok(Math.abs(at(1.0).turn - seaxStab.turn) < 1e-9, 'fully turned in the lunge')
-  assert.equal(at(seaxStab.to).turn, 0)
-  strike.time = seaxStab.from
-  tick(sheath, strike, (seaxStab.to - seaxStab.from) / seaxStab.rate + 0.05)
+  assert.equal(cutsAt(thrust.hit[0] - 0.01), false)
+  assert.equal(cutsAt(thrust.hit[0]), true)
+  assert.equal(cutsAt(thrust.hit[1] + 0.01), false)
+  strike.time = thrust.from
+  tick(sheath, strike, (thrust.to - thrust.from) / thrust.rate + 0.05)
   assert.equal(strike.playing, false)
   assert.equal(strike.committed, false)
   tick(sheath, strike, 0.5)
@@ -65,9 +64,10 @@ test('a press during a stroke plays next; a late one is dropped', () => {
   strike.press(sheath)
   tick(sheath, strike, 0.3)
   assert.equal(strike.press(sheath), true)
-  tick(sheath, strike, (seaxStab.to - seaxStab.from) / seaxStab.rate)
-  assert.equal(strike.count, 2, 'the remembered press played')
-  strike.time = seaxStab.buffer + 0.01
+  tick(sheath, strike, (thrust.link - thrust.from) / thrust.rate)
+  assert.equal(strike.count, 2, 'the remembered press took over')
+  assert.equal(strike.id, weapons.seax.light[1])
+  strike.time = strike.form.buffer + 0.01
   assert.equal(strike.press(sheath), false)
   strike.reset()
   sheath.toggle()
@@ -144,48 +144,36 @@ test('combat sounds are finite, bounded and repeatable', () => {
   }
 })
 
-test('only a buffered attack plays a follow-up, alternating during a long chain', () => {
-  const sheath = drawn(), strike = new Strike()
-  strike.press(sheath)
-  strike.update(0, sheath)
-  for (const expected of [false, true, false, true]) {
-    assert.equal(strike.followUp, expected)
-    if (strike.count < 4) strike.press(sheath)
-    tick(sheath, strike, 1.36)
-  }
-  assert.equal(strike.playing, false)
-  strike.press(sheath)
-  strike.update(0, sheath)
-  assert.equal(strike.followUp, false)
-  assert.equal(strike.count, 5)
-})
-
 test('a caught blow recoils, withdraws and clears on the next stroke', () => {
   const blade = drawn(),
     strike = new Strike()
   strike.press(blade, 'light', 1, 'axe')
   strike.update(0, blade)
-  strike.update(0.34, blade)
+  const into = () => {
+    for (let i = 0; i < 60 && !strike.cutting; i++) strike.update(1 / 60, blade)
+    strike.update(0.03, blade)
+    assert.ok(strike.cutting)
+  }
+  into()
   const caught = strike.time
-  assert.ok(strike.cutting)
   strike.contact(true)
   strike.update(0.06, blade)
   assert.ok(strike.recoil > 0.95 && strike.sample < caught && !strike.cutting)
-  strike.press(blade, 'light', 1, 'axe')
-  strike.update(0.31, blade)
+  strike.update(0.3, blade)
+  assert.ok(strike.playing)
   assert.equal(strike.bodyWeight, 0)
   assert.equal(strike.recoil, 0)
+  strike.press(blade, 'light', 1, 'axe')
   while (strike.count === 1 && strike.playing) strike.update(1 / 60, blade)
   assert.equal(strike.count, 2)
   assert.ok(!strike.caught)
-  strike.update(0.35, blade)
-  assert.ok(strike.cutting)
+  assert.equal(strike.chain, 0, 'a guard ends the string')
+  into()
   strike.contact()
   strike.update(0.05, blade)
   assert.ok(strike.cutting && strike.recoil > 0.25 && strike.recoil < 0.4)
   strike.reset()
   assert.equal(strike.chain, 0)
-  assert.equal(strike.link, 0)
   assert.equal(strike.recoil, 0)
 })
 
@@ -196,32 +184,63 @@ test('weapon timing crosses phase boundaries independently of update frequency',
       const s = new Strike()
       s.press(blade, 'heavy', 1, style)
       s.update(0, blade)
-      for (let i = 0; i < n; i++) s.update(1.15 / n, blade)
+      for (let i = 0; i < n; i++) s.update(0.6 / n, blade)
       return s.time
     }
     assert.ok(Math.abs(run(1) - run(97)) < 1e-7, style)
   }
 })
 
-test('finishing transfer needs a weak opponent in reach and releases on block', () => {
-  for (const [kind, range, hp, finish] of [
-    ['heavy', 1.3, 1, true],
-    ['heavy', 1.3, 2, false],
-    ['light', 1.3, 1, false],
-    ['heavy', 3, 1, false],
+test('a finisher needs a weak opponent in reach, and lets go on a block', () => {
+  for (const [style, kind, range, hp, finish] of [
+    ['axe', 'heavy', 1.3, 1, 'leap'],
+    ['axe', 'heavy', 1.3, 2, 'leap'],
+    ['longSpear', 'heavy', 1.3, 1, 'lowPike'],
+    ['axe', 'heavy', 1.3, 3, undefined],
+    ['axe', 'light', 1.3, 1, undefined],
+    ['axe', 'heavy', 3, 1, undefined],
   ] as const) {
     const blade = drawn()
     const strike = new Strike()
-    strike.press(blade, kind, 1, 'axe')
+    strike.press(blade, kind, 1, style)
     strike.update(0, blade)
+    const opener = strike.id
     strike.focus(range, false, hp)
-    assert.equal(strike.finishing, finish)
-    for (let i = 0; i < 100 && strike.time < 0.8; i++) strike.update(1 / 60, blade)
-    assert.ok(strike.drive > 0)
+    assert.equal(strike.finishing, !!finish)
+    assert.equal(strike.id, finish ?? opener)
+    assert.equal(strike.mighty, kind === 'heavy')
+    for (let i = 0; i < 100 && !strike.cutting; i++) strike.update(1 / 60, blade)
+    assert.ok(strike.cutting)
     strike.contact(true)
     strike.update(0.4, blade)
-    assert.ok(!strike.cutting && !strike.drive)
+    assert.ok(!strike.cutting && !strike.lunge)
     strike.reset()
     assert.ok(!strike.finishing)
   }
+})
+
+test('low prey is hewn from the ground, not in a leap', () => {
+  const blade = drawn(), strike = new Strike()
+  strike.press(blade, 'light', 1, 'axe', 'rush')
+  strike.update(0, blade)
+  assert.equal(strike.id, 'leap')
+  strike.focus(1.4, true, 2)
+  assert.equal(strike.id, 'smash')
+  for (let i = 0; i < 100 && !strike.cutting; i++) strike.update(1 / 60, blade)
+  assert.ok(strike.dip > 0.5, 'and stooping')
+})
+
+test('the recovery lets go for someone who walks on, and the string is remembered', () => {
+  const blade = drawn(), strike = new Strike()
+  strike.press(blade, 'light', 1, 'sword')
+  strike.update(0, blade)
+  strike.leave()
+  assert.ok(strike.playing, 'not before the blade is through')
+  while (strike.committed) strike.update(1 / 60, blade)
+  strike.leave()
+  assert.ok(!strike.playing)
+  strike.update(0.2, blade)
+  strike.press(blade, 'light', 1, 'sword')
+  strike.update(0, blade)
+  assert.equal(strike.id, weapons.sword.light[1])
 })

@@ -97,6 +97,7 @@ test('the traveller reads a trail, rests, drinks and eats from the pack', async 
   await expect(motion).toContainText('Drink')
   await frames(16)
   await page.keyboard.press('i')
+  await page.keyboard.press('b')
   await page.locator('.slot[title="Dried fish"]').click()
   await page.getByRole('button', { name: 'Eat', exact: true }).click()
   await frames(5)
@@ -125,6 +126,7 @@ test('the traveller sidesteps and rolls on the trail', async ({ page }) => {
 test('Brand can be shoved, disarmed and thrown for two touches', async ({ page }) => {
   const { frames, errors } = await start(page, 'yard')
   await page.keyboard.press('i')
+  await page.keyboard.press('b')
   await page.locator('.slot[title="Sword"]').click()
   await page.getByRole('button', { name: 'Equip', exact: true }).click()
   await expect(page.locator('.worn')).toContainText('Sword')
@@ -154,6 +156,7 @@ test('Brand can be shoved, disarmed and thrown for two touches', async ({ page }
 test('a close sword hit updates the wounded wolf’s meter and shows damage', async ({ page }) => {
   const { frames, errors } = await start(page, 'wolves')
   await page.keyboard.press('i')
+  await page.keyboard.press('b')
   await page.locator('.slot[title="Sword"]').first().click()
   await page.getByRole('button', { name: 'Equip', exact: true }).click()
   await frames(2)

@@ -1,6 +1,6 @@
 import { fabric, travelWear } from './travel-wear.ts'
 import { expression } from './expression.ts'
-import { cloaks, drape, shoulderShape, type Cloak } from './cloaks.ts'
+import { cloakColour, cloaks, drape, shoulderShape, type Cloak } from './cloaks.ts'
 import { Float32BufferAttribute, Color, Vector4, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
 
 export const hair = {
@@ -148,7 +148,7 @@ export function travellerAppearance(model: Object3D) {
       }
       lastCut = cut
     }
-    mantle.value.setHex(cloaks[style.cloak])
+    mantle.value.setHex(cloakColour(style.cloak))
     hairTint.value.setHex(hair[style.hair])
     clothTint.value.setHex(cloth[style.cloth])
     for (const i of indices) {

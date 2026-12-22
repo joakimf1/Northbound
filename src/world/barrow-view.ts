@@ -24,14 +24,16 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
   const glow=new PointLight(0x9bd5ec,3.8,4.5,1.7)
   glow.visible=false
   scene.add(draug.root,axe,glow)
-  let fight=new Ambush(barrowHome)
+  // The dead do not tire: more than any raider can take.
+  const wake=()=>new Ambush(barrowHome,8)
+  let fight=wake()
   let collapse: ReturnType<typeof fallRig>
   let linger = 0
   let loaded=game.deltas, tinted=false, awake=false
   const capsule={x:0,z:0,y0:0,y1:0,radius:.36}
   const active=()=>awake && draug.ready && draug.root.visible && fight.health>0
   function struck(contact:Contact){
-    if(!active() || !fight.strike(strike.kind==='heavy' ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y),strike.force))return
+    if(!active() || !fight.strike(strike.mighty ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y),strike.force))return
     feedback('hit')
     if (!fight.health) {
       stone.defeat()
@@ -45,7 +47,7 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
     if(loaded!==game.deltas){
       linger = 0
       loaded=game.deltas
-      fight=new Ambush(barrowHome)
+      fight=wake()
     }
     glow.visible=false
     const close=outside && Math.hypot(at.x-barrowHome.x,at.z-barrowHome.z)<13
@@ -74,7 +76,7 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
       })
     }
     if(!close || state!=='awake'){
-      if(awake) fight=new Ambush(barrowHome)
+      if(awake) fight=wake()
       awake=false
       draug.root.visible=false
       return
@@ -115,10 +117,10 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
     glow.visible=draug.ready
     glow.position.set(p.x+.95*Math.sin(draug.root.rotation.y+Math.PI+.65),y+2,
       p.z+.95*Math.cos(draug.root.rotation.y+Math.PI+.65))
-    draug.show(dt,fight.clip)
+    draug.show(dt,fight.clip,1,ground,fight.blows)
     Object.assign(capsule,{...p,y0:y+.36,y1:y+1.5})
   }
-  const health=()=>({name:'Draug',hp:fight.health,max:3,player:3-fight.hits,warning:fight.attacking,engaged:active()})
+  const health=()=>({name:'Draug',hp:fight.health,max:fight.max,player:3-fight.hits,warning:fight.attacking,engaged:active()})
   const bodies=()=>active()?[{id:'ravnhavn:barrow/draug',...fight.at,y:draug.root.position.y,stature:1.85}]:[]
   return {stone,update,bodies,target:{id:'ravnhavn:barrow/draug',capsule,active,struck,health}}
 }

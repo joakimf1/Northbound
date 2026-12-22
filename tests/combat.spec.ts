@@ -26,7 +26,8 @@ test('a sparring bout runs without errors', async ({ page }) => {
   await frames(3)
   // Equip the seax from the starting pack, then draw it beside Brand.
   await page.keyboard.press('i')
-  await page.locator('[title*="Seax"], button:has-text("Seax")').first().dblclick()
+  await page.keyboard.press('b')
+  await page.locator('.slot[title="Seax"]').dblclick()
   await page.keyboard.press('i')
   await frames(2)
   await page.mouse.move(540, 340)
@@ -42,7 +43,9 @@ test('a sparring bout runs without errors', async ({ page }) => {
     // Z stabs as well as a click.
     if (i % 2) await page.keyboard.press('z')
     else await page.mouse.click(540, 340)
-    await frames(14)
+    await frames(3)
+    await expect(page.locator('.stroke-string')).toBeVisible()
+    await frames(11)
     if (toasts.some((t) => /Touch!|touches you/.test(t))) break
   }
   expect(toasts.join(' | ')).toMatch(/Touch!|touches you/)

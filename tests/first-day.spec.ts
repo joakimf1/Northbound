@@ -45,6 +45,7 @@ test('a new player comes ashore with a letter and a first step', async ({ page }
   await expect(line).toBeHidden()
   await page.keyboard.press('KeyL')
   await page.keyboard.press('KeyI')
+  await page.keyboard.press('KeyB')
   await expect(page.getByText('Ragnar’s letter to Hallvard').first()).toBeAttached()
   await page.keyboard.press('KeyI')
 

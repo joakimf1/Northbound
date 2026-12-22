@@ -4,8 +4,16 @@ import { ItemRegistry, validateItem } from '../src/items/definitions.ts'
 import { starterItems } from '../src/items/catalog.ts'
 import { Inventory } from '../src/items/inventory.ts'
 import { Equipment } from '../src/items/equipment.ts'
+import { registry as shipped } from '../src/items/kit.ts'
+import { pictured } from '../src/items/pictures.ts'
 
 const registry = new ItemRegistry(starterItems)
+
+test('every item has a picture for the inventory', () => {
+  const missing = shipped.all().map((item) => item.id.split(':')[1]!).filter((name) => !pictured(name))
+  assert.deepEqual(missing, [], 'add them to tools/item-pictures and run it')
+  for (const name of ['satchel', 'rations']) assert.ok(pictured(name), name)
+})
 
 test('the proposed starter catalog is valid and frozen', () => {
   assert.equal(registry.all().length, starterItems.length)

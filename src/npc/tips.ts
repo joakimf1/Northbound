@@ -69,7 +69,7 @@ export const tips: readonly Tip[] = [
   },
   {
     id: 'blade',
-    text: 'Click or press Z to strike, 5 to kick and X to stow. Hold B to guard. Step with A or D to cover that side.',
+    text: 'Click again and again for a string of strokes. Hold the button for a heavy blow, which goes through a guard. Hold B to guard, and press Space to step out of the way.',
     when: (c) => c.drawn,
   },
   {

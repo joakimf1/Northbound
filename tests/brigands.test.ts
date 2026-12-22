@@ -1,34 +1,23 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
-import { AnimationMixer, Color, MeshStandardMaterial, Object3D, SkinnedMesh, Vector3 } from 'three'
+import { AnimationMixer, Color, type Bone, Group, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { brigands, equip, letGo, roadBands, type Brigand } from '../src/character/brigands.ts'
 import { dress, dyed } from '../src/character/dress.ts'
 import { outfits, wardrobe, type Figure, type Outfit } from '../src/character/outfits.ts'
 import { droppedAxe } from '../src/character/dropped-axe.ts'
-import { chop, withChop } from '../src/character/axe-chop.ts'
+import { foeBody } from '../src/character/foe-body.ts'
+import { withKick } from '../src/character/foe-kick.ts'
 import { fallRig } from '../src/character/fall.ts'
-import { raiderTiming } from '../src/combat/sparring.ts'
+import { foeAttacks, type FoeAttack } from '../src/combat/foe-attacks.ts'
 import { sweepHit } from '../src/combat/sweep.ts'
 import { lines } from '../src/economy/caravans.ts'
+import { load, opponent } from './opponent.ts'
 
-/** The shipped model without its pictures, which Node cannot decode. */
-async function load(file: string) {
-  const data = readFileSync('public/assets/characters/' + file)
-  const size = data.readUInt32LE(12)
-  const json = JSON.parse(data.toString('utf8', 20, 20 + size))
-  json.materials = json.materials.map(() => ({}))
-  delete json.images
-  delete json.textures
-  const header = Buffer.from(JSON.stringify(json))
-  data.fill(32, 20, 20 + size)
-  header.copy(data, 20)
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(data).buffer, '')
-}
 const ids = Object.keys(brigands) as Brigand[]
-const clipsUsed = ['Idle', 'Idle_12', 'Alert', 'Walking', 'Armed_Walk', 'Running', 'Axe_Chop', 'Block', 'Hit_React', 'Hit_React_2', 'Surrender', 'Shrug']
+const clipsUsed = ['Idle', 'Idle_12', 'Alert', 'Walking', 'Armed_Walk', 'Running', 'Block', 'Hit_React', 'Hit_React_2', 'Surrender', 'Shrug']
 
 function pose(root: Object3D, clips: Awaited<ReturnType<typeof load>>['animations'], name: string) {
   const mixer = new AnimationMixer(root)
@@ -69,59 +58,65 @@ test('every brigand has the clips of a bout and keeps a sole on the ground', asy
   }
 })
 
-test('the chop falls on an opponent ahead while a blow can land, and not before', async () => {
-  for (const id of ids) {
-    const { scene, animations } = await load(brigands[id].file)
-    const { weapon } = equip(scene, id)
-    assert.ok(weapon)
-    const at = pose(scene, animations, 'Axe_Chop')
-    const [from, to] = raiderTiming.attack.hit
-    // Someone facing him, at the distance he steps in to.
-    const target = { x: 0, z: 1.3, y0: 0.55, y1: 1.55, radius: 0.32 }
-    const edge = (t: number) => {
-      at(t)
-      const point = (y: number) => new Vector3(0, y, 0).applyMatrix4(weapon.matrixWorld).toArray()
-      return [point(0.16), point(0.6)] as const
+test('every blow of every opponent lands when it can, and never before', async () => {
+  const degrees = 180 / Math.PI, turn = new Quaternion()
+  for (const id of [...ids, undefined]) {
+    const who = await opponent(id)
+    const at = (bone: string) => (who.scene.getObjectByName('mixamorig' + bone) ?? who.scene.getObjectByName(bone))!.getWorldPosition(new Vector3())
+    // Which way the face looks in the head's own frame: square to the
+    // shoulders when the skin was bound.
+    const head = who.scene.getObjectByName('mixamorigHead') as Bone
+    const { skeleton } = who.scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh
+    const inverse = (bone: string) => skeleton.boneInverses[skeleton.bones.findIndex((b) => b.name === 'mixamorig' + bone)]!
+    const bound = (bone: string) => new Vector3().setFromMatrixPosition(inverse(bone).clone().invert())
+    const face = new Vector3(0, 1, 0).cross(bound('RightArm').sub(bound('LeftArm'))).transformDirection(inverse('Head'))
+    let count = 0
+    for (const attack of ['chop', 'cut', 'reap', 'combo'] as const) {
+      const { hits, length } = foeAttacks[attack]
+      count++
+      who.root.position.set(0, 0, 0)
+      for (let i = 0; i < 60; i++) who.step()
+      // Someone he has come up to (Sparring `close`).
+      const target = { x: 0, z: -1.55, y0: 0.55, y1: 1.55, radius: 0.32 }
+      const landed = hits.map(() => false)
+      let [a0, a1] = who.step(attack, 0, count)
+      for (let t = 1 / 60; t < length; t += 1 / 60) {
+        const what = `${id ?? 'Brand'} ${attack} at ${t.toFixed(2)}`
+        const blow = hits.findIndex(([from]) => t >= from - 0.21 && t <= from + 0.14)
+        if (blow >= 0 && who.root.position.z - target.z > 0.95) who.root.position.z -= (blow ? 1.7 : 1) / 60
+        const [b0, b1] = who.step(attack, t, count)
+        const now = hits.findIndex(([from, to]) => t >= from && t <= to)
+        if (sweepHit(a0, a1, b0, b1, target)) {
+          assert.ok(t > hits[0]![0] - 0.04, what + ': touches too early')
+          if (now >= 0) landed[now] = true
+        }
+        ;[a0, a1] = [b0, b1]
+        const gaze = face.clone().applyQuaternion(head.getWorldQuaternion(turn)).setY(0)
+        assert.ok(gaze.angleTo(new Vector3(0, 0, -1)) * degrees < 14, what + ': looks away')
+        const fingers = new Vector3(0, 1, 0).applyQuaternion(who.scene.getObjectByName('mixamorigRightHand')!.getWorldQuaternion(turn))
+        const wrist = fingers.angleTo(at('RightHand').sub(at('RightForeArm'))) * degrees
+        assert.ok(wrist < 75, `${what}: wrist ${wrist.toFixed(0)} degrees`)
+        const hips = at('Hips').sub(who.root.position)
+        assert.ok(Math.hypot(hips.x, hips.z) < 0.35 && Math.min(at('LeftToeBase').y, at('RightToeBase').y) < 0.12, what + ': off balance')
+      }
+      assert.ok(landed.every(Boolean), `${id ?? 'Brand'} ${attack} misses: ${landed}`)
     }
-    const touches: number[] = []
-    for (let t = 0; t < raiderTiming.attack.length - 0.03; t += 1 / 60) {
-      const [a0, a1] = edge(t)
-      const [b0, b1] = edge(t + 1 / 60)
-      if (sweepHit(a0, a1, b0, b1, target)) touches.push(t)
-    }
-    assert.ok(touches.some((t) => t >= from && t <= to), `${id} never lands: ${touches.map((t) => t.toFixed(2))}`)
-    // Drawing the axe back may brush past; only the stroke itself is judged.
-    assert.ok(touches.every((t) => t > from - 0.02), `${id} touches at ${touches.map((t) => t.toFixed(2))}`)
-    // On the road the blow is counted as the axe comes down (road-actor.ts).
-    const tip = (t: number) => edge(t)[1]
-    assert.ok(tip(chop.lands)[2] > 1.1 && tip(chop.lands)[1] > 0.8 && tip(chop.lands)[1] < 1.6, id + ' ' + tip(chop.lands))
-    assert.ok(tip(chop.lands - 0.08)[1] > tip(chop.lands)[1] + 0.3, id + ' must come down from above')
   }
 })
 
-test("Brand's own chop lands in the same time and leaves him on his spot", async () => {
+test('Brand has a kick of his own, which the brigands do not', async () => {
+  const kick = (clips: { name: string; duration: number }[]) => clips.find((c) => c.name === foeAttacks.kick.clip)
   const { scene, animations } = await load('npc-frostfang-raider.glb')
-  const at = pose(scene, withChop(animations), 'Left_Slash')
-  const hand = scene.getObjectByName('mixamorigRightHand')!
+  const clips = withKick(animations)
+  assert.ok(Math.abs(kick(clips)!.duration - foeAttacks.kick.length) < 0.06)
+  const at = pose(scene, clips, foeAttacks.kick.clip!)
   const hips = scene.getObjectByName('mixamorigHips')!
-  const [from, to] = raiderTiming.attack.hit
-  const target = { x: 0, z: 1.3, y0: 0.55, y1: 1.55, radius: 0.32 }
-  const edge = (t: number) => {
+  for (let t = 0; t < foeAttacks.kick.length; t += 0.1) {
     at(t)
-    // As swept in sparring-partner.ts.
-    const point = (span: number) => new Vector3(0.483, 0.334, -0.18).multiplyScalar(span).applyMatrix4(hand.matrixWorld).toArray()
-    return [point(0.35), point(1.18)] as const
-  }
-  const touches: number[] = []
-  for (let t = 0; t < 2.05; t += 1 / 60) {
-    const [a0, a1] = edge(t)
-    const [b0, b1] = edge(t + 1 / 60)
-    if (sweepHit(a0, a1, b0, b1, target)) touches.push(t)
     const { x, z } = hips.getWorldPosition(new Vector3())
-    assert.ok(Math.hypot(x, z) < 0.5, `${t.toFixed(2)} s: ${x.toFixed(2)} ${z.toFixed(2)}`)
+    assert.ok(Math.hypot(x, z) < 0.55, `wanders off at ${t.toFixed(1)}: ${x.toFixed(2)} ${z.toFixed(2)}`)
   }
-  assert.ok(touches.some((t) => t >= from && t <= to), 'never lands: ' + touches.map((t) => t.toFixed(2)))
-  assert.ok(touches.every((t) => t > from - 0.05), 'touches at ' + touches.map((t) => t.toFixed(2)))
+  assert.ok(!kick(withKick((await load(brigands[ids[0]!].file)).animations)))
 })
 
 test('every hand closes on the haft', async () => {

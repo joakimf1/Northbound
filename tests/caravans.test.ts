@@ -114,12 +114,12 @@ test('escort credits nearby steps, pays once at destination and rejects a time s
     assert.ok(!safe(h,iron))
   }
 })
-test('ambush telegraphs contact, rechecks range, accepts a guard or parry, and ends after three strikes',()=>{
+test('ambush telegraphs contact, rechecks range, accepts a guard or parry, and takes five blows',()=>{
   for(const guard of ['up','parry','none'] as const){
     const foe=new Ambush({x:1,z:0}),at={x:0,z:0}
     assert.equal(foe.step(at,undefined,guard,.1),'swing')
     assert.equal(foe.step(at,undefined,guard,.6),guard==='up'?'block':guard==='none'?'hit':'parry')
-    assert.ok(foe.strike() && foe.strike() && foe.strike())
+    for(let i=0;i<5;i++)assert.ok(foe.strike())
     assert.ok(!foe.strike())
   }
   const foe=new Ambush({x:0,z:0})

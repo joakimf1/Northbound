@@ -13,7 +13,10 @@ import { Guard } from '../character/guard.ts'
 import type { keyboard } from '../character/input.ts'
 import type { loadMeshyTraveller } from '../character/meshy.ts'
 import type { Command, Motor, Pose } from '../character/motor.ts'
+import { speeds } from '../character/motor.ts'
+import { reachOf } from '../character/prop-pose.ts'
 import { Strike } from '../character/strike.ts'
+import { forms, type Way } from '../character/forms.ts'
 import type { createView } from '../core/view.ts'
 import { heldProps } from '../items/ravnhavn-set.ts'
 import type { GameState } from '../save/session.ts'
@@ -27,6 +30,7 @@ import type { archeryContest } from './contest-session.ts'
 import { Impact } from './impact.ts'
 import type { combatSounds } from './sounds.ts'
 import { HitLog, sweepHit, type Capsule, type Contact } from './sweep.ts'
+import { bladeTrail } from './trail.ts'
 
 export const bowItem = 'northbound:hunting-bow'
 export const arrowItem = 'northbound:arrow'
@@ -83,6 +87,8 @@ export interface ArmsFrame {
   onBoat: boolean
   /** A panel is open. */
   busy: boolean
+  /** In the middle of a sidestep or a roll. */
+  evading?: boolean
   /** The view is live, not the lab's inspect poses. */
   live: boolean
   /** On the trail, not the course. */
@@ -144,6 +150,12 @@ export function arms(host: ArmsHost) {
   let mark: Target | undefined
   let strikeFacing = 0
   let strikeCount = 0
+  /** Seconds since the last sidestep or roll, and an attack pressed in it. */
+  let dodged = Infinity
+  let kept: 'light' | 'heavy' | undefined
+  /** How fast the stroke runs beside the clock (hit-stop, recovery). */
+  let flow = 1
+  const trail = bladeTrail(host.scene)
   let mainItem: string | undefined
   /** Faces a target close by within `cone` of `yaw`, or `yaw` itself. */
   function aimAt(at: { x: number; z: number }, yaw: number, cone = 1.6, track=false) {
@@ -224,6 +236,11 @@ export function arms(host: ArmsHost) {
       strike.reset()
     },
     get lowFocus() { return !!focus?.head },
+    /** A fight within a few steps, weapon in hand: Space dodges instead of jumping. */
+    engaged(at: { x: number; z: number }) {
+      return blade.state === 'drawn' && bow.state === 'away' && targets.some((t) =>
+        t.health && t.active() && Math.hypot(t.capsule.x - at.x, t.capsule.z - at.z) < 4.2 && t.health().engaged)
+    },
     /** Stay on the same nearby threat through a swing. Manual camera turns
      * override this in view.follow, and backing away releases the camera. */
     follow(at:{x:number;z:number}){
@@ -250,14 +267,14 @@ export function arms(host: ArmsHost) {
         const target=mark?.active()?mark.capsule:undefined
         const x=target?target.x-at.x:0,z=target?target.z-at.z:0
         const d=Math.hypot(x,z)
-        if(target && d<3 && strike.time<strike.stroke.hit[0]){
-          strike.targetDistance=d
+        if(target) strike.targetDistance=d
+        if(target && d<3.4 && strike.time<strike.stroke.hit[0]){
           const angle=Math.atan2(-x,-z)-strikeFacing
           if(Math.cos(angle)>0)strikeFacing+=Math.atan2(Math.sin(angle),Math.cos(angle))
         }
         command.face=strikeFacing
         command.pace='walk'
-        const stride=strike.kind==='heavy' ? .34 : .7
+        const stride=strike.kind==='heavy' ? .24 : .4
         const forward=-Math.sin(strikeFacing)*command.x-Math.cos(strikeFacing)*command.z
         const close=target && d<1.18 ? Math.max(0,forward) : 0
         command.x=(command.x+Math.sin(strikeFacing)*close)*stride
@@ -266,6 +283,15 @@ export function arms(host: ArmsHost) {
         if(strike.kind==='throw') {
           command.x=command.z=0
         }
+        // The stroke's own footwork carries the body in.
+        const lunge=strike.lunge*flow
+        if(lunge>.05) command.burst={
+          x:command.x*speeds.walk-Math.sin(strikeFacing)*lunge,
+          z:command.z*speeds.walk-Math.cos(strikeFacing)*lunge,
+        }
+      } else if (strike.playing && (command.x || command.z)) {
+        // The blade is through: walk out of the recovery.
+        strike.leave()
       } else if (bow.aiming) {
         // Drawing: walk slowly, facing where the view looks.
         command.jump = false
@@ -286,7 +312,7 @@ export function arms(host: ArmsHost) {
      * (`fight`), and whether the main hand holds a carried prop or a
      * sheathable blade, for the grips.
      */
-    update({ pose, frame, onBoat, busy, live: liveView, outside, input }: ArmsFrame) {
+    update({ pose, frame, onBoat, busy, evading, live: liveView, outside, input }: ArmsFrame) {
       const { meshy, worn } = host
       const archery = host.archery()
       const contest = host.contest()
@@ -297,8 +323,17 @@ export function arms(host: ArmsHost) {
       const carried = !!meshy?.armed && !onBoat && (heldProps.has(id ?? '') || shieldOnly)
       if (!carried && !sheathable && !(strike.playing && strike.kind==='throw')) blade.reset()
       const live = (sheathable || carried) && !onBoat && !busy && liveView
-      const attack = input.takeAttack()
-      const heavy = input.takeHeavy?.()
+      let attack = input.takeAttack()
+      let heavy = !!input.takeHeavy?.()
+      // An attack pressed in a dodge follows straight out of it.
+      dodged = evading ? 0 : dodged + frame
+      if (evading) {
+        if (attack || heavy) kept = heavy ? 'heavy' : 'light'
+      } else if (kept) {
+        attack ||= kept === 'light'
+        heavy ||= kept === 'heavy'
+        kept = undefined
+      }
       const kick = input.takeKick?.() && pose.grounded
       const castKey = input.takeCast?.()
       guard.bonus = id===ravenbite ? .09 : 0
@@ -327,14 +362,19 @@ export function arms(host: ArmsHost) {
         const kind = kick ? 'kick' : shieldOnly ? 'bash' : throwing ? 'throw' : heavy ? 'heavy' :
           guard.counter>0 ? 'counter' : input.guarding && shield ? 'bash' : 'light'
         const pace = kick ? 1 : id==='northbound:dane-axe' ? .84 : id===javelin ? 1.15 : 1
-        strike.press(blade,kind,pace,styleFor(bag.equipment.mainHand()?.equip))
+        const side = input.guardSide ?? 0
+        const way: Way | undefined = dodged < .4 ? 'dodge' : pose.grounded && pose.speed > 4.2 ? 'rush' :
+          side > .5 ? 'left' : side < -.5 ? 'right' : undefined
+        strike.length = reachOf(worn?.node('mainHand'))
+        strike.press(blade,kind,pace,styleFor(bag.equipment.mainHand()?.equip),way)
       }
       if (draw && live && !bowOut && !strike.playing && !strike.queued) {
         if (sheathable) blade.toggle()
         else blade.ready(!blade.inHand)
       }
       // Hit-stop: the fighters' clocks slow for a moment after a blow.
-      const fight = frame * impact.update(frame)
+      const slowed = impact.update(frame)
+      const fight = frame * slowed
       view.shake(impact.shake)
       // A loop on the belt or a back sling releases faster than a scabbard.
       blade.update(carried && sheathable ? fight*3.2 : fight)
@@ -344,6 +384,7 @@ export function arms(host: ArmsHost) {
       const returning=strike.playing && strike.time>strike.stroke.hit[1] && strike.kind!=='throw'
       const tempo=returning ? (strike.kind==='heavy' ? 1.16 : strike.queued ? 1.64 : 1.35) : 1
       strike.update(fight*tempo, blade)
+      flow = slowed*tempo
       if(returning && live && input.guarding && !strike.committed && !strike.queued)strike.reset()
       guard.update(
         fight,
@@ -367,7 +408,7 @@ export function arms(host: ArmsHost) {
       })
       for (const event of bow.update(fight, {
         aim: bowOut && !busy && !onBoat && input.guarding,
-        loose: bowOut && attack && !busy,
+        loose: bowOut && (attack || heavy) && !busy,
         arrows: arrowsLeft(bag),
       })) {
         if (event.kind === 'empty') host.say('No arrows left.')
@@ -423,7 +464,7 @@ export function arms(host: ArmsHost) {
         swingBefore < strike.stroke.hit[0] &&
         strike.time >= strike.stroke.hit[0]
       )
-        host.play('swing')
+        host.play('swing', .55 + .55 * strike.force)
       return { fight, carried, sheathable }
     },
     /** The bow on the back, or in hand: the bow arm toward the aim, the drawing hand to the cheek. */
@@ -482,7 +523,7 @@ export function arms(host: ArmsHost) {
     },
     /** The blade sweeps from last frame's place to this one's; each target is hit once a stroke. */
     sweep(pose: Pose) {
-      if (strike.playing && strike.kind==='throw' && strike.time>=.83 && released!==strike.count) {
+      if (strike.playing && strike.kind==='throw' && strike.time>=forms.cast.hit[0] && released!==strike.count) {
         const item=host.worn?.node('mainHand')
         if (item?.visible && item.name==='gear:'+javelin) {
           released=strike.count
@@ -536,6 +577,7 @@ export function arms(host: ArmsHost) {
           strike.contact()
         }
       }
+      trail.update(held && strike.cutting && strike.kind !== 'kick' && strike.kind !== 'bash', edge.base, edge.tip, strike.force)
       edge.valid = held
       edge.last[0].copy(edge.base)
       edge.last[1].copy(edge.tip)

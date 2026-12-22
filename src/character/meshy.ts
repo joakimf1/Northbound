@@ -1,4 +1,5 @@
 import { palmReach } from './limb-reach.ts'
+import type { Blow } from './reactions.ts'
 import { settled } from './stances.ts'
 import { fieldPose } from './field-pose.ts'
 import type { Activity } from './field-actions.ts'
@@ -27,6 +28,7 @@ import {
 } from './foot-ik.ts'
 import type { Sheath } from './draw.ts'
 import type { Strike } from './strike.ts'
+import { forms, stepped, type Form, type FormId } from './forms.ts'
 import type { HitZone } from '../combat/contact.ts'
 import type { Guard } from './guard.ts'
 
@@ -66,8 +68,11 @@ const armedClips = {
   sheathe: 'Seax_Sheathe',
   stance: 'Fight_Idle',
 }
-/** The attack and the flinch when struck (optional; see ASSET_INTAKE.md). */
-const actionClips = { stab: 'Seax_Stab', flinch: 'Hit_React', block: 'Block' }
+/**
+ * The flinch when struck and the guard (optional; see ASSET_INTAKE.md). The
+ * kick and the shove name theirs in forms.ts; other strokes are fight-body.ts.
+ */
+const actionClips = { flinch: 'Hit_React', block: 'Block' }
 /** Bones an upper-body layer drives; legs and hips keep the locomotion. */
 const upperBody =
   /^mixamorig(Spine2|Neck|Head|LeftShoulder|RightShoulder|LeftArm|RightArm|LeftForeArm|RightForeArm|LeftHand|RightHand)$/
@@ -183,7 +188,23 @@ export async function loadMeshyTraveller() {
     action.play()
     return action
   }
-  const stab = whole(actionClips.stab)
+  // The recorded strokes. `start` is where the hips are as one begins, in
+  // the root's frame.
+  const strokes = {} as Record<FormId, { action: AnimationAction; start: Vector3 } | undefined>
+  root.updateMatrixWorld(true)
+  for (const id of Object.keys(forms) as FormId[]) {
+    const { clip, from } = forms[id] as Form
+    const action = clip && whole(clip)
+    if (!action) continue
+    const start = new Vector3()
+    const track = action.getClip().tracks.find((t) => /Hips\.position$/.test(t.name))
+    if (track) {
+      const read = (track as unknown as { createInterpolant(): { evaluate(t: number): ArrayLike<number> } }).createInterpolant()
+      const hips = boneNamed(model, 'mixamorig:Hips')
+      hips.parent!.localToWorld(start.fromArray(Array.from(read.evaluate(from)))).setY(0)
+    }
+    strokes[id] = { action, start }
+  }
   const flinchAction = whole(actionClips.flinch)
   let flinchTime = Infinity
   const arm = armed
@@ -228,11 +249,13 @@ export async function loadMeshyTraveller() {
   const fallingFoot = new Vector3()
   const belowHip = new Vector3()
   let wound:HitZone='body'
-  const kickPoint=new Vector3(), ankle=new Vector3(), supportFoot=new Vector3()
+  const offset=new Vector3()
   const loco = new Locomotion()
   let lift = 0
   let carrying = 0
   let landSeen = Infinity
+  const stance: { still: number; struck: number; blow?: { id: Blow; count: number } } = { still: 0, struck: 0 }
+  let blows = 0
 
   function update(
     pose: Pose,
@@ -308,6 +331,7 @@ export async function loadMeshyTraveller() {
       for (const clip of clips) sum += actions[clip].getEffectiveWeight()
       for (const a of [...Object.values(upper), guardStance, block])
         sum += a?.getEffectiveWeight() ?? 0
+      for (const id in strokes) sum += strokes[id as FormId]?.action.getEffectiveWeight() ?? 0
       return sum
     }
     const over = (action: AnimationAction | undefined, share: number, time: number) => {
@@ -318,24 +342,41 @@ export async function loadMeshyTraveller() {
       return f
     }
     block?.setEffectiveWeight(0)
+    for (const id in strokes) strokes[id as FormId]?.action.setEffectiveWeight(0)
     over(block, (shield?.weight ?? 0) * 0.97, shield?.time ?? 0)
-    const kicking = strike?.kind==='kick' && strike.playing
-    const kickTime = kicking ? strike.time : 0
-    const chamber = smooth(.15,.55,kickTime)*(1-smooth(1.04,1.55,kickTime))
-    const extendKick = smooth(.48,.79,kickTime)*(1-smooth(.88,1.21,kickTime))
-    const struck = over(stab, strike?.kind==='kick' ? 0 : strike?.bodyWeight ?? 0, strike?.sample ?? 0)
+    // The last stroke shows under the new one until that has faded in.
+    let struck = 0,
+      walked = 0
+    offset.set(0, 0, 0)
+    const show = (id: FormId, time: number, share: number) => {
+      const stroke = strokes[id]
+      const f = stroke ? over(stroke.action, share, time) : 0
+      if (!stroke || !f) return
+      struck = 1 - (1 - struck) * (1 - f)
+      walked += (stepped(forms[id], time) - walked) * f
+      offset.lerp(stroke.start, f)
+    }
+    if (strike?.past) show(strike.past.id, strike.past.time, strike.past.weight)
+    if (strike?.bodyWeight) show(strike.id, strike.sample, strike.bodyWeight)
+    // How much fight-body.ts takes over afterwards.
+    const told = strike?.told ?? 0
     flinchTime += dt
     const flinchLength = flinchAction?.getClip().duration ?? 1
     const flinchShare =
       Math.min(1, flinchTime / 0.08) *
       Math.min(1, Math.max(0, (flinchLength - flinchTime) / 0.3))
-    const flinched = over(flinchAction, flinchShare * 0.85, flinchTime)
-    // Turn the body so the stroke's lunge goes where the player faces.
-    model.rotation.y = Math.PI - (strike?.turn ?? 0) * struck
+    // With a weapon out fight-body.ts tells the blow instead of the clip.
+    const fights = armed && floor && !climbing && !activity?.weight ? guard : 0
+    const flinched = over(flinchAction, flinchShare * 0.85 * (1 - fights), flinchTime)
+    stance.still = loco.weights.idle * fights
+    stance.blow = fights > 0.5 && flinchTime < 0.92 ? { id: wound === 'head' ? 'rocked' : 'doubled', count: blows } : undefined
+    stance.struck = flinched
     // The airborne pose hangs its feet below the root; lift it clear.
     const inAir = loco.weights.air + loco.weights.fall + loco.weights.start
     lift += (0.12 * inAir - lift) * (1 - Math.exp(-14 * dt))
-    model.position.x = model.position.z = 0
+    // The motor carries the body forward by the stroke's own steps.
+    model.position.copy(offset).multiplyScalar(-1)
+    model.position.z += walked
     model.position.y = lift - (wound==='legs' ? flinched*.086 : 0)
     joints.forEach((joint, i) => joint.quaternion.copy(mixed[i]!))
     mixer.update(dt)
@@ -345,21 +386,14 @@ export async function loadMeshyTraveller() {
     right.set(Math.cos(yaw), 0, -Math.sin(yaw))
     ahead.set(-Math.sin(yaw), 0, -Math.cos(yaw))
     root.updateMatrixWorld(true)
-    const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, flinched, weapon?.reach ?? 0)
+    const free = 1 - Math.max(guard, shield?.weight ?? 0, struck, told, flinched, weapon?.reach ?? 0)
     const idle = floor ? free*loco.weights.idle : 0
-    // Drive the returning cut from the trunk. A hard stop rolls the
-    // shoulders back before the player can recover to guard.
-    const returning = strike?.chain === 2 && strike.playing
-    const twist = returning && strike.style !== 'spear' && strike.style !== 'longSpear'
-      ? (.28 - .56*smooth(.56,1.2,strike.sample))*struck : 0
-    const drive = strike?.drive ?? 0
-    const recoil = strike?.recoil ?? 0
     for (const bone of spine) {
       bone.getWorldQuaternion(spineWorld)
       bend
-        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch-.105*drive-(strike?.style ? .19 : .41)*(strike?.dip ?? 0)+.12*recoil+.17*chamber-(wound==='body' ? .2*flinched : 0)) / spine.length)
+        .setFromAxisAngle(right, (idle*loco.breath-loco.pitch-(wound==='body' ? .2*flinched : 0)) / spine.length)
         .multiply(tmp.setFromAxisAngle(ahead, (loco.roll+idle*loco.settleRoll) / spine.length))
-      bend.premultiply(tmp.setFromAxisAngle(up,((shield?.angle ?? 0)*.5+twist)/spine.length))
+      bend.premultiply(tmp.setFromAxisAngle(up,(shield?.angle ?? 0)*.5/spine.length))
       setWorldRotation(bone, spineWorld.premultiply(bend))
     }
     // The neck partly stabilises the horizon while the torso banks.
@@ -374,16 +408,6 @@ export async function loadMeshyTraveller() {
       bones.head.getWorldQuaternion(spineWorld)
       setWorldRotation(bones.head,spineWorld.premultiply(bend.setFromAxisAngle(right,.31*flinched)))
     }
-    // The short knife stays on the clip's wrist. Change the line of the
-    // lunge on the return cut, overhand attack and immediate riposte.
-    if (arm && struck>0 && strike && (strike.followUp || strike.kind==='counter')) {
-      const arc = smooth(.18,.62,strike.time)*(1-smooth(1.07,1.72,strike.time))*struck
-      const cut = smooth(.54,1.17,strike.time)
-      arm.upper.getWorldQuaternion(spineWorld)
-      bend.setFromAxisAngle(up,arc*(strike.kind==='counter' ? .21 : .52-cut*.94))
-        .multiply(tmp.setFromAxisAngle(right,arc*(strike.kind==='heavy' ? .63-.91*cut : .14)))
-      setWorldRotation(arm.upper,spineWorld.premultiply(bend))
-    }
     // Jump_Air holds a tucked pose. Ease the feet under the pelvis on the
     // descent before the landing clip absorbs the impact.
     if (sharedAirPose && loco.weights.fall > .001) {
@@ -396,40 +420,11 @@ export async function loadMeshyTraveller() {
         solveTwoBone(leg.upper, leg.lower, leg.foot, fallingFoot, right)
       }
     }
-    // Keep the planted foot where the clip put it during weight transfer.
-    if (drive && !flinched) {
-      const support = legs[drive > 0 ? 0 : 1]!
-      support.foot.getWorldPosition(supportFoot)
-      model.position.z -= .066 * drive
-      model.position.y -= .031 * Math.abs(drive)
-      model.updateMatrixWorld(true)
-      solveTwoBone(support.upper,support.lower,support.foot,supportFoot,right)
-    }
-    const plant = loco.plant * (1 - Math.max(.68 * struck, flinched, chamber))
+    const plant = loco.plant * (1 - Math.max(.3 * struck, told, flinched))
     if (floor && plant > 0.01)
       planter.plant(floor, root.position.y, right, dt, plant, pose.forward)
     else planter.reset()
-    if (floor && !chamber && !struck && !flinched) terrainPose(pose,floor,right,ahead,loco.phase,free)
-    if (chamber>0) {
-      // Transfer weight over the planted left leg before extending the
-      // right boot. Solve the support leg back to its original footprint.
-      const support=legs[0]!
-      support.foot.getWorldPosition(supportFoot)
-      model.position.x=-.09*chamber
-      model.position.z=-.245*chamber
-      model.position.y+=.045*chamber
-      model.updateMatrixWorld(true)
-      solveTwoBone(support.upper,support.lower,support.foot,supportFoot,right)
-      const leg=legs[1]!
-      leg.foot.getWorldPosition(ankle)
-      leg.upper.getWorldPosition(kickPoint)
-      kickPoint.addScaledVector(ahead,.17+.81*extendKick)
-      kickPoint.y-=.45-.32*extendKick
-      ankle.lerp(kickPoint,chamber)
-      solveTwoBone(leg.upper,leg.lower,leg.foot,ankle,right)
-      leg.foot.getWorldQuaternion(spineWorld)
-      setWorldRotation(leg.foot,spineWorld.premultiply(bend.setFromAxisAngle(right,.86*extendKick)))
-    }
+    if (floor && !struck && !told && !flinched) terrainPose(pose,floor,right,ahead,loco.phase,free)
     act(activity, floor, right, ahead)
   }
 
@@ -499,14 +494,15 @@ export async function loadMeshyTraveller() {
     reach,
     /** True when the weapon clips are present, so drawing can work. */
     armed,
-    /** True when the attack clip is present. */
-    canStrike: !!stab,
+    /** True when it can fight with a weapon. */
+    canStrike: armed,
     /** True when the guard clip is present. */
     canGuard: !!block,
     /** Plays the flinch of being struck. */
     flinch(zone:HitZone='body') {
       wound=zone
       if (flinchAction) flinchTime = 0
+      blows++
     },
     /** Stands at once after a respawn or teleport: no air pose or landing. */
     reset() {
@@ -515,6 +511,10 @@ export async function loadMeshyTraveller() {
       landSeen = Infinity
       flinchTime = Infinity
       planter.reset()
+    },
+    /** For player-strokes.ts: 0–1 standing with a weapon out, reeling, and the blow he takes. */
+    get stance() {
+      return stance
     },
     /** 0–1 through the stride; feet strike near 0 and 0.5. */
     get phase() {

@@ -1,156 +1,168 @@
-// One attack with a drawn weapon, kept free of three.js so it can be tested.
-// From presses of the attack button and the frame time it decides when the
-// stroke plays, where in its clip, how strongly it shows, when the blade can
-// hit, when the player is committed to it and how far the body is turned
-// to aim the clip's lunge straight ahead. A press while sheathed draws
-// first; a press during a stroke is remembered and plays next.
-import { advanceStroke, type Style } from './weapon-motion.ts'
+// Attacks with a drawn weapon, kept free of three.js so they can be tested.
+// From presses of the attack button and the frame time this decides which
+// stroke plays (forms.ts), where in it, how strongly it shows, when the blade
+// can hit, when the player is committed to it and how fast the feet carry it
+// forward. A press while
+// sheathed draws first. A press during a stroke is remembered and takes over
+// as soon as the blade is through; one soon after it carries on the string.
 import type { Sheath } from './draw.ts'
+import { choose, forms, type Form, type FormId, type Way } from './forms.ts'
+import { advanceStroke, type Style } from './weapon-motion.ts'
 
-export interface Stroke {
-  /** Part of the clip that is played, in clip seconds. */
-  from: number
-  to: number
-  /** Playback rate: clip seconds per real second. */
-  rate: number
-  /** Clip seconds in which the blade can hit. */
-  hit: readonly [number, number]
-  /** Footwork stays in the attack stance until this clip time. */
-  commit: number
-  /** A press after this clip time is not remembered (too late to chain). */
-  buffer: number
-  /**
-   * The clip lunges off to one side; the body is turned by `turn` radians
-   * (positive to the right) while the lunge plays, eased in over `turnIn`
-   * and out over `turnOut` (clip seconds), when the feet are moving anyway.
-   */
-  turn: number
-  turnIn: readonly [number, number]
-  turnOut: readonly [number, number]
-}
-
-/**
- * Seax_Stab (retargeted from the owner's Meshy `stab3`): a wind-up, a lunge
- * whose point travels about a metre forward between 0.55 and 0.9 s, a hold
- * and a recovery. Measured from the point's path (docs/ASSET_INTAKE.md):
- * the lunge heads 47° left of the starting facing.
- */
-export const seaxStab: Readonly<Stroke> = {
-  from: 0.15,
-  to: 2.45,
-  rate: 1.7,
-  hit: [0.56, 1.2],
-  commit: 1.7,
-  buffer: 2.3,
-  turn: 0.82,
-  turnIn: [0.3, 0.62],
-  turnOut: [1.5, 2.3],
-}
-
-/** Seconds to fade the stroke in and out. */
-const fade = { in: 0.1, out: 0.22 }
+/** Seconds to fade a stroke out to rest. */
+const fadeOut = 0.3
+/** A press this long after a stroke still carries the string on. */
+const memory = 0.55
+/** Metres further than its own footwork a stroke reaches for an opponent. */
+const closing = 0.75
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
 
+/** A blow as the one who is hit feels it. */
+export interface Blow {
+  /** 0–1: how hard. */
+  force: number
+  /** Wounds twice and goes through a guard. */
+  mighty: boolean
+  /** Part of a string: more came before it. */
+  following: boolean
+}
+
 export type Attack = 'light' | 'heavy' | 'bash' | 'throw' | 'counter' | 'kick'
 
+/** How much weight is behind the edge, beside a sword's. */
+const heft = { seax: 0.85, sword: 1.05, axe: 1.14, dane: 1.32, spear: 1.02, longSpear: 1.16 } as const
+
 export class Strike {
-  finishing = false
-  // A heavy attack is still a real sweep. Never award a hit from proximity.
-  focus(distance: number, low: boolean, remaining?: number) {
-    this.targetDistance = distance
-    this.low = low && this.kind !== 'throw' && this.kind !== 'kick'
-    this.finishing = this.kind === 'heavy' && remaining === 1 && distance <= 2.25
-  }
-  get force() {
-    if (this.finishing) return 1
-    const base = this.style === 'dane' ? .8 : this.style === 'axe' ? .69 :
-      this.style === 'longSpear' ? .67 : this.style ? .58 : this.kind === 'kick' ? .68 : .46
-    return Math.min(.98, base + (this.kind === 'heavy' ? .19 : this.chain * .045))
-  }
-  // Settle over the back foot, drive through and recover. Clip time also
-  // controls the wrists, so contact and a caught blade arrest the transfer.
-  get drive() {
-    if (!this.playing || this.kind === 'throw' || this.kind === 'kick') return 0
-    const t = this.sample
-    const wind = smooth(.15, .46, t) * (1 - smooth(.46, .72, t))
-    const push = smooth(.46, .91, t) * (1 - smooth(1.12, 1.8, t))
-    return (push - .53 * wind) * (this.finishing ? 1.35 : this.force) * (1 - this.release)
-  }
-  targetDistance=Infinity
-  low = false
-  // Draw a long point back through the palm when the opponent gets inside
-  // the normal thrust. The actual collision edge follows the weapon.
-  get shortGrip(){
-    if(!this.playing || this.kind==='throw' || this.kind==='kick')return 0
-    const t=this.sample
-    return (1-smooth(1.42,2.36,this.targetDistance))*smooth(.15,.56,t)*(1-smooth(1.18,1.8,t))*(1-this.release)
-  }
-  get dip() {
-    if(!this.low || !this.playing)return 0
-    return smooth(.18,.69,this.sample)*(1-smooth(1.13,1.68,this.sample))*(1-this.release)
-  }
+  id: FormId = 'thrust'
+  form: Readonly<Form> = forms.thrust
+  /** The stroke this one took over from, still showing underneath. */
+  past?: { form: Readonly<Form>; id: FormId; time: number; weight: number }
   kind: Attack = 'light'
-  private next: Attack = 'light'
-  private nextStyle?: Style
   style?: Style
-  /** 0 opens the chain. 1 and 2 are the two buffered light cuts. */
+  /** Strokes before this one in the string. */
   chain = 0
-  private lead = 0
-  private contactAge = Infinity
-  private caughtAt?: number
-  private pace = 1
-  private nextPace = 1
   /** True while a stroke plays. */
   playing = false
-  /** Current time in the stroke clip, in clip seconds. */
+  /** Current time in the stroke, in its own seconds. */
   time = 0
-  /** 0–1 share of the pose the stroke supplies. */
+  /** 0–1: how far the stroke has faded in. */
   weight = 0
   /** Counts strokes, so a target is hit at most once per stroke. */
   count = 0
-  /** Use the overhand/second attack path. The seax alternates its two clips. */
-  followUp = false
   /** A press waiting to play. */
   queued = false
-  readonly stroke: Readonly<Stroke>
-  constructor(stroke = seaxStab) {
-    this.stroke = stroke
+  finishing = false
+  targetDistance = Infinity
+  /** From the fist to the end of the weapon, in metres. */
+  length = 0.88
+  low = false
+  private next: { kind: Attack; pace: number; style?: Style; way?: Way } = { kind: 'light', pace: 1 }
+  private pace = 1
+  private fadeIn = 0.13
+  private since = Infinity
+  private contactAge = Infinity
+  private caughtAt?: number
+
+  get stroke(): Readonly<Form> {
+    return this.form
+  }
+
+  /** The opponent the stroke is meant for, told as it begins. */
+  focus(distance: number, low: boolean, remaining?: number) {
+    this.targetDistance = distance
+    this.low = low && this.kind !== 'throw' && this.kind !== 'kick'
+    const { kind } = this
+    // A heavy attack is still a real sweep. Never award a hit from proximity.
+    this.finishing = kind === 'heavy' && remaining !== undefined && remaining <= 2 && distance <= 2.25
+    // End a fight with a leap, but stay on the ground over low prey, which no
+    // point from beside the ear comes down to.
+    if (this.time > this.form.from) return
+    if (this.low) {
+      if (this.id === 'leap') this.take('smash')
+      if (this.id === 'highThrust') this.take('lowThrust')
+    } else if (this.finishing) this.take(this.style === 'longSpear' ? 'lowPike' : this.style === 'spear' ? 'lowThrust' : 'leap')
+  }
+
+  private take(id: FormId) {
+    this.id = id
+    this.form = forms[id]
+    this.time = this.form.from
+  }
+
+  /** Wounds twice, breaks a guard and ends the string. */
+  get mighty() {
+    return !!this.form.mighty || this.kind === 'heavy'
+  }
+
+  /** 0–1: how hard the stroke lands. */
+  get force() {
+    if (this.finishing) return 1
+    const base = this.form.force * (this.kind === 'kick' || this.kind === 'bash' ? 1 : heft[this.style ?? 'seax'])
+    return Math.min(0.98, base + (this.kind === 'heavy' ? 0.12 : 0.03 * this.chain))
+  }
+
+  // Draw a long point back through the palm when the opponent gets inside
+  // the normal thrust, and take a long axe nearer the head over low prey.
+  // The actual collision edge follows the weapon.
+  get shortGrip() {
+    const point = /thrust|pike/i.test(this.id)
+    if (!this.playing || !(point || (this.style === 'dane' && this.low))) return 0
+    const { hit, link } = this.form
+    return (
+      (point ? 1 - smooth(1.42, 2.36, this.targetDistance) : 1) *
+      smooth(0, hit[0], this.sample) *
+      (1 - smooth(link, link + 0.3, this.sample)) *
+      (1 - this.release)
+    )
+  }
+
+  /** 0–1: how far the fighter stoops to reach low prey. */
+  get dip() {
+    if (!this.low || !this.playing) return 0
+    const { from, hit, link } = this.form
+    return (
+      smooth(from, hit[0] + 0.05, this.sample) *
+      (1 - smooth(hit[1], link + 0.35, this.sample)) *
+      (1 - this.release)
+    )
   }
 
   /**
    * The attack button. Draws a sheathed weapon first (and strikes once it
    * is out). Returns false when the press is ignored.
    */
-  press(sheath: Sheath, kind: Attack = 'light', pace = 1, style?: Style) {
+  press(sheath: Sheath, kind: Attack = 'light', pace = 1, style?: Style, way?: Way) {
     if (sheath.state === 'sheathing') return false
-    if (this.playing && this.time > this.stroke.buffer) return false
+    if (this.playing && this.time > this.form.buffer) return false
     if (sheath.state === 'sheathed') sheath.toggle()
     if (this.playing && (this.kind === 'throw' || kind === 'throw')) return false
-    this.nextStyle = kind === 'light' || kind === 'heavy' || kind === 'counter' ? style : undefined
-    this.next = kind
-    this.nextPace = pace
+    this.next = { kind, pace, way, style: kind === 'light' || kind === 'heavy' || kind === 'counter' ? style : undefined }
     this.queued = true
     return true
   }
 
   /** Stops at once (sheathed, unequipped, reset). */
   reset() {
-    this.playing = false
-    this.finishing = false
-    this.targetDistance=Infinity
-    this.low=false
-    this.kind = this.next = 'light'
-    this.followUp = false
-    this.style = this.nextStyle = undefined
-    this.chain = this.lead = 0
+    this.playing = this.finishing = this.low = this.queued = false
+    this.targetDistance = this.since = Infinity
+    this.next = { kind: 'light', pace: 1 }
+    this.kind = 'light'
+    this.style = this.past = undefined
+    this.chain = 0
     this.clearContact()
-    this.queued = false
     this.time = 0
     this.weight = 0
+  }
+
+  /** Lets go of the recovery once the blade is through, to walk on. */
+  leave() {
+    if (!this.playing || this.committed || this.queued) return
+    this.playing = false
+    this.since = 0
   }
 
   private clearContact() {
@@ -178,109 +190,125 @@ export class Strike {
     )
   }
   get sample() {
+    const { turns = Infinity } = this.form
     return this.caughtAt === undefined
-      ? this.time
-      : this.caughtAt - 0.11 * smooth(0, 0.13, this.contactAge)
+      ? Math.min(this.time, 2 * turns - this.time)
+      : this.caughtAt - (this.form.pose ? 0.04 : 0.11) * smooth(0, 0.13, this.contactAge)
   }
   get release() {
     return this.caught ? smooth(0.06, 0.36, this.contactAge) : 0
   }
+  /** 0–1 share of the whole pose the stroke supplies. */
   get bodyWeight() {
-    if (!this.style) return this.weight * (1 - this.release)
-    return (
-      this.weight *
-      smooth(this.stroke.from, 0.4, this.time) *
-      (1 - smooth(this.stroke.commit, this.stroke.to, this.time)) *
-      (1 - this.release)
-    )
+    return smooth(0, 1, this.weight) * (1 - this.release)
   }
-  private get preparing() {
-    return (
-      this.queued &&
-      !!this.style &&
-      this.style === this.nextStyle &&
-      this.kind === 'light' &&
-      this.next === 'light' &&
-      this.chain < 2
-    )
+  /** The same where a clip supplies it: the kick and the shove. */
+  get recorded() {
+    return this.form.clip ? this.bodyWeight : 0
   }
-  // A late queue only buys as much anticipation as the remaining time allows.
-  get link() {
-    return (
-      smooth(0, 1, this.lead) *
-      (this.time > this.stroke.commit
-        ? 1
-        : 1 - smooth(this.stroke.from, this.stroke.hit[0], this.time))
-    )
-  }
-  get linkingThird() {
-    return this.time > this.stroke.commit ? this.chain === 1 : this.chain === 2
+
+  /** The share fight-body.ts supplies, with what is left of the last stroke. */
+  get told() {
+    const now = this.bodyWeight
+    const before = this.past?.form.pose ? this.past.weight : 0
+    return this.form.pose ? 1 - (1 - now) * (1 - before) : (1 - now) * before
   }
 
   /** True while the blade can hit. */
   get cutting() {
-    if (this.caught) return false
-    const [a, b] = this.stroke.hit
-    if (this.kind === 'kick') return this.playing && this.time >= 0.57 && this.time <= 0.97
-    return this.kind !== 'throw' && this.playing && this.time >= a && this.time <= b
+    const [a, b] = this.form.hit
+    return !this.caught && this.kind !== 'throw' && this.playing && this.time >= a && this.time <= b
   }
 
   /** True while the player is committed to the attack line. */
   get committed() {
-    return this.playing && this.time < this.stroke.commit
+    return this.playing && this.time < this.form.commit
   }
 
-  /** Radians to turn the body so the lunge goes where the player faces. */
-  get turn() {
-    if (!this.playing || this.kind === 'kick') return 0
-    const s = this.stroke
-    return (
-      s.turn *
-      smooth(s.turnIn[0], s.turnIn[1], this.time) *
-      (1 - smooth(s.turnOut[0], s.turnOut[1], this.time))
+  /** Metres this stroke goes ahead in all, as the opponent stands now. */
+  get travel() {
+    const { step, gap } = this.form
+    return this.targetDistance === Infinity ? step[2] : Math.min(step[2] + closing, Math.max(0, this.targetDistance - gap - this.extent))
+  }
+
+  /** Metres a second the feet carry the fighter forward now. */
+  get lunge() {
+    if (!this.playing || this.kind === 'throw' || this.caught) return 0
+    const { step, gap, rate } = this.form
+    const [a, b, own] = step
+    const u = (this.time - a) / (b - a)
+    if (u <= 0 || u >= 1) return 0
+    // What is left of the step now, so that an opponent who gives ground or
+    // comes closer is still met at the right distance.
+    const left = 1 - smooth(0, 1, u)
+    const most = own + (this.id === 'leap' ? closing * 1.7 : closing)
+    const metres =
+      this.targetDistance === Infinity
+        ? own
+        : Math.min(most, Math.max(0, this.targetDistance - gap - this.extent) / left)
+    return Math.min(7, ((metres * 6 * u * (1 - u)) / (b - a)) * rate * this.pace)
+  }
+
+  /** How much closer or further off this weapon lands than a sword. */
+  private get extent() {
+    if (this.style === 'dane') return -0.1
+    if (this.style === 'longSpear') return 0.2
+    return Math.min(0.1, Math.max(-0.33, (this.length - 0.88) * 0.75))
+  }
+
+  /** What the stroke does to whoever it lands on. */
+  get blow(): Blow {
+    return { force: this.force, mighty: this.mighty, following: this.chain > 0 }
+  }
+
+  private begin() {
+    const { kind, pace, style, way } = this.next
+    const linked = (this.playing || this.since < memory) && !this.caught
+    const showing = this.bodyWeight
+    this.past = showing > 0.02 ? { form: this.form, id: this.id, time: this.sample, weight: showing } : undefined
+    const last = linked ? this.id : undefined
+    // A mighty blow, or a guard, ends the string.
+    this.chain = linked && !this.mighty ? this.chain + 1 : 0
+    this.kind = kind
+    this.style = style
+    this.queued = this.finishing = this.low = false
+    this.targetDistance = Infinity
+    this.clearContact()
+    this.playing = true
+    this.weight = 0
+    this.since = Infinity
+    this.count++
+    this.take(
+      kind === 'kick' ? 'kick'
+        : kind === 'bash' ? 'bash'
+        : kind === 'throw' ? 'cast'
+        : choose(style, kind, this.chain, { way, last }),
     )
+    // Half of the wind-up is there to come out of the last stroke.
+    const windup = (this.form.hit[0] - this.time) / this.form.rate
+    this.fadeIn = Math.min(0.16, Math.max(0.11, windup * 0.5))
+    this.pace = pace * { light: 1, heavy: 0.86, bash: 1, throw: 1, counter: 1.2, kick: 1 }[kind]
   }
 
   update(dt: number, sheath: Sheath) {
     const step = Math.max(0, dt)
-    const s = this.stroke
     if (sheath.state !== 'drawn' && sheath.state !== 'drawing') this.reset()
-    const chaining = this.playing
     if (this.playing) {
+      const s = this.form
       this.contactAge += step
-      const thrust = this.finishing ? (this.time < s.hit[0] ? .88 : this.time < s.hit[1] ? 1.24 : .9) : 1
-      const delta = step * s.rate * this.pace * thrust
-      this.time = this.style
-        ? advanceStroke(this.style, this.time, delta, s.hit, this.kind === 'heavy')
-        : this.time + delta
-      if (this.preparing && this.time > s.commit) this.lead = Math.min(1, this.lead + step / 0.24)
-      else if (this.time >= s.hit[0]) this.lead = Math.max(0, this.lead - step / 0.16)
+      this.time = advanceStroke(this.style, this.time, step * s.rate * this.pace, s.hit, this.kind === 'heavy')
       if (this.time >= s.to) {
         this.time = s.to
         this.playing = false
+        this.since = 0
       }
+    } else this.since += step
+    if (this.queued && sheath.state === 'drawn' && (!this.playing || this.time >= this.form.link)) this.begin()
+    const showing = this.playing && this.time < this.form.to - 0.12
+    this.weight = Math.min(1, Math.max(0, this.weight + (showing ? step / this.fadeIn : -step / fadeOut)))
+    if (this.past) {
+      this.past.time = Math.min(this.past.form.to, this.past.time + step * this.past.form.rate)
+      if (this.weight === 1 || !this.playing) this.past = undefined
     }
-    if (!this.playing && this.queued && sheath.state === 'drawn') {
-      const linked = chaining && this.preparing
-      this.chain = linked ? this.chain + 1 : 0
-      if (!linked) this.lead = 0
-      this.style = this.nextStyle
-      this.clearContact()
-      this.finishing = false
-      this.queued = false
-      this.playing = true
-      this.time = s.from
-      this.kind = this.next
-      this.pace =
-        this.nextPace *
-        { light: 1, heavy: 0.73, bash: 1.46, throw: 1.2, counter: 1.55, kick: 1.43 }[this.kind]
-      this.followUp =
-        this.kind === 'heavy' ||
-        (this.style ? this.chain === 1 : this.kind === 'light' && chaining && !this.followUp)
-      this.count++
-    }
-    const target = this.playing ? 1 : 0
-    const rate = target > this.weight ? fade.in : fade.out
-    this.weight += Math.max(-step / rate, Math.min(step / rate, target - this.weight))
   }
 }

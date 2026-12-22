@@ -4,7 +4,7 @@
 // on the right stand in for keys: each press is sent as the same key event
 // the keyboard makes, so every part of the game that listens for a key works
 // unchanged. Shown on the first touch (or at once on a touch-only device).
-import { stick } from '../character/input.ts'
+import { heavyHold, stick } from '../character/input.ts'
 
 interface View {
   turn(dx: number, dy: number): void
@@ -26,13 +26,15 @@ interface Action {
   hold?: boolean
   /** Stays on until pressed again (run). */
   toggle?: boolean
+  /** The key when the finger stays instead of tapping. */
+  long?: string
   /** Only shown while this hint is on screen. */
   when?: string
 }
 
 const actions: Action[] = [
   { id: 'jump', label: 'Jump', code: 'Space' },
-  { id: 'attack', label: 'Strike', code: 'KeyZ' },
+  { id: 'attack', label: 'Strike', code: 'KeyZ', long: 'Digit3' },
   { id: 'guard', label: 'Guard', code: 'KeyB', hold: true },
   { id: 'use', label: 'Use', code: 'KeyF' },
   { id: 'draw', label: 'Draw', code: 'KeyX' },
@@ -83,6 +85,11 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
     b.textContent = action.label
     b.dataset.code = action.code
     let on = false
+    let holding: ReturnType<typeof setTimeout> | undefined
+    const tap = (code: string) => {
+      key('keydown', code)
+      key('keyup', code)
+    }
     const down = (e: PointerEvent) => {
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
@@ -99,13 +106,21 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
         return
       }
       b.classList.add('pressed')
-      key('keydown', action.code)
-      if (!action.hold) key('keyup', action.code)
+      if (action.long) {
+        holding = setTimeout(() => {
+          holding = undefined
+          tap(action.long!)
+        }, heavyHold)
+      } else if (action.hold) key('keydown', action.code)
+      else tap(action.code)
     }
     const up = () => {
       if (action.toggle || !b.classList.contains('pressed')) return
       b.classList.remove('pressed')
       if (action.hold) key('keyup', action.code)
+      if (holding !== undefined) tap(action.code)
+      clearTimeout(holding)
+      holding = undefined
     }
     b.addEventListener('pointerdown', down)
     b.addEventListener('pointerup', up)

@@ -1,5 +1,6 @@
 import { cloaks } from '../character/cloaks.ts'
-import { DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
+import { stancesOf } from '../character/stances.ts'
+import { AnimationMixer, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { appearanceKey, beard, build, cloth, hair, original, readAppearance,
   travellerAppearance, type Appearance } from '../character/appearance.ts'
@@ -11,10 +12,13 @@ export function appearanceEditor(model: Object3D) {
   if (!apply) return
   let saved = { ...original }
   try { saved = readAppearance(localStorage.getItem(appearanceKey)) } catch { /* session only */ }
-  apply(saved)
+  // A cloak from the bag, over the shoulders he has chosen.
+  let cloaked = false
+  const wear = () => apply(cloaked ? { ...saved, cloak: 'Wool' } : saved)
+  wear()
   let preview: ReturnType<typeof createPreview> | undefined
 
-  return (panel: HTMLElement, back: () => void) => {
+  const open = (panel: HTMLElement, back: () => void) => {
     const view = preview ??= createPreview(portrait)
     const draft = { ...saved }
     let closeUp = false
@@ -33,7 +37,7 @@ export function appearanceEditor(model: Object3D) {
       return b
     }
     const groups: (() => void)[] = []
-    function row<K extends keyof Appearance>(label: string, key: K, values: Record<Appearance[K], number>) {
+    function row<K extends keyof Appearance>(label: string, key: K, values: Partial<Record<Appearance[K], number>>) {
       const field = document.createElement('fieldset')
       const legend = document.createElement('legend')
       legend.textContent = label
@@ -56,6 +60,11 @@ export function appearanceEditor(model: Object3D) {
     row('Tunic dye', 'cloth', cloth)
     row('Build', 'build', build)
     row('Shoulders and cloak', 'cloak', cloaks)
+    if (cloaked) {
+      const note = document.createElement('small')
+      note.textContent = 'You wear the wool cloak over these.'
+      controls.append(note)
+    }
     const actions = document.createElement('div')
     actions.className = 'actions'
     actions.append(button('Reset', () => {
@@ -66,7 +75,7 @@ export function appearanceEditor(model: Object3D) {
     }),
       button('Cancel', back), button('Apply', () => {
         saved = { ...draft }
-        apply(saved)
+        wear()
         try { localStorage.setItem(appearanceKey, JSON.stringify(saved)) } catch { /* session only */ }
         back()
       }))
@@ -86,13 +95,22 @@ export function appearanceEditor(model: Object3D) {
     }
     refresh()
   }
+  return {
+    open,
+    /** Puts the wool cloak on him or takes it off. */
+    cloak(on: boolean) {
+      if (on === cloaked) return
+      cloaked = on
+      wear()
+    },
+  }
 }
 
 // Render only on changes. The preview never moves the live actor or its camera.
 function createPreview(portrait: Object3D) {
-  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setSize(600, 800, false)
-  renderer.setClearColor(0x243840)
+  renderer.setClearColor(0x1b3038, .55)
   const camera = new OrthographicCamera(-.75,.75,1,-1,.01,10)
   const scene = new Scene()
   const key = new DirectionalLight(0xffebd5, 2.4)
@@ -101,6 +119,13 @@ function createPreview(portrait: Object3D) {
   rim.position.set(-3,2,2)
   scene.add(portrait, key, rim, new HemisphereLight(0xfffafa,0xddeeff,1.9))
   const apply = travellerAppearance(portrait)!
+  // At ease rather than with his arms out, the way the rig was made.
+  const ease = stancesOf('meshy-traveller-male', portrait)?.get('ease')
+  if (ease) {
+    const mixer = new AnimationMixer(portrait)
+    mixer.clipAction(ease).play()
+    mixer.setTime(1)
+  }
   return {
     canvas: renderer.domElement,
     render(style: Appearance, close: boolean, angle: number) {

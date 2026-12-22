@@ -4,6 +4,7 @@ import { roadBands } from '../character/brigands.ts'
 import { RoadBand } from '../combat/road-band.ts'
 import { hitZone } from '../combat/contact.ts'
 import type { Contact } from '../combat/sweep.ts'
+import type { Blow } from '../character/strike.ts'
 import { approach, type Defence } from '../combat/ambush.ts'
 import { advance, along, bounty, camp, cargo, collect, distance, due, enlist, fine,
   lines, watchPlan, patrolled, position, progress, rob, run, safe, wanted } from '../economy/caravans.ts'
@@ -33,7 +34,7 @@ function place(group:Group,p:Spot,yaw:number){
 const face=(p:Spot,q:Spot)=>Math.atan2(p.x-q.x,p.z-q.z)
 type Sound='parry'|'hurt'|'hit'|'swing'|'block'
 export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:()=>Spot,
-  trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void, force?:()=>number){
+  trade:(id:string)=>void,say:(s:string)=>void,refresh:()=>void,feedback:(s:Sound)=>void, blow?:()=>Blow){
   const mat=materials()
   const hint=document.createElement('div')
   hint.setAttribute('role','status')
@@ -63,7 +64,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       const active=()=>actor.root.visible && actor.ready && enabled() && !safe(g,l) && !!band.members[index]!.health
       function struck(contact?:Contact){
         const zone=contact ? hitZone(contact.point[1]-actor.root.position.y) : 'body'
-        if (!active() || !band.strike(index,zone,contact ? force?.() : undefined)) return
+        if (!active() || !band.strike(index,zone,contact ? blow?.().force : undefined,!contact || blow?.().mighty ? 2 : 1)) return
         feedback('hit')
         const health=band.members[index]!.health
         if(band.cleared && bounty(g,l)){
@@ -71,7 +72,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
           report(l.name+' clear for one day. Bounty: 9 silver.'+(due(g)?' Make room and press Y.':''))
         } else if (!health) say('One raider yields. Watch the other.')
       }
-      const health=()=>({name:'Road raider',hp:band.members[index]!.health,max:3,
+      const health=()=>({name:'Road raider',hp:band.members[index]!.health,max:band.members[index]!.max,
         player:3-band.hits,warning:band.members[index]!.attacking,engaged:active()})
       return {bleeds:true,id:index ? id+'/flank' : id,actor,capsule,active,struck,health}
     })
@@ -163,7 +164,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         const member=band.members[index]!
         const foe=member.at
         place(actor.root,foe,member.bearing??face(foe,distance(at,foe)<17?at:p??centre))
-        actor.show(dt,!member.health?'Surrender':member.clip,member.clip==='Walking'?1.28:1)
+        actor.show(dt,!member.health?'Surrender':member.clip,member.clip==='Walking'?1.28:1,regionHeight,member.blows)
         const y=actor.root.position.y
         Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})
       })

@@ -3,6 +3,7 @@ import type { EquipSpec } from '../items/definitions.ts'
 // Multipliers for anticipation, contact and recovery, in clip space. The
 // strike owns the clock, so the moving edge and its hit window stay aligned.
 const rates = {
+  seax: [1, 1, 1],
   sword: [1.04, 1.09, 1.08],
   axe: [0.88, 1.06, 0.97],
   dane: [0.82, 1.04, 0.94],
@@ -10,7 +11,7 @@ const rates = {
   longSpear: [0.94, 1.06, 0.96],
 } as const
 
-export type Style = keyof typeof rates
+export type Style = Exclude<keyof typeof rates, 'seax'>
 
 export function styleFor(spec?: EquipSpec): Style | undefined {
   switch (spec?.family) {
@@ -27,15 +28,15 @@ export function styleFor(spec?: EquipSpec): Style | undefined {
 
 // Spend the remainder of a coarse frame in the next phase at its own rate.
 export function advanceStroke(
-  style: Style,
+  style: Style | undefined,
   time: number,
   step: number,
   hit: readonly [number, number],
   heavy: boolean,
 ) {
-  const [wind, cut, finish] = rates[style]
+  const [wind, cut, finish] = rates[style ?? 'seax']
   for (const [end, rate] of [
-    [hit[0], wind * (heavy ? 0.88 : 1)],
+    [hit[0], wind * (heavy ? 0.78 : 1)],
     [hit[1], cut],
   ] as const) {
     if (time >= end) continue

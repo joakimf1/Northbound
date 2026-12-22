@@ -14,6 +14,8 @@
 # bar behind it. On the Meshy rigs the left hand's +X points toward the
 # body, so the face looks along -X, 4 cm out from the hand and 12 cm along
 # the fingers: the forearm sits behind the board.
+# Then run tools/shield-grip.mjs on round-shield.glb: it opens the board behind
+# the boss for the knuckles and lays a longer grip across.
 #
 # Each file holds one node named after the item id without its namespace.
 import math, os, sys

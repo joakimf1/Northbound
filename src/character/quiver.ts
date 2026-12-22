@@ -1,20 +1,41 @@
 import {
+  BufferGeometry,
   CylinderGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
   InstancedMesh,
   MeshStandardMaterial,
   Object3D,
-  SphereGeometry,
   Vector3,
 } from 'three'
 import { smoothStep } from './traversal.ts'
 
 const capacity = 40
-const shaft = new CylinderGeometry(0.004, 0.004, 0.23, 8).translate(0, 0.615, 0)
-const feather = new SphereGeometry(1, 12, 8)
-  .scale(0.012, 0.045, 0.002)
-  .translate(0, 0.677, 0)
+const shaft = new CylinderGeometry(0.0034, 0.0034, 0.23, 12).translate(0, 0.615, 0)
+/** Three vanes of a goose feather round the shaft, low toward the point. */
+function vanes() {
+  const position: number[] = [], index: number[] = [], rows = 9
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2, first = position.length / 3
+    for (let i = 0; i <= rows; i++) {
+      const t = i / rows, y = 0.632 + 0.088 * t
+      const high = 0.003 + 0.0105 * Math.sin(Math.PI * Math.min(1, 0.08 + 0.78 * t)) ** 0.8
+      for (const r of [0.003, high * 0.6 + 0.003, high + 0.003]) position.push(Math.cos(a + r * 9) * r, y - r * 0.5, Math.sin(a + r * 9) * r)
+      if (i) for (const j of [0, 1]) {
+        const p = first + i * 3 + j
+        index.push(p - 3, p, p - 2, p - 2, p, p + 1)
+      }
+    }
+  }
+  const g = new BufferGeometry()
+  g.setAttribute('position', new Float32BufferAttribute(position, 3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
+}
+const feather = vanes()
 const birch = new MeshStandardMaterial({ color: 0xad845b })
-const goose = new MeshStandardMaterial({ color: 0xc4b69e })
+const goose = new MeshStandardMaterial({ color: 0xc4b69e, roughness: 0.8, side: DoubleSide })
 const loaded = new WeakMap<Object3D, InstancedMesh[]>()
 
 // Replace the seven fixed tufts in the worn asset. Keep the shafts and
