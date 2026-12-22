@@ -2,6 +2,7 @@ import * as T from 'three'
 import { n, pathDistance, smooth } from './cove.ts'
 import { surface } from './grain.ts'
 import { exposed } from './weather.ts'
+import type { Soil } from './soil.ts'
 
 // Sample the actual lanes more finely than the one-metre collision grid.
 // The outer texels fade to zero so the clamped mask ends without a seam.
@@ -32,7 +33,7 @@ export function trackMask() {
   return texture
 }
 
-export function coveSurface() {
+export function coveSurface(kind: Soil, tracks: T.Texture) {
   const { map, normalMap } = surface('earth')
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
@@ -41,9 +42,8 @@ export function coveSurface() {
     normalScale: new T.Vector2(0.72, 0.72),
     roughness: 0.94,
   })
-  exposed(material, { terrain: true })
+  exposed(material, { terrain: kind })
   const weather = material.onBeforeCompile
-  const tracks = trackMask()
   material.onBeforeCompile = (shader, renderer) => {
     weather.call(material, shader, renderer)
     shader.uniforms.tracks = { value: tracks }

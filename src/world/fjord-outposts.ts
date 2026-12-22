@@ -7,7 +7,11 @@ import { signBoards } from './wayposts.ts'
 import * as T from 'three'
 import { outpostLife } from '../character/outpost-life.ts'
 import { Yard, materials, edge, oak, tar, slate } from './fjord-carpentry.ts'
-import { houses, iron, vik, sites, type Site } from './hrafnfjord.ts'
+import { crafted } from './craft.ts'
+import { dock, houses, iron, vik, sites, type Site } from './hrafnfjord.ts'
+import { jetty } from './jetty.ts'
+import { adit, lanterns } from './mine.ts'
+import { outpostHouse, panes } from './outpost-houses.ts'
 import { regionHeight } from './region.ts'
 import { random } from './cove.ts'
 
@@ -57,12 +61,6 @@ function stall(b:Yard,x:number,z:number,cloth:number) {
 }
 
 function harbour(b:Yard) {
-  b.origin(vik.x,0,0)
-  for(let i=0;i<53;i++) b.box(0,.79,4.3-i*.32,2.62,.18,.31,i%3?oak:0x755232)
-  for(const s of [-1,1]) for(let i=0;i<7;i++){
-    b.beam([1.26*s,-6,3-i*2.5],[1.26*s,1.06,3-i*2.5],.105)
-    b.beam([1.26*s,.97,3-i*2.5],[1.26*s,1.04,3-i*2.5],.117,edge)
-  }
   for(const x of [-16,-9,9,17]){
     b.origin(vik.x+x,regionHeight(vik.x+x,7),7)
     b.rack(0,0)
@@ -101,42 +99,38 @@ function works(b:Yard) {
     for(const s of [-1,1])b.beam([-5+s*.6,0,z],[-5,.93,z],.09)
   }
   b.beam([-5,1,-12],[-5,1,-7],.22,oak)
-  // A timbered adit through a fractured outcrop. The central walk is clear.
+  // Rock behind the adit's walls (mine.ts), and the shoulders of the fell.
   const rng=random(183)
   for(const s of [-1,1]){
-    b.box(s*3.6,2.1,23,4,5,10,slate,'rock')
-    for(let row=0;row<5;row++) for(let col=0;col<4;col++){
-      const px=2.68+col*1.65+rng()*.5
-      b.part(stone(row*4+col,true).scale(.93+rng()*(col ? .88 : .16),.67+rng()*.46,1+rng()*.74)
-        .rotateZ(.16*s + .33*Math.sin(row)).rotateY((rng()-.5)*.4)
-        .translate(s*px,row*(1.14+.34*Math.sin(col*2.4))+.4*rng(),17.58+rng()*.83),row%2?0x625d51:slate,'rock')
-    }
+    b.box(s*3.95,2.1,23.4,3.5,5,9.6,slate,'rock')
     for(let i=0;i<27;i++){
       const r=1+rng()*2.5
       const g=stone(i+s,true)
       g.scale(r,1+rng()*2.2,r*.85).rotateY(.5*rng())
-      g.translate(s*(2+r+rng()*5),rng()*3.6,19+rng()*10)
+      g.translate(s*(3.4+r+rng()*4),rng()*3.6,20+rng()*9)
       b.part(g,i%3===0?0x656853:0x535359,'rock')
     }
-    for(let j=0;j<5;j++){
-      const z=17.32+j*2.5
-      b.box(s*1.45,1.46,z,.27,3.1,.29,oak)
-      b.box(0,2.94,z,3.48,.3,.35,oak)
-      b.box(s*1.12,2.53,z,.14,1.12,.17,edge,'wood',s*.74)
-      b.box(s*1.3,1.85,z-.21,.14,.31,.12,0xffad43,'glow')
-    }
-    b.box(s*.58,.08,21,.09,.09,15,tar)
   }
-  b.box(0,4,23,4,2,10,slate,'rock')
-  for (let j=-1;j<=1;j++)
-    b.part(stone(j,true).scale(1.3,1.17,1.4).translate(j*1.94,4.35,17.9),slate,'rock')
-  b.box(0,2,29,11,6,1.6,tar,'rock')
-  for(let j=0;j<21;j++)b.box(0,.03,14+j*.68,1.63,.055,.19,oak)
-  for(let i=0;i<24;i++)
-    b.part(stone(i).scale(.24,.23,.26).translate(rng()*2.6-1.3,rng()*2.3,28),i%3?0x934b31:0x9d7954,'rock')
+  // Broken blocks piled round the mouth, leaning against each other.
+  for(const s of [-1,1]) for(let row=0;row<6;row++) for(let col=0;col<6;col++){
+    const y=.3+row*.92-.09*col*col+.35*rng()
+    if(y<-.3) continue
+    const wide=.62+.5*rng()
+    b.part(stone(row*7+col+(s>0?40:0)).scale(wide*1.25,.62+.3*rng(),wide)
+      .rotateZ((rng()-.5)*.5).rotateY((rng()-.5)*1.5)
+      .translate(s*(2.62+col*1.12+.5*rng()),y,17.5+.5*rng()+.26*row+.2*col),
+      [0x5f5a52,0x6b665c,0x57544f,0x666656][Math.floor(rng()*4)]!,'rock')
+  }
+  for(let j=0;j<9;j++)
+    b.part(stone(j+90).scale(.75+.35*rng(),.55+.25*rng(),.8).rotateZ((rng()-.5)*.6).rotateY(rng()*3)
+      .translate(-2.4+(j%5)*1.2,3.7+(j>4?.85:0)+.2*rng(),17.9+(j>4?.5:0)+.4*rng()),j%2?0x5f5a52:0x69645b,'rock')
+  b.box(0,4.4,23.4,4.6,2,9.6,slate,'rock')
+  b.box(0,2,29.4,11,6,1.6,tar,'rock')
+  for(const {x,y,z} of lanterns)
+    b.part(new T.CylinderGeometry(.075,.085,.3,8).translate(x,y-.01,z),0xffad43,'glow')
   for(let j=0;j<8;j++)
     b.part(stone(j,true).scale(2.1,1.5,2.5)
-      .translate(Math.sin(j*3)*1.5,5.3+Math.sin(j*.5),19+j*1.25),slate,'rock')
+      .translate(Math.sin(j*3)*1.5,5+Math.sin(j*.5)*.7,20.2+j*1.15),0x5b5751,'rock')
 }
 function roadside(b:Yard,s:Site) {
   b.origin(s.x,regionHeight(s.x,s.z),s.z)
@@ -180,9 +174,10 @@ export function outposts() {
   const smoke=fjordSmoke()
   root.add(smoke.mesh)
   const live=new Map<string,T.Group>()
+  const building:(()=>void)[]=[]
   const laundry = new Map<T.Group, T.Mesh[]>()
   const life = outpostLife()
-  const firelight = new T.PointLight(0xff802c, 0, 6, 1.7)
+  const firelight = new T.PointLight(0xffa055, 0, 6.5, 1.7)
   firelight.visible = false
   root.add(firelight)
   const clock = { value: 0 }
@@ -205,15 +200,35 @@ export function outposts() {
     let strips: T.Mesh[] = []
     if('kind' in p) labels=roadside(b,p)
     else {
-      houses.forEach((house,i)=>{
-        if(Math.abs(house.x-p.x)<40) b.house(house,p.y,i)
-      })
+      for (const house of houses) if (Math.abs(house.x-p.x)<40) {
+        b.origin(house.x,p.y,house.z,house.yaw)
+        for (const [x,y,z,w,h,d] of panes(house)) b.box(x,y,z,w,h,d,0xf6b76a,'pane')
+      }
       if(p===vik) harbour(b)
       else works(b)
       strips = yards(b, p === vik, mat.cloth)
     }
     const group=b.finish(mat)
     if(labels)group.add(labels)
+    // The carpenter raises one house a frame.
+    if(!('kind' in p)) houses.forEach((house,i)=>{
+      if(Math.abs(house.x-p.x)<40) building.push(()=>{
+        if(live.get(p.name)!==group) return
+        const built=outpostHouse(house,p.y,i)
+        built.traverse(node=>node.layers.set(1))
+        group.add(built)
+      })
+    })
+    if(p===vik||p===iron) building.push(()=>{
+      if(live.get(p.name)!==group) return
+      const built=p===vik
+        ? crafted(5301,j=>jetty(j,{x:vik.x,width:dock.w,south:dock.z-dock.d/2,north:dock.z+dock.d/2,
+            top:dock.y+dock.h/2,piles:[0,1,2,3,4,5,6].map(i=>3-i*2.5),spread:1.2,rise:.16},regionHeight),
+            {name:'outpost:jetty',reach:22})
+        : crafted(5302,adit,{name:'outpost:mine',frame:new T.Matrix4().makeTranslation(iron.x,iron.y,iron.z),reach:24})
+      built.traverse(node=>node.layers.set(1))
+      group.add(built)
+    })
     if (strips.length) {
       group.add(...strips)
       laundry.set(group, strips)
@@ -225,16 +240,23 @@ export function outposts() {
   }
   function update(x:number,z:number,dt:number) {
     smoke.update(x,z,dt)
+    building.shift()?.()
     clock.value += dt
     const time = clock.value
     flames.visible = hearths.some(c => Math.hypot(c.x-x,c.z-z) < 64)
     // One local light shared between the two distant settlements.
     const harbourLight = lamps.value > .03 && Math.hypot(x-vik.x, z-vik.z) < 44
+    const underground = Math.abs(x-iron.x) < 3 && z > iron.z+14
     firelight.visible = harbourLight || Math.hypot(x-604, z-1169) < 44
     if (harbourLight) {
       firelight.position.set(vik.x+3.58, vik.y+1.96, vik.z-6.34)
       firelight.distance = 10
       firelight.intensity = lamps.value * (12 + .5*Math.sin(time*8))
+    } else if (underground) {
+      const { x: dx, y, z: dz } = lanterns.reduce((a,b)=>Math.abs(b.z-(z-iron.z))<Math.abs(a.z-(z-iron.z))?b:a)
+      firelight.position.set(iron.x+dx*.8, iron.y+y-.1, iron.z+dz)
+      firelight.distance = 9
+      firelight.intensity = 7 + .4*Math.sin(time*9) + .3*Math.sin(time*14)
     } else if (firelight.visible) {
       firelight.position.set(604, 92.8, 1168.8)
       firelight.distance = 6
@@ -249,9 +271,10 @@ export function outposts() {
       if (line && d < 50) flutter(line)
       if(group && d>range+20){
         root.remove(group)
-        for(const mesh of group.children)
-          if(mesh instanceof T.Mesh)mesh.geometry.dispose()
-        group.traverse(node=>{if(node instanceof T.SkinnedMesh)node.skeleton.dispose()})
+        group.traverse(node=>{
+          if(node instanceof T.Mesh)node.geometry.dispose()
+          if(node instanceof T.SkinnedMesh)node.skeleton.dispose()
+        })
         laundry.delete(group)
         group.clear()
         live.delete(p.name)

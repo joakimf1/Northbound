@@ -1,15 +1,13 @@
 import { cartTracks } from './cart-tracks.ts'
 import { house, shed } from './homestead-layout.ts'
 import { dwellings } from './ravnhavn-layout.ts'
-import { cleared } from './sites.ts'
-import { vegetationWind } from './vegetation-wind.ts'
 export { stream } from './watercourse.ts'
-import { coveSurface } from './route-surface.ts'
+import { coveSurface, trackMask } from './route-surface.ts'
+import { soilSet, sortSoil } from './soil.ts'
 import { project } from './grain.ts'
 import * as T from 'three'
 import {
   creek,
-  hutDistance,
   n,
   pathDistance,
   random,
@@ -29,7 +27,7 @@ export function ground(land: Land) {
     normal = geometry.attributes.normal!
   const grass = new T.Color(0x435e41),
     straw = new T.Color(0x99a154),
-    soil = new T.Color(0x825838),
+    soil = new T.Color(0x745a43),
     stone = new T.Color(0x665755),
     yard = new T.Color(0x686047),
     tidal = new T.Color(0x6e6a5b),
@@ -68,7 +66,8 @@ export function ground(land: Land) {
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   project(geometry, false)
-  const material = coveSurface()
+  const tracks = trackMask()
+  const materials = soilSet((kind) => coveSurface(kind, tracks))
   const group = new T.Group()
   const side = Math.sqrt(p.count) - 1
   const span = 75
@@ -96,146 +95,14 @@ export function ground(land: Land) {
             ),
           )
       }
-      tile.setIndex(indices)
+      const sorted: number[] = []
+      sortSoil(tile, indices, sorted, 0, 6)
+      tile.setIndex(sorted)
       tile.boundingBox = box
       tile.boundingSphere = box.getBoundingSphere(new T.Sphere())
-      const mesh = new T.Mesh(tile, material)
+      const mesh = new T.Mesh(tile, materials)
       mesh.receiveShadow = true
       group.add(mesh)
     }
   return group
-}
-
-// Blades are batched by patch and culled outside the near field.
-export function meadow(
-  land: Land,
-  viewer: T.IUniform<T.Vector2>,
-  extent: T.IUniform<number>,
-) {
-  const patch = new T.Group(),
-    rng = random(381)
-  const mat = new T.MeshLambertMaterial({
-    side: T.DoubleSide,
-    vertexColors: true,
-  })
-  mat.onBeforeCompile = (s) => {
-    s.uniforms.grassViewer = viewer
-    s.uniforms.grassExtent = extent
-    s.vertexShader =
-      'uniform vec2 grassViewer; uniform float grassExtent; varying float grassCoverage;\n' +
-      s.vertexShader.replace(
-        '#include <project_vertex>',
-        `
-        // Each blade fades by its own distance, so the edge of the near
-        // field is a soft circle rather than 14 m squares dissolving whole.
-        vec2 blade = (modelMatrix * vec4(transformed, 1.)).xz;
-        float range = length(blade-grassViewer);
-        grassCoverage = 1. - smoothstep(grassExtent-7.,grassExtent,range);
-        #include <project_vertex>`,
-      )
-    s.fragmentShader =
-      'varying float grassCoverage;\n' +
-      s.fragmentShader
-        .replace(
-          '#include <alphatest_fragment>',
-          `
-        #include <alphatest_fragment>
-        if (grassCoverage < .999 &&
-            fract(52.9829189 * fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > grassCoverage)
-          discard;`,
-        )
-        .replace(
-          '#include <normal_fragment_begin>',
-          '#include <normal_fragment_begin>\n normal *= faceDirection;',
-        )
-  }
-  vegetationWind(mat, 0.056, 'uv.y')
-  for (let pz = -6; pz < 120; pz += 14)
-    for (let px = -105; px < 105; px += 14) {
-      const points = [],
-        colors = [],
-        uv = []
-      for (let i = 0; i < 930; i++) {
-        const x = px + rng() * 14,
-          z = pz + rng() * 14,
-          h = land.height(x, z)
-        if (
-          h < 0.46 ||
-          cleared(x, z) ||
-          pathDistance(x, z) < 0.75 + rng() * 0.75 ||
-          hutDistance(x, z) < 0.08 ||
-          Math.abs(x - creek(z)) < 1.45
-        )
-          continue
-        const mix = smooth(0.4 + n(x * 0.22, z * 0.22) + rng() * 0.4)
-        const c = new T.Color(0x5a7736).lerp(new T.Color(0xa2a452), mix)
-        const flower = rng() < 0.023
-        for (let j = 0; j < 6; j++) {
-          const angle = rng() * 6.28,
-            dx = Math.cos(angle),
-            dz = Math.sin(angle)
-          const X = x + 0.085 * dx,
-            Z = z + 0.085 * dz,
-            H = h + 0.09 + rng() * 0.15
-          points.push(
-            X - 0.015 * dz,
-            h - 0.07,
-            Z + 0.017 * dx,
-            X + 0.015 * dz,
-            h - 0.07,
-            Z - 0.017 * dx,
-            X + dx * 0.14,
-            H,
-            Z + dz * 0.14,
-          )
-          colors.push(
-            c.r * 0.46,
-            c.g * 0.48,
-            c.b * 0.47,
-            c.r * 0.49,
-            c.g * 0.48,
-            c.b * 0.48,
-            c.r,
-            c.g,
-            c.b,
-          )
-          uv.push(0, 0, 0, 0, 0, 1)
-          if (flower) {
-            const tint = z % 7 > 3 ? 0xffd466 : 0xb994ff
-            const fl = new T.Color(tint)
-            const tx = X + dx * 0.14,
-              tz = Z + dz * 0.14
-            for (let k = 0; k < 5; k++) {
-              const a = angle + k * Math.PI * 0.4
-              points.push(
-                tx,
-                H,
-                tz,
-                tx + 0.043 * Math.cos(a - 0.51),
-                H + 0.022,
-                tz + 0.043 * Math.sin(a - 0.51),
-                tx + 0.043 * Math.cos(a + 0.51),
-                H + 0.028,
-                tz + 0.043 * Math.sin(a + 0.51),
-              )
-              colors.push(0.87, 0.48, 0.09, ...fl.toArray(), ...fl.toArray())
-              uv.push(0, 1, 0, 1, 0, 1)
-            }
-          }
-        }
-      }
-      if (!points.length) continue
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-      g.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-      const normals = new Float32Array(points.length)
-      for (let i = 1; i < normals.length; i += 3) normals[i] = 1
-      g.setAttribute('normal', new T.BufferAttribute(normals, 3))
-      const mesh = new T.Mesh(g, mat)
-      mesh.receiveShadow = true
-      mesh.userData.center = new T.Vector2(px + 7, pz + 7)
-      patch.add(mesh)
-    }
-  return patch
 }

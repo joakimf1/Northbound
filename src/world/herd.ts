@@ -298,6 +298,8 @@ export class Herd {
   }
 
   step(dt: number, player: Player | undefined, hour: number) {
+    // The first frame, and a paused one, take no time.
+    if (!(dt > 0)) return
     const k = this.kind
     const night = resting(k.night, hour)
     const out = this.beasts.filter((b) => !b.inside)

@@ -32,7 +32,7 @@ const clearings = [
 ]
 
 export type Walker = { x: number; z: number; speed: number; travel?: {sneak:number;crawl:number;brush:number} }
-/** The elk is drawn and hit as the red deer at this size. */
+/** The elk is hit as the red deer at this size. */
 export const elkScale = 1.35
 type Ground = (x: number, z: number) => number
 
@@ -152,7 +152,7 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     let closest: { fraction: number; animal: string } | undefined
     for (const q of herd) {
       if (q.state !== 'live' || absent(q)) continue
-      // The elk is the deer's shape, larger (src/world/hunt-view.ts).
+      // The elk is the deer's shape, larger (src/world/beast-kinds.ts).
       const elk = q.site.kind === 'elk'
       const stag = q.site.kind === 'stag' || elk
       const y = q.y + q.site.chest*(q.site.kind==='hare'?.86:1)

@@ -4,7 +4,7 @@ import { hall, hallBenches, hallSeats } from './hall-layout.ts'
 
 // Everything rests on existing solid benches or the hearth. Leave both
 // doorways, the aisles and the seated actors' envelopes clear.
-export function hallFurnishings() {
+export function hallFurnishings(material: T.Material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.93 })) {
   const parts: T.BufferGeometry[] = []
   function add(shape: T.BufferGeometry, dye: number) {
     const g = shape.index ? shape.toNonIndexed() : shape
@@ -25,6 +25,10 @@ export function hallFurnishings() {
   add(new T.TorusGeometry(.265,.016,5,18,Math.PI).translate(-.38,.82,0),iron)
   add(new T.LatheGeometry([[0,.49],[.17,.51],[.26,.6],[.27,.73],[.23,.82],[.25,.85],[.215,.85],[.20,.79],[0,.76]]
     .map(([r,y])=>new T.Vector2(r,y)),16).translate(-.38,0,0),iron)
+  // Barley broth, a finger below the rim.
+  add(new T.CircleGeometry(.206,18).rotateX(-Math.PI/2).translate(-.38,.785,0),0x6b4a25)
+  for (let i=0;i<9;i++)
+    add(new T.SphereGeometry(.018+.008*(i%3),6,4).scale(1,.5,1).translate(-.38+.15*Math.sin(i*2.4)*(.4+.07*i),.786,.15*Math.cos(i*2.4)*(.4+.07*i)),i%3 ? 0xa9803f : 0xa04f22)
   const dyes = [0x973f29,0x3d686b,0x987039,0x724534]
   let count = 0
   for (const bench of hallBenches) {
@@ -49,9 +53,7 @@ export function hallFurnishings() {
       add(new T.CylinderGeometry(.064,.064,.004,10).translate(x+.21,y+.17,z-.13),0x432718)
     }
   }
-  const mesh = new T.Mesh(mergeGeometries(parts), new T.MeshStandardMaterial({
-    vertexColors:true, roughness:.93,
-  }))
+  const mesh = new T.Mesh(mergeGeometries(parts), material)
   mesh.name = 'ravnhavn:hearth-and-benchware'
   mesh.layers.set(1)
   mesh.receiveShadow = true

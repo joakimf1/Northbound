@@ -1,16 +1,15 @@
 import { tileSeed } from './litter.ts'
-import { birchBark, birchSpray } from './birch.ts'
 
 import { reserved } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
 import { forestFloor } from './forest-floor.ts'
-import { vegetationWind, vegetationDepth } from './vegetation-wind.ts'
+import { vegetationWind } from './vegetation-wind.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, creek, trail } from './cove.ts'
 import { regionHeight, type Tile } from './region.ts'
 import { habitat, spring } from './ecology.ts'
-import { fern } from './understory.ts'
+import { fern, fernLeaves } from './understory.ts'
 
 function paint(g: T.BufferGeometry, c: number) {
   const tone = new T.Color(c),
@@ -20,88 +19,15 @@ function paint(g: T.BufferGeometry, c: number) {
   g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
   return g
 }
-function deciduous(far = false) {
-  const parts = [],
-    rng = random(418)
-  for (let i = 0; i < 14; i++) {
-    const a = i * 2.4,
-      h = 0.4 + i * 0.037,
-      r = 0.155 * (1 - i / 21)
-    const x = Math.cos(a) * r,
-      z = Math.sin(a) * r
-    const dir = new T.Vector3(x, 0.14, z)
-    if (!far) {
-      const limb = new T.CylinderGeometry(.003,.009,dir.length(),5,1,true)
-        .applyQuaternion(new T.Quaternion().setFromUnitVectors(
-          new T.Vector3(0,1,0),dir.normalize()))
-        .translate(x/2,h+.07,z/2)
-      const uv = limb.attributes.uv!
-      for (let j=0;j<uv.count;j++) uv.setXY(j,.03,.97)
-      parts.push(paint(limb,0x655744))
-    }
-    const tint = rng()>.5 ? 0x91a964 : 0x6d894c
-    // Keep the same two crossing sprays at distance. A third, flatter
-    // layer fills in views down through the canopy at close range.
-    for (let k=0;k<(far ? 2 : 3);k++) {
-      const spray = new T.PlaneGeometry(.33,.278)
-        .rotateX(k===2 ? -1.14 : -.32)
-        .rotateZ(.29*Math.sin(i*3+k))
-        .rotateY(a+k*1.57)
-        .translate(x,h+.14,z)
-      const uv = spray.attributes.uv!
-      for (let j=0;j<uv.count;j++) uv.setX(j,.065+.935*uv.getX(j))
-      parts.push(paint(spray,tint))
-    }
-  }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))
-}
-function tuft() {
-  const p = [],
-    rgb = [],
-    rng = random(72)
-  for (let i = 0; i < 38; i++) {
-    const a = rng() * 6.28,
-      x = Math.sin(a) * rng() * 0.24,
-      z = Math.cos(a) * rng() * 0.24
-    p.push(
-      x - 0.014,
-      -0.04,
-      z,
-      x + 0.014,
-      -0.04,
-      z + 0.012,
-      x * 1.43,
-      0.08 + rng() * 0.21,
-      z * 1.43,
-    )
-    rgb.push(0.13, 0.18, 0.04, 0.1, 0.14, 0.02, 0.57, 0.63, 0.2)
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
-  g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  g.computeVertexNormals()
-  return g
-}
 export function wilds() {
   const foliage = new T.MeshLambertMaterial({
     vertexColors: true,
     side: T.DoubleSide,
   })
-  const bark = new T.MeshLambertMaterial({ map: birchBark() })
-  const leafy = deciduous(),
-    sparse = deciduous(true),
-    grass = tuft(),
-    frond = fern()
-  const canopy = foliage.clone(),
-    floorPlants = foliage.clone()
-  canopy.map = birchSpray()
-  canopy.alphaTest = .34
-  const leafDepth = vegetationDepth(.044, canopy.map)
-  vegetationWind(bark, 0.044)
-  vegetationWind(canopy, 0.044)
+  const frond = fern(),
+    fronds = fernLeaves(0.25)
+  const floorPlants = foliage.clone()
   vegetationWind(floorPlants, 0.25)
-  const treeDepth = vegetationDepth(0.044)
-  const stem = new T.CylinderGeometry(0.003, 0.02, 1, 8).translate(0, 0.48, 0)
   const fungus = mergeGeometries([
     paint(
       new T.CylinderGeometry(0.014, 0.021, 0.1, 6).translate(0, 0.05, 0),
@@ -149,15 +75,6 @@ export function wilds() {
       if (!matrices.has(g)) matrices.set(g, [])
       matrices.get(g)!.push(dummy.matrix.clone())
     }
-    const conifers = tile.trees.filter(({ x, y, z, size }) => {
-      const kind = habitat(x, z, y)
-      if (kind === 'grove' || kind === 'marsh') {
-        place(stem, x, y - 0.22, z, size)
-        place(leafy, x, y - 0.22, z, size)
-        return false
-      }
-      return true
-    })
     let deadwood: T.Group | undefined
     const buildFloor = () => {
       deadwood = dressFloor(
@@ -179,7 +96,6 @@ export function wilds() {
         if (y < 0.32 || y > 110) continue
         const kind = habitat(x, z, y)
         const size = 0.55 + rng() * 0.7
-        place(grass, x, y, z, kind === 'marsh' ? size * 1.55 : size)
         if (i % 14 === 0) {
           if (kind === 'grove' || kind === 'marsh') {
             for (let j = 0; j < 3; j++) {
@@ -209,47 +125,26 @@ export function wilds() {
       for (const [geo, list] of matrices) {
         const mesh = new T.InstancedMesh(
           geo,
-          geo === stem
-            ? bark
-            : geo === leafy
-              ? canopy
-              : geo === fungus
-                ? foliage
-                : floorPlants,
+          geo === fungus ? foliage : geo === frond ? fronds : floorPlants,
           list.length,
         )
         list.forEach((m, i) => mesh.setMatrixAt(i, m))
-        if (geo === stem) mesh.customDepthMaterial = treeDepth
-        if (geo === leafy) mesh.customDepthMaterial = leafDepth
         mesh.receiveShadow = true
-        if (geo !== leafy && geo !== stem) mesh.layers.set(1)
+        mesh.layers.set(1)
         group.add(mesh)
         meshes.push(mesh)
       }
       matrices.clear()
     }
-    flush()
     return {
-      conifers,
-      update(d: number, ranges: { fine: number; floor: number; forest: number }) {
+      update(d: number, ranges: { floor: number }) {
         if (!built && d < ranges.floor) {
           buildFloor()
           flush()
           built = true
         }
         if (deadwood) deadwood.visible = d < ranges.floor
-        for (const m of meshes) {
-          if (m.geometry === leafy || m.geometry === sparse) {
-            const next = d < ranges.fine ? leafy : sparse
-            if (m.geometry !== next) {
-              m.geometry = next
-              m.boundingSphere = null
-            }
-          }
-          const tree = m.geometry === stem || m.geometry === leafy || m.geometry === sparse
-          m.visible = d < (tree ? ranges.forest : ranges.floor)
-          m.castShadow = tree && d < ranges.floor
-        }
+        for (const m of meshes) m.visible = d < ranges.floor
       },
       dispose() {
         meshes.forEach((m) => m.dispose())

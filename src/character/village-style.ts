@@ -5,19 +5,35 @@ import { residentGrip } from './resident-grip.ts'
 import { expression } from './expression.ts'
 
 // Measured eye midpoint, height, half separation and complexion per packed
-// model, followed by garment dye, hair tint and stature.
+// model, followed by hair tint and stature.
 const profiles = {
-  chieftain: [-.001,1.782,.030,1,0x812d29,0xadaba2,1],
-  'wise-woman': [-.002,1.488,.031,.95,0x523950,0xe2d9cc,1],
-  guard: [-.001,1.669,.034,1,0x465363,0x573323,1.015],
-  smith: [0,1.674,.033,1.2,0x723922,0x31251f,1.035],
-  shipwright: [0,1.618,.031,1.15,0x50675a,0x964824,.99],
-  fisherman: [0,1.600,.032,1.15,0x255662,0xb0a795,.97],
-  merchant: [-.001,1.701,.034,1.1,0x69334a,0x797067,1],
-  'farmer-woman': [.003,1.515,.030,.78,0x8e5030,0x78451d,.995],
-  hunter: [0,1.738,.033,.87,0x334e37,0x4a3827,1.018],
-  labourer: [-.001,1.598,.032,.65,0x775037,0x2b231e,.975],
+  chieftain: [-.001,1.782,.030,1,0xadaba2,1],
+  'wise-woman': [-.002,1.488,.031,.95,0xe2d9cc,1],
+  guard: [-.001,1.669,.034,1,0x573323,1.015],
+  smith: [0,1.674,.033,1.2,0x31251f,1.035],
+  shipwright: [0,1.618,.031,1.15,0x964824,.99],
+  fisherman: [0,1.600,.032,1.15,0xb0a795,.97],
+  merchant: [-.001,1.701,.034,1.1,0x797067,1],
+  'farmer-woman': [.003,1.515,.030,.78,0x78451d,.995],
+  hunter: [0,1.738,.033,.87,0x4a3827,1.018],
+  labourer: [-.001,1.598,.032,.65,0x2b231e,.975],
 } as const
+
+// The one garment that changes colour on workers who share a model, found by
+// its own cloth: share of red, green and blue, how far a thread may stray from
+// it, darkest and lightest thread, and the heights it is worn between.
+const garments: Record<Role, readonly [number, number, number, number, number, number, number, number]> = {
+  chieftain: [.84,.09,.07,.16,.012,.09,.35,.92],
+  'wise-woman': [.17,.26,.56,.17,.008,.09,.05,.86],
+  guard: [.40,.34,.26,.05,.08,.3,.28,.86],
+  smith: [.57,.29,.14,.06,.034,.13,.42,.88],
+  shipwright: [.45,.32,.23,.05,.22,.7,.33,.96],
+  fisherman: [.44,.32,.24,.055,.028,.088,.42,.88],
+  merchant: [.32,.46,.22,.09,.012,.09,.33,.85],
+  'farmer-woman': [.39,.37,.23,.045,.04,.24,.42,.97],
+  hunter: [.40,.37,.23,.05,.028,.12,.42,.93],
+  labourer: [.52,.30,.18,.06,.028,.13,.42,.88],
+}
 
 type Role = keyof typeof profiles
 const goods = new Models(new Map([['goods', {
@@ -28,7 +44,7 @@ const goods = new Models(new Map([['goods', {
 function dress(actor: Object3D, role: Role, index: number, cloth?: number) {
   const skin = actor.getObjectByProperty('isSkinnedMesh', true)
   if (!(skin instanceof SkinnedMesh) || !(skin.material instanceof MeshStandardMaterial)) return
-  const [x,y,gap,tone,dye,hair,scale] = profiles[role]
+  const [x,y,gap,tone,hair,scale] = profiles[role]
   actor.updateMatrixWorld(true)
   // Decode the quantized bind pose once, before the village starts walking.
   const geometry = skin.geometry.clone()
@@ -48,9 +64,24 @@ function dress(actor: Object3D, role: Role, index: number, cloth?: number) {
   const face = expression(new Vector4(x,y,gap,tone), index * 1.73, units)
   const mat = skin.material.clone()
   skin.material = mat
+  // The dye is written into the program, so each trade needs its own.
+  mat.customProgramCacheKey = () => 'resident:' + (cloth === undefined ? 'own' : role)
   mat.onBeforeCompile = shader => {
-    shader.uniforms.dye = { value: new Color(cloth ?? dye) }
     shader.uniforms.strand = { value: new Color(hair) }
+    let dyed = ''
+    if (cloth !== undefined) {
+      const [r,g,b,stray,dark,light,low,high] = garments[role]
+      const dye = new Color(cloth)
+      // Halfway between the new dye and the cloth's own depth of colour.
+      const strength = Math.sqrt(Math.sqrt(dark*light) / dye.clone().multiply(new Color(.25,.65,.1)).toArray().reduce((a,v)=>a+v))
+      shader.uniforms.dye = { value: dye.multiplyScalar(.8 * strength) }
+      dyed = `
+        vec3 thread = c/max(.0001,c.r+c.g+c.b);
+        float cloth = 1.-smoothstep(${stray.toFixed(3)},${(stray*1.6).toFixed(3)},length(thread-vec3(${r},${g},${b})));
+        cloth *= smoothstep(${(dark*.5).toFixed(4)},${dark.toFixed(4)},lightness)*(1.-smoothstep(${light.toFixed(3)},${(light*1.3).toFixed(3)},lightness));
+        cloth *= step(${low.toFixed(2)},h)*step(h,${high.toFixed(2)});
+        diffuseColor.rgb = mix(c,dye*lightness*${(1/Math.sqrt(dark*light)).toFixed(2)},.8*cloth);`
+    }
     shader.vertexShader = 'attribute vec3 costume; varying vec3 bodyPoint;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbodyPoint = costume;')
     shader.fragmentShader = 'uniform vec3 dye, strand; varying vec3 bodyPoint;\n' +
@@ -59,12 +90,7 @@ function dress(actor: Object3D, role: Role, index: number, cloth?: number) {
         vec3 c = diffuseColor.rgb;
         float lightness = dot(c, vec3(.25,.65,.1));
         float h = bodyPoint.y / eyeLine.y;
-        float skinTone = smoothstep(.12,.31,c.r) * smoothstep(.035,.16,c.r-c.g);
-        float cloth = smoothstep(.29,.4,h) * (1.-smoothstep(.84,.9,h));
-        cloth *= 1.-smoothstep(.33,.45,abs(bodyPoint.x));
-        float belt = smoothstep(.018,.052,abs(h-.62));
-        vec3 tinted = dye * min(2.6, lightness / max(.018,dot(dye,vec3(.25,.65,.1))));
-        diffuseColor.rgb = mix(c,tinted,.61*cloth*belt*(1.-skinTone));
+        float skinTone = smoothstep(.12,.31,c.r) * smoothstep(.035,.16,c.r-c.g);${dyed}
         float beard = smoothstep(.012,.04,-facePoint.y)*(1.-smoothstep(.10,.15,-facePoint.y));
         float hairMask = max(smoothstep(.026,.052,facePoint.y),beard);
         hairMask *= 1.-smoothstep(.062,.095,abs(facePoint.x));

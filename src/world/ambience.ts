@@ -1,65 +1,7 @@
-import { windStrength } from './weather.ts'
-import { swellShader } from './waves.ts'
 import { day, lamps as lampLevel } from './daylight.ts'
 import * as T from 'three'
-import { hut, random, type Land } from './cove.ts'
-
-// A shallow grid follows the same seabed samples as collision. Only the
-// narrow band around the waterline is drawn, leaving the deep fjord alone.
-function surf(land: Land, time: T.IUniform<number>) {
-  const grid = new T.PlaneGeometry(170, 74, 340, 148)
-    .rotateX(-Math.PI / 2)
-    .translate(0, 0, -34)
-  const p = grid.attributes.position!,
-    bed: number[] = []
-  for (let i = 0; i < p.count; i++) bed.push(land.height(p.getX(i), p.getZ(i)))
-  const triangles = grid.index!,
-    visible: number[] = []
-  for (let i = 0; i < triangles.count; i += 3) {
-    const a = triangles.getX(i),
-      b = triangles.getX(i + 1),
-      c = triangles.getX(i + 2)
-    if (
-      Math.min(bed[a]!, bed[b]!, bed[c]!) < 0.14 &&
-      Math.max(bed[a]!, bed[b]!, bed[c]!) > -1.4
-    )
-      visible.push(a, b, c)
-  }
-  grid.setIndex(visible)
-  grid.setAttribute('bed', new T.Float32BufferAttribute(bed, 1))
-  return new T.Mesh(
-    grid,
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { swellTime: time, day, windStrength },
-      vertexShader:
-        swellShader +
-        `
-   attribute float bed;
-   varying float height;
-   varying vec2 shore;
-   void main(){
-    shore=position.xz;
-    height=bed;
-    vec3 v=position;
-    v.y=.022+swell(shore);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
-   }`,
-      fragmentShader: `
-   uniform float swellTime,day,windStrength;
-   varying float height;
-   varying vec2 shore;
-   void main(){
-    float wave=sin(7.*height-2.35*swellTime+.71*sin(shore.x*1.3+swellTime*.46)+shore.x*.34+.14*sin(shore.x*7.+swellTime));
-    float crest=smoothstep(.49,.98,wave)*smoothstep(-1.4,-.2,height)*(1.-smoothstep(-.04,.14,height));
-    float foam=sin(shore.x*13.+swellTime)*sin(shore.y*23.-swellTime)+.5*sin(shore.x*37.+shore.y*14.);
-    gl_FragColor=vec4(.55,.81,.87,crest*(.12+.88*day)*(.12+.49*smoothstep(-.05,.68,foam))*clamp(windStrength*.65,.65,1.));
-    #include <colorspace_fragment>
-   }`,
-    }),
-  )
-}
+import { flock } from './birds.ts'
+import { hut, random } from './cove.ts'
 
 function plume() {
   const c = document.createElement('canvas')
@@ -78,16 +20,9 @@ function plume() {
   return new T.CanvasTexture(c)
 }
 
-export function ambience(
-  land: Land,
-  time: T.IUniform<number>,
-  lamps: T.PointLight[],
-) {
+export function ambience(lamps: T.PointLight[]) {
   const root = new T.Group(),
     map = plume()
-  const waves = surf(land, time)
-  waves.layers.set(1)
-  root.add(waves)
   const smoke = Array.from({ length: 16 }, () => {
     const puff = new T.Sprite(
       new T.SpriteMaterial({ map, depthWrite: false, color: 0x787476 }),
@@ -105,79 +40,35 @@ export function ambience(
     new T.MeshBasicMaterial({ color: new T.Color(5, 1.2, 0.12) }),
     lamps.length * 7,
   )
+  // A spark drifting past the lens would fill the picture.
+  sparks.material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      if (length((modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz) < 1.6) gl_Position = vec4(2., 2., 2., 1.);`)
+  }
   fire.frustumCulled = sparks.frustumCulled = false
   root.add(fire, sparks)
   const temp = new T.Object3D()
-  // Two jointed wing sections per side share one draw with the flock.
-  const gulls = new T.InstancedMesh(
-    new T.SphereGeometry(1, 8, 5),
-    new T.MeshLambertMaterial({ color: 0xffffff }),
-    5 * 5,
-  )
-  const feather = new T.Color()
-  for (let i = 0; i < gulls.count; i++) {
-    feather.set(i % 5 === 0 ? 0xc7c8bd : i % 2 === 0 ? 0x3a4853 : 0x99a4a5)
-    gulls.setColorAt(i, feather)
-  }
-  gulls.frustumCulled = false
-  root.add(gulls)
+  const gulls = flock('gull', 5, false)
+  root.add(gulls.root)
   const body = new T.Object3D()
-  function birdPart(
-    i: number,
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    roll: number,
-  ) {
-    temp.position.set(x, y, z)
-    temp.scale.set(w, h, d)
-    temp.rotation.set(0, 0, roll)
-    temp.updateMatrix()
-    gulls.setMatrixAt(i, temp.matrix.premultiply(body.matrix))
-  }
+  body.scale.setScalar(1.25)
   function update(t: number, windScale = 1) {
     // In rough weather the flock rides the wind farther out and flies lower.
     const rough = T.MathUtils.smoothstep(windScale, 1.15, 2.3)
     const retreat = rough * 28 + (1 - day.value) * 20
+    gulls.begin()
     for (let i = 0; i < 5; i++) {
       const a = t * 0.117 + i * 0.102
-      body.position.set(
-        29 * Math.sin(a) + i * 1.2 - 16,
-        8.6 - 3 * rough + Math.sin(a * 3 + i) * 1.3 + i * 0.58,
-        -29 - retreat + 12 * Math.cos(a) - i * 2,
-      )
-      body.rotation.set(
-        0,
-        Math.atan2(29 * Math.cos(a), -12 * Math.sin(a)),
-        0.15 * Math.sin(a * 3),
-      )
+      const x = 29 * Math.sin(a) + i * 1.2 - 16, z = -29 - retreat + 12 * Math.cos(a) - i * 2
+      body.position.set(x, 8.6 - 3 * rough + Math.sin(a * 3 + i) * 1.3 + i * 0.58, z)
+      // They fly nose first, banked into the turn and pitching as they climb.
+      body.rotation.set(-0.09 * Math.cos(a * 3 + i), Math.atan2(29 * Math.cos(a), -12 * Math.sin(a)), -0.16 + 0.12 * Math.sin(a * 3 + i), 'YXZ')
       body.updateMatrix()
-      birdPart(i * 5, 0, 0, 0, 0.093, 0.08, 0.29, 0)
-      const flap =
-        Math.sin(t * 13 + i * 2) * 0.55 * Math.max(0, Math.sin(t * 1.7 + i)) +
-        0.18
-      for (const s of [-1, 1]) {
-        const j = i * 5 + (s < 0 ? 1 : 3)
-        const x = 0.38 * Math.cos(flap),
-          y = 0.38 * Math.sin(flap),
-          tip = flap - 0.46
-        birdPart(j, s * x * 0.5, y * 0.5, 0, 0.226, 0.041, 0.127, s * flap)
-        birdPart(
-          j + 1,
-          s * (x + 0.2 * Math.cos(tip)),
-          y + 0.2 * Math.sin(tip),
-          -0.062,
-          0.242,
-          0.026,
-          0.082,
-          s * tip,
-        )
-      }
+      // A few beats, then a glide.
+      const beating = Math.max(0, Math.sin(t * 0.9 + i * 1.7))
+      gulls.add(body.matrix, { open: 1, beat: t * 2.6 + i * 0.37, flap: 0.75 * Math.min(1, beating * 2.2), look: 0.35 * Math.sin(t * 0.6 + i * 2), nod: 0.18 })
     }
-    gulls.instanceMatrix.needsUpdate = true
+    gulls.end()
     const wind = windScale * (0.82 + 0.24 * Math.sin(t * 0.71))
     smoke.forEach((p, i) => {
       const age = (t * 0.18 + i / smoke.length) % 1

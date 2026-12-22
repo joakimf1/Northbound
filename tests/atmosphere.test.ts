@@ -6,7 +6,7 @@ import { regionHeight } from '../src/world/region.ts'
 import { creek } from '../src/world/cove.ts'
 import { capacity, footprints, printSurface } from '../src/world/footprints.ts'
 import { profiles } from '../src/core/quality.ts'
-import { stream } from '../src/world/watercourse.ts'
+import { across, boulders, rows, stream, wake } from '../src/world/watercourse.ts'
 
 const trail = { x: 0, z: 26, y: regionHeight(0,26), yaw: 0 }
 
@@ -58,16 +58,27 @@ test('the two plunge pools have bounded spray and a submerged channel centre', (
   const water = stream({ value: 0 })
   assert.equal(water.children.filter(o => o.type === 'Points').length,2)
   const flow = water.geometry.attributes.flow!
-  for (let i=0;i<flow.count;i+=7) {
-    assert.ok(flow.getY(i)<0 && flow.getY(i+6)<0, 'exposed bank at '+ i/14)
-    assert.ok(flow.getY(i+3)>0, 'dry channel at '+ i/14)
+  const row = across+1, middle = across/2
+  for (let i=0;i<flow.count;i+=row) {
+    assert.ok(flow.getY(i)<0 && flow.getY(i+across)<0, 'exposed bank at '+ i/row/rows)
+    assert.ok(flow.getY(i+middle)>0, 'dry channel at '+ i/row/rows)
   }
   for (const [i,z] of [224,294].entries()) {
     assert.equal(water.children[i]!.position.z,z)
-    assert.ok(flow.getY(z*2*7+3) > .35)
-    assert.ok(flow.getW(z*2*7+3) > .9)
+    assert.ok(flow.getY(z*rows*row+middle) > .35)
+    assert.ok(flow.getW(z*rows*row+middle) > .9)
   }
   assert.deepEqual(Object.values(profiles).map(p => p.spray),[30,70,128,224])
+})
+
+test('boulders stand in the current and break the water below them only', () => {
+  assert.ok(boulders.length > 30)
+  for (const b of boulders) {
+    assert.ok(Math.abs(b.x-creek(b.z)) < 1.4)
+    assert.ok(wake(b.x,b.z) > .9)
+    assert.ok(wake(b.x,b.z+1.5) < .01 || boulders.some(o => o!==b && Math.abs(o.z-b.z-1.5)<3.5))
+  }
+  assert.equal(wake(creek(5),5),0)
 })
 
 test('the distant ridges keep their perimeter submerged and vary with seed', () => {

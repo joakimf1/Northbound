@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { fern } from './understory.ts'
+import { fern, fernLeaves } from './understory.ts'
 import { random, pathDistance, type Land } from './cove.ts'
 import { cleared } from './sites.ts'
 import { holdingTargets, house } from './homestead-layout.ts'
@@ -29,7 +29,7 @@ export function holdingVerge(land: Land) {
     vertexColors: true,
   })
   vegetationWind(foliage, 0.13)
-  const ferns = new T.InstancedMesh(fern(), foliage, 56)
+  const ferns = new T.InstancedMesh(fern(), fernLeaves(0.13), 56)
   const bloomParts: T.BufferGeometry[] = []
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4

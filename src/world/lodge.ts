@@ -1,196 +1,99 @@
-import { lamps as lampLevel } from './daylight.ts'
-import { project, surface } from './grain.ts'
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { hut, random } from './cove.ts'
+import { hut } from './cove.ts'
+import { lamps as lampLevel } from './daylight.ts'
+import { crafted } from './craft.ts'
+import { Joinery, palette, type Roof } from './joinery.ts'
+import { portal } from './longhouse.ts'
+import { villageMaterials } from './village-materials.ts'
 
+const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z)
+const stain = 0x40545a
+
+/** The lodge by the trail: crossed logs under a deep turf roof, its gable with
+ * the door and two lit windows turned inland, and the lanterns of the village. */
 export function lodge() {
-  const root = new T.Group(),
-    parts: T.BufferGeometry[] = [],
-    rng = random(234)
-  const timber = 0x603724,
-    edge = 0xa46535
-  function add(
-    g: T.BufferGeometry,
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-  ) {
-    const c = new T.Color(color).multiplyScalar(0.75 + 0.48 * rng())
-    const rgb = []
-    for (let i = 0; i < g.attributes.position!.count; i++)
-      rgb.push(...c.toArray())
-    g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-    parts.push(g.translate(x, y, z))
-  }
-  function beam(
-    x: number,
-    y: number,
-    z: number,
-    w: number,
-    h: number,
-    d: number,
-    c = timber,
-    angle = 0,
-  ) {
-    add(new T.BoxGeometry(w, h, d).rotateZ(angle), c, x, y, z)
-  }
+  const root = new T.Group()
   const { x, y, z } = hut
-  beam(x, y - 0.21, z, 6.35, 0.6, 7.2, 0x554b43)
-  for (let j = 0; j < 22; j++) {
-    const height = y + 0.19 + j * 0.232
-    const width = j < 12 ? 6.62 : 6.45 - (j - 12) * 0.62
-    for (const side of [-1, 1]) {
-      add(
-        new T.CylinderGeometry(0.143, 0.138, width, 10).rotateZ(Math.PI / 2),
-        timber,
-        x,
-        height,
-        z + side * 3.35,
-      )
-      if (j < 12)
-        add(
-          new T.CylinderGeometry(0.146, 0.144, 7.25, 10).rotateX(Math.PI / 2),
-          timber,
-          x + side * 3,
-          height,
-          z,
-        )
-    }
-  }
-  for (const s of [-1, 1]) {
-    beam(x + 1.82 * s, y + 3.91, z, 4.72, 0.28, 8.45, 0x302c28, -s * 0.625)
-    for (let i = 0; i < 30; i++) {
-      beam(
-        x + 1.82 * s,
-        y + 4.11 + rng() * 0.07,
-        z - 4 + i * 0.276,
-        4.79,
-        0.22,
-        0.31,
-        0x53603a,
-        -s * 0.625,
-      )
-    }
-    beam(x + 3.73 * s, y + 2.7, z, 0.24, 0.32, 8.68, edge)
-    for (const end of [-1, 1]) {
-      beam(
-        x + 1.56 * s,
-        y + 4.26,
-        z + end * 4.22,
-        5.97,
-        0.26,
-        0.23,
-        edge,
-        -s * 0.625,
-      )
-      beam(x + 2.87 * s, y + 1.34, z + end * 3.66, 0.26, 2.9, 0.26, edge)
-      beam(x + 2.87 * s, y + 2.34, z + end * 3.66, 0.32, 0.12, 0.32, 0x302821)
-    }
-  }
-  beam(x, y + 5.44, z, 0.23, 0.26, 8.6, edge)
-  for (let i = 0; i < 8; i++)
-    beam(x + 1.3, y + 4.3 + i * 0.22, z - 0.65, 0.78, 0.214, 0.75, 0x676163)
   const front = z + 3.53
-  for (let j = -3; j <= 3; j++)
-    beam(x + j * 0.17, y + 1.12, front, 0.163, 2.1, 0.14, 0x472413)
-  for (const s of [-1, 1]) {
-    beam(x + 0.68 * s, y + 1.13, front, 0.16, 2.31, 0.31, edge)
-    beam(x, y + 1.12 + s * 0.67, front + 0.09, 1.14, 0.093, 0.08, 0x231819)
-  }
-  beam(x, y + 2.25, front, 1.76, 0.23, 0.32, edge)
-  beam(x, y + 0.08, front + 0.22, 1.73, 0.16, 0.69)
-  // Project the porch beyond the facade so it casts a shadow over the entry.
-  for (const s of [-1, 1]) {
-    beam(
-      x + s * 0.56,
-      y + 2.67,
-      front + 0.37,
-      1.35,
-      0.15,
-      1.16,
-      timber,
-      -s * 0.5,
-    )
-    beam(
-      x + s * 0.56,
-      y + 2.69,
-      front + 0.95,
-      1.42,
-      0.135,
-      0.125,
-      edge,
-      -s * 0.5,
-    )
-    beam(x + s * 0.78, y + 2.32, front + 0.37, 0.14, 0.15, 1.12, edge)
-    add(
-      new T.BoxGeometry(0.112, 0.12, 0.85).rotateX(-0.75),
-      timber,
-      x + s * 0.78,
-      y + 2.02,
-      front + 0.37,
-    )
-    for (const k of [-1, 1]) {
-      const sx = x + s * 1.82 + k * 0.64
-      for (let j = -1; j <= 1; j++)
-        beam(sx + j * 0.093, y + 1.49, front, 0.09, 1.14, 0.15, 0x374543)
-      for (const t of [-1, 1])
-        beam(sx, y + 1.49 + t * 0.39, front + 0.09, 0.33, 0.072, 0.07, edge)
+  // Built with the ridge along x and turned: -x becomes the front (+z), and
+  // +z the side toward the trail (+x).
+  const frame = new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x, y, z)
+  const w = 6.7, d = 6, h = 2.85, rise = 2.5
+  const panes = new Joinery(5)
+  root.add(crafted(234, (j) => {
+    j.footing(0, 0, w, d, 0.06, () => -0.35, (px, pz) => px < -w / 2 && Math.abs(pz) < 0.7)
+    j.logWalls(0, 0, w, d, 0, h, { radius: 0.142, reach: 0.27, tones: [0x6a4c38, 0x86573a] })
+    const roof: Roof = { x: 0, y: h + rise + 0.1, z: 0, length: w + 1.6, depth: d + 1.2, drop: (rise * (d / 2 + 0.6)) / (d / 2), sag: 0.07 }
+    for (const end of [-1, 1] as const) {
+      j.gable((end * w) / 2, 0, d, h, rise + 0.03, end, 0x7a4d33)
+      const gx = end * (w / 2 + 0.07), out = v(end, 0, 0)
+      j.piece('wood', v(gx, h + 0.02, -d / 2), v(gx, h + 0.02, d / 2), out, v(0, 1, 0), [0.06, 0.11], j.tone(0x9a7044, 0.05))
+      for (const s of [-1, 1]) j.piece('wood', v(gx, h + 0.1, s * 1.55), v(gx, h + rise - 0.35, s * 0.12), out, v(0, 0.6, s * 0.8).normalize(), [0.045, 0.07], j.tone(0x9a7044, 0.05))
+      for (const [q, r] of [[0, 0.12], [0.5, 0.1], [1, 0.13]] as const)
+        for (const s of q ? [-1, 1] : [1]) {
+          const py = h + rise * (1 - q) + 0.02 - r * 1.35
+          j.log(v(end * (w / 2 - 0.1), py, (s * q * d) / 2), v(end * (w / 2 + 0.72), py, (s * q * d) / 2), r, j.tone(palette.dark, 0.1), { sides: 9, joints: 1 })
+        }
     }
-    beam(x + s * 1.82, y + 0.86, front + 0.1, 1.24, 0.13, 0.34, edge)
-    for (let j = 0; j < 3; j++)
-      for (let i = 0; i < 6 - j; i++) {
-        const X = x + s * (1.33 + i * 0.19 + j * 0.095),
-          Y = y + 0.17 + j * 0.161
-        add(
-          new T.CylinderGeometry(0.092, 0.095, 0.41, 9).rotateX(Math.PI / 2),
-          timber,
-          X,
-          Y,
-          front + 0.113,
-        )
-        add(
-          new T.CylinderGeometry(0.075, 0.078, 0.014, 9).rotateX(Math.PI / 2),
-          0xd39b60,
-          X,
-          Y,
-          front + 0.32,
-        )
+    const grass = j.sod(roof, { thick: 0.2, spacing: 0.4 })
+    j.bargeboards(roof, { wide: 0.3, cross: 0.55, color: 0x8a6038, cover: 0.27 })
+    j.stack(0.65, 1.3, 0.86, 0.82, 4.1, 6.12)
+    for (const [dx, dz, a, b] of [[0, -0.31, 0.92, 0.22], [0, 0.31, 0.92, 0.22], [-0.34, 0, 0.2, 0.7], [0.34, 0, 0.2, 0.7]] as const) j.rock(0.65 + dx, 6.16, 1.3 + dz, a, 0.12, b, 0x403b37)
+
+    // The door, its porch, and firewood on either side of it.
+    const face = -w / 2 - 0.15
+    portal(j, v(face, 0, 0), v(-1, 0, 0), 1.18, 2.08, 0.3, true, false)
+    for (let i = 0; i < 6; i++) j.board(face - 0.012, 1.06, (i - 2.5) * 0.197, 0.05, 2.06, 0.19, 0x5b3322)
+    for (const t of [0.45, 1.72]) {
+      j.board(face - 0.046, t, -0.08, 0.02, 0.07, 0.9, 0x2c2a27, 'plain', 0)
+      for (const s of [-1, 1]) j.ring(v(face - 0.05, t + s * 0.05, 0.42), v(-1, 0, 0), v(0, 1, 0), v(0, 0, 1), 0.055, 0.02, new T.Color(0x2c2a27), 'plain')
+    }
+    j.ring(v(face - 0.05, 1.05, 0.42), v(-1, 0, 0), v(0, 1, 0), v(0, 0, 1), 0.075, 0.02, new T.Color(0x8a7446), 'plain')
+    j.rock(face - 0.34, -0.07, 0, 0.6, 0.24, 1.5, 0x85827a)
+    for (const s of [-1, 1])
+      for (let row = 0; row < 5; row++)
+        for (let i = 0; i < 9 - (row % 2); i++) {
+          const u = s * (1.2 + i * 0.145 + (row % 2) * 0.07), r = 0.062 + 0.014 * j.rng()
+          j.log(v(face - 0.02, 0.05 + row * 0.122, u), v(face - 0.36 - 0.05 * j.rng(), 0.05 + row * 0.122, u), r, j.tone(j.rng() < 0.3 ? 0x8d6d49 : 0x6a5340), { sides: j.rng() < 0.4 ? 4 : 7, joints: 1, groove: 0.2 })
+        }
+
+    // Windows: a deep frame round each pane, and shutters on the front.
+    const window = (at: T.Vector3, out: T.Vector3, shutters: boolean) => {
+      const side = v(0, 1, 0).cross(out), up = v(0, 1, 0)
+      const p = (u: number, t: number, q: number) => at.clone().addScaledVector(side, u).addScaledVector(up, t).addScaledVector(out, q)
+      if (j.plain) panes.face('plain', [p(-0.36, -0.44, 0.02), p(0.36, -0.44, 0.02), p(0.36, 0.44, 0.02), p(-0.36, 0.44, 0.02)], p(0, 0, -1), new T.Color(1, 1, 1))
+      const oak = () => j.tone(0xa2784a, 0.08)
+      for (const s of [-1, 1]) {
+        j.piece('wood', p(s * 0.41, -0.52, 0.04), p(s * 0.41, 0.52, 0.04), side, out, [0.05, 0.07], oak())
+        j.piece('wood', p(-0.52, s * 0.49, 0.05), p(0.52, s * 0.49, 0.05), out, up, [s < 0 ? 0.12 : 0.085, 0.05], oak())
+        if (!shutters) continue
+        for (let k = 0; k < 3; k++) j.piece('wood', p(s * (0.52 + k * 0.115), -0.46, 0.045), p(s * (0.52 + k * 0.115), 0.46, 0.045), side, out, [0.054, 0.018], j.tone(stain, 0.14))
+        for (const t of [-0.3, 0.3]) j.piece('wood', p(s * 0.47, t, 0.075), p(s * 0.8, t, 0.075), out, up, [0.012, 0.032], j.tone(palette.dark, 0.1))
       }
-  }
-  beam(x, y + 2.36, front + 0.67, 0.04, 0.37, 0.04, 0x221c17)
-  const hot = new T.MeshBasicMaterial({ color: new T.Color(2.8, 1.26, 0.3) })
-  function windowPane(X: number, Y: number, Z: number, side = false) {
-    const pane = new T.Mesh(
-      new T.BoxGeometry(side ? 0.06 : 0.81, 0.98, side ? 0.81 : 0.06),
-      hot,
-    )
-    pane.position.set(X, Y, Z)
-    root.add(pane)
-    for (const i of [-1, 0, 1]) {
-      beam(
-        X + (side ? 0 : i * 0.45),
-        Y,
-        Z + (side ? i * 0.45 : 0),
-        side ? 0.12 : 0.077,
-        1.14,
-        side ? 0.077 : 0.12,
-      )
-      beam(X, Y + i * 0.53, Z, side ? 0.12 : 1, 0.095, side ? 1 : 0.12)
+      for (const t of [-0.12, 0.12]) j.piece('wood', p(-0.36, t * 1.25, 0.035), p(0.36, t * 1.25, 0.035), out, up, [0.012, 0.011], new T.Color(palette.tar))
+      for (const u of [-0.12, 0.12]) j.piece('wood', p(u, -0.44, 0.035), p(u, 0.44, 0.035), side, out, [0.011, 0.012], new T.Color(palette.tar))
     }
-  }
-  for (const s of [-1, 1]) {
-    windowPane(x + s * 1.82, y + 1.49, front)
-    windowPane(x + 3.18, y + 1.42, z + s * 1.61, true)
-  }
+    for (const s of [-1, 1]) {
+      window(v(face, 1.49, s * 1.86), v(-1, 0, 0), true)
+      window(v(s * 1.61, 1.46, d / 2 + 0.15), v(0, 0, 1), false)
+    }
+    return grass
+  }, { frame, name: 'ravnhavn:lodge' }))
+  const hot = new T.MeshBasicMaterial({ color: new T.Color(2.8, 1.26, 0.3) })
+  const pane = new T.Mesh(panes.build(frame).get('plain')!, hot)
+  root.add(pane)
+  // Lamp posts and lantern cages, in the village's own coordinates.
+  const posts = new Joinery(235)
+  const beam = (px: number, py: number, pz: number, bw: number, bh: number, bd: number, color: number) => posts.board(px, py, pz, bw, bh, bd, color, 'plain', 0)
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128
   const ctx = canvas.getContext('2d')!
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-  gradient.addColorStop(0, '#ffdda4')
-  gradient.addColorStop(0.15, '#ff892683')
-  gradient.addColorStop(1, '#ff631000')
+  // Falls away steeply and ends without an edge.
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12
+    gradient.addColorStop(t, `rgba(255,${Math.round(214 - 96 * t ** 0.5)},${Math.round(150 - 108 * t ** 0.5)},${(0.9 * (1 - t) ** 4 + 0.1 * (1 - t) ** 2).toFixed(4)})`)
+  }
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 128, 128)
   const glow = new T.SpriteMaterial({
@@ -214,53 +117,36 @@ export function lodge() {
     for (const dx of [-0.1, 0.1])
       for (const dz of [-0.1, 0.1])
         beam(X + dx, Y, Z + dz, 0.021, 0.35, 0.021, 0x2d2420)
-    const light = new T.PointLight(0xff7622, intensity, 8, 1.7)
+    const light = new T.PointLight(0xffa35c, intensity * 0.78, 9.5, 1.7)
     light.position.set(X, Y, Z)
-    light.userData.power = intensity
+    light.userData.power = light.intensity
     lamps.push(light)
     root.add(light)
     const halo = new T.Sprite(glow)
     halo.position.copy(light.position)
-    halo.scale.setScalar(1.34)
+    halo.scale.setScalar(2)
     root.add(halo)
   }
+  // Hung from the ridge of the porch.
   lantern(x, y + 2.02, front + 0.68, 16)
+  beam(x, y + 2.42, front + 0.68, 0.014, 0.44, 0.014, 0x221c17)
   for (const [X, Z] of [
     [-2.25, 6],
     [2.45, 16],
     [-1.21, -5.6],
   ] as const) {
     const Y = Z === 16 ? 3.52 : Z === 6 ? 2.64 : 1.88
-    if (Z > 0) beam(X, Y - 1.24, Z, 0.18, 2.12, 0.18)
+    if (Z > 0) {
+      posts.log(v(X, Y - 2.4, Z), v(X, Y - 0.2, Z), 0.075, posts.tone(palette.grey, 0.05), { sides: 9, joints: 4, crook: 0.05, groove: 0 })
+      for (let i = 0; i < 5; i++) posts.rock(X + 0.15 * Math.sin(i * 1.26), Y - 2.02, Z + 0.15 * Math.cos(i * 1.26), 0.2, 0.17, 0.18, palette.stone)
+    }
     lantern(X, Y, Z, 17)
   }
-  for (const s of [-1, 1]) {
-    beam(x + 1.1 * s, y + 3.53, front, 0.14, 3.1, 0.14, edge, s * 0.65)
-    beam(x + s * 0.68, y + 1.36, front + 0.18, 0.066, 1.94, 0.05, 0xde964d)
-    for (let i = 0; i < 7; i++)
-      beam(
-        x + s * 0.68,
-        y + 0.54 + 0.23 * i,
-        front + 0.22,
-        0.075,
-        0.075,
-        0.075,
-        0xb37b43,
-        0.785,
-      )
+  for (const [finish, geometry] of posts.build()) {
+    const mesh = new T.Mesh(geometry, villageMaterials()[finish])
+    mesh.castShadow = mesh.receiveShadow = true
+    root.add(mesh)
   }
-  beam(x, y + 2.97, front, 6.2, 0.18, 0.32, edge)
-  beam(x + 0.37, y + 1.11, front + 0.17, 0.09, 0.16, 0.11, edge)
-  const geometry = mergeGeometries(parts)
-  const mesh = new T.Mesh(
-    project(geometry, true),
-    new T.MeshStandardMaterial({
-      vertexColors: true,
-      ...surface('wood'),
-    }),
-  )
-  mesh.castShadow = mesh.receiveShadow = true
-  root.add(mesh)
   return {
     root,
     lamps,

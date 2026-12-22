@@ -4,7 +4,7 @@ import * as T from 'three'
 import { n } from './cove.ts'
 import { litter } from './litter.ts'
 import { woodSorrel } from './ground-leaves.ts'
-import { fern } from './understory.ts'
+import { fern, fernLeaves } from './understory.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 
 function tinted(
@@ -61,11 +61,10 @@ export function forestFloor() {
     ...surface('wood'),
     vertexColors: true,
   })
-  const leaves = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-  })
-  vegetationWind(leaves, 0.18)
+  const leaves = fernLeaves(0.18)
+  // The sorrel is modelled leaf by leaf and needs no picture.
+  const folded = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  vegetationWind(folded, 0.18)
   const spray = fern(), groundLeaves = woodSorrel()
   const up = new T.Vector3(0, 1, 0)
   return (
@@ -136,7 +135,7 @@ export function forestFloor() {
       if (!matrices.length) continue
       const mesh = new T.InstancedMesh(
         geometry,
-        geometry === rock ? material : geometry === log ? timber : leaves,
+        geometry === rock ? material : geometry === log ? timber : geometry === spray ? leaves : folded,
         matrices.length,
       )
       matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))

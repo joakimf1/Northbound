@@ -1,4 +1,6 @@
-import { advanceCover, cover, rainfall, soilShader, poolShader } from './seasons.ts'
+import { advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
+import { setAir } from './air.ts'
+import type { Soil } from './soil.ts'
 import { mistBanks, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
@@ -20,7 +22,6 @@ export const windStrength = { value: 1 },
 export function weather(
   scene: T.Scene,
   light: T.DirectionalLight,
-  backdrop: T.Group,
   clock: WorldClock,
   sun: T.Vector3,
   water: T.Mesh<T.BufferGeometry, T.ShaderMaterial>,
@@ -83,15 +84,10 @@ export function weather(
   ) as T.DirectionalLight
   const newDawn = new T.Color(0xffc69b),
     dusk = new T.Color(0xffad72),
-    nightFog = new T.Color(0x213653)
+    nightSky = new T.Color(0x86aef5),
+    nightGround = new T.Color(0x56607a)
   const fog = scene.fog as T.FogExp2
   const banks = mistBanks(scene, fog.color, windTime)
-  const haze = new T.Color(0x8997a1)
-  const materials = new Set<T.MeshBasicMaterial>()
-  backdrop.traverse((o) => {
-    if (o instanceof T.Mesh && o.material instanceof T.MeshBasicMaterial)
-      materials.add(o.material)
-  })
   let t = 0,
     fall = 0,
     drift = 0,
@@ -162,7 +158,7 @@ export function weather(
     })
     rays.value = levels.direct * (1 - cloud)
     light.intensity =
-      levels.direct * (2.05 - 0.46 * levels.warmth) * (1 - cloud * 0.82) +
+      levels.direct * (3.05 - 1.2 * levels.warmth) * (1 - cloud * 0.82) +
       flash * 5
     light.color.set(0xfff4e0).lerp(dusk, levels.warmth)
     const moonlight =
@@ -173,11 +169,20 @@ export function weather(
     const lunarKey = solar.elevation < 0
     if (lunarKey) {
       light.color.set(0x98bcff)
-      light.intensity = 0.64 * moonlight + flash * 5
+      light.intensity = 1.25 * moonlight + flash * 5
     }
     light.userData.direction = lunarKey ? moon.value : sun
     water.material.uniforms.sunDirection!.value.copy(light.userData.direction)
-    hemi.intensity = 0.29 + 0.85 * day.value
+    // Twilight keeps the sky's light on the ground after the sun is gone.
+    // At night it is blue, and stronger under an open sky.
+    const dark = 1 - day.value
+    hemi.color.set(0xbcd8ff).lerp(nightSky, dark)
+    hemi.groundColor.set(0x968374).lerp(nightGround, dark)
+    hemi.intensity =
+      0.62 +
+      dark * (0.2 + 0.4 * (1 - cloud) + 0.55 * moonlight) +
+      (1.03 - 0.3 * levels.warmth) * day.value +
+      1.7 * day.value * (1 - day.value)
     fill.intensity = 0.15 + 0.48 * day.value
     water.material.uniforms
       .sunColor!.value.copy(light.color)
@@ -185,29 +190,22 @@ export function weather(
     water.material.uniforms
       .waterColor!.value.set(0x0e3846)
       .multiplyScalar(0.19 + 0.81 * day.value)
-    fog.density =
-      0.012 + .0045*dawn + 0.039 * mist * (1 - 0.45 * Math.min(1, Math.max(0, p.y / 75)))
-    fog.color
-      .set(0x7a97ae)
-      .lerp(dusk, levels.warmth * (0.37 + .16*(1-cloud)))
-      .lerp(haze, mist)
-      .lerp(nightFog, 1 - day.value)
+    fog.color.copy(
+      setAir(
+        {
+          daylight: day.value,
+          warmth: levels.warmth,
+          direct: levels.direct,
+          moonlight,
+          cloud,
+          mist,
+          dawn,
+        },
+        // The afterglow stays where the sun went down.
+        day.value > 0.01 ? sun : light.userData.direction,
+      ),
+    )
     banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48))
-    for (const m of materials) {
-      // Transparency selects a different shader variant (OPAQUE forces
-      // alpha to 1), so the material must recompile when it flips.
-      const transparent = mist > 0.01
-      if (m.transparent !== transparent) {
-        m.transparent = transparent
-        m.needsUpdate = true
-      }
-      m.opacity = 1 - 0.97 * mist
-      m.color
-        .set(0xffffff)
-        .lerp(dusk, 0.18 * levels.warmth)
-        .lerp(nightFog, 1 - day.value)
-        .multiplyScalar(1 - cloud * 0.43)
-    }
     const snowy = snow > rain,
       amount = Math.max(snow, rain)
     drops.visible = !snowy && amount > 0.015
@@ -266,7 +264,7 @@ export function weather(
 // Reuse one program for instanced stones and soil. World coordinates avoid
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
 interface SurfaceExposure {
-  terrain?: boolean
+  terrain?: Soil
   patina?: boolean
   absorption?: number
   damp?: number
@@ -276,7 +274,7 @@ interface SurfaceExposure {
 export function exposed(
   material: T.MeshStandardMaterial,
   {
-    terrain = false,
+    terrain,
     patina = false,
     absorption = 1,
     damp = 0,
@@ -310,11 +308,15 @@ export function exposed(
     s.fragmentShader =
       (terrain ? 'varying vec3 laneOffset;\n' : '') +
       `varying vec3 place;uniform vec3 cover;uniform float wet,clouds,blow,sunlight,rainfall;uniform vec4 surfaceExposure;
- float cloudHash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
+ float cloudHash(vec2 p){
+ vec3 q=fract(vec3(p.xyx)*.1031);
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);}
  float cloudNoise(vec2 p){
  vec2 a=floor(p),f=fract(p);
  f=f*f*(3.-2.*f);
  return mix(mix(cloudHash(a),cloudHash(a+vec2(1,0)),f.x),mix(cloudHash(a+vec2(0,1)),cloudHash(a+1.),f.x),f.y);}
+ ${terrain === 'stream' ? cobbleShader : ''}
  ` +
       s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -322,7 +324,7 @@ export function exposed(
  #include <roughnessmap_fragment>
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
- ${terrain ? soilShader : `
+ ${terrain ? soilShader(terrain) : `
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float moisture=max(wet, surfaceExposure.y);
  float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
@@ -337,6 +339,14 @@ export function exposed(
  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.21,.166,.119),.27*bleaching);
  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.071,.095,.035),lichen*(.55+.21*wet));` : ''}
  diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
+ // Snow settles on whatever faces the sky: roofs, rocks, rails and logs.
+ if(cover.z>.001){
+   float skyward = (vec4(normalize(vNormal),0.)*viewMatrix).y;
+   float drift = cloudNoise(place.xz*2.3+place.y);
+   float settled = cover.z*smoothstep(.42,.74,skyward+.34*(drift-.5));
+   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.82,.88)*(.8+.2*drift),settled*.94);
+   roughnessFactor = mix(roughnessFactor,.93,settled);
+ }
  `}
  `,
       )
@@ -345,6 +355,19 @@ export function exposed(
         '#include <opaque_fragment>',
         poolShader + '\n#include <opaque_fragment>',
       )
+    if (terrain && terrain !== 'plain')
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+ // The cobbles of the stream bed stand up from their gaps.
+ if(stoneRise>0.){
+   vec3 along=dFdx(-vViewPosition), down=dFdy(-vViewPosition);
+   vec3 r1=cross(down,normal), r2=cross(normal,along);
+   float area=dot(along,r1)*faceDirection;
+   normal=normalize(abs(area)*normal-sign(area)*(dFdx(stoneRise)*r1+dFdy(stoneRise)*r2));
+ }`,
+        )
   }
   material.customProgramCacheKey = () => 'exposed:' + patina + ':' + terrain + ':' + material.onBeforeCompile.toString()
 }

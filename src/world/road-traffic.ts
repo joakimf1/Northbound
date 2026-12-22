@@ -11,7 +11,8 @@ import type { GameState } from '../save/session.ts'
 import type { Spot } from '../ui/navigation.ts'
 import type { RoadMark } from '../ui/fjord-chart.ts'
 import { materials } from './fjord-carpentry.ts'
-import { handcart, hideout } from './road-props.ts'
+import { hitch, horseCart, hideout } from './road-props.ts'
+import { beast, still } from './beasts.ts'
 import { regionHeight } from './region.ts'
 
 export function roadMarks(game:GameState) {
@@ -41,8 +42,10 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
   function report(text:string){say(text);refresh()}
   const routes=lines.map((l,i)=>{
     const origin=camp(l),centre=along(l,l.attack)
-    const tent=hideout(mat),wagon=handcart(mat,[0x41666b,0x944934,0x616048][i]!)
+    const tent=hideout(mat),wagon=horseCart(mat,[0x41666b,0x944934,0x616048][i]!)
     const guard=roadActor('guard'),merchant=roadActor('merchant')
+    const horse=beast('carthorse',i),stance=still({seed:i*1.9})
+    let walked=0,pace=0
     const id='hrafnfjord:raider/'+l.id
     tent.name='Watch fire · '+l.name
     wagon.root.name=l.name
@@ -72,7 +75,8 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       return {bleeds:true,id:index ? id+'/flank' : id,actor,capsule,active,struck,health}
     })
     for(const prop of [tent,wagon.root])prop.traverse(node=>node.layers.set(1))
-    scene.add(tent,wagon.root,guard.root,merchant.root)
+    horse.root.visible=false
+    scene.add(tent,wagon.root,guard.root,merchant.root,horse.root)
     function update(dt:number,at:Spot,outside:boolean,defence:Defence,tick:boolean,guardYaw?:number){
       if(memory!==g.deltas){
         memory=g.deltas
@@ -87,7 +91,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       const p=position(g,l)
       const near=outside && distance(at,origin)<88
       tent.visible=near
-      wagon.root.visible=!!p && outside && distance(p,at)<85
+      wagon.root.visible=horse.root.visible=!!p && outside && distance(p,at)<85
       guard.root.visible=merchant.root.visible=false
       for(const r of raiders)r.actor.root.visible=false
       if(p && wagon.root.visible){
@@ -99,7 +103,22 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         wagon.root.rotation.x=Math.atan2(regionHeight(nose.x,nose.z)-regionHeight(tail.x,tail.z),2.35)
         wagon.wheels.rotation.x=-metres/.47
         wagon.goods.visible=cargo(g,l)>0
-        place(merchant.root,nose,yaw)
+        // The horse goes ahead between the shafts, the merchant at its head.
+        const ahead=(z:number,left=0)=>({x:p.x-Math.sin(yaw)*z-Math.cos(yaw)*left,z:p.z-Math.cos(yaw)*z+Math.sin(yaw)*left})
+        const stand=ahead(hitch),y=regionHeight(stand.x,stand.z)
+        place(horse.root,stand,yaw+Math.PI)
+        const step=metres-walked
+        walked=metres
+        // A load or a jump in time is not a stride.
+        const speed=dt>0 && step>0 && step<2 ? Math.min(2.4,step/dt) : 0
+        pace+=(speed-pace)*Math.min(1,dt*5)
+        stance.speed=pace
+        stance.phase=horse.stride(pace*dt,pace)
+        stance.time=g.clock.state.seconds/g.clock.rate
+        stance.look=.18*Math.sin(stance.time*.4+i)
+        stance.ground=(left,front)=>{const q=ahead(hitch+front,left);return regionHeight(q.x,q.z)-y}
+        horse.update(stance,distance(stand,at))
+        place(merchant.root,ahead(hitch+.85,-.86),yaw)
         merchant.show(dt,'Walking',g.clock.rate/l.secondsPerMetre/1.5)
       }
       if(!near)return
@@ -148,7 +167,12 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})
       })
     }
-    return {update,targets:raiders,actors:[
+    /** The horse is solid from chest to rump. */
+    const horseBodies=()=>!horse.root.visible?[]:[.42,-.42].map((along,k)=>{
+      const {position:{x,y,z},rotation}=horse.root
+      return {id:l.id+'/horse/'+k,x:x+Math.sin(rotation.y)*along,y,z:z+Math.cos(rotation.y)*along,stature:1.5,footprint:.36}
+    })
+    return {update,horseBodies,targets:raiders,actors:[
       ...raiders,{id:l.cart,actor:merchant},{id:'hrafnfjord:watchman/'+l.id,actor:guard},
     ]}
   })
@@ -172,8 +196,11 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
   let last=-Infinity,world=g.deltas
   return {targets,
     actor:(id:string)=>actors.find(a=>a.id===id)?.actor.root,
-    bodies:()=>actors.filter(a=>a.actor.root.visible && distance(a.actor.root.position,player())<45)
-      .map(({actor,id})=>{const {x,y,z}=actor.root.position;return {id,x,y,z,stature:1.79}}),
+    bodies:()=>[
+      ...actors.filter(a=>a.actor.root.visible && distance(a.actor.root.position,player())<45)
+        .map(({actor,id})=>{const {x,y,z}=actor.root.position;return {id,x,y,z,stature:1.79}}),
+      ...routes.flatMap(r=>r.horseBodies()).filter(b=>distance(b,player())<45),
+    ],
     arrow(id:string){
       const target=targets.find(t=>t.id===id && t.active())
       target?.struck()

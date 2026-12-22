@@ -86,6 +86,13 @@ function buildTile(key: string) {
   for (let z = 0; z < w; z++)
     for (let x = 0; x < w; x++)
       positions.set([x + x0, sample(x + x0, z + z0), z + z0], 3 * (z * w + x))
+  return { positions, indices, ...tileGrowth(key) }
+}
+/** The trees and rocks of a tile; the far view uses them without its ground. */
+export function tileGrowth(key: string) {
+  const [i, j] = key.split(',').map(Number) as [number, number]
+  const x0 = i * span,
+    z0 = j * span
   const rng = random(7927 * i + 419 * j + 91)
   const trees: { x: number; y: number; z: number; size: number }[] = [],
     rocks: typeof trees = []
@@ -110,8 +117,6 @@ function buildTile(key: string) {
   // Newer routes (routes.ts) clear what lies on them without changing the
   // tile's random sequence.
   return {
-    positions,
-    indices,
     trees: trees.filter((t) => routeDistance(t.x, t.z) >= 2),
     rocks: rocks.filter((r) => routeDistance(r.x, r.z) >= 1.4),
   }

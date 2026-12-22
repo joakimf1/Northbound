@@ -44,3 +44,8 @@ export function habitat(x: number, z: number, y: number) {
     return 'marsh'
   return n(x * 0.015, z * 0.018) > 0.065 ? 'grove' : 'pine'
 }
+/** Birch grows here; elsewhere the trees are spruce. */
+export function broadleaf(x: number, z: number, y: number) {
+  const kind = habitat(x, z, y)
+  return kind === 'grove' || kind === 'marsh'
+}

@@ -167,3 +167,13 @@ test('the animal sounds are finite, not silent and peak at one', () => {
     assert.ok(energy / wave.length > 0.002, `${kind} too quiet`)
   }
 })
+
+test('a frame that takes no time moves nobody', () => {
+  const herd = new Herd(henKind, 7, 11)
+  herd.seek(12)
+  const before = herd.beasts.map((b) => [b.x, b.z])
+  herd.step(0, { x: -6, z: 64, speed: 0 }, 12)
+  assert.deepEqual(herd.beasts.map((b) => [b.x, b.z]), before)
+  herd.step(0.016, { x: -6, z: 64, speed: 0 }, 12)
+  assert.ok(herd.beasts.every((b) => Number.isFinite(b.x) && Number.isFinite(b.speed)))
+})

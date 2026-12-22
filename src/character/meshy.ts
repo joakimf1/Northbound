@@ -1,4 +1,5 @@
 import { palmReach } from './limb-reach.ts'
+import { settled } from './stances.ts'
 import { fieldPose } from './field-pose.ts'
 import type { Activity } from './field-actions.ts'
 import { travelPose } from './travel-pose.ts'
@@ -104,8 +105,9 @@ const up = new Vector3(0, 1, 0),
   bend = new Quaternion()
 
 export async function loadMeshyTraveller() {
-  const { root: model, clips: animations, rigId } = await models.instantiate(id)
+  const { root: model, clips: supplied, rigId } = await models.instantiate(id)
   if (rigId !== 'meshy-humanoid-v1') throw new Error('Unexpected rig: ' + rigId)
+  const animations = settled(id, model, supplied)
   const root = new Group()
   root.name = id
   // Meshy characters face +Z; the game's forward is -Z.

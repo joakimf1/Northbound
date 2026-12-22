@@ -1,6 +1,6 @@
-import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { surface } from '../world/grain.ts'
+import type * as T from 'three'
+import { crafted } from '../world/craft.ts'
+import { coil, crate, harbourBoard, jetty } from '../world/jetty.ts'
 import { eastPier } from './crossing-layout.ts'
 import type { Land } from '../world/cove.ts'
 
@@ -23,34 +23,15 @@ export function withEastDeck(land: Land): Land {
 
 export function eastLandingView(scene: T.Scene, height: Land['height']) {
   const { x, width, south, north, y } = eastPier
-  const geometry: T.BufferGeometry[] = []
-  const length = north - south
-  const boards = Math.ceil(length / 0.31)
-  const step = length / boards
-  for (let i = 0; i < boards; i++) {
-    geometry.push(new T.BoxGeometry(width, 0.13, step - 0.008)
-      .translate(x, y - 0.065, south + step * (i + 0.5)))
-  }
-  for (const z of [south + 0.25, -21, -17.6, -14.5]) {
-    for (const side of [-1, 1]) {
-      const px = x + side * (width / 2 - 0.12)
-      const foot = height(px, z) - 0.2
-      const top = y + 0.48
-      geometry.push(new T.CylinderGeometry(0.105, 0.15, top - foot, 9)
-        .translate(px, (top + foot) / 2, z))
-    }
-  }
-  // A striped harbour board and stacked freight boxes mark the handover.
-  geometry.push(
-    new T.BoxGeometry(0.08, 1.45, 0.08).translate(x + 0.93, y + 0.65, south + 1.8),
-    new T.BoxGeometry(0.15, 0.3, 0.8).translate(x + 0.93, y + 1.27, south + 1.8),
-    new T.BoxGeometry(0.46, 0.38, 0.52).translate(x + 0.8, y + 0.19, south + 2.6),
-  )
-  const material = new T.MeshStandardMaterial({ ...surface('wood'), color: 0x937457 })
-  const pier = new T.Mesh(mergeGeometries(geometry)!, material)
-  pier.name = 'East Landing'
-  pier.receiveShadow = pier.castShadow = true
+  const pier = crafted(5403, (j) => {
+    jetty(j, { x, width, south, north, top: y, piles: [south + 0.25, -21, -17.6, -14.5], spread: width / 2 - 0.12, rise: 0.48, roped: true }, height)
+    // The harbour board and freight that waits for the ferry.
+    harbourBoard(j, x + 0.98, y, south + 1.8)
+    crate(j, x + 0.8, y, south + 2.6, 0.46, 0.38, 0.52)
+    crate(j, x + 0.82, y + 0.4, south + 2.62, 0.36, 0.26, 0.4)
+    j.barrel(x + 0.84, y, south + 3.35, 0.62, 0.24)
+    coil(j, x - 0.8, y, south + 1.3)
+  }, { name: 'East Landing' })
   scene.add(pier)
-  for (const part of geometry) part.dispose()
   return pier
 }

@@ -7,6 +7,39 @@ import {
   generateMagicSquareNoise,
 } from 'three/addons/shaders/GTAOShader.js'
 
+// The picture shows no occlusion past `occluded` metres; leave before the work.
+// It goes between the screen and the view 25 times a pixel, by two whole
+// matrices in three.js. The camera is a plain perspective one, which takes
+// only their diagonals and gives the same numbers.
+const occluded = 50
+const spacing = 1.65
+const nearby = [
+  [
+    /vec4 clipSpacePosition[\s\S]*?viewSpacePosition\.w;/,
+    `float z = cameraNear * cameraFar / ((cameraFar - cameraNear) * depth - cameraFar);
+			vec2 reach = vec2(cameraProjectionMatrixInverse[0][0], cameraProjectionMatrixInverse[1][1]);
+			return vec3((1.0 - 2.0 * screenPosition) * reach * z, z);`,
+  ],
+  [
+    /vec4 sampleClipPos[\s\S]*?\* 0\.5 \+ 0\.5;/,
+    `vec2 lens = vec2(cameraProjectionMatrix[0][0], cameraProjectionMatrix[1][1]);
+			vec2 sampleUv = 0.5 - 0.5 * sampleViewPos.xy * lens / sampleViewPos.z;`,
+  ],
+  // Four steps along each line, spaced by a power that is always the same.
+  [
+    /pow\(float\(j \+ 1\) \/ float\(STEPS\), distanceExponent\)/,
+    `vec4(${[1, 2, 3, 4].map((step) => ((step / 4) ** spacing).toFixed(5))})[j]`,
+  ],
+  [
+    /vec3 viewPos = getViewPosition\(vUv, depth\);/,
+    `$&
+			if (viewPos.z < -${occluded.toFixed(1)}) { gl_FragColor = vec4(1.); return; }`,
+  ],
+].reduce((shader, [from, to]) => {
+  if (!(from as RegExp).test(shader)) throw new Error('The occlusion shader does not fit this three.js')
+  return shader.replace(from as RegExp, to as string)
+}, GTAOShader.fragmentShader)
+
 // The opaque scene supplies depth and HDR radiance once. Reconstruct normals
 // from depth instead of drawing animated meshes again with a replacement material.
 export function lighting(
@@ -32,14 +65,13 @@ export function lighting(
   u.cameraProjectionMatrixInverse.value = camera.projectionMatrixInverse
   u.radius.value = 0.64
   u.thickness.value = 0.67
-  u.distanceExponent.value = 1.65
   u.scale.value = 1.22
   const occlusion = new FullScreenQuad(
     new T.ShaderMaterial({
       uniforms: u,
       defines: { ...GTAOShader.defines, NORMAL_VECTOR_TYPE: 0, SAMPLES: 12 },
       vertexShader: GTAOShader.vertexShader,
-      fragmentShader: GTAOShader.fragmentShader,
+      fragmentShader: nearby,
       depthTest: false,
       depthWrite: false,
     }),
@@ -81,7 +113,7 @@ export function lighting(
    void main(){
     float d=meters(v);
     vec3 c=texture2D(image,v).rgb;
-    if(d<50.){
+    if(d<${occluded.toFixed(1)}){
      float a=0.,weights=0.;
      for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
       vec2 p=v+pixel*vec2(i,j)*1.45;
@@ -89,7 +121,7 @@ export function lighting(
       a+=texture2D(ao,p).r*w;
       weights+=w;
      }
-     c*=mix(.29+.71*a/weights,1.,smoothstep(24.,50.,d));
+     c*=mix(.29+.71*a/weights,1.,smoothstep(24.,${occluded.toFixed(1)},d));
     }
     vec2 ray=solar.xy-v;
     float r=length(ray*vec2(pixel.y/pixel.x,1.));

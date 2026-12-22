@@ -7,6 +7,8 @@ import { day } from './daylight.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { project, surface } from './grain.ts'
 import { exposed, windStrength } from './weather.ts'
+import { waterMap } from './water-maps.ts'
+import { cover } from './seasons.ts'
 
 export const sprayBudget = { value: 128 }
 const cascade = [224, 294]
@@ -16,7 +18,7 @@ const cascade = [224, 294]
 function shelves(z: number, span: number) {
   const rng = random(z+19)
   const parts = []
-  const slate = new T.Color(0x494749), moss = new T.Color(0x5e6546)
+  const slate = new T.Color(0x74706f), moss = new T.Color(0x6d7750)
   for (const side of [-1,1]) {
     for (let i=0; i<13; i++) {
       const along = z - .35 + (i+rng())/13 * (span+.8)
@@ -84,7 +86,7 @@ function spray(time: T.IUniform<number>, z: number, strength: number) {
         vec4 mv = modelViewMatrix*vec4(p,1.);
         float size = mix(.012+.042*seed.z,.54+age*1.74,haze);
         gl_PointSize = clamp(size*viewport*projectionMatrix[1][1]/max(.1,-2.*mv.z),1.,210.);
-        alpha = mix(.84,.145,haze)*sin(age*3.14159)*(1.-smoothstep(19.,55.,-mv.z));
+        alpha = mix(.84,.052,haze)*sin(age*3.14159)*(1.-smoothstep(19.,55.,-mv.z))*smoothstep(.7,2.2,-mv.z);
         gl_Position = projectionMatrix*mv;
       }`,
     fragmentShader: `
@@ -93,7 +95,7 @@ function spray(time: T.IUniform<number>, z: number, strength: number) {
       void main(){
         vec2 d = gl_PointCoord*2.-1.;
         float a = 1.-smoothstep(.0,1.,dot(d,d));
-        gl_FragColor = vec4(vec3(.8,.92,.98)*(.07+.93*day),alpha*a*mix(1.,a,haze));
+        gl_FragColor = vec4(mix(vec3(.62,.70,.74),vec3(.50,.58,.66),haze)*(.07+.93*day),alpha*a*mix(1.,a,haze));
         #include <colorspace_fragment>
       }`,
   }))
@@ -107,84 +109,286 @@ function spray(time: T.IUniform<number>, z: number, strength: number) {
   return mist
 }
 
+/** Stream surface: quads across, and rows along each metre. */
+export const across = 10,
+  rows = 2
+
+// Boulders that stand in the current, each with a cushion of water above
+// it and a wake below. They keep clear of the bridge, the log and the fords.
+const crossings = [2, 16, 21, 40, 61, 150] as const
+export const boulders = (() => {
+  const rng = random(6151),
+    out: { x: number; z: number; size: number }[] = []
+  for (let z = 9; z < spring - 6; z += 2.4 + rng() * 5) {
+    if (crossings.some((c) => Math.abs(c - z) < 3.4)) continue
+    if (cascade.some((c) => z > c - 1.6 && z < c + 6)) continue
+    const side = rng() < 0.5 ? -1 : 1
+    out.push({
+      x: creek(z) + side * (0.25 + rng() * 1.05),
+      z,
+      size: 0.13 + 0.22 * rng() ** 1.6,
+    })
+  }
+  return out
+})()
+/** Broken water around the boulders at a point of the surface, 0–1. */
+export function wake(x: number, z: number) {
+  let most = 0
+  for (const b of boulders) {
+    const below = b.z - z // The current runs toward the fjord, −z.
+    if (below < -0.9 || below > 3.4) continue
+    const off = Math.abs(x - b.x)
+    const cushion = 1 - smooth((Math.hypot(off, below) - b.size * 0.7) / (b.size + 0.3))
+    const trail =
+      below > 0
+        ? (1 - smooth((Math.abs(off - b.size * (0.6 + below * 0.28)) - 0.05) / 0.26)) *
+          (1 - below / 3.4)
+        : 0
+    most = Math.max(most, cushion, trail * 0.85)
+  }
+  return most
+}
+
+function streamBoulders() {
+  const mesh = new T.InstancedMesh(
+    project(riverRock(5, true)),
+    new T.MeshStandardMaterial({ ...surface('rock'), color: 0x6d675d }),
+    boulders.length,
+  )
+  exposed(mesh.material, { damp: 0.62, wetRoughness: 0.24, poolLight: 0.06 })
+  const dummy = new T.Object3D()
+  boulders.forEach(({ x, z, size }, i) => {
+    dummy.position.set(x, river(z) - size * 0.32, z)
+    dummy.rotation.set(0.2 * Math.sin(i), i * 2.4, 0.16 * Math.cos(i * 3))
+    dummy.scale.set(size * 1.15, size * 0.95, size * 1.3)
+    dummy.updateMatrix()
+    mesh.setMatrixAt(i, dummy.matrix)
+  })
+  mesh.receiveShadow = true
+  mesh.layers.set(1)
+  return mesh
+}
+
+/** Two copies of a scrolling pattern, half a cycle apart, never stretch. */
+const flowShader = `
+  uniform sampler2D waterMap;
+  uniform float flowTime;
+  vec4 flowing(vec2 uv, vec2 velocity, float cycle){
+    float a = fract(flowTime/cycle), b = fract(a+.5);
+    vec4 first = texture2D(waterMap, uv+velocity*(a-.5)*cycle);
+    vec4 second = texture2D(waterMap, uv+velocity*(b-.5)*cycle+vec2(.37,.61));
+    return mix(first, second, abs(1.-2.*a));
+  }`
+
+/** Clear running water over the real bed, lit by the scene's own lights. */
+function streamWater(time: T.IUniform<number>) {
+  const material = new T.MeshStandardMaterial({
+    color: 0xffffff,
+    transparent: true,
+    // The shader writes its own coverage: reflections and foam add light,
+    // the clear part lets the bed through.
+    blending: T.CustomBlending,
+    blendSrc: T.OneFactor,
+    blendDst: T.OneMinusSrcAlphaFactor,
+  })
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { waterMap: { value: waterMap() }, flowTime: time, cover })
+    shader.vertexShader =
+      'attribute vec4 flow; attribute float broken; varying vec4 current; varying vec3 at; varying float rough;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         current = flow; at = position; rough = broken;`,
+      )
+    shader.fragmentShader =
+      `varying vec4 current; varying vec3 at; varying float rough;
+       uniform vec3 cover;
+       ${flowShader}
+       vec3 ripple; float foam, seen, clear, facing;
+      ` +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+          float x = current.x, depth = current.y;
+          float steep = smoothstep(.10,.55,current.z), fall = smoothstep(.5,1.6,current.z);
+          // Fast in the middle, slow along the banks, faster where it drops.
+          float speed = (.55+.95*(1.-smoothstep(.2,1.7,abs(x))))*(1.+2.2*steep);
+          vec2 run = vec2(0.,speed);
+          vec4 wide = flowing(vec2(x,at.z)*.23, run*.23, 2.6);
+          vec4 fine = flowing(vec2(x+.21*wide.a,at.z)*.71, run*.71, 1.3);
+          vec4 thread = flowing(vec2(x*.95,at.z*.34), run*.34, 1.7);
+          // Quick shallows alternate with quiet pools.
+          float riffle = smoothstep(.46,.68,texture2D(waterMap,vec2(.13,at.z*.021)).a);
+          float lively = .32+.75*riffle+1.1*steep+.9*rough+1.2*current.w;
+          vec2 slope = ((wide.rg-.5)*.62+(fine.rg-.5)*.85)*lively;
+          ripple = normalize(vec3(slope.x,1.,slope.y+current.z*.5));
+          vec3 toEye = normalize(cameraPosition-at);
+          facing = max(dot(toEye,ripple),.04);
+          float path = max(depth,0.)/max(facing,.3);
+          vec3 through = exp(-path*vec3(2.5,1.25,1.4));
+          clear = dot(through,vec3(.3,.5,.2));
+          float cover0 = .10*riffle+.62*rough+.5*steep+.95*current.w+.5*fall
+            +.32*(1.-smoothstep(.03,.13,depth))*(.4+riffle);
+          float lace = .56*fine.b+.44*thread.b*(.5+thread.a);
+          foam = smoothstep(1.-cover0,1.45-cover0,lace+.12*fine.a) * min(1.,cover0*2.2);
+          foam = max(foam, fall*smoothstep(.30,.62,thread.a*.7+.4*fine.b));
+          // Thin water at the edge soaks into the gravel without a line.
+          seen = smoothstep(.0,.055,depth+.03*(fine.a-.5));
+          vec3 body = vec3(.030,.062,.052)*(1.-clear);
+          diffuseColor.rgb = mix(body, mix(vec3(.74,.80,.82),vec3(.34,.41,.43)*(.5+lace),fall), foam);
+          `,
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          'float roughnessFactor = mix(.09,.8,foam);',
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          'normal = normalize((viewMatrix*vec4(ripple,0.)).xyz);',
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+          float mirror = (.02+.98*pow(1.-facing,5.))*(1.-foam);
+          vec3 bounce = reflect(-toEye,ripple);
+          bounce.y = abs(bounce.y);
+          vec3 sky = mix(airTint(bounce),airHaze*vec3(.30,.50,.82),smoothstep(.06,.7,bounce.y));
+          // Banks and spruces stand around most of the stream.
+          sky *= mix(vec3(.20,.27,.22),vec3(1.),smoothstep(.16,.88,bounce.y+.34*(wide.a-.5)));
+          vec3 seenLight = reflectedLight.directDiffuse+reflectedLight.indirectDiffuse;
+          vec3 light = seenLight/max(diffuseColor.rgb,vec3(.004));
+          // Sunlight gathered by the ripples plays on the shallow bed.
+          float net = pow(max(0.,1.-abs(fine.b-.52)*2.6),3.)*riffle;
+          vec3 bedLight = light*vec3(.050,.046,.030)*net*clear*(1.-foam)*smoothstep(.03,.2,depth);
+          outgoingLight = seenLight+totalSpecular*(1.-foam)+sky*mirror+bedLight;
+          float opacity0 = 1.-(1.-foam)*(1.-mirror)*clear;
+          gl_FragColor = vec4(outgoingLight*seen,opacity0*seen);
+          `,
+        )
+        .replace(
+          '#include <fog_fragment>',
+          `#ifdef USE_FOG
+           gl_FragColor.rgb = mix(gl_FragColor.rgb,
+             linearToOutputTexel(vec4(airTint(normalize(vAirOffset)),1.)).rgb*gl_FragColor.a,
+             airAmount(vAirOffset));
+           #endif`,
+        )
+  }
+  return material
+}
+
+// Falling sheets: water leaves the lip level and drops freely, so the
+// pattern is fixed to the drop of water, not to the rock behind it. Three
+// ragged sheets with different throws give the fall its depth.
+function falls(time: T.IUniform<number>, z: number, run: number, height: number, wide: number) {
+  const lip = z + run,
+    top = river(lip)
+  const position = [], sheet = [], normals = [], index = []
+  const w = 10, h = 12
+  for (let layer = 0; layer < 3; layer++) {
+    const reach = run * [0.72, 0.95, 1.16][layer]!
+    const base = position.length / 3
+    for (let j = 0; j <= h; j++)
+      for (let i = 0; i <= w; i++) {
+        const t = j / h,
+          u = (i / w) * 2 - 1
+        const half = wide * (0.72 + 0.42 * t) * [1.05, 0.9, 0.66][layer]!
+        const Z = lip + 0.25 - (reach + 0.25) * t
+        position.push(
+          creek(Z) + u * half + 0.07 * Math.sin(9 * t + layer * 2 + u * 4),
+          top + 0.05 + 0.05 * layer * Math.sin(Math.PI * Math.min(1, t * 2)) - height * t * t,
+          Z,
+        )
+        const drop = new T.Vector3(u * 0.5, reach, -2 * height * t).normalize()
+        normals.push(drop.x, Math.abs(drop.y), -Math.abs(drop.z) - 0.2)
+        sheet.push(u, t, layer)
+        if (i && j) {
+          const a = base + j * (w + 1) + i,
+            b = a - w - 1
+          index.push(b - 1, a - 1, b, b, a - 1, a)
+        }
+      }
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
+  geometry.setAttribute('sheet', new T.Float32BufferAttribute(sheet, 3))
+  geometry.setIndex(index)
+  const seconds = Math.sqrt((2 * height) / 9.81)
+  const material = new T.MeshLambertMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+  })
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { waterMap: { value: waterMap() }, flowTime: time })
+    shader.vertexShader =
+      'attribute vec3 sheet; varying vec3 drop;\n' +
+      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n drop = sheet;')
+    shader.fragmentShader =
+      'varying vec3 drop; uniform sampler2D waterMap; uniform float flowTime;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `
+          float born = flowTime-drop.y*${seconds.toFixed(3)}+drop.z*3.7;
+          float side = drop.x*${(wide * 0.42).toFixed(3)}+drop.z*.31;
+          vec4 cord = texture2D(waterMap,vec2(side,born*.21));
+          vec4 fine = texture2D(waterMap,vec2(side*3.1+.08*cord.a,born*.83));
+          // Glassy at the lip, torn into white threads and beads further down.
+          float torn = smoothstep(.02,.45,drop.y);
+          float body = .62*cord.a+.38*fine.a;
+          float white = smoothstep(.36,.98,body+.34*fine.b*torn);
+          float rim = 1.-smoothstep(.55+.28*cord.a,1.,abs(drop.x));
+          float holes = smoothstep(mix(.12,.42,torn)+.08*drop.z,mix(.44,.70,torn)+.08*drop.z,body+.16*fine.b);
+          diffuseColor.rgb = mix(vec3(.09,.17,.18),vec3(.60,.66,.69),mix(.25,1.,torn)*white);
+          diffuseColor.a = rim*holes*(.86-.20*drop.z)*(1.-.35*smoothstep(.86,1.,drop.y));
+          `,
+        )
+        .replace(
+          '#include <normal_fragment_begin>',
+          `#include <normal_fragment_begin>
+           normal = normalize(vNormal+(viewMatrix*vec4((cord.r-.5)*1.7+(fine.r-.5)*.8,(fine.g-.5)*.5,0.,0.)).xyz);`,
+        )
+  }
+  const mesh = new T.Mesh(geometry, material)
+  mesh.receiveShadow = true
+  mesh.renderOrder = 1
+  return mesh
+}
+
 export function stream(time: T.IUniform<number>) {
   const geometry = new T.BufferGeometry()
-  const points = [], flow = [], indices = []
-  const across = 6
-  for (let i = 0; i <= spring * 2; i++) {
-    const z = i / 2
+  const points = [], flow = [], broken = [], indices = []
+  for (let i = 0; i <= spring * rows; i++) {
+    const z = i / rows
     const drop = river(z + .5) - river(z - .5)
-    const impact = Math.max(...cascade.map(b => 1 - smooth(Math.abs(z-b+.32)/2.5)))
-    // The lip spills out over the rock face, then narrows at the plunge pool.
-    const overhang = .42 * smooth((z-224)/.8) * (1-smooth((z-225.6)/1.4))
+    // White at the foot of each fall, thinning out over the pool below.
+    const impact = Math.max(...cascade.map(b =>
+      z > b - .3 ? 1 - smooth(Math.abs(z-b+.32)/2.5) : Math.exp((z-b+.3)/2.6)))
     const level = river(z)
     for (let j = 0; j <= across; j++) {
       const offset = (j / across - .5) * 3.8
       const x = creek(z) + offset
-      // Keep the sides buried where the spill lifts above the channel.
       const bed = regionHeight(x,z)
-      const lift = overhang * (1 - smooth((Math.abs(offset) - .66) / 1.2))
-      const height = j === 0 || j === across ? Math.min(level,bed-.04) : level + lift
+      const height = j === 0 || j === across ? Math.min(level,bed-.04) : level
       const a = points.length / 3, b = a - across - 1
       points.push(x, height, z)
       flow.push(offset, height - bed, drop, impact)
+      broken.push(wake(x, z))
       if (i && j) indices.push(b-1,a-1,b, b,a-1,a)
     }
   }
   geometry.setAttribute('position', new T.Float32BufferAttribute(points,3))
   geometry.setAttribute('flow', new T.Float32BufferAttribute(flow,4))
+  geometry.setAttribute('broken', new T.Float32BufferAttribute(broken,1))
   geometry.setIndex(indices)
-  const channel = new T.Mesh(geometry, new T.ShaderMaterial({
-    uniforms: { time, day, ...T.UniformsUtils.clone(T.UniformsLib.fog) },
-    fog: true, side: T.DoubleSide,
-    vertexShader: `
-      #include <fog_pars_vertex>
-      attribute vec4 flow;
-      varying vec4 current;
-      varying vec3 p;
-      void main(){
-        current = flow;
-        p = position;
-        vec4 mvPosition = modelViewMatrix*vec4(position,1.);
-        gl_Position = projectionMatrix*mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `
-      #include <fog_pars_fragment>
-      varying vec4 current;
-      varying vec3 p;
-      uniform float day,time;
-      float hash(vec2 a){ return fract(sin(dot(a,vec2(53.1,27.9)))*17423.2); }
-      float grain(vec2 a){
-        vec2 b=floor(a), f=smoothstep(0.,1.,fract(a));
-        return mix(mix(hash(b),hash(b+vec2(1,0)),f.x),mix(hash(b+vec2(0,1)),hash(b+1.),f.x),f.y);
-      }
-      void main(){
-        float fall = smoothstep(.14,1.5,current.z);
-        float x = current.x;
-        float t = p.z+time*1.38;
-        float chop = grain(vec2(x*5.,t*4.));
-        float ribbon = x + .072*sin(2.7*p.y+time*1.1+x*3.) + .045*chop;
-        float streak = grain(vec2(ribbon*14.+chop,(p.y+p.z)*1.3+time*7.));
-        float strand = grain(vec2(ribbon*3.6,p.y*.49+time*1.9));
-        float swell = sin(14.*t+3.*chop+x*3.)*.5+.5;
-        float shallow = 1.-smoothstep(.0,.47,current.y+.04*swell);
-        vec3 bed = mix(vec3(.068,.124,.104),vec3(.31,.27,.17),grain(p.xz*16.));
-        vec3 col = mix(vec3(.012,.069,.087),vec3(.082,.20,.24),chop);
-        col = mix(col,bed,shallow*.76);
-        col += vec3(.21,.31,.37)*smoothstep(.81,1.35,swell*chop+.32*streak);
-        float foam = smoothstep(.45,.91,.6*chop+.4*streak+.31*current.w);
-        col = mix(col,vec3(.67,.84,.88),foam*max(current.w,.22*shallow));
-        float aeration = smoothstep(.19,.91,.51*streak+.38*strand+.19*chop);
-        vec3 sheet = mix(vec3(.025,.087,.109),vec3(.87,.96,1.),aeration);
-        col = mix(col,sheet,fall*.98);
-        col = mix(col,vec3(.78,.88,.91),current.w*(.33+.56*foam));
-        gl_FragColor = vec4(col*(.065+.935*day),1.);
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`,
-  }))
+  geometry.computeVertexNormals()
+  const channel = new T.Mesh(geometry, streamWater(time))
+  channel.receiveShadow = true
   cascade.forEach((z, i) => channel.add(spray(time,z,i ? .57 : 1)))
-  channel.add(shelves(224,3),shelves(294,5))
+  channel.add(shelves(224,3),shelves(294,5),streamBoulders())
+  channel.add(falls(time,224.1,3.0,4.95,1.45),falls(time,294.6,2.9,1.12,1.3))
   return channel
 }

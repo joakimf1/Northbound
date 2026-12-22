@@ -47,8 +47,8 @@ import { fieldController } from './character/field-controller.ts'
 import { rainfall } from './world/seasons.ts'
 import { wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
-import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
-import { quality } from './core/quality.ts'
+import { weather, windStrength, windTime, wetness, snowOnGround } from './world/weather.ts'
+import { applyDetail, quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
 import { headingOf, readMarkers, writeMarkers, type Spot } from './ui/navigation.ts'
 import { deliveryId } from './npc/market-job.ts'
@@ -64,11 +64,12 @@ import './ui/style.css'
 // Kept out of the pure settings and captions modules, which tests import.
 import './ui/ui-scale.css'
 import './ui/captions.css'
-import { WebGLRenderer, PCFShadowMap } from 'three'
+import { MathUtils, WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
 import { createFjord } from './world/fjord.ts'
 import { addPier } from './world/pier.ts'
+import { regionHeight } from './world/region.ts'
 import { FloatTest, type PhysicsWorld } from './world/physics.ts'
 import { createStats } from './ui/stats.ts'
 
@@ -78,7 +79,12 @@ import { Animator } from './character/animation.ts'
 import { Motor, residentRadius } from './character/motor.ts'
 import { blocksCamera } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
-import { loadHall } from './world/hall.ts'
+import './core/shadow-filter.ts'
+import { shadowRate } from './core/shadow-rate.ts'
+import { reflection } from './core/reflection.ts'
+import { longhouseView } from './world/hall.ts'
+import { underRoof } from './world/firelight.ts'
+import { lamplight } from './core/lamplight.ts'
 import { archeryContest } from './combat/contest-session.ts'
 import { loadArchery } from './combat/archery-view.ts'
 import { Vector3 as V3 } from 'three'
@@ -89,7 +95,8 @@ import { loadMeshyTraveller } from './character/meshy.ts'
 import { loadResidents, type Residents } from './character/residents.ts'
 import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
-import { loadAnimals } from './world/animals.ts'
+import { followSkyline } from './world/mountains.ts'
+import { farmAnimals } from './world/animals.ts'
 import { addProps } from './world/props.ts'
 import { exposure, travelWear } from './character/travel-wear.ts'
 import { hutDistance } from './world/cove.ts'
@@ -163,21 +170,23 @@ async function start() {
   const stats = createStats(renderer)
   const places = placesSound()
   const watchdog = governor()
+  const shadowsDue = shadowRate()
   const view = createView(canvas)
   touchControls(view, canvas)
   const camera = view.camera
   camera.layers.enable(1)
   const { scene, water, time, light, sun, backdrop } = createFjord()
   const cycle = dayControls()
-  const changeWeather = weather(scene, light, backdrop, cycle.clock, sun, water)
+  const changeWeather = weather(scene, light, cycle.clock, sun, water)
   const post = lighting(renderer, camera, sun)
-  const marker = addPier(scene)
+  const marker = addPier(scene, regionHeight)
   const physics: PhysicsWorld = new FloatTest()
   const clock = new FixedClock()
   const preset = document.querySelector<HTMLSelectElement>('#quality')!
   let settings = quality(preset.value)
   function resize() {
     settings = quality(preset.value)
+    applyDetail(settings)
     sprayBudget.value = settings.spray
     water.userData.hz = settings.hz
     if (light.shadow.mapSize.x !== settings.shadow) {
@@ -199,7 +208,7 @@ async function start() {
   resize()
   window.addEventListener('resize', resize)
   preset.addEventListener('change', resize)
-  const vale = addVale(scene, time)
+  const vale = addVale(scene, time, renderer)
   const frontier = outposts()
   scene.add(frontier.root)
   const canSeeFjord = fjordVisibility(vale.land)
@@ -246,6 +255,7 @@ async function start() {
   function syncGear() {
     edgeWear.clear()
     worn?.sync(bag.equipment)
+    underRoof(body)
     for (const { stack } of bag.equipment.entries()) {
       const finish = finishFor(stack.item, stack.variant)
       if (!finish) continue
@@ -307,6 +317,8 @@ async function start() {
   })
   panels.register('belongings', () => belongings.active)
   scene.add(body)
+  const mirrored = reflection(body)
+  underRoof(body)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
     node.castShadow = true
@@ -325,17 +337,10 @@ async function start() {
   })
     .then((loaded) => (archery = loaded))
     .catch((error) => console.warn('Archery unavailable', error))
-  // The longhouse loads in the background, like the residents.
-  let hallView: Awaited<ReturnType<typeof loadHall>> | undefined
-  loadHall(scene)
-    .then((loaded) => (hallView = loaded))
-    .catch((error) => console.warn('Longhouse unavailable', error))
+  const hallView = longhouseView(scene, windTime)
   // Sheep and hens at the smallholding and ravens on the roofs.
-  let animals: Awaited<ReturnType<typeof loadAnimals>> | undefined
+  const animals = farmAnimals(scene, vale.land.height)
   const listenDir = new V3()
-  loadAnimals(scene, vale.land.height)
-    .then((loaded) => (animals = loaded))
-    .catch((error) => console.warn('Animals unavailable', error))
   let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
   loadDummy(scene)
     .then((loaded) => {
@@ -377,6 +382,7 @@ async function start() {
         residents = loaded
         villageStyles = styleVillage(loaded.group)
         villageGear = residentProps(loaded.group)
+        underRoof(loaded.group)
         loaded.village.syncSchedule(cycle.clock.state.seconds, true)
         const chat = topics(game, contest)
         talking = talk(loaded.village, standing, chat.respond, chat.prompt, chat.offers, chat.hail)
@@ -459,7 +465,7 @@ async function start() {
     residents?.setVisible(!course)
     if (dummy) dummy.root.visible = course
     foes.show(!course)
-    if (hallView) hallView.root.visible = !course
+    hallView.root.visible = !course
     archery?.setVisible(!course)
     moves.clear()
     field.reset()
@@ -779,6 +785,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     last = performance.now()
   })
+  const lamps = lamplight(scene)
   renderer.setAnimationLoop((now) => {
     if (document.hidden) return
     const dt = Math.max(0, (now - last) / 1000)
@@ -1012,7 +1019,7 @@ async function start() {
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     tracks.update(motor === outside)
-    backdrop.position.set(pose.x, 0, pose.z)
+    followSkyline(backdrop, pose)
     const hour = (cycle.clock.state.seconds % 86400) / 3600
     vale.update(pose.x, pose.z, settings, hour)
     // Places caption as they come into earshot (every half second).
@@ -1042,11 +1049,14 @@ async function start() {
       .addScaledVector(light.userData.direction, 60)
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
+    mirrored(pose.z)
     body.visible = view.follow(pose, motor, frame) > 0.48
-    water.visible = pose.z < 230 && (motor === training || canSeeFjord(camera))
+    water.visible = pose.z < 720 && (motor === training || canSeeFjord(camera))
+    vale.look(camera, water.visible)
     water.userData.distant = pose.z > 100 && motor !== training
+    water.material.uniforms.inland!.value = motor === training ? 0 : MathUtils.smoothstep(pose.z, 180, 230)
     dummy?.update(frame)
-    hallView?.update(frame, pose.x, pose.z)
+    hallView.update(frame, pose.x, pose.z)
     arms.straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       expressionTime += frame
@@ -1228,6 +1238,8 @@ async function start() {
       }
     health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen())
     renderer.info.reset()
+    lamps.update(camera)
+    renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
     post.draw(scene, view.enhanced)
     stats(dt)
     if (watchdog.frame(dt) && view.lower()) watchdog.settle()

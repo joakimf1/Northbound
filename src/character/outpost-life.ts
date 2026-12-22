@@ -75,7 +75,7 @@ export function outpostLife() {
         if (sample.hidden) continue
         const talking = village.get(sample.id)!.talking
         if (Math.hypot(sample.x - player.x, sample.z - player.z) < 44) {
-          npc.update(sample, dt, player, talking)
+          npc.update(sample, dt, player, talking, (x, _y, z) => regionHeight(x, z))
           face?.update(elapsed, talking)
         } else npc.place(sample)
       }

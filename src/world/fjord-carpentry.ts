@@ -3,7 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { project, surface } from './grain.ts'
 import { stone, stockfish } from './fjord-forms.ts'
 import { exposed } from './weather.ts'
-import type { House } from './hrafnfjord.ts'
 
 type Finish = 'turf'|'wood'|'rock'|'cloth'|'glow'|'pane'
 export function materials() {
@@ -125,59 +124,6 @@ export class Yard {
     }
     this.box(x,.065,z-1.7,1.32,.14,.42,0x473935,'rock')
     this.part(new T.CylinderGeometry(.52,.52,.05,32).translate(x,2.57,z),0xff8b28,'glow')
-  }
-  house({x,z,h,w,d,yaw,style}:House,y:number, n:number) {
-    this.origin(x,y,z,yaw)
-    const coast=style==='fish', half=w/2, face=-d/2
-    const wall=coast?[0x993e2c,0xc08a48,0x823126,0x686c60][n%4]!:0x65412e
-    const rise=coast?w*.44:w*.278, slope=Math.atan2(rise,half)
-    this.box(0,.13,0,w+.14,.54,d+.12,slate,'rock')
-    this.box(0,h/2,0,w,h,d,wall)
-    if(coast) {
-      for(let j=0;j<w/.36;j++)
-        this.box(j*.36-half+.1,h/2,0,.044,h,d+.06,0x723626)
-    } else {
-      for(let j=0;j<h/.26;j++) for(const s of [-1,1]){
-        this.beam([-half-.3,.25+j*.26,s*d/2],[half+.3,.25+j*.26,s*d/2],.144,j%2?oak:wall)
-        this.beam([half*s,.36+j*.26,face-.29],[half*s,.36+j*.26,-face+.29],.145,wall)
-      }
-    }
-    for(let j=0;j<12;j++) this.box(0,h+rise*(j+.5)/12,0,w*(1-j/12),rise/12+.012,d,wall)
-    for(const s of [-1,1]) {
-      for(const side of [-1,1]) this.box(s*half,h/2,side*face,.24,h+.35,.24,tar)
-      const len=Math.hypot(half,rise)+.8
-      this.box(s*half/2,h+rise/2,0,len,.26,d+1.32,coast?0x403733:0x475037,coast?'wood':'turf',-s*slope)
-      if (!coast) {
-        for (let i=0;i<24;i++) {
-          const t=(i*.618+n*.14)%1
-          const patch=new T.SphereGeometry(1,9,5).scale(.42,.09,.33+.18*Math.sin(i))
-          patch.rotateZ(-s*slope).translate(s*half*t,h+rise*(1-t)+.138,(i/23-.5)*d)
-          this.part(patch, i%3?0x626938:0x52623c,'turf')
-        }
-      }
-      for(let j=0;j<7;j++) {
-        const t=(j+.38)/7
-        this.box(s*half*t,h+rise*(1-t)+.15,0,.084,.085,d+1.34,coast?0x584737:0x55533e)
-      }
-      for(const end of [-1,1]) this.box(s*half/2,h+rise/2,end*(face-.71),len+.26,.22,.21,coast?edge:tar,'wood',-s*slope)
-      this.box(s*.69,1.12,face-.21,.16,2.3,.2,coast?edge:tar)
-      this.box(s*half*.67,1.49,face-.2,.77,.93,.12,tar)
-      for(const k of [-1,1]) this.box(s*half*.67+k*.135,1.49,face-.27,.21,.65,.04,0xffbb59,'pane')
-      this.box(s*half*.67,1.51,face-.31,.76,.076,.06,tar)
-      for(let i=-1;i<=1;i++){
-        this.box(s*(half+.15),1.58,i*d*.29,.16,.87,.81,tar)
-        this.box(s*(half+.24),1.58,i*d*.29,.035,.57,.54,0xf6b76a,'pane')
-        this.box(s*(half+.27),1.58,i*d*.29,.045,.7,.065,tar)
-      }
-    }
-    this.box(0,1.03,face-.14,1.24,2.12,.18,tar)
-    this.box(0,2.18,face-.24,1.86,.2,.25,coast?edge:oak)
-    for(let i=0;i<5;i++)this.box((i-2)*.215,1.04,face-.24,.197,1.94,.052,0x714429)
-    for(const t of [.48,1.6])this.box(0,t,face-.28,1.1,.09,.08,tar)
-    this.beam([0,h+rise+.16,face-1],[0,h+rise+.16,-face+1],.145,tar)
-    this.box(1.5,h+rise-.55,1,.84,2.7,.78,slate,'rock')
-    this.box(1.5,h+rise+.81,1,.96,.17,.91,0x39363a,'rock')
-    this.barrel(-half+.48,face-.78)
   }
   finish(mat:ReturnType<typeof materials>) {
     const group=new T.Group()

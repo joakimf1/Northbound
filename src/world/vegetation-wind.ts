@@ -4,6 +4,22 @@ import { windStrength, windTime } from './weather.ts'
 
 export const passer = {value:new T.Vector2(10000,10000)}
 
+/** Leaf colour through the year; `turn` is how much of it goes amber. */
+export const seasonShader = (turn: string) => `
+        vec3 leaf = diffuseColor.rgb;
+        leaf *= mix(vec3(1.),vec3(.82,1.12,.89),cover.x);
+        float pigment = clamp(dot(leaf,vec3(.3,.62,.08)),.018,.62);
+        vec3 amber = pigment * mix(vec3(1.46,.44,.12),vec3(1.74,1.02,.21),smoothstep(.05,.33,pigment));
+        leaf = mix(leaf,amber,cover.y * ${turn});
+        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));
+        diffuseColor.rgb = mix(leaf,winter,cover.z);
+`
+/** Darker, cooler lower tiers and a small difference between spruces. */
+export const crownShader = `
+         diffuseColor.rgb *= mix(vec3(.68,.77,.86),vec3(1.31,1.19,1.02),crown)
+           * mix(vec3(.89,.98,1.06),vec3(1.14,1.035,.91),treeTint);
+`
+
 export function vegetationWind(
   material: T.Material,
   flexibility: number,
@@ -21,13 +37,7 @@ export function vegetationWind(
         '#include <color_fragment>',
         `
         #include <color_fragment>
-        vec3 leaf = diffuseColor.rgb;
-        leaf *= mix(vec3(1.),vec3(.82,1.12,.89),cover.x);
-        float pigment = clamp(dot(leaf,vec3(.3,.62,.08)),.018,.62);
-        vec3 amber = pigment * mix(vec3(1.46,.44,.12),vec3(1.74,1.02,.21),smoothstep(.05,.33,pigment));
-        leaf = mix(leaf,amber,cover.y * ${evergreen ? '.13' : '.89'});
-        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));
-        diffuseColor.rgb = mix(leaf,winter,cover.z);
+        ${seasonShader(evergreen ? '.13' : flexibility === .07 ? '.46' : '.89')}
         `,
       )
     }
@@ -46,16 +56,24 @@ export function vegetationWind(
       shader.fragmentShader = 'varying float crown, treeTint;\n' + shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         diffuseColor.rgb *= mix(vec3(.68,.77,.86),vec3(1.31,1.19,1.02),crown)
-           * mix(vec3(.89,.98,1.06),vec3(1.14,1.035,.91),treeTint);`,
+         ${crownShader}`,
       )
     }
+    // Leaves right in front of the camera dissolve instead of filling the
+    // view. The depth pass for shadows has no view position and keeps them.
+    if (foliage)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <alphatest_fragment>',
+        `#include <alphatest_fragment>
+         float close = smoothstep(${evergreen || flexibility === .044 ? '.7,2.4' : '.9,2.1'}, length(vViewPosition));
+         if (close < 1. && close <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;`,
+      )
     shader.uniforms.passer = passer
     shader.uniforms.windStrength = windStrength
     shader.uniforms.windTime = windTime
     // Short grass folds under snow. Tree trunks and crop stages stay intact.
     const flatten = foliage && flexibility === .056
-    shader.vertexShader = (flatten ? 'uniform vec3 cover;\n' : '') +
+    shader.vertexShader = (flatten || flexibility === .07 ? 'uniform vec3 cover;\n' : '') +
       'uniform vec2 passer; uniform float windStrength,windTime;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -69,7 +87,7 @@ export function vegetationWind(
           vec3 axisX = normalize(instanceMatrix[0].xyz);
           vec3 axisZ = normalize(instanceMatrix[2].xyz);
           wind = vec3(dot(wind,axisX),0.,dot(wind,axisZ));
-          ${flexibility===.18 || flexibility===.25 || flatten ? `
+          ${flexibility===.18 || flexibility===.25 || flexibility===.07 || flatten ? `
             vec2 away=(instanceMatrix*vec4(position,1.)).xz-passer;
             float pressure=(1.-smoothstep(.03,.84,length(away)))*smoothstep(.01,.31,position.y);
             transformed.xz += vec2(dot(away,axisX.xz),dot(away,axisZ.xz))*pressure*.77;
