@@ -19,29 +19,13 @@ const profiles = {
   labourer: [-.001,1.598,.032,.65,0x2b231e,.975],
 } as const
 
-// The one garment that changes colour on workers who share a model, found by
-// its own cloth: share of red, green and blue, how far a thread may stray from
-// it, darkest and lightest thread, and the heights it is worn between.
-const garments: Record<Role, readonly [number, number, number, number, number, number, number, number]> = {
-  chieftain: [.84,.09,.07,.16,.012,.09,.35,.92],
-  'wise-woman': [.17,.26,.56,.17,.008,.09,.05,.86],
-  guard: [.40,.34,.26,.05,.08,.3,.28,.86],
-  smith: [.57,.29,.14,.06,.034,.13,.42,.88],
-  shipwright: [.45,.32,.23,.05,.22,.7,.33,.96],
-  fisherman: [.44,.32,.24,.055,.028,.088,.42,.88],
-  merchant: [.32,.46,.22,.09,.012,.09,.33,.85],
-  'farmer-woman': [.39,.37,.23,.045,.04,.24,.42,.97],
-  hunter: [.40,.37,.23,.05,.028,.12,.42,.93],
-  labourer: [.52,.30,.18,.06,.028,.13,.42,.88],
-}
-
 type Role = keyof typeof profiles
 const goods = new Models(new Map([['goods', {
   url: '/assets/items/village-goods.glb', metersPerUnit: 1,
   attribution: 'Northbound, tools/village_goods.py',
 }]]))
 
-function dress(actor: Object3D, role: Role, index: number, cloth?: number) {
+function dress(actor: Object3D, role: Role, index: number) {
   const skin = actor.getObjectByProperty('isSkinnedMesh', true)
   if (!(skin instanceof SkinnedMesh) || !(skin.material instanceof MeshStandardMaterial)) return
   const [x,y,gap,tone,hair,scale] = profiles[role]
@@ -64,33 +48,17 @@ function dress(actor: Object3D, role: Role, index: number, cloth?: number) {
   const face = expression(new Vector4(x,y,gap,tone), index * 1.73, units)
   const mat = skin.material.clone()
   skin.material = mat
-  // The dye is written into the program, so each trade needs its own.
-  mat.customProgramCacheKey = () => 'resident:' + (cloth === undefined ? 'own' : role)
+  mat.customProgramCacheKey = () => 'resident'
   mat.onBeforeCompile = shader => {
     shader.uniforms.strand = { value: new Color(hair) }
-    let dyed = ''
-    if (cloth !== undefined) {
-      const [r,g,b,stray,dark,light,low,high] = garments[role]
-      const dye = new Color(cloth)
-      // Halfway between the new dye and the cloth's own depth of colour.
-      const strength = Math.sqrt(Math.sqrt(dark*light) / dye.clone().multiply(new Color(.25,.65,.1)).toArray().reduce((a,v)=>a+v))
-      shader.uniforms.dye = { value: dye.multiplyScalar(.8 * strength) }
-      dyed = `
-        vec3 thread = c/max(.0001,c.r+c.g+c.b);
-        float cloth = 1.-smoothstep(${stray.toFixed(3)},${(stray*1.6).toFixed(3)},length(thread-vec3(${r},${g},${b})));
-        cloth *= smoothstep(${(dark*.5).toFixed(4)},${dark.toFixed(4)},lightness)*(1.-smoothstep(${light.toFixed(3)},${(light*1.3).toFixed(3)},lightness));
-        cloth *= step(${low.toFixed(2)},h)*step(h,${high.toFixed(2)});
-        diffuseColor.rgb = mix(c,dye*lightness*${(1/Math.sqrt(dark*light)).toFixed(2)},.8*cloth);`
-    }
     shader.vertexShader = 'attribute vec3 costume; varying vec3 bodyPoint;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbodyPoint = costume;')
-    shader.fragmentShader = 'uniform vec3 dye, strand; varying vec3 bodyPoint;\n' +
+    shader.fragmentShader = 'uniform vec3 strand; varying vec3 bodyPoint;\n' +
       shader.fragmentShader.replace('#include <map_fragment>', `
         #include <map_fragment>
         vec3 c = diffuseColor.rgb;
         float lightness = dot(c, vec3(.25,.65,.1));
-        float h = bodyPoint.y / eyeLine.y;
-        float skinTone = smoothstep(.12,.31,c.r) * smoothstep(.035,.16,c.r-c.g);${dyed}
+        float skinTone = smoothstep(.12,.31,c.r) * smoothstep(.035,.16,c.r-c.g);
         float beard = smoothstep(.012,.04,-facePoint.y)*(1.-smoothstep(.10,.15,-facePoint.y));
         float hairMask = max(smoothstep(.026,.052,facePoint.y),beard);
         hairMask *= 1.-smoothstep(.062,.095,abs(facePoint.x));
@@ -190,10 +158,4 @@ export function styleVillage(group: Object3D) {
         if (actor.visible) face?.update(time,actor.name === speaker)
     },
   }
-}
-
-
-export function dressLocal(actor: Object3D, template: string, index: number, dye: number) {
-  const role = template.split('/').at(-1)!
-  if (Object.hasOwn(profiles, role)) return dress(actor, role as Role, index, dye)
 }

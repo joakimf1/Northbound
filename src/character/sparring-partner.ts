@@ -14,7 +14,7 @@ import {
 import {fallRig} from './fall.ts'
 import {droppedAxe} from './dropped-axe.ts'
 import { Models } from '../assets/models.ts'
-import { characterUrl } from './residents.ts'
+import { characterUrl } from './character-files.ts'
 import { withChop } from './axe-chop.ts'
 import { brigand, brigands } from './brigands.ts'
 import type { Capsule } from '../combat/sweep.ts'

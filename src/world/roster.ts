@@ -405,7 +405,7 @@ export const residents: readonly Resident[] = [
     ...life(
       [
         {
-          // At the anvil in front of the forge (waterfront.ts, x -12.28).
+          // At the anvil in front of the forge (waterfront.ts, x -12.03).
           x: -11.45,
           z: 19.5,
           facing: toward(-14, 19.5),
@@ -431,7 +431,7 @@ export const residents: readonly Resident[] = [
       [
         {
           // Beside the keel on its trestles in the boatyard (sites.ts).
-          x: 3.45,
+          x: 3.54,
           z: 5.5,
           facing: toward(6, 5.5),
           routine: [
@@ -563,7 +563,8 @@ export const residents: readonly Resident[] = [
           facing: toward(-22, 26),
           routine: [
             { clip: 'Idle', seconds: 3 },
-            { clip: 'Kneel', seconds: 5 },
+            // Down, reading the ground, and up again (ground-work.ts).
+            { clip: 'Kneel', seconds: 14.8 },
             { clip: 'Idle', seconds: 3 },
           ],
         },

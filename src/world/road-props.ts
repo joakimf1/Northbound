@@ -1,8 +1,9 @@
 import { stone } from './fjord-forms.ts'
 import { openFires } from './night-lights.ts'
 import { windTime } from './weather.ts'
-import { Group, Vector3, TorusGeometry, IcosahedronGeometry, PlaneGeometry } from 'three'
+import { Group, Vector3, SphereGeometry, PlaneGeometry } from 'three'
 import { Yard, tar, oak, edge, type materials } from './fjord-carpentry.ts'
+import { cartWheel, tent } from './workpieces.ts'
 
 type Wood=ReturnType<typeof materials>
 /** Where the horse stands between the shafts, metres ahead of the axle. */
@@ -25,14 +26,9 @@ export function horseCart(mat:Wood,colour:number) {
       body.box(0,y,sign*.72,.98,.16,.05,edge)
     }
     const x=sign*.64
-    wheel.part(new TorusGeometry(.415,.055,6,24).rotateY(Math.PI/2).translate(x,0,0),tar)
-    wheel.box(x,0,0,.22,.18,.18,oak)
-    for(let i=0;i<10;i++){
-      const a=i*Math.PI/5
-      wheel.beam([x,0,0],[x,.41*Math.sin(a),.41*Math.cos(a)],.022,edge)
-    }
+    cartWheel(wheel,x,0,0,.47)
     for(const z of [-.36,.36]){
-      load.part(new IcosahedronGeometry(1,1).scale(.25,.2,.33).translate(sign*.23,.94,z*1.05),0xb89b69,'cloth')
+      load.part(new SphereGeometry(1,28,18).scale(.25,.2,.33).translate(sign*.23,.94,z*1.05),0xb89b69,'cloth')
     }
   }
   // A tarpaulin pulled tight over chests and bales, and lashed down.
@@ -57,8 +53,8 @@ export function horseCart(mat:Wood,colour:number) {
 }
 export function hideout(mat:Wood):Group {
   const b=new Yard()
+  tent(b,1.5,1.86,-1.7,1.7,0x69513b,1)
   for(const s of [-1,1]){
-    b.box(.73*s,.84,0,2.52,.05,3.4,0x69513b,'cloth',-.91*s)
     for(const z of [-1.51,1.51])b.beam([s*1.68,-.28,z],[-s*.22,2.15,z],.058,tar)
     b.beam([s*.75,1.01,1.41],[s*1.87,-.24,2.22],.023,edge)
   }
@@ -70,7 +66,7 @@ export function hideout(mat:Wood):Group {
     b.part(stone(i).scale(.18,.136,.195).translate(.54*Math.sin(a),.07,3+.54*Math.cos(a)),0x57514f,'rock')
     b.beam([.36*Math.sin(a),.09,3+.36*Math.cos(a)],[0,.42,3],.054,tar)
   }
-  const tent=b.finish(mat)
-  tent.add(openFires([new Vector3(0,.33,3)],windTime))
-  return tent
+  const camp=b.finish(mat)
+  camp.add(openFires([new Vector3(0,.33,3)],windTime))
+  return camp
 }

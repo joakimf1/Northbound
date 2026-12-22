@@ -4,25 +4,22 @@
 // weapons are the game's own item models. Brand keeps his own model with the
 // axe and shield built in (sparring-partner.ts).
 import { Group, MathUtils, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three'
-import { Models } from '../assets/models.ts'
 import { itemModel } from '../items/item-models.ts'
 import { registry } from '../items/kit.ts'
-import { characterUrl } from './residents.ts'
+import { figure } from './figure-models.ts'
+import { cast, figures, type Person as Anyone } from './figures.ts'
 import { residentGrip } from './resident-grip.ts'
-import { dress, outfits, type Figure, type Outfit, type OutfitName } from './outfits.ts'
 import { findBone, haftGrip, type Socket } from './sockets.ts'
 
-export const brigandRig = 'meshy-humanoid-v1'
-
 export const brigands = {
-  outlaw: { file: 'npc-outlaw.glb', stature: 1.8, weapon: 'northbound:hand-axe', shield: true },
-  'raider-chief': { file: 'npc-raider-chief.glb', stature: 1.9, weapon: 'northbound:broad-axe', shield: false },
-  'raider-hooded': { file: 'npc-raider-hooded.glb', stature: 1.78, weapon: 'northbound:bearded-axe', shield: false },
-  'raider-masked': { file: 'npc-raider-masked.glb', stature: 1.74, weapon: 'northbound:hand-axe', shield: false },
-} as const satisfies Record<Figure, unknown>
-export type Brigand = Figure
-/** A figure in one of its outfits (outfits.ts), such as `raider-hooded/exile`. */
-export type Person = { [F in Figure]: `${F}/${OutfitName<F>}` }[Figure]
+  outlaw: { ...figures.outlaw, weapon: 'northbound:hand-axe', shield: true },
+  'raider-chief': { ...figures['raider-chief'], weapon: 'northbound:broad-axe', shield: false },
+  'raider-hooded': { ...figures['raider-hooded'], weapon: 'northbound:bearded-axe', shield: false },
+  'raider-masked': { ...figures['raider-masked'], weapon: 'northbound:hand-axe', shield: false },
+} as const
+export type Brigand = keyof typeof brigands
+/** A brigand in one of their outfits (outfits.ts), such as `raider-hooded/exile`. */
+export type Person = Extract<Anyone, `${Brigand}/${string}`>
 
 /** Who waits at each road's camp (src/economy/caravans.ts `lines`), leader first. */
 export const roadBands: Readonly<Record<'salt' | 'fish' | 'iron', readonly Person[]>> = {
@@ -34,20 +31,6 @@ export const roadBands: Readonly<Record<'salt' | 'fish' | 'iron', readonly Perso
 // The bar in the closed fist, the board clear of the knuckles and sleeve. The
 // clips set the wrist for this (tools/assemble-figure.mjs).
 const shieldGrip: Socket = { bone: 'LeftHand$', position: [0, -0.018, -0.018], rotation: [0, 90, 0] }
-
-const models = new Models(
-  new Map(
-    Object.entries(brigands).map(([id, { file }]) => [
-      id,
-      {
-        url: characterUrl(file),
-        metersPerUnit: 1,
-        rigId: brigandRig,
-        attribution: 'Meshy Community model, rigged for Northbound (docs/ASSET_INTAKE.md)',
-      },
-    ]),
-  ),
-)
 
 /** Puts an item model in a socket at its true size, whatever the bone's scale. */
 export function hold(root: Object3D, item: string, socket: Socket) {
@@ -78,21 +61,15 @@ export interface Fighter {
 /** Their own clips for what the fights call by the names of Brand's. */
 const armedClips: Readonly<Record<string, string>> = { Left_Slash: 'Axe_Chop', Walking: 'Armed_Walk' }
 
-/**
- * One person. Armed, his fingers close round what he carries; unarmed he can
- * be anyone, with the clips of the traveller's skeleton.
- */
-export async function brigand(person: Person, armed = true): Promise<Fighter> {
-  const [id, name] = person.split('/') as [Brigand, string]
-  const { root, clips } = await models.instantiate(id)
-  dress(root, id, (outfits[id] as Record<string, Outfit>)[name] ?? {})
-  if (!armed) return { root, clips }
+/** One person, armed, with the fingers closed round what they carry. */
+export async function brigand(person: Person): Promise<Fighter> {
+  const { root, clips } = await figure(person)
   const own = Object.entries(armedClips).flatMap(([name, own]) => {
     const clip = clips.find((c) => c.name === own)?.clone()
     if (clip) clip.name = name
     return clip ? [clip] : []
   })
-  return { ...equip(root, id), root, clips: [...clips.filter((c) => !(c.name in armedClips)), ...own] }
+  return { ...equip(root, cast(person).id as Brigand), root, clips: [...clips.filter((c) => !(c.name in armedClips)), ...own] }
 }
 
 export function equip(root: Object3D, id: Brigand): { weapon?: Object3D; shield?: Object3D } {

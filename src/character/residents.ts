@@ -1,4 +1,5 @@
 import { reflection } from '../core/reflection.ts'
+import type { Bench } from './benches.ts'
 import { plantedTime, workMotion, working } from './work-motion.ts'
 import { settled, stanceAt, stancesOf } from './stances.ts'
 import { deck, onPierDeck } from '../world/course.ts'
@@ -31,6 +32,10 @@ import {
   type Scene,
 } from 'three'
 import { Models } from '../assets/models.ts'
+import { characterUrl } from './character-files.ts'
+import { figure } from './figure-models.ts'
+import type { Person } from './figures.ts'
+import { groundWorkOf } from './ground-work.ts'
 import { footPlanter, setWorldRotation, type Floor } from './foot-ik.ts'
 import type { ResidentBody } from './motor.ts'
 import { Village } from '../npc/village.ts'
@@ -39,9 +44,10 @@ import type { Point } from '../npc/agent.ts'
 import { residents, type Resident } from '../world/roster.ts'
 import type { Mark } from '../npc/quest-marks.ts'
 
-const base = '/assets/characters/'
 /** Seconds to blend between clips. */
 const fade = 0.35
+/** Seconds to straighten up when somebody speaks to a person on their knees. */
+const rising = 1.3
 // Beyond this distance a resident is hidden; beyond `awake` it is frozen.
 const hideBeyond = 90
 const awake = 45
@@ -76,14 +82,6 @@ const lookPitch = (20 * Math.PI) / 180
 /** Bounding sphere growth over the rest pose, for frustum culling. */
 const cullPadding = 1.6
 
-// A host that cannot serve .glb files beside the page (a claude.ai artifact)
-// can map file names to other URLs with window.__northboundAssets.
-const hosted = (globalThis as { __northboundAssets?: Record<string, string> })
-  .__northboundAssets
-
-/** Where a character file is served (the portable build rewrites `base`). */
-export const characterUrl = (file: string) => hosted?.[file] ?? base + file
-
 const models = new Models(
   new Map(
     residents.map((r) => [
@@ -111,12 +109,27 @@ const scratch = {
   euler: new Euler(),
 }
 
-/** Workers who share a model still stand out of step with one another. */
+/** Settlers and workers stand out of step with one another. */
 let standIns = 0
 
-export async function spawnResident(resident: Resident) {
-  const { root: model, clips, rigId } = await models.instantiate(resident.id)
+/** Somebody away from Ravnhavn: a rigged figure in its own clothes, and a trade. */
+export interface Settler {
+  person: Person
+  /** What the hands do when standing about (stances.ts) and at work. */
+  trade: string
+  /** Where the hammer falls, when it is not at Ravnhavn's own benches (hammer-work.ts). */
+  bench?: Bench
+}
+
+async function body(resident: Resident, settler?: Settler) {
+  if (settler) return figure(settler.person)
+  const { root, clips, rigId } = await models.instantiate(resident.id)
   if (rigId !== resident.rig) throw new Error('Unexpected rig: ' + rigId)
+  return { root, clips, face: undefined }
+}
+
+export async function spawnResident(resident: Resident, settler?: Settler) {
+  const { root: model, clips, face } = await body(resident, settler)
   const root = new Group()
   root.name = resident.id
   // Meshy characters face +Z; the game's forward is -Z.
@@ -162,15 +175,23 @@ export async function spawnResident(resident: Resident) {
     clips.find((c) => c.name === 'Idle') ??
     clips.find((c) => /^Idle/.test(c.name))
   const walk = clips.find((c) => c.name === 'Walking')
-  const role = resident.id.split('/').at(-1)!
+  const role = settler?.trade ?? resident.id.split('/').at(-1)!
   const standing = stancesOf(resident.file, model)
-  const seed = residents.findIndex((r) => r.id === resident.id) + standIns++ * 0.37
-  const work = workMotion(root, role)
+  const seed = Math.max(0, residents.findIndex((r) => r.id === resident.id)) + standIns++ * 0.37
+  const work = workMotion(root, role, settler?.bench)
   const held = new Map([...standing?.values() ?? []].map((c) => [c.name, c]))
   // The short talk clip opens with a shoulder turned to the listener. The
   // longer one faces them and has more to say with its hands.
   const speech = clips.find((c) => c.name === 'Talk_Argue')
   if (speech) held.set('Talk', speech)
+  // Sigrid stays down with her basket (work-motion.ts).
+  const kneel = resident.id === sigrid ? undefined : clips.find((c) => c.name === 'Kneel')
+  const ease = standing?.get('ease')
+  const ground = kneel && ease && groundWorkOf(resident.file, model, kneel, ease)
+  if (ground) {
+    held.set('Kneel', ground)
+    durations.set('Kneel', ground.duration)
+  }
   let idled = seed * 7.7
   const legs = ['Left', 'Right'].flatMap((side) => {
     const bone = (name: string) => model.getObjectByName('mixamorig' + side + name)
@@ -212,6 +233,7 @@ export async function spawnResident(resident: Resident) {
   return {
     id: resident.id,
     root,
+    face,
     durations,
     place(s: AgentSample) {
       root.position.set(s.x, s.y, s.z)
@@ -239,7 +261,10 @@ export async function spawnResident(resident: Resident) {
           (name === 'Kneel' && resident.id === sigrid))
         wanted.time = plantedTime(s.clipTime)
       // Hands move to the belt or a beard at their own pace.
-      const step = first ? 1 : dt / (standsBy && wasStanding ? 1.1 : fade)
+      // Nobody springs up from their knees.
+      const down = ground && actions.get('Kneel')
+      const kneeling = !!down && (weights.get('Kneel') ?? 0) > 0 && down.time > 0.5 && down.time < ground.duration - 0.5
+      const step = first ? 1 : dt / (kneeling ? rising : standsBy && wasStanding ? 1.1 : fade)
       wasStanding = standsBy
       first = false
       for (const [n, a] of actions) {

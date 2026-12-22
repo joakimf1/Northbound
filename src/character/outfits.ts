@@ -1,11 +1,9 @@
-// Clothes for the rigged Community figures (brigands.ts), so one model can be
-// several people. The colours are worked out in the shader from the figure's
-// own texture: a garment is found by its cloth (like the residents' in
-// village-style.ts), dyed, and can be given a woven pattern, while skin,
-// leather and fur keep their own. No outfit adds a texture or a file.
-import { Color, Float32BufferAttribute, MeshStandardMaterial, SkinnedMesh, Vector2, Vector3, Vector4, type Object3D } from 'three'
-
-export type Figure = 'outlaw' | 'raider-chief' | 'raider-hooded' | 'raider-masked'
+// Clothes and faces for the rigged Community figures (figures.ts), so one
+// model can be several people. This is only the measurements and the dyes;
+// dress.ts puts them on. No outfit adds a texture or a file.
+export type Figure = 'outlaw' | 'raider-chief' | 'raider-hooded' | 'raider-masked' |
+  'settler-smith' | 'settler-woodsman' | 'settler-hand' | 'settler-elder' |
+  'settler-widow' | 'settler-wife' | 'settler-maid'
 export const weaves = ['plain', 'bands', 'stripes', 'checks'] as const
 export type Weave = (typeof weaves)[number]
 
@@ -14,11 +12,15 @@ export type Weave = (typeof weaves)[number]
  * rest), how far a thread may stray from that, its darkest and lightest
  * thread, and the heights in metres it is worn between, at rest.
  */
-type Cloth = readonly [red: number, green: number, stray: number, dark: number, light: number, low: number, high: number]
+export type Cloth = readonly [red: number, green: number, stray: number, dark: number, light: number, low: number, high: number]
 /** Beard and brows: lowest and highest point, half the width, how far forward, the hair's own lightness. */
 type Hair = readonly [low: number, high: number, half: number, front: number, own: number]
 
-export const wardrobe: Readonly<Record<Figure, { main: Cloth; second: Cloth; hair?: Hair }>> = {
+/** The front of the body between two heights, and half its width at the top and at the bottom. */
+type Apron = readonly [top: number, bottom: number, halfTop: number, halfBottom: number]
+
+/** With an apron, that is the whole of the second garment, stains and all. */
+export const wardrobe: Readonly<Record<Figure, { main: Cloth; second: Cloth; hair?: Hair; apron?: Apron }>> = {
   // The coat, and the leg wraps with the cap.
   outlaw: { main: [0.55, 0.28, 0.075, 0.004, 0.1, 0.4, 1.53], second: [0.44, 0.32, 0.04, 0.012, 0.3, 0.13, 0.52], hair: [1.5, 1.69, 0.085, 0.02, 0.05] },
   // The linen shirt, and the trousers.
@@ -27,6 +29,36 @@ export const wardrobe: Readonly<Record<Figure, { main: Cloth; second: Cloth; hai
   'raider-hooded': { main: [0.4, 0.34, 0.035, 0.014, 0.1, 0.3, 1.8], second: [0.45, 0.33, 0.035, 0.06, 0.26, 0.6, 1.3], hair: [1.45, 1.57, 0.07, 0.03, 0.02] },
   // Everything light, and the dark cloth of the mask, sash and wraps.
   'raider-masked': { main: [0.42, 0.32, 0.03, 0.1, 0.42, 0.3, 1.8], second: [0.46, 0.315, 0.04, 0.018, 0.085, 0.1, 1.6] },
+  // The shirt, and the trousers. The apron stays leather.
+  'settler-smith': { main: [0.42, 0.34, 0.045, 0.05, 0.3, 0.95, 1.53], second: [0.45, 0.33, 0.035, 0.016, 0.06, 0.15, 0.66], hair: [1.5, 1.8, 0.14, -0.2, 0.025] },
+  // The vest, and the shirt.
+  'settler-woodsman': { main: [0.57, 0.275, 0.1, 0.006, 0.08, 0.85, 1.52], second: [0.425, 0.33, 0.035, 0.13, 0.45, 0.4, 1.5], hair: [1.52, 1.79, 0.14, -0.2, 0.05] },
+  // The tunic, and the trousers.
+  'settler-hand': { main: [0.405, 0.33, 0.035, 0.15, 0.65, 0.72, 1.4], second: [0.455, 0.32, 0.035, 0.04, 0.25, 0.3, 0.88], hair: [1.52, 1.76, 0.14, -0.2, 0.06] },
+  // The coat, and the leg wraps.
+  'settler-elder': { main: [0.385, 0.35, 0.035, 0.03, 0.13, 0.4, 1.5], second: [0.39, 0.33, 0.03, 0.09, 0.3, 0.1, 0.62], hair: [1.45, 1.76, 0.14, -0.2, 0.15] },
+  // The dress, and the apron over it.
+  'settler-widow': { main: [0.36, 0.335, 0.075, 0.008, 0.028, 0.25, 1.35], second: [0.42, 0.33, 0.035, 0.046, 0.11, 0.25, 1.02], hair: [1.4, 1.63, 0.14, -0.2, 0.09] },
+  // The dress, and the headscarf.
+  'settler-wife': { main: [0.25, 0.32, 0.075, 0.013, 0.06, 0.08, 1.35], second: [0.43, 0.32, 0.035, 0.1, 0.35, 1.34, 1.66] },
+  // The dress, and the apron over it.
+  'settler-maid': { main: [0.39, 0.34, 0.04, 0.01, 0.06, 0.25, 1.37], second: [0.4, 0.34, 0.035, 0.065, 0.2, 0.25, 1.36], apron: [1.23, 0.455, 0.1, 0.235] },
+}
+
+/**
+ * Eyes, for blinking and speech: how far to the side of the middle, how high,
+ * half the distance between them, and how light the skin is.
+ */
+export const eyes: Partial<Record<Figure, readonly [side: number, up: number, half: number, tone: number]>> = {
+  outlaw: [0.002, 1.647, 0.036, 1],
+  'raider-chief': [0.001, 1.782, 0.034, 1],
+  'settler-smith': [0, 1.666, 0.031, 1],
+  'settler-woodsman': [-0.005, 1.657, 0.032, 1],
+  'settler-hand': [0, 1.631, 0.03, 1.1],
+  'settler-elder': [-0.007, 1.617, 0.03, 1],
+  'settler-widow': [0.001, 1.486, 0.03, 1],
+  'settler-wife': [0, 1.53, 0.028, 1],
+  'settler-maid': [0, 1.503, 0.031, 1.1],
 }
 
 export interface Outfit {
@@ -48,7 +80,7 @@ export interface Outfit {
 
 // Muted plant dyes, undyed wool and iron-black, as in the residents' clothes.
 const madder = 0x7a3527, woad = 0x3d5468, weld = 0x94793f, moss = 0x55603a, bark = 0x5a4029,
-  walnut = 0x3c2c21, ash = 0x77736a, soot = 0x34322f, linen = 0xa99d85, heather = 0x5d4a5a
+  walnut = 0x3c2c21, ash = 0x77736a, soot = 0x34322f, linen = 0xa99d85, heather = 0x5d4a5a, pine = 0x3b4529
 const fair = 0xb08a55, copper = 0x8a4526, brown = 0x4d3322, black = 0x1d1815, grey = 0x86817a
 
 /** `own` is the model as it came. Every other name is another person. */
@@ -81,103 +113,41 @@ export const outfits = {
     courier: { main: woad, second: soot, weave: 'stripes', thread: ash, build: 0.98 },
     herder: { main: weld, second: bark, weave: 'checks', thread: bark, mud: 0.5 },
   },
+  'settler-smith': {
+    own: { mud: 0.25 },
+    boatbuilder: { main: weld, second: woad, hair: copper, build: 0.98 },
+    miller: { main: linen, second: ash, hair: grey, mud: 0.1, build: 0.97 },
+  },
+  'settler-woodsman': {
+    own: { mud: 0.3 },
+    watchman: { main: woad, second: ash, hair: fair, mud: 0.2, build: 1.02 },
+    sawyer: { main: moss, second: weld, hair: black, skin: 0.9, mud: 0.3, build: 0.98 },
+  },
+  'settler-hand': {
+    own: { mud: 0.35 },
+    forester: { main: pine, second: walnut, hair: black, mud: 0.5, build: 1.02 },
+    fisher: { main: woad, second: soot, weave: 'bands', thread: linen, hair: fair, mud: 0.2 },
+  },
+  'settler-elder': {
+    own: { mud: 0.35 },
+    skald: { main: madder, second: walnut, hair: grey, build: 1.01 },
+    beggar: { main: ash, second: bark, skin: 0.85, mud: 0.8, build: 0.96 },
+  },
+  'settler-widow': {
+    own: { mud: 0.2 },
+    herbalist: { main: moss, second: linen, hair: brown, mud: 0.3, build: 1.01 },
+    dealer: { main: madder, second: walnut, weave: 'bands', thread: weld, hair: fair, build: 1.03 },
+  },
+  'settler-wife': {
+    own: { mud: 0.15 },
+    provisioner: { main: moss, second: weld, mud: 0.2, build: 1.02 },
+    spinner: { main: heather, second: ash, weave: 'stripes', thread: ash, mud: 0.2, build: 0.98 },
+  },
+  'settler-maid': {
+    own: { mud: 0.3 },
+    curer: { main: woad, second: linen, mud: 0.2, build: 1.02 },
+    cook: { main: madder, second: linen, build: 0.99 },
+    burner: { main: bark, second: soot, skin: 0.85, mud: 0.7, build: 0.98 },
+  },
 } as const satisfies Record<Figure, Record<string, Outfit>>
 export type OutfitName<F extends Figure = Figure> = F extends Figure ? keyof (typeof outfits)[F] : never
-
-const share = new Vector3(0.25, 0.65, 0.1)
-/** Part of the way to its own grey. */
-function faded(dye: number, by: number) {
-  const c = new Color(dye)
-  return c.lerp(new Color().setScalar(c.r * share.x + c.g * share.y + c.b * share.z), by)
-}
-/** A dye at the depth of the cloth it colours: rgb per unit of the cloth's own lightness. */
-export function dyed(dye: number, [, , , dark, light]: Cloth) {
-  const c = faded(dye, 0.34)
-  const depth = c.r * share.x + c.g * share.y + c.b * share.z
-  const own = Math.sqrt(dark * light)
-  // Between the dye's own depth and the cloth's: black wool stays dark, and
-  // pale linen takes most of the dye.
-  return c.multiplyScalar(Math.pow(depth / own, depth < own ? 0.8 : 0.4) / depth)
-}
-
-/** Dresses one instance, before it is animated: `root` still stands at rest, facing +Z. */
-export function dress(root: Object3D, figure: Figure, outfit: Outfit) {
-  const skin = root.getObjectByProperty('isSkinnedMesh', true)
-  if (!(skin instanceof SkinnedMesh) || !(skin.material instanceof MeshStandardMaterial)) return
-  root.updateMatrixWorld(true)
-  const geometry = skin.geometry.clone()
-  const position = geometry.getAttribute('position')
-  const rest = new Float32BufferAttribute(new Float32Array(position.count * 3), 3)
-  const point = new Vector3()
-  for (let i = 0; i < position.count; i++) {
-    skin.getVertexPosition(i, point).applyMatrix4(skin.matrixWorld)
-    rest.setXYZ(i, point.x, point.y, point.z)
-  }
-  geometry.setAttribute('costume', rest)
-  skin.geometry = geometry
-  const { main, second, hair } = wardrobe[figure]
-  const colour = (dye: number | undefined, cloth: Cloth) => dye === undefined ? new Color(0) : dyed(dye, cloth)
-  const uniforms = {
-    clothA: { value: new Vector4(...main.slice(0, 3), main[5]) }, spanA: { value: new Vector3(main[3], main[4], main[6]) },
-    clothB: { value: new Vector4(...second.slice(0, 3), second[5]) }, spanB: { value: new Vector3(second[3], second[4], second[6]) },
-    dyeA: { value: colour(outfit.main, main) }, dyeB: { value: colour(outfit.second, second) },
-    threadA: { value: colour(outfit.thread, main) },
-    use: { value: new Vector4(+(outfit.main !== undefined), +(outfit.second !== undefined), weaves.indexOf(outfit.weave ?? 'plain'), outfit.mud ?? 0) },
-    beard: { value: hair ? new Vector4(hair[0], hair[1], hair[2], hair[3]) : new Vector4(9, 9, 1, 0) },
-    strand: { value: faded(outfit.hair ?? 0, 0.4) },
-    looks: { value: new Vector2(hair && outfit.hair !== undefined ? 1 / hair[4] : 0, outfit.skin ?? 1) },
-  }
-  const material = skin.material.clone()
-  skin.material = material
-  material.customProgramCacheKey = () => 'outfit'
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = 'attribute vec3 costume; varying vec3 bodyPoint;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nbodyPoint = costume;')
-    shader.fragmentShader = `
-      uniform vec4 clothA, clothB, use, beard; uniform vec3 spanA, spanB, dyeA, dyeB, threadA, strand; uniform vec2 looks;
-      varying vec3 bodyPoint;
-      float worn(vec3 thread, float light, float y, vec4 cloth, vec3 span) {
-        float on = 1. - smoothstep(cloth.z, cloth.z * 1.7, length(thread.rg - cloth.xy));
-        on *= smoothstep(span.x * .4, span.x, light) * (1. - smoothstep(span.y, span.y * 1.4, light));
-        return on * smoothstep(cloth.w - .03, cloth.w + .03, y) * (1. - smoothstep(span.z - .03, span.z + .03, y));
-      }
-      // One woven stripe per step, softened when it is too far off to resolve.
-      float woven(float at, float width) {
-        float blur = max(fwidth(at), .02);
-        float d = abs(fract(at) - .5);
-        return mix(1. - smoothstep(width - blur, width + blur, d), width * 2., smoothstep(.25, .8, blur));
-      }
-      float grain(vec3 p) {
-        vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-        #define H(o) fract(sin(dot(i + o, vec3(127.1, 311.7, 74.7))) * 43758.5)
-        return mix(mix(mix(H(vec3(0,0,0)), H(vec3(1,0,0)), f.x), mix(H(vec3(0,1,0)), H(vec3(1,1,0)), f.x), f.y),
-          mix(mix(H(vec3(0,0,1)), H(vec3(1,0,1)), f.x), mix(H(vec3(0,1,1)), H(vec3(1,1,1)), f.x), f.y), f.z);
-      }
-      ` + shader.fragmentShader.replace('#include <map_fragment>', `
-        #include <map_fragment>
-        {
-          vec3 c = diffuseColor.rgb;
-          float light = dot(c, vec3(.25, .65, .1));
-          vec3 thread = c / max(.0001, c.r + c.g + c.b);
-          float flesh = smoothstep(.055, .15, c.r - c.g) * smoothstep(.455, .5, thread.r) * smoothstep(.1, .2, light);
-          float a = use.x * worn(thread, light, bodyPoint.y, clothA, spanA) * (1. - flesh);
-          float b = use.y * worn(thread, light, bodyPoint.y, clothB, spanB) * (1. - flesh) * (1. - a);
-          float round_ = atan(bodyPoint.x, bodyPoint.z) * 3.2;
-          float across = woven(bodyPoint.y * 13., .17), along = woven(round_ * 1.6, .15);
-          float pattern = use.z < .5 ? 0. : use.z < 1.5 ? across : use.z < 2.5 ? along : (across + along) * .5;
-          vec3 cloth = mix(dyeA, threadA, .72 * pattern);
-          vec3 worked = mix(c, cloth * light, .9 * a);
-          worked = mix(worked, dyeB * light, .9 * b);
-          worked *= mix(1., looks.y, flesh);
-          float chin = smoothstep(beard.x - .02, beard.x + .02, bodyPoint.y) * (1. - smoothstep(beard.y - .02, beard.y + .02, bodyPoint.y));
-          chin *= (1. - smoothstep(beard.z * .8, beard.z * 1.1, abs(bodyPoint.x))) * smoothstep(beard.w - .02, beard.w + .02, bodyPoint.z);
-          chin *= (1. - flesh) * step(.0001, looks.x);
-          worked = mix(worked, strand * min(1.6, .2 + .6 * light * looks.x), .8 * chin);
-          float splash = smoothstep(.62, .0, bodyPoint.y + .32 * (grain(bodyPoint * 17.) - .5) + .16 * (grain(bodyPoint * 61.) - .5));
-          diffuseColor.rgb = mix(worked, vec3(.052, .036, .023) * (.6 + 2.2 * light), .85 * use.w * splash);
-        }
-      `)
-  }
-  if (outfit.build) root.scale.multiplyScalar(outfit.build)
-}

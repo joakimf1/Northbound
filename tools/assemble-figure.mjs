@@ -217,6 +217,45 @@ const shieldFace = (() => {
   return best.dot(elbow) > 0 ? best.negate() : best
 })()
 
+/** For each bone, the turn from the figure's rest pose to that of a resident of Ravnhavn. */
+function toResident(S, file) {
+  const turns = new Map([...T.keys()].map((k) => [k, new Quaternion()]))
+  const skin = file.getRoot().listSkins()[0], mesh = file.getRoot().listMeshes()[0].listPrimitives()[0]
+  for (const side of ['Left', 'Right']) {
+    for (const [name, child] of [['UpLeg', 'Leg'], ['Leg', 'Foot'], ['Arm', 'ForeArm'], ['ForeArm', 'Hand']]) {
+      const line = (R) => R.get(side + child).p.clone().sub(R.get(side + name).p).normalize()
+      turns.set(side + name, new Quaternion().setFromUnitVectors(line(T), line(S)))
+    }
+    // Their rigs were fitted automatically, so the palm is measured from the
+    // mesh: the hand is thinnest through it, and at rest it faces the thigh.
+    const hand = side + 'Hand', slot = skin.listJoints().indexOf(S.get(hand).node)
+    const bind = new Matrix4().fromArray(skin.getInverseBindMatrices().getElement(slot, new Array(16)))
+    const points = []
+    for (let i = 0; i < mesh.getAttribute('POSITION').getCount(); i++) {
+      const k = mesh.getAttribute('JOINTS_0').getElement(i, []).indexOf(slot)
+      if (k < 0 || mesh.getAttribute('WEIGHTS_0').getElement(i, [])[k] < 0.6) continue
+      const v = new Vector3(...mesh.getAttribute('POSITION').getElement(i, [])).applyMatrix4(bind).multiplyScalar(S.get(hand).scale)
+      if (v.y > 0.04 && v.y < 0.16) points.push(v)
+    }
+    if (points.length < 12) throw new Error('No hand on ' + side)
+    const centre = middle(points)
+    let xx = 0, xz = 0, zz = 0
+    for (const { x, z } of points) {
+      xx += (x - centre.x) ** 2
+      xz += (x - centre.x) * (z - centre.z)
+      zz += (z - centre.z) ** 2
+    }
+    const angle = 0.5 * Math.atan2(2 * xz, xx - zz)
+    const across = new Vector3(Math.cos(angle), 0, Math.sin(angle))
+    const mine = axes(new Vector3(1, 0, 0), new Vector3(0, 1, 0))
+    // Of the two ways round, the one nearer the figure's own rest.
+    const turn = [across, across.clone().negate()].map((x) =>
+      S.get(hand).q.clone().multiply(axes(x, new Vector3(0, 1, 0))).multiply(T.get(hand).q.clone().multiply(mine).invert()))
+    turns.set(hand, turn.sort((a, b) => a.angleTo(new Quaternion()) - b.angleTo(new Quaternion()))[0])
+  }
+  return turns
+}
+
 /** Turns the wrist to `goal`, half of the roll taken by the forearm. */
 function setHand(mine, side, goal) {
   const hand = side + 'Hand', arm = side + 'ForeArm'
@@ -238,7 +277,7 @@ const inverse = new Map([...T].map(([k, j]) => [k, new Matrix4().compose(j.p, j.
 const names = joints.map(short)
 const armature = new Matrix4().fromArray(T.get('Hips').node.getParentNode().getWorldMatrix())
 const base = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(armature))
-const { shield } = JSON.parse(readFileSync(new URL('figures.json', import.meta.url)))[figure]
+const { shield, fights, stride = [1, 1] } = JSON.parse(readFileSync(new URL('figures.json', import.meta.url)))[figure]
 
 /** Reads poses of `clip` from another skeleton, as local rotations and hip position on the figure. */
 function reader(S, file, clip, turns) {
@@ -355,58 +394,89 @@ const existing = root.listAnimations()
 const own = (clip) => reader(original, doc, clip, still)
 const brands = (clip, turns = crouch) => reader(B, brand, clip, turns)
 const copy = (name, at) => write(name, at.duration, at)
-// The traveller's own, for going about unarmed.
-for (const clip of ['Idle', 'Walking', 'Running']) copy('figure:' + clip, own(clip))
+// Going about: the traveller's own walk, shorter for some, in the legs and in
+// the arms.
+copy('figure:Idle', own('Idle'))
+const walk = own('Walking')
+const middleOfStride = (() => {
+  const steps = Array.from({ length: 24 }, (_, i) => walk((i / 24) * walk.duration))
+  const local = new Map([...steps[0].local].map(([bone, first]) => {
+    const sum = [0, 0, 0, 0]
+    for (const step of steps) {
+      const q = step.local.get(bone)
+      const sign = q.dot(first) < 0 ? -1 : 1
+      q.toArray().forEach((v, i) => { sum[i] += sign * v })
+    }
+    return [bone, new Quaternion(...sum).normalize()]
+  }))
+  return { local, hips: steps.reduce((v, s) => v.add(s.hips), new Vector3()).divideScalar(steps.length) }
+})()
+write('figure:Walking', walk.duration, (t) => {
+  const now = walk(t)
+  const local = new Map([...now.local].map(([bone, q]) =>
+    [bone, middleOfStride.local.get(bone).clone().slerp(q, /Leg|Foot|Toe/.test(bone) ? stride[0] : stride[1])]))
+  return { local, hips: middleOfStride.hips.clone().lerp(now.hips, stride[0]) }
+})
+if (fights) copy('figure:Running', own('Running'))
 for (const a of existing) a.dispose()
 for (const a of root.listAnimations()) a.setName(a.getName().replace('figure:', ''))
-for (const clip of ['Idle_12', 'Shrug', 'Block', 'Hit_React']) copy(clip, brands(clip))
-copy('Armed_Walk', brands('Walking'))
-// These two reached Brand as plain turns from the rest pose. With a shield
-// they keep his stoop, so it covers the same parts.
-for (const clip of ['Hit_React_2', 'Surrender']) copy(clip, brands(clip, shield ? crouch : still))
 
-// The chop, in the times Brand's own has (src/character/axe-chop.ts).
-const { source: attack, length: chopLength, stroke, back } = JSON.parse(
-  readFileSync(new URL('../src/character/axe-chop.json', import.meta.url)))
-const strokeAt = (t) => {
-  const i = Math.max(1, stroke.findIndex(([at]) => at >= t))
-  const [[t0, s0], [t1, s1]] = [stroke[i - 1], stroke[i]]
-  return s0 + ((s1 - s0) * (t - t0)) / (t1 - t0)
+// Talk and work from the residents who first had them.
+for (const [name, clip] of [['fisherman', 'Talk_Argue'], ['shipwright', 'Kneel'], ['smith', 'Wipe_Brow']]) {
+  const file = await io.read(`${characters}npc-${name}.glb`)
+  const S = skeleton(file)
+  copy(clip, reader(S, file, clip, toResident(S, file)))
 }
-const combo = brands(attack)
-const guard = combo(0)
-const spot = guard.hips.clone().setY(0)
-/** Keeps the face turned on the opponent ahead. */
-function watching({ local, hips }, amount) {
-  const world = new Map()
-  const turned = new Map(local)
-  for (const [bone, { parent, q }] of T) {
-    const above = parent ? world.get(parent) : base
-    const own = above.clone().multiply(local.get(bone))
-    if (bone === 'Neck' || bone === 'Head') {
-      own.slerp(q, bone === 'Head' ? amount : amount / 2)
-      turned.set(bone, above.clone().invert().multiply(own).normalize())
-    }
-    world.set(bone, own)
+if (fights) {
+  for (const clip of ['Idle_12', 'Shrug', 'Block', 'Hit_React']) copy(clip, brands(clip))
+  copy('Armed_Walk', brands('Walking'))
+  // These two reached Brand as plain turns from the rest pose. With a shield
+  // they keep his stoop, so it covers the same parts.
+  for (const clip of ['Hit_React_2', 'Surrender']) copy(clip, brands(clip, shield ? crouch : still))
+
+  // The chop, in the times Brand's own has (src/character/axe-chop.ts).
+  const { source: attack, length: chopLength, stroke, back } = JSON.parse(
+    readFileSync(new URL('../src/character/axe-chop.json', import.meta.url)))
+  const strokeAt = (t) => {
+    const i = Math.max(1, stroke.findIndex(([at]) => at >= t))
+    const [[t0, s0], [t1, s1]] = [stroke[i - 1], stroke[i]]
+    return s0 + ((s1 - s0) * (t - t0)) / (t1 - t0)
   }
-  return { local: turned, hips }
+  const combo = brands(attack)
+  const guard = combo(0)
+  const spot = guard.hips.clone().setY(0)
+  /** Keeps the face turned on the opponent ahead. */
+  function watching({ local, hips }, amount) {
+    const world = new Map()
+    const turned = new Map(local)
+    for (const [bone, { parent, q }] of T) {
+      const above = parent ? world.get(parent) : base
+      const own = above.clone().multiply(local.get(bone))
+      if (bone === 'Neck' || bone === 'Head') {
+        own.slerp(q, bone === 'Head' ? amount : amount / 2)
+        turned.set(bone, above.clone().invert().multiply(own).normalize())
+      }
+      world.set(bone, own)
+    }
+    return { local: turned, hips }
+  }
+  write('Axe_Chop', chopLength, (t) => {
+    const now = watching(between(combo(strokeAt(t)), guard, ease(t, ...back)), 0.7)
+    return { local: now.local, hips: now.hips.clone().sub(spot) }
+  })
+  // Waiting for an opening: the same guard, breathing as Brand does on watch.
+  const watch = brands('Alert')
+  const first = watch(0)
+  write('Alert', watch.duration, (t) => {
+    const breath = watch(t)
+    const local = new Map([...guard.local].map(([bone, q]) => {
+      if (!/Spine|Shoulder|Arm|Hand/.test(bone)) return [bone, q]
+      const sway = new Quaternion().slerp(first.local.get(bone).clone().invert().multiply(breath.local.get(bone)), 0.3)
+      return [bone, q.clone().multiply(sway)]
+    }))
+    return { local: watching({ local }, 0.8).local, hips: guard.hips.clone().sub(spot) }
+  })
 }
-write('Axe_Chop', chopLength, (t) => {
-  const now = watching(between(combo(strokeAt(t)), guard, ease(t, ...back)), 0.7)
-  return { local: now.local, hips: now.hips.clone().sub(spot) }
-})
-// Waiting for an opening: the same guard, breathing as Brand does on watch.
-const watch = brands('Alert')
-const first = watch(0)
-write('Alert', watch.duration, (t) => {
-  const breath = watch(t)
-  const local = new Map([...guard.local].map(([bone, q]) => {
-    if (!/Spine|Shoulder|Arm|Hand/.test(bone)) return [bone, q]
-    const sway = new Quaternion().slerp(first.local.get(bone).clone().invert().multiply(breath.local.get(bone)), 0.3)
-    return [bone, q.clone().multiply(sway)]
-  }))
-  return { local: watching({ local }, 0.8).local, hips: guard.hips.clone().sub(spot) }
-})
 
 await doc.transform(prune())
 await io.write(output, doc)

@@ -46,7 +46,7 @@ test('both towns have foot traffic, sleep at home and retain a night watch', () 
     assert.ok(walkers.size >= 4)
     town.syncSchedule(2*3600, true)
     assert.ok(town.bodies().length < residents.length)
-    assert.ok(town.bodies().some(body => body.id === residents.find(r => r.file === 'npc-guard.glb')!.id))
+    assert.ok(town.bodies().some(body => body.id === locals.find(l => l.place === place && l.trade === 'guard')!.resident.id))
     town.syncSchedule(8*3600, true)
     assert.equal(town.bodies().length, residents.length)
   }

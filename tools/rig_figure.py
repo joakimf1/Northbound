@@ -40,16 +40,29 @@ V = np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1)
 lo, hi = V.min(0), V.max(0)
 V = (V - [(lo[0] + hi[0]) / 2, lo[1], 0]) * spec['height'] / (hi[1] - lo[1])
 
+# Points all over the surface: a light mesh has few corners along an arm.
+corners = V[[list(f.vertices) for f in obj.data.polygons if len(f.vertices) == 3]]
+spots = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5
+SKIN = np.einsum('sk,tkc->tsc', spots, corners).reshape(-1, 3)
+# A skirt can stand as close to the hand as its own thumb. `beside` is a line
+# between the two, seen from the front: x and y at the fingertips, then the waist.
+x0, y0, x1, y1 = spec.get('beside', (0, 0, 0, 1))
+within = lambda p: (p[:, 1] < y1) & (np.abs(p[:, 0]) < x0 + (x1 - x0) * (p[:, 1] - y0) / (y1 - y0))
+SKIN = SKIN[~within(SKIN)]
+
+
 def find_hand(side):
     """Moves the wrist and fingertip from the guess in figures.json to the model's own."""
     elbow, tip = P[side + 'ForeArm'], P[side + 'HandEnd']
+    furthest = np.linalg.norm(tip - elbow) + 0.08
     for radius in (0.12, 0.1, 0.09, 0.09):
         d = (tip - elbow) / np.linalg.norm(tip - elbow)
-        along = (V - elbow) @ d
-        near = np.linalg.norm(V - elbow - np.outer(along, d), axis=1) < radius
+        along = (SKIN - elbow) @ d
+        near = np.linalg.norm(SKIN - elbow - np.outer(along, d), axis=1) < radius
+        near &= along < furthest
         end = np.quantile(along[near & (along > 0.15)], 0.998)
         length = 0.108 * spec['height']  # wrist to fingertip
-        middle = lambda a, b: V[near & (along > end - a) & (along < end - b)].mean(0)
+        middle = lambda a, b: SKIN[near & (along > end - a) & (along < end - b)].mean(0)
         wrist, knuckles = middle(length + 0.02, length - 0.02), middle(length * 0.6, length * 0.35)
         d = (knuckles - wrist) / np.linalg.norm(knuckles - wrist)
         tip = wrist + d * length
@@ -144,6 +157,41 @@ for _ in range(3):
     W = 0.5 * W + 0.5 * around / np.maximum(n, 1)[:, None]
 for row in W:
     row[np.argsort(row)[:-4]] = 0
+if 'skirt' in spec:
+    # Heat divides a skirt like a pair of trousers. Hang it from the hips and
+    # let both thighs move it: each side more by its own, the middle by both,
+    # and below the knee by the shins, so it falls from a bent knee.
+    waist, hem = spec['skirt']
+    x, y, z = welded.T
+    down = np.clip((waist - y) / (waist - hem), 0, 1)
+    ramp = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
+    arms = W[:, [i for i, n in enumerate(NAMES) if 'Arm' in n or 'Hand' in n]].sum(1)
+    arms[within(welded) | (y < P['LeftHandEnd'][1] - 0.03)] = 0
+    axis = np.interp(y, [P['LeftFoot'][1], P['LeftLeg'][1], P['LeftUpLeg'][1]], [P['LeftFoot'][0], P['LeftLeg'][0], P['LeftUpLeg'][0]])
+    depth = np.interp(y, [P['LeftFoot'][1], P['LeftLeg'][1], P['LeftUpLeg'][1]], [P['LeftFoot'][2], P['LeftLeg'][2], P['LeftUpLeg'][2]])
+    leg = np.hypot(np.abs(x) - axis, z - depth) < np.interp(y, [hem, 0.6, 0.75, 0.85], [0.075, 0.08, 0.095, 0.1])
+    cloth = (y < waist) & (y > hem - 0.03) & (arms < 0.5) & ~leg
+    # A corner takes the side most of its neighbours are on.
+    for _ in range(3):
+        votes, n = cloth * 1.0, np.ones(len(cloth))
+        for a, b in ((0, 1), (1, 0)):
+            np.add.at(votes, edges[:, a], cloth[edges[:, b]])
+            np.add.at(n, edges[:, a], 1)
+        cloth = np.where(np.abs(votes / n - 0.5) < 0.02, cloth, votes / n > 0.5)
+    left = ramp(-0.15, 0.15, x)
+    back_ = ramp(0.08, -0.12, z)
+    thigh = 0.9 * ramp(0.05, 0.42, down)
+    shin = ramp(P['LeftLeg'][1] + 0.05, hem, y) * (0.65 + 0.15 * back_)
+    S = np.zeros_like(W)
+    S[:, NAMES.index('Hips')] = 1 - thigh
+    for side, part in (('Left', left), ('Right', 1 - left)):
+        S[:, NAMES.index(side + 'UpLeg')] = thigh * part * (1 - shin)
+        S[:, NAMES.index(side + 'Leg')] = thigh * part * shin
+    keep = ramp(waist, waist - 0.08, y)[:, None] * cloth[:, None]
+    W = W * (1 - keep) + S * keep
+    for row in W:
+        row[np.argsort(row)[:-4]] = 0
+    print(f'{figure}: {cloth.sum()} points of skirt weighted')
 W /= W.sum(1, keepdims=True)
 W = W[back]
 
@@ -176,7 +224,7 @@ def hand(side):
     fingers = P[side + 'HandEnd'] - wrist
     length = np.linalg.norm(fingers)
     fingers /= length
-    out = V - wrist
+    out = SKIN - wrist
     along = out @ fingers
     out -= np.outer(along, fingers)
     points = out[(along > 0.3 * length) & (along < 1.1 * length) & (np.linalg.norm(out, axis=1) < 0.09)]
