@@ -132,7 +132,7 @@ export function hank(j: Joinery, top: V, long: number, dye: number, across = v(1
       const twist = a0 + 3.4 * Math.sin((t * Math.PI) / 2) + seed, open = 0.55 + 0.75 * Math.sin(Math.PI * Math.min(1, t * 1.15))
       return top.clone().add(v(0, -long * t, 0)).addScaledVector(across, Math.cos(twist) * r * open).addScaledVector(out, Math.sin(twist) * r * open * 0.8)
     }
-    cord(j, Array.from({ length: 10 }, (_, i) => p(i / 9)), 0.0095, c.clone().multiplyScalar(0.84 + 0.05 * s), { fine: 4, sides: 6 })
+    cord(j, Array.from({ length: 10 }, (_, i) => p(i / 9)), 0.0095, c.clone().multiplyScalar(0.84 + 0.05 * s), { fine: 2, sides: 6 })
   }
   // Tied round where it is folded.
   cord(j, Array.from({ length: 13 }, (_, i) => top.clone().add(v(0, -long * 0.16, 0)).addScaledVector(across, Math.cos(i) * 0.03).addScaledVector(out, Math.sin(i) * 0.027)), 0.0032, new Color(0xd3c39c), { fine: 2, sides: 5 })

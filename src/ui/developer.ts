@@ -15,6 +15,8 @@ import {
   ownEverything,
   paces,
   skipTime,
+  toMarketDay,
+  toWinterIce,
   type Destination,
 } from '../dev/tools.ts'
 import type { GameState } from '../save/session.ts'
@@ -144,6 +146,8 @@ export function developerSection(host: DeveloperHost) {
       button('+6 hours', () => skipTime(host.game, 6 * hour)),
       button('+1 day', () => skipTime(host.game, SECONDS_PER_DAY)),
       button('+1 season', () => skipTime(host.game, 30 * SECONDS_PER_DAY)),
+      button('Market day', () => toMarketDay(host.game)),
+      button('Winter ice', () => toWinterIce(host.game)),
     ),
     line(
       'Travel',

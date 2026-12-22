@@ -48,14 +48,16 @@ export function basket(j: Joinery, at: V, radius: number, height: number, { colo
     j.turned('wood', at.x, at.y, at.z, [[radius * 0.86, 0], [radius * wide, height], [radius * wide * 0.9, height * 0.94], [0, height * 0.7]], c, 8)
     return
   }
-  const stakes = Math.max(11, Math.round(radius * 90) | 1), courses = Math.max(6, Math.round(height / 0.017)), sides = stakes * 4
+  // Big ones are woven of thicker withies.
+  const big = radius > 0.2
+  const stakes = big ? 21 : Math.max(11, Math.round(radius * 90) | 1), courses = Math.max(6, Math.round(height / (big ? 0.024 : 0.017))), sides = stakes * 4
   const wall = (t: number) => radius * (0.86 + (wide - 0.86) * t ** 0.8 + 0.05 * Math.sin(Math.PI * t))
   const weave = (t: number, a: number) => {
     const course = Math.min(courses - 1, Math.floor(t * courses)), across = t * courses - course
     const over = Math.cos(a * stakes + Math.PI * course)
     return { over, round: Math.sin(Math.PI * across), course }
   }
-  shell(j, 'wood', at, courses * 3, sides, (t, a) => {
+  shell(j, 'wood', at, courses * (big ? 2 : 3), sides, (t, a) => {
     const { over, round } = weave(Math.min(0.9999, t), a)
     return [wall(t) + 0.0042 * over * round + 0.002 * round, t * height + 0.004 * Math.sin(2 * a + seed) * t]
   }, (t, a) => {

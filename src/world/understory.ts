@@ -161,13 +161,20 @@ export function understory(land: Land) {
     )
     place(stones, x, z, scale)
   }
-  // The same stones in full close to the viewer (nearby.ts).
-  const near = new T.InstancedMesh(stone(3, false, 4), cobble, stones.count)
-  near.instanceMatrix.array.set(stones.instanceMatrix.array.subarray(0, stones.count * 16))
-  near.instanceColor = new T.InstancedBufferAttribute(stones.instanceColor!.array.slice(0, stones.count * 3), 3)
-  near.userData.to = stones.userData.from = 13
-  ferns.receiveShadow = stones.receiveShadow = near.receiveShadow = true
-  group.add(ferns, stones, near)
+  // The same stones rounder close to the viewer (nearby.ts): their outline
+  // stays within about a pixel of a smooth one.
+  const rounder = (round: number, from: number, to: number) => {
+    const mesh = new T.InstancedMesh(stone(3, false, round), cobble, stones.count)
+    mesh.instanceMatrix.array.set(stones.instanceMatrix.array.subarray(0, stones.count * 16))
+    mesh.instanceColor = new T.InstancedBufferAttribute(stones.instanceColor!.array.slice(0, stones.count * 3), 3)
+    mesh.userData.from = from
+    mesh.userData.to = to
+    return mesh
+  }
+  stones.userData.from = 12
+  const close = [rounder(4, 0, 4.5), rounder(2, 4.5, 12)]
+  for (const mesh of [ferns, stones, ...close]) mesh.receiveShadow = true
+  group.add(ferns, stones, ...close)
   return group
 }
 function trailEdge(z: number, rng: () => number) {

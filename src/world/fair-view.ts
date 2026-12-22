@@ -27,6 +27,9 @@ export function stall(p: Pitch, height: Ground) {
   return mesh
 }
 
+/** Seconds between the four stalls while they are made ready at dawn: each
+ * takes a frame or more to build. */
+const apart = 0.8
 /** The stalls go up and come down while nobody is looking or time is skipped;
  * at the latest they go up as the traders come out. */
 const unseenBeyond = 60
@@ -42,7 +45,10 @@ export function fairView(scene: Scene, height: Ground) {
   scene.add(root)
   const frustum: Frustum = new View(), matrix = new Matrix4()
   const reach = pitches.map((p) => new Sphere(new Vector3(p.x, height(p.x, p.z) + 1.1, p.z), 2.4))
-  let last: number | undefined, seen = false
+  let last: number | undefined, seen = false, rest = 0
+  const build = (count: number) => {
+    for (const p of pitches.slice(stalls.children.length, count)) stalls.add(stall(p, height))
+  }
   const near = (at: Point) => pitches.some((p) => Math.hypot(at.x - p.x, at.z - p.z) < 6)
   return {
     folk,
@@ -52,8 +58,13 @@ export function fairView(scene: Scene, height: Ground) {
       const { hour } = dateOf(seconds), wanted = fairOn(seconds) && hour >= fairStands.from && hour < fairStands.to
       const skipped = last === undefined || seconds < last || seconds - last > 45
       last = seconds
+      const built = stalls.children.length
+      if (built < pitches.length && fairOn(seconds) && hour < fairStands.to && (rest -= dt) <= 0) {
+        build(built + 1)
+        rest = apart
+      }
       if (wanted !== stalls.visible && (skipped || (!seen && !near(player)) || (wanted && hour >= fairAbout.from))) {
-        if (wanted && !stalls.children.length) stalls.add(...pitches.map((p) => stall(p, height)))
+        if (wanted) build(pitches.length)
         stalls.visible = wanted
       }
       folk.step(dt, player, seconds, crowd)

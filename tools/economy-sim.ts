@@ -46,7 +46,7 @@ function loops() {
             if (!bought) continue
             const cost = ask(sold, sold.target, terms)
             const pay = bid(bought, bought.target, terms)
-            const crossing = seller.port !== buyer.port ? ' (crossing)' : ''
+            const crossing = seller.port === buyer.port ? '' : [seller.port, buyer.port].includes('fair') ? ' (market day)' : ' (crossing)'
             if (pay > cost)
               rows.push(`| ${season} | ${label} | ${short(sold.item)} | ${short(seller.id)} → ${short(buyer.id)}${crossing} | ${cost} | ${pay} | ${pay - cost} |`)
           }
