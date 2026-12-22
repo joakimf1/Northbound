@@ -1,6 +1,7 @@
 import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { landing, mooring } from './berths.ts'
+import { icyBed } from './ice.ts'
 import { biteWindow, castRest, practice } from '../simulation/skills.ts'
 import { biteFactor, ottarOnWeather, weatherAt } from '../simulation/weather.ts'
 import { hookBonus, restFactor, wellSize } from '../economy/improvements.ts'
@@ -112,15 +113,16 @@ export function fishingTrip(game: GameState, height: Height) {
     speed += pull * (pull > 0 ? 3.3 : 2.5) * power * dt
     speed *= Math.exp(-dt * (pull ? 0.89 : 1.55))
     if (Math.abs(speed) < 0.015) speed = 0
+    const bed = icyBed(game.clock.state.seconds, height, (b) => navigable(b, at))
     const yaw = at.yaw - steer * dt * (0.85 + 0.13 * Math.abs(speed))
     const turned = { ...at, yaw }
-    const heading = navigable(height, turned) ? turned : at
+    const heading = navigable(bed, turned) ? turned : at
     const next = {
       x: at.x - Math.sin(heading.yaw) * speed * dt,
       z: at.z - Math.cos(heading.yaw) * speed * dt,
       yaw: heading.yaw,
     }
-    if (navigable(height, next)) at = next
+    if (navigable(bed, next)) at = next
     else {
       at = heading
       speed = 0

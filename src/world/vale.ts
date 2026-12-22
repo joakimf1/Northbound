@@ -52,7 +52,7 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
   const litter = forestFloor()(localTrees(land), land.height, 79)
   const rocks = boulders(land)
   const small = [...details.children, ...litter.children].map((mesh) =>
-    nearby(mesh as InstancedMesh, 58),
+    nearby(mesh as InstancedMesh, mesh.userData.to ?? 58, mesh.userData.from ?? 0),
   )
   // The holding, its barley and the farm fields sit far up the valley or flat
   // on the ground: they never show in the small, rippled reflection either.

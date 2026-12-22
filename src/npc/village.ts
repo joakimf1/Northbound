@@ -9,15 +9,19 @@ import type { ResidentBody } from '../character/motor.ts'
 
 export class Village {
   readonly agents: Agent[]
+  private readonly indoors: ((seconds: number) => boolean) | undefined
   private worldSeconds: number | undefined
   /** Residents called to the archery range, by id. */
   private readonly atRange = new Set<string>()
 
+  /** `indoors` replaces the hours they sleep (visitors keep their own). */
   constructor(
     residents: readonly Resident[],
     height: (x: number, z: number) => number,
     durations: (id: string) => ReadonlyMap<string, number> = () => new Map(),
+    indoors?: (seconds: number) => boolean,
   ) {
+    this.indoors = indoors
     this.agents = residents.map((r) => new Agent(r, height, durations(r.id)))
   }
 
@@ -32,7 +36,7 @@ export class Village {
     // The Thing gathers everyone in the hall (src/npc/thing.ts).
     const thing = isThingTime(seconds)
     for (const agent of this.agents) {
-      const night = asleep(agent.id, hour)
+      const night = this.indoors?.(seconds) ?? asleep(agent.id, hour)
       let stop: number | undefined
       // To bed at home; the guard keeps his post through the night.
       if (night && agent.bed !== undefined) stop = agent.bed
@@ -55,17 +59,23 @@ export class Village {
     else this.atRange.delete(id)
   }
 
-  step(dt: number, player?: Point, seconds?: number) {
+  /** `crowd`: people of another company, to walk round. */
+  step(dt: number, player?: Point, seconds?: number, crowd: readonly Obstacle[] = []) {
     if (seconds !== undefined) this.syncSchedule(seconds)
-    const others: Obstacle[] = this.agents.filter((a) => !a.hidden).map((a) => ({
+    const others = [...this.about(), ...crowd]
+    if (player)
+      others.push({ id: 'player', x: player.x, z: player.z, walking: false })
+    for (const agent of this.agents) agent.step(dt, others)
+  }
+
+  /** Everyone out of doors, as others see them. */
+  about(): Obstacle[] {
+    return this.agents.filter((a) => !a.hidden).map((a) => ({
       id: a.id,
       x: a.current.x,
       z: a.current.z,
       walking: a.walking,
     }))
-    if (player)
-      others.push({ id: 'player', x: player.x, z: player.z, walking: false })
-    for (const agent of this.agents) agent.step(dt, others)
   }
 
   sample(alpha: number) {

@@ -30,6 +30,18 @@ test('scattered details draw only around the viewer and keep their colours', () 
   assert.equal(mesh.count, 10)
 })
 
+test('a stone is always drawn in exactly one level of detail', () => {
+  const edges = [[0, 4.5], [4.5, 12], [12, 58]] as const
+  const meshes = edges.map(() => new InstancedMesh(new BoxGeometry(), new MeshBasicMaterial(), 81))
+  for (const mesh of meshes)
+    for (let i = 0; i < 81; i++) mesh.setMatrixAt(i, new Matrix4().setPosition(i / 2 - 20, 0, 0))
+  const fields = meshes.map((mesh, i) => nearby(mesh, edges[i]![1], edges[i]![0]))
+  for (let x = -20; x <= 20; x += 0.23) {
+    for (const field of fields) field.update(x, 0)
+    assert.equal(meshes.reduce((sum, mesh) => sum + mesh.count, 0), 81, `at ${x.toFixed(2)}`)
+  }
+})
+
 test('grass keeps to open ground: not in water, on paths or under roofs', () => {
   assert.equal(tuftAt(40, 60, 0.2, 1, 0.5), undefined, 'tide line')
   assert.equal(tuftAt(creek(50), 50, 5, 1, 0.5), undefined, 'stream')

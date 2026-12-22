@@ -4,6 +4,7 @@ import type { Finish } from './joinery.ts'
 import { exposed } from './weather.ts'
 
 let shared: Record<Finish, T.MeshStandardMaterial> | undefined
+let hides: Record<Finish, T.MeshStandardMaterial> | undefined
 
 /** Timber, stone, turf and painted or forged parts of every house built with
  * joinery.ts. Weathered timber is dull: `roughness` scales the grain's own. */
@@ -20,4 +21,12 @@ export function villageMaterials() {
   exposed(plain, { absorption: 0.5, wetRoughness: 0.4, poolLight: 0.1 })
   exposed(cloth, { absorption: 0.4, wetRoughness: 0.6, poolLight: 0 })
   return (shared = { wood, stone, sod, plain, cloth })
+}
+
+/** The same, but cloth is skin and fur. */
+export function furMaterials() {
+  if (hides) return hides
+  const skins = new T.MeshStandardMaterial({ ...surface('hide'), vertexColors: true, side: T.DoubleSide, roughness: 1.1 })
+  exposed(skins, { absorption: 0.5, wetRoughness: 0.4, poolLight: 0 })
+  return (hides = { ...villageMaterials(), cloth: skins })
 }

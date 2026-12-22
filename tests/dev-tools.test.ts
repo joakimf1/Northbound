@@ -18,10 +18,14 @@ import {
   ownEverything,
   paces,
   skipTime,
+  toMarketDay,
+  toWinterIce,
 } from '../src/dev/tools.ts'
 import { hunt } from '../src/world/hunt.ts'
 import { improvements, owns } from '../src/economy/improvements.ts'
 import { feasts, hallBuilt, isHersir } from '../src/economy/longhouse.ts'
+import { fairOpen } from '../src/npc/fair-time.ts'
+import { iceOn } from '../src/seafaring/ice.ts'
 import { newGame } from '../src/save/session.ts'
 import { deck, spawn } from '../src/world/course.ts'
 import { createLand } from '../src/world/cove.ts'
@@ -72,6 +76,23 @@ test('time only runs forward', () => {
   assert.match(skipTime(game, 86400 * 2), /2 days later/)
   assert.equal(skipTime(game, -5), 'Time only runs forward.')
   assert.equal(skipTime(game, Number.NaN), 'Time only runs forward.')
+})
+
+test('one can go straight to a market day and to the winter ice', () => {
+  const game = newGame()
+  for (let i = 0; i < 12; i++) {
+    const before = game.clock.state.seconds
+    assert.match(toMarketDay(game), /four stalls/)
+    assert.ok(fairOpen(game.clock.state.seconds))
+    assert.ok(game.clock.state.seconds > before)
+    const there = game.clock.state.seconds
+    toMarketDay(game)
+    assert.equal(game.clock.state.seconds, there, 'an open market is not skipped')
+    skipTime(game, 86400)
+  }
+  assert.match(toWinterIce(game), /sledge/)
+  assert.equal(iceOn(game.clock.state.seconds), 'firm')
+  assert.match(toWinterIce(game), /already/)
 })
 
 test('befriend all raises everyone and lowers no one', () => {

@@ -18,7 +18,7 @@ function host() {
 
 // The browser tests (tests/*.spec.ts) start from these.
 const used = [
-  'market', 'yard', 'forge', 'outlaw', 'ambush', 'caravan', 'waypost', 'harbour-dusk', 'ironwood',
+  'market', 'fair', 'ice', 'yard', 'forge', 'outlaw', 'ambush', 'caravan', 'waypost', 'harbour-dusk', 'ironwood',
   'view-pier', 'view-cascade', 'view-market', 'view-hall-inside', 'view-houses', 'view-falls',
   'view-pasture',
 ]

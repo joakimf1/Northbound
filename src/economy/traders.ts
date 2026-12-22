@@ -31,6 +31,13 @@ export const goods = {
 } as const
 
 export const fishMarket = 'vikstrand:trader/quay'
+/** The market-day traders, by their ids among the people (fair-folk.ts). */
+export const fairTraders = {
+  gyda: 'hrafnfjord:npc/gyda',
+  thorgils: 'hrafnfjord:npc/thorgils',
+  kolbein: 'hrafnfjord:npc/kolbein',
+  hroald: 'hrafnfjord:npc/hroald',
+} as const
 export const pitMarket = 'ironwood:trader/foundry'
 export const wagons = [
   { id:'salt', name:'Salt road', item:goods.salt, value:7, from:'ravnhavn:npc/merchant', to:fishMarket },
@@ -145,6 +152,53 @@ export const traders: readonly TraderDefinition[] = [
       { item: 'northbound:stag-antlers', value: 4, target: 2, start: 0, restock: 1, buys: true },
       { item: 'northbound:game-hide', value: 5, target: 3, start: 0, restock: 2, buys: true },
       { item: goods.arrow, value: 1, target: 24, start: 24, restock: 12, sells: true },
+    ],
+  },
+  // The strangers of the three market days a season (src/npc/fair-time.ts).
+  // They do not undercut each other (one harbour, tests/economy.test.ts), but come from
+  // where prices differ from Ravnhavn's, so carrying between them and the
+  // village pays for as long as a small stock and purse last.
+  {
+    id: fairTraders.gyda, name: 'Gyda', role: 'Hill farms · Food and wool', port: 'fair',
+    state: 'ravnhavn:fair/gyda', purse: 45, purseRate: 8,
+    listings: [
+      { item: goods.wool, value: 2, target: 10, start: 10, restock: 2, sells: true },
+      { item: goods.stew, value: 1.2, target: 6, start: 6, restock: 2, sells: true },
+      { item: goods.seed, value: 0.8, target: 10, start: 10, restock: 2, sells: true },
+      { item: goods.salt, value: 9, target: 4, start: 0, restock: 1, buys: true, cap: 6 },
+      { item: goods.driedFish, value: 4.5, target: 6, start: 1, restock: 2, buys: true, cap: 12 },
+    ],
+  },
+  {
+    id: fairTraders.thorgils, name: 'Thorgils', role: 'Vikstrand · Salt and fish', port: 'fair',
+    state: 'ravnhavn:fair/thorgils', purse: 80, purseRate: 12,
+    listings: [
+      { item: goods.salt, value: 6.5, target: 10, start: 10, restock: 2, sells: true },
+      { item: goods.line, value: 3, target: 3, start: 3, restock: 1, sells: true },
+      { item: goods.barley, value: 3, target: 10, start: 2, restock: 2, buys: true, cap: 24 },
+      { item: goods.board, value: 4.2, target: 10, start: 2, restock: 2, buys: true, cap: 24 },
+      { item: 'northbound:smoked-game', value: 9, target: 5, start: 0, restock: 1, buys: true, cap: 10 },
+    ],
+  },
+  {
+    id: fairTraders.kolbein, name: 'Kolbein', role: 'High pass · Furs and skins', port: 'fair',
+    state: 'ravnhavn:fair/kolbein', purse: 90, purseRate: 12,
+    listings: [
+      { item: 'northbound:game-hide', value: 7, target: 5, start: 1, restock: 1, buys: true, cap: 10 },
+      { item: 'northbound:tanned-leather', value: 12, target: 5, start: 1, restock: 1, buys: true, cap: 10 },
+      { item: 'northbound:stag-antlers', value: 6, target: 3, start: 0, restock: 1, buys: true, cap: 6 },
+      { item: goods.arrow, value: 0.8, target: 24, start: 24, restock: 6, sells: true },
+    ],
+  },
+  {
+    id: fairTraders.hroald, name: 'Hroald', role: 'Ironwood · Iron', port: 'fair',
+    state: 'ravnhavn:fair/hroald', purse: 60, purseRate: 10,
+    listings: [
+      { item: goods.iron, value: 4.8, target: 10, start: 10, restock: 2, sells: true },
+      { item: 'northbound:bearded-axe', value: 11, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:hunting-spear', value: 13, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:venison', value: 5, target: 6, start: 1, restock: 2, buys: true, cap: 12 },
+      { item: 'northbound:boar-meat', value: 6, target: 5, start: 1, restock: 2, buys: true, cap: 10 },
     ],
   },
   {

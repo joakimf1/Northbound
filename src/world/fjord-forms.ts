@@ -20,10 +20,10 @@ function ball(level: number) {
  * A stone about 1 in every direction from its middle. Small ones are rounded
  * cobbles. A `large` one is broken off: flat faces at odd angles with worn
  * edges between them; a number asks for so many splits of each side, for
- * stones that are taller than a man.
+ * stones that are taller than a man. `round` does the same for a cobble.
  */
-export function stone(seed: number, large: boolean | number = false) {
-  const g = ball(large === true ? 3 : large || 1)
+export function stone(seed: number, large: boolean | number = false, round = 1) {
+  const g = ball(large === true ? 3 : large || round)
   const p = g.attributes.position!
   if (large) {
     const rng = random(Math.round(seed * 7919) + 11)

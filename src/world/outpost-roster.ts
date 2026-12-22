@@ -2,12 +2,12 @@ import { iron, sites, vik } from './hrafnfjord.ts'
 import { residents, type Resident, type Stop } from './roster.ts'
 
 type Place = { x: number; z: number }
-type Post = [x: number, z: number, lookX: number, lookZ: number, clip?: string, seconds?: number]
+export type Post = [x: number, z: number, lookX: number, lookZ: number, clip?: string, seconds?: number]
 type Job = 'merchant' | 'smith' | 'shipwright' | 'fisherman' | 'farmer-woman' | 'hunter' | 'guard' | 'wise-woman' | 'labourer'
 
 // Positions are local metres. The last, optional destination is a doorway
 // reached from the first post. Night watch and trading posts remain staffed.
-function local(place: Place, name: string, role: string, job: Job, dye: number, line: string,
+export function local(place: Place, name: string, role: string, job: Job, dye: number, line: string | readonly string[],
   posts: Post[], home: [number, number][] = []) {
   const model = residents.find(r => r.id === 'ravnhavn:npc/' + job)!
   const stops: Stop[] = posts.map(([x, z, dx, dz, clip = 'Idle', seconds = 5]) => ({

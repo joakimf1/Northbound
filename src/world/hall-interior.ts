@@ -230,7 +230,7 @@ function benches(j: Joinery) {
 }
 
 /** A pelt with legs, thick in the middle and ragged at the rim. */
-function hide(j: Joinery, at: Vector3, wide: number, long: number, color: number) {
+export function hide(j: Joinery, at: Vector3, wide: number, long: number, color: number) {
   const spokes = 28, rings = [0, 0.35, 0.7, 0.92, 1], seed = j.rng() * 9
   const rows = rings.map((r) => Array.from({ length: spokes + 1 }, (_, i) => {
     const a = ((i % spokes) / spokes) * Math.PI * 2

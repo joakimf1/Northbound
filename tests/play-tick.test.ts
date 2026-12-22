@@ -29,7 +29,7 @@ test('play time and the autosave schedule advance with every step', () => {
 test('fresh cod is checked on the two-second beat, whatever the step', () => {
   for (const step of [1 / 60, 1 / 30, 0.25]) {
     const game = newGame()
-    game.clock.state.seconds = 9 * 3600
+    game.clock.state.seconds = 8 * 3600
     assert.ok(game.bag.inventory.addAll({ item: goods.cod, count: 4 }))
     const { log, hooks: h } = hooks()
     // Before the first beat nothing is logged.
