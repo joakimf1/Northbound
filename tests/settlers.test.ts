@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { AnimationMixer, Group, SkinnedMesh, Vector3, type BufferGeometry } from 'three'
+import { AnimationMixer, Group, SkinnedMesh, Vector3, type BufferAttribute, type BufferGeometry } from 'three'
 import { fists, type Side } from '../src/character/fist.ts'
 import { figures } from '../src/character/figures.ts'
 import { groundWork, groundWorkTimes } from '../src/character/ground-work.ts'
@@ -23,6 +23,32 @@ test('everyone at the outposts has a body, clothes and the clips for their day',
       else assert.ok(clips.has(step.clip === 'Talk' ? 'Talk_Argue' : step.clip), `${resident.name} ${step.clip}`)
   }
   assert.equal(wearing.size, locals.length, 'no two are dressed alike')
+})
+
+test('nobody is torn: neighbouring points of a body follow neighbouring bones', async () => {
+  const limb = (bone: string) => /(Left|Right)(ForeArm|Hand)/.test(bone) ? bone.slice(8) : /(UpLeg|Leg|Foot|Toe|Hips)/.test(bone) ? 'below' : ''
+  for (const { file } of Object.values(figures)) {
+    const { scene, animations } = await bodyOf(file)
+    scene.updateMatrixWorld(true)
+    const skin = scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh
+    const { position, skinIndex, skinWeight } = skin.geometry.attributes as Record<string, BufferAttribute>
+    const main = Array.from({ length: position!.count }, (_, i) => {
+      const k = [0, 1, 2, 3].find((c) => skinWeight!.getComponent(i, c) > 0.7)
+      return k === undefined ? '' : limb(skin.skeleton.bones[skinIndex!.getComponent(i, k)]!.name)
+    })
+    const place = () => main.map((_, i) => skin.getVertexPosition(i, new Vector3()).applyMatrix4(skin.matrixWorld))
+    const rest = place(), mixer = new AnimationMixer(scene)
+    mixer.clipAction(animations.find((a) => a.name === 'Walking')!).play()
+    mixer.setTime(0.3)
+    scene.updateMatrixWorld(true)
+    const step = place(), index = skin.geometry.index!
+    for (let i = 0; i < index.count; i++) {
+      const a = index.getX(i), b = index.getX(i % 3 === 2 ? i - 2 : i + 1)
+      assert.ok(!main[a] || !main[b] || (main[a] === 'below') === (main[b] === 'below'), `${file}: a hand hangs in the skirt at ${rest[a]!.toArray().map((v) => v.toFixed(2))}`)
+      const long = step[a]!.distanceTo(step[b]!)
+      assert.ok(long < 0.09 || long < 3 * rest[a]!.distanceTo(rest[b]!), `${file}: torn at ${rest[a]!.toArray().map((v) => v.toFixed(2))}`)
+    }
+  }
 })
 
 const kneelers = [...new Set(locals.filter((l) => l.resident.stops.some((s) => s.routine?.some((r) => r.clip === 'Kneel'))).map((l) => l.resident.file))]

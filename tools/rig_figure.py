@@ -45,9 +45,9 @@ corners = V[[list(f.vertices) for f in obj.data.polygons if len(f.vertices) == 3
 spots = np.array([(i, j, 5 - i - j) for i in range(6) for j in range(6 - i)]) / 5
 SKIN = np.einsum('sk,tkc->tsc', spots, corners).reshape(-1, 3)
 # A skirt can stand as close to the hand as its own thumb. `beside` is a line
-# between the two, seen from the front: x and y at the fingertips, then the waist.
-x0, y0, x1, y1 = spec.get('beside', (0, 0, 0, 1))
-within = lambda p: (p[:, 1] < y1) & (np.abs(p[:, 0]) < x0 + (x1 - x0) * (p[:, 1] - y0) / (y1 - y0))
+# between the two, seen from the front: [y, x] from the floor to the waist.
+beside = np.array(spec.get('beside', [[0, 0], [0, 0]]), float).T
+within = lambda p: (p[:, 1] < beside[0, -1]) & (np.abs(p[:, 0]) < np.interp(p[:, 1], *beside))
 SKIN = SKIN[~within(SKIN)]
 
 
@@ -170,6 +170,11 @@ if 'skirt' in spec:
     axis = np.interp(y, [P['LeftFoot'][1], P['LeftLeg'][1], P['LeftUpLeg'][1]], [P['LeftFoot'][0], P['LeftLeg'][0], P['LeftUpLeg'][0]])
     depth = np.interp(y, [P['LeftFoot'][1], P['LeftLeg'][1], P['LeftUpLeg'][1]], [P['LeftFoot'][2], P['LeftLeg'][2], P['LeftUpLeg'][2]])
     leg = np.hypot(np.abs(x) - axis, z - depth) < np.interp(y, [hem, 0.6, 0.75, 0.85], [0.075, 0.08, 0.095, 0.1])
+    # The shoe under the hem is no cloth either.
+    heel, toe = P['LeftFoot'][[0, 2]], P['LeftToeEnd'][[0, 2]]
+    spot = np.stack([np.abs(x), z], 1) - heel
+    along = np.clip(spot @ (toe - heel) / ((toe - heel) @ (toe - heel)), -0.35, 1.1)
+    leg |= (y < min(hem, P['LeftFoot'][1]) + 0.01) & (np.linalg.norm(spot - along[:, None] * (toe - heel), axis=1) < 0.068)
     cloth = (y < waist) & (y > hem - 0.03) & (arms < 0.5) & ~leg
     # A corner takes the side most of its neighbours are on.
     for _ in range(3):
