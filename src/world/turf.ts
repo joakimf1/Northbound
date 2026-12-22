@@ -2,7 +2,8 @@ import * as T from 'three'
 import { leafShadow } from '../core/shadow-filter.ts'
 import { creek, hutDistance, n, pathDistance, radius, random, smooth, trail } from './cove.ts'
 import { habitat, spring } from './ecology.ts'
-import { reserved } from './hrafnfjord.ts'
+import { reserved, sites } from './hrafnfjord.ts'
+import { builtOver, wornGround } from './outpost-ground.ts'
 import { sample } from './region.ts'
 import { fallsLedge, routeDistance } from './routes.ts'
 import { cleared } from './sites.ts'
@@ -17,7 +18,7 @@ const side = 17,
   perPatch = side * side
 /** Every other tuft and one card in three fade out over these metres, while
  * the rest fill the gaps; patches past them hold only what is left. */
-const thinning = [8, 12.5] as const
+const thinning = [7, 11.5] as const
 const sparse = Math.ceil(perPatch / 2)
 /** Pictures side by side in the texture. */
 const kinds = { blades: 0, seeding: 1, herbs: 2, flowers: 3 } as const
@@ -56,7 +57,8 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   if (home) {
     if (cleared(x, z, 0.2) || pathDistance(x, z) < margin || hutDistance(x, z) < 0.12) return
   } else if (
-    reserved(x, z) ||
+    (reserved(x, z) && (sites.some((p) => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4) ||
+      builtOver(x, z) || wornGround(x, z) > 0.25 + 0.4 * r)) ||
     routeDistance(x, z) < margin + 0.2 ||
     (z > 0 && Math.abs(x - trail(z)) < margin + 0.35)
   )
@@ -67,7 +69,8 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   // Thinner under spruces, on the shore and up on the fell.
   const thin = { shore: 0.45, alpine: 0.5, pine: 0.16, marsh: 0, grove: 0.04 }[kind]
   if (((r * 7.31) % 1) < thin * (home ? 0.5 : 1) - 0.3 * lush) return
-  const village = home && x > -26 && x < 11 && z > 1 && z < 73
+  // Goats and sheep keep it short round the houses.
+  const village = home ? x > -26 && x < 11 && z > 1 && z < 73 : reserved(x, z)
   const tone = new T.Color()
   if (home) tone.copy(lawn).lerp(straw, smooth(0.32 + dry + 0.25 * (r - 0.5)))
   else tone.copy(tones[kind]).lerp(straw, 0.4 * smooth(0.3 + dry))
@@ -276,9 +279,13 @@ function tuftShape(count: 2 | 3) {
 /** Bends like tall grass; vegetation-wind.ts also parts it around feet. */
 export const grassFlex = 0.07
 
-export function turf() {
-  const viewer = { value: new T.Vector2() },
-    extent = { value: 32 }
+const viewer = { value: new T.Vector2() },
+  extent = { value: 32 }
+let grass: T.MeshLambertMaterial | undefined
+
+/** The one grass material, for meadows and turf roofs alike. */
+function sward() {
+  if (grass) return grass
   const material = new T.MeshLambertMaterial({
     map: cards(),
     alphaTest: 0.36,
@@ -293,11 +300,16 @@ export function turf() {
       shader.vertexShader
         .replace(
           '#include <uv_vertex>',
-          '#include <uv_vertex>\n vMapUv.x = (vMapUv.x+mod(kind,4.))*.25;',
+          `#include <uv_vertex>
+           // The upper part of most pictures is empty: leave it out.
+           float picture = mod(kind,4.);
+           float crop = picture<.5 ? .75 : picture<1.5 ? 1. : picture<2.5 ? .58 : .84;
+           vMapUv = vec2((vMapUv.x+picture)*.25,vMapUv.y*crop);`,
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
+           transformed.y *= crop;
            // Snow buries most of the grass; here and there a tuft sticks out.
            float buried = fract(dot(instanceMatrix[3].xz,vec2(7.13,3.77)));
            transformed *= 1.-cover.z*(mod(kind,4.)>2.5 || buried>.2 ? 1. : .42);
@@ -335,7 +347,37 @@ export function turf() {
           '#include <normal_fragment_begin>\n normal *= faceDirection;',
         )
   }
-  vegetationWind(material, grassFlex, 'uv.y')
+  vegetationWind(material, grassFlex, 'uv.y*crop')
+  return (grass = material)
+}
+
+/** Grass on roofs: `spots` with the way up and the colour of the turf there. */
+export function roofTurf(spots: readonly { at: T.Vector3; up: T.Vector3; tone: T.Color }[], size = 0.62) {
+  const shape = tuftShape(2), rng = random(911)
+  const mesh = new T.InstancedMesh(shape, sward(), spots.length)
+  const kind = new Float32Array(spots.length)
+  const pose = new T.Matrix4(), turn = new T.Quaternion(), spin = new T.Quaternion(),
+    scale = new T.Vector3(), y = new T.Vector3(0, 1, 0), tilt = new T.Vector3()
+  spots.forEach(({ at, up, tone }, i) => {
+    // Grass grows toward the sky more than square to the slope.
+    turn.setFromUnitVectors(y, tilt.copy(up).lerp(y, 0.55).normalize())
+    turn.multiply(spin.setFromAxisAngle(y, rng() * Math.PI * 2))
+    const s = size * (0.7 + 0.6 * rng())
+    mesh.setMatrixAt(i, pose.compose(at, turn, scale.set(s, s * (0.75 + 0.5 * rng()), s)))
+    mesh.setColorAt(i, tone.clone().multiplyScalar(1.15 + 0.35 * rng()))
+    const pick = rng()
+    kind[i] = pick < 0.09 ? kinds.flowers : pick < 0.4 ? kinds.seeding : pick < 0.55 ? kinds.herbs : kinds.blades
+  })
+  shape.setAttribute('kind', new T.InstancedBufferAttribute(kind, 1))
+  mesh.name = 'roof grass'
+  mesh.receiveShadow = true
+  mesh.renderOrder = 1
+  mesh.layers.set(1)
+  return mesh
+}
+
+export function turf() {
+  const material = sward()
   const group = new T.Group()
   group.name = 'turf'
   const corner = patch * 0.71

@@ -3,6 +3,7 @@
 import * as T from 'three'
 import { type Skin } from './beast-form.ts'
 import { beastKind, bones, parentOf, type BeastName, type Kind } from './beast-kinds.ts'
+import { detail } from '../core/quality.ts'
 import { gaits, pose, still, strideLength, type Pose, type Stance } from './beast-pose.ts'
 
 // -------------------------------------------------------------- the workshop
@@ -125,23 +126,23 @@ export interface Coat {
   winter: { value: number }
 }
 
-function coatMaterial(kind: Kind, coat: Coat, shell: boolean) {
+function coatMaterial(kind: Kind, coat: Coat, shell: boolean, layers = { value: 1 }) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
   // Hair is finer on small animals.
   const scale = 1 / Math.max(0.055, Math.min(0.2, kind.fore[0][1] * 0.22))
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { strands: { value: strands() }, tint: coat.tint, winter: coat.winter, grain: { value: scale } })
+    Object.assign(shader.uniforms, { strands: { value: strands() }, tint: coat.tint, winter: coat.winter, grain: { value: scale }, layers })
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 comb;
         attribute vec3 coat;
-        ${shell ? 'attribute float shell;\n varying float vShell;' : ''}
+        ${shell ? 'attribute float shell;\n uniform float layers;\n varying float vShell;' : ''}
         varying vec3 vRest, vRestNormal, vCoat, vComb;`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vRest = position; vRestNormal = normal; vCoat = coat;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${shell ? `vShell = shell;
-        transformed += (normal*shell*.72 + comb*(shell*shell*.6+.2*shell))*coat.x*.85;` : ''}`)
+        ${shell ? `vShell = shell/layers;
+        transformed += (normal*vShell*.72 + comb*(vShell*vShell*.6+.2*vShell))*coat.x*.85;` : ''}`)
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
         vec3 lying = comb;
         #ifdef USE_SKINNING
@@ -190,17 +191,18 @@ function coatMaterial(kind: Kind, coat: Coat, shell: boolean) {
   return m
 }
 
-/** The fur's layers as instances of the far skin. */
-const layers = 18
+/** The fur's layers as instances of the far skin; `instanceCount` is set for
+ * each animal as it is drawn. */
+const most = 18
 const furs = new Map<BeastName, T.InstancedBufferGeometry>()
 function fur(name: BeastName, far: T.BufferGeometry) {
   let g = furs.get(name)
   if (g) return g
   g = new T.InstancedBufferGeometry()
-  g.instanceCount = layers
+  g.instanceCount = most
   g.setIndex(far.index)
   for (const key of Object.keys(far.attributes)) g.setAttribute(key, far.attributes[key]!)
-  g.setAttribute('shell', new T.InstancedBufferAttribute(Float32Array.from({ length: layers }, (_, i) => (i + 0.6) / layers), 1))
+  g.setAttribute('shell', new T.InstancedBufferAttribute(Float32Array.from({ length: most }, (_, i) => i + 0.6), 1))
   furs.set(name, g)
   return g
 }
@@ -253,6 +255,7 @@ export function beast(name: BeastName, seed = 0): Beast {
   }
   let far: T.SkinnedMesh | undefined, near: T.SkinnedMesh | undefined, shells: T.SkinnedMesh | undefined
   let skin: T.Material | undefined
+  const layers = { value: 1 }
   const state = pose(kind, still({ seed }))
   let cycle = (seed * 0.37) % 1
   return {
@@ -269,12 +272,20 @@ export function beast(name: BeastName, seed = 0): Beast {
         skin = coatMaterial(kind, coat, false)
         far = mesh(base, skin, true)
       }
-      const close = distance < nearRange ? order(name, 'near') : undefined
+      const fine = detail.fur > 0 && distance < nearRange * detail.value
+      const close = fine ? order(name, 'near') : undefined
       if (close && !near) near = mesh(close, skin!, true)
-      if (near) near.visible = distance < nearRange
+      if (near) near.visible = fine
       far.visible = !near?.visible
-      if (distance < shellRange && !shells) shells = mesh(fur(name, base), coatMaterial(kind, coat, true), false)
-      if (shells) shells.visible = distance < shellRange
+      // Fewer layers of fur, thicker each, the farther away it stands.
+      layers.value = Math.round(Math.min(most, detail.fur * T.MathUtils.clamp(1.35 - distance / 10, 0.3, 1)))
+      const furred = distance < shellRange && layers.value > 1
+      if (furred && !shells) {
+        const g = fur(name, base)
+        shells = mesh(g, coatMaterial(kind, coat, true, layers), false)
+        shells.onBeforeRender = () => { g.instanceCount = layers.value }
+      }
+      if (shells) shells.visible = furred
 
       pose(kind, stance, state)
       for (let i = 0; i < rig.length; i++) {

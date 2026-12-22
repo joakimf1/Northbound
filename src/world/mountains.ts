@@ -1,6 +1,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { cover } from './seasons.ts'
 import * as T from 'three'
+import { detail } from '../core/quality.ts'
 import { n, smooth, random } from './cove.ts'
 import { surface } from './grain.ts'
 
@@ -89,27 +90,55 @@ function skylineTrees() {
 // Rock, snow and forest are placed per pixel from height and slope, broken up
 // by the shared rock grain, so the faces keep their detail between vertices
 // and take the real sun: long shadows of relief at dawn, alpenglow at dusk.
-function massif() {
+// The rippled reflection gets a plain version without the rock grain.
+let packed: T.DataTexture | undefined
+/** Relief in red and green and grain in blue: one lookup for both. */
+function rockRelief() {
+  if (packed) return packed
   const { map, normalMap } = surface('rock')
+  const grain = map.image.data as Uint8Array, data = new Uint8Array(normalMap.image.data as Uint8Array)
+  for (let i = 0; i < data.length; i += 4) data[i + 2] = grain[i]!
+  packed = new T.DataTexture(data, map.image.width, map.image.height)
+  packed.wrapS = packed.wrapT = T.RepeatWrapping
+  packed.generateMipmaps = true
+  packed.minFilter = T.LinearMipmapLinearFilter
+  packed.magFilter = T.LinearFilter
+  packed.anisotropy = 4
+  packed.needsUpdate = true
+  return packed
+}
+/** The traveller's own height, in the skyline's units. Woods and heath climb
+ * with it, or the hills behind the inland settlements would be bare. */
+const inland = { value: 0 }
+type Finish = 'full' | 'light' | 'plain'
+function massif(finish: Finish) {
+  const plain = finish === 'plain'
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = shader => {
     shader.uniforms.cover = cover
-    shader.uniforms.grain = { value: map }
-    shader.uniforms.relief = { value: normalMap }
+    shader.uniforms.inland = inland
+    if (!plain) shader.uniforms.relief = { value: rockRelief() }
     shader.vertexShader = 'varying vec3 rockAt, rockUp;\n' + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        rockAt = position; rockUp = normal;`)
     shader.fragmentShader = `
       varying vec3 rockAt, rockUp;
-      uniform vec3 cover; uniform sampler2D grain, relief;
+      uniform vec3 cover; uniform float inland;${plain ? '' : ' uniform sampler2D relief;'}
       vec3 axes;
       // Relief in xyz and grain in w, from three sides.
       vec4 rockFace(float s){
+        ${plain ? 'return vec4(0.,0.,0.,.7);' : finish === 'light' ? `
+        // Only the side the face looks to.
+        vec3 p = rockAt*s, most = step(max(axes.yzx,axes.zxy),axes);
+        vec3 a = texture2D(relief,most.x>.5 ? p.zy : most.y>.5 ? p.xz : p.xy).rgb;
+        vec2 t = a.rg*2.-1.;
+        return vec4(most.x>.5 ? vec3(0.,t.y,t.x) : most.y>.5 ? vec3(t.x,0.,t.y) : vec3(t,0.),a.b);` : `
         vec3 p = rockAt*s;
-        vec3 g = vec3(texture2D(grain,p.zy).r,texture2D(grain,p.xz).r,texture2D(grain,p.xy).r);
-        vec2 a = texture2D(relief,p.zy).rg*2.-1., b = texture2D(relief,p.xz).rg*2.-1., c = texture2D(relief,p.xy).rg*2.-1.;
-        return vec4(vec3(0.,a.y,a.x)*axes.x+vec3(b.x,0.,b.y)*axes.y+vec3(c,0.)*axes.z,dot(g,axes));
+        vec3 a = texture2D(relief,p.zy).rgb, b = texture2D(relief,p.xz).rgb, c = texture2D(relief,p.xy).rgb;
+        float g = dot(vec3(a.b,b.b,c.b),axes);
+        a = a*2.-1.; b = b*2.-1.; c = c*2.-1.;
+        return vec4(vec3(0.,a.y,a.x)*axes.x+vec3(b.x,0.,b.y)*axes.y+vec3(c.xy,0.)*axes.z,g);`}
       }
       vec3 rockNormal;
     ` + shader.fragmentShader
@@ -124,9 +153,14 @@ function massif() {
         // Bedding shows on the steep faces as darker, level bands.
         float bed = .5+.5*sin(rockAt.y*.92+wide*17.+rockAt.x*.05);
         vec3 rock = diffuseColor.rgb*(.78+.9*close+.55*wide)*(1.-.24*bed*(1.-smoothstep(.45,.8,up.y)));
-        float woods = (1.-smoothstep(17.,31.,high))*smoothstep(.42,.62,slope);
-        rock = mix(rock,vec3(.026,.052,.034)*(1.+1.7*close),woods*.92);
-        float heath = (1.-smoothstep(30.,52.,high))*smoothstep(.5,.76,slope)*(1.-woods);
+        float above = high-inland;
+        // Single crowns, and gullies where the wood runs up or gives out.
+        float crowns = ${plain ? '.6' : 'texture2D(relief,vec2(rockAt.x+rockAt.z*.6,rockAt.y*1.7+rockAt.z*.4)*.083).b'};
+        float hold = slope+(crowns-.6)*.55;
+        float woods = (1.-smoothstep(17.,31.,above+(crowns-.6)*24.))*smoothstep(.27,.44,hold);
+        rock *= .8+.5*crowns;
+        rock = mix(rock,vec3(.026,.052,.034)*(.45+1.1*crowns+1.7*close),woods*.94);
+        float heath = (1.-smoothstep(30.,52.,above))*smoothstep(.5,.76,slope)*(1.-woods);
         rock = mix(rock,mix(vec3(.077,.088,.042),vec3(.15,.072,.03),cover.y)*(1.+close),heath*.8);
         float line = mix(66.,2.,cover.z);
         float snowfall = smoothstep(line-9.,line+13.,high)*smoothstep(.43,.6,slope);
@@ -135,6 +169,7 @@ function massif() {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize((viewMatrix*vec4(rockNormal,0.)).xyz);`)
   }
+  material.customProgramCacheKey = () => 'northbound-massif-' + finish
   return material
 }
 
@@ -143,7 +178,7 @@ export function mountains() {
   // The far shore of the fjord, in its own group: see followSkyline.
   const opposite = new T.Group()
   opposite.name = 'skyline:opposite'
-  const rock = massif()
+  const rock = massif('full'), light = massif('light'), mirrored = massif('plain')
   const rng = random(712)
   const grove = random(864)
   const pines = skylineTrees()
@@ -216,7 +251,21 @@ export function mountains() {
     const hill = new T.Mesh(geo, rock)
     // Last but for the sky, so that nothing hidden behind the woods is shaded.
     hill.renderOrder = 3
-    ;(across ? opposite : root).add(hill)
+    hill.layers.set(1)
+    hill.userData.finish = () => { hill.material = detail.value < 0.5 ? light : rock }
+    // The reflection shows every fourth vertex of the same slopes.
+    const plain = new T.BufferGeometry(), index: number[] = [], row = steps + 1
+    for (const [name, attribute] of Object.entries(geo.attributes)) plain.setAttribute(name, attribute)
+    for (let j = 0; j < steps; j += 4)
+      for (let i = 0; i < steps; i += 4) {
+        const a = j * row + i, b = a + 4 * row
+        index.push(a, b, a + 4, b, b + 4, a + 4)
+      }
+    plain.setIndex(index)
+    const image = new T.Mesh(plain, mirrored)
+    image.renderOrder = 3
+    image.onBeforeRender = (_renderer, _scene, camera) => plain.setDrawRange(0, camera.layers.isEnabled(1) ? 0 : Infinity)
+    ;(across ? opposite : root).add(hill, image)
   }
   opposite.add(pines)
   root.add(opposite)
@@ -225,8 +274,10 @@ export function mountains() {
 
 /** Keeps the skyline around the traveller, except that the fjord's far shore
  *  stays behind the fjord: walking inland, it falls back into the haze. */
-export function followSkyline(backdrop: T.Object3D, at: { x: number; z: number }) {
+export function followSkyline(backdrop: T.Object3D, at: { x: number; y?: number; z: number }) {
+  inland.value = (0.9 * Math.max(0, (at.y ?? 0) - 6)) / backdrop.scale.y
   backdrop.position.set(at.x, 0, at.z)
+  backdrop.traverse((part) => part.userData.finish?.())
   const opposite = backdrop.getObjectByName('skyline:opposite')!
   opposite.position.z = -Math.max(0, at.z) / backdrop.scale.z
 }

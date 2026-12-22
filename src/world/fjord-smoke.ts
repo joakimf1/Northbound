@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { houses,iron,sites,vik } from './hrafnfjord.ts'
+import { houseRise } from './outpost-houses.ts'
 import { regionHeight } from './region.ts'
 import { camp,lines,along } from '../economy/caravans.ts'
 import { windTime, windStrength } from './weather.ts'
@@ -10,7 +11,7 @@ export function fires(){
     const coast=h.style==='fish'
     const x=h.x+1.5*Math.cos(h.yaw)+Math.sin(h.yaw)
     const z=h.z+Math.cos(h.yaw)-1.5*Math.sin(h.yaw)
-    return {x,z,y:(coast?vik:iron).y+h.h+h.w*(coast?.44:.278)+.9}
+    return {x,z,y:(coast?vik:iron).y+h.h+houseRise(h)+.9}
   })
   for(const p of sites){
     if(p.kind==='kiln'||p.kind==='camp')

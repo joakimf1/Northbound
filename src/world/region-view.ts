@@ -2,7 +2,7 @@ import { stone as roughStone } from './fjord-forms.ts'
 import { cartTracks } from './cart-tracks.ts'
 import { coarseGrid, regionRanges } from './terrain-lod.ts'
 
-import { vik, iron } from './hrafnfjord.ts'
+import { wornGround } from './outpost-ground.ts'
 import { routeDistance } from './routes.ts'
 import { exposed } from './weather.ts'
 import { wilds } from './wilds.ts'
@@ -28,9 +28,7 @@ const soils = Object.fromEntries(
 /** Ground colour from habitat, slope and the settlements' worn yards. */
 function groundTint(x: number, z: number, y: number, up: number, into: T.Color) {
   into.copy(soils[habitat(x, z, y)]!).lerp(granite, smooth((0.96 - up) / 0.4))
-  const yard = Math.min(Math.hypot(x-vik.x,z-vik.z),Math.hypot(x-iron.x,z-iron.z))
-  if(yard<30) into.lerp(trodden,.62*(1-smooth((yard-14)/16)))
-  return into
+  return into.lerp(trodden, 0.8 * wornGround(x, z))
 }
 
 export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>, woods: StandingTrees) {

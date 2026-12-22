@@ -1,66 +1,7 @@
-import { windStrength } from './weather.ts'
-import { swellShader } from './waves.ts'
 import { day, lamps as lampLevel } from './daylight.ts'
 import * as T from 'three'
 import { flock } from './birds.ts'
-import { hut, random, type Land } from './cove.ts'
-
-// A shallow grid follows the same seabed samples as collision. Only the
-// narrow band around the waterline is drawn, leaving the deep fjord alone.
-function surf(land: Land, time: T.IUniform<number>) {
-  const grid = new T.PlaneGeometry(170, 74, 340, 148)
-    .rotateX(-Math.PI / 2)
-    .translate(0, 0, -34)
-  const p = grid.attributes.position!,
-    bed: number[] = []
-  for (let i = 0; i < p.count; i++) bed.push(land.height(p.getX(i), p.getZ(i)))
-  const triangles = grid.index!,
-    visible: number[] = []
-  for (let i = 0; i < triangles.count; i += 3) {
-    const a = triangles.getX(i),
-      b = triangles.getX(i + 1),
-      c = triangles.getX(i + 2)
-    if (
-      Math.min(bed[a]!, bed[b]!, bed[c]!) < 0.14 &&
-      Math.max(bed[a]!, bed[b]!, bed[c]!) > -1.4
-    )
-      visible.push(a, b, c)
-  }
-  grid.setIndex(visible)
-  grid.setAttribute('bed', new T.Float32BufferAttribute(bed, 1))
-  return new T.Mesh(
-    grid,
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { swellTime: time, day, windStrength },
-      vertexShader:
-        swellShader +
-        `
-   attribute float bed;
-   varying float height;
-   varying vec2 shore;
-   void main(){
-    shore=position.xz;
-    height=bed;
-    vec3 v=position;
-    v.y=.022+swell(shore);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
-   }`,
-      fragmentShader: `
-   uniform float swellTime,day,windStrength;
-   varying float height;
-   varying vec2 shore;
-   void main(){
-    float wave=sin(7.*height-2.35*swellTime+.71*sin(shore.x*1.3+swellTime*.46)+shore.x*.34+.14*sin(shore.x*7.+swellTime));
-    float crest=smoothstep(.49,.98,wave)*smoothstep(-1.4,-.2,height)*(1.-smoothstep(-.04,.14,height));
-    float foam=sin(shore.x*13.+swellTime)*sin(shore.y*23.-swellTime)+.5*sin(shore.x*37.+shore.y*14.);
-    gl_FragColor=vec4(.55,.81,.87,crest*(.12+.88*day)*(.12+.49*smoothstep(-.05,.68,foam))*clamp(windStrength*.65,.65,1.));
-    #include <colorspace_fragment>
-   }`,
-    }),
-  )
-}
+import { hut, random } from './cove.ts'
 
 function plume() {
   const c = document.createElement('canvas')
@@ -79,16 +20,9 @@ function plume() {
   return new T.CanvasTexture(c)
 }
 
-export function ambience(
-  land: Land,
-  time: T.IUniform<number>,
-  lamps: T.PointLight[],
-) {
+export function ambience(lamps: T.PointLight[]) {
   const root = new T.Group(),
     map = plume()
-  const waves = surf(land, time)
-  waves.layers.set(1)
-  root.add(waves)
   const smoke = Array.from({ length: 16 }, () => {
     const puff = new T.Sprite(
       new T.SpriteMaterial({ map, depthWrite: false, color: 0x787476 }),

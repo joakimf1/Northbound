@@ -1,4 +1,4 @@
-# Northbound handoff — 2026-12-21
+# Northbound handoff — 2026-12-22
 
 ## Resume here
 
@@ -15,6 +15,15 @@ Graphics pass, part 2: animals, birds and the cost of it all (Claude, same branc
 - Cost: part 1 had doubled the time of the browser suite in CI (shard 4 timed out in touch and tour). Now full crowns reach half the tree range, a light crown throws the shadows (grove.ts `shade`, drawn in the shadow pass only), grass thins out from 8 m (turf.ts `thinning`), core/shadow-filter.ts takes 5 shadow readings and 12 more only at an edge (4 for leaves), and the hills are drawn after the woods. Software Chromium at 960 x 540: #outlaw 862 ms a frame before the pass, 1230 ms after part 1, 885 ms now; #view-market 1116, 1440 and 1124 ms. No timing on a real GPU.
 - Fixed: Herd.step with a zero-length first frame filled the herd with NaN, and the first bleat then stopped the game loop. Covered in tests/animals.test.ts.
 - Checked on the branch merged with e4fbed0: typecheck, all 682 unit tests, production build, and hunt, scene, touch, atmosphere and road-life specs in Chromium (14 of 14). The remaining browser specs are left to CI. Next in this pass: traveller and residents, buildings and props, sea and sky.
+
+Graphics pass, part 3: people, buildings, sea and outposts (Claude, same branch and PR #131).
+- People: character/stances.ts, residents, garments in village-style.ts and outpost-life.ts give each resident a stance, planted feet and their own dye.
+- Buildings: world/joinery.ts builds logs, boards, sheets, rocks and turned parts from one seeded plan. craft.ts makes a full and a plain version of each plan and swaps them by distance. Used by cottage.ts, longhouse.ts, settlement.ts, hall.ts, waterfront.ts, homestead.ts, lodge.ts, outpost-houses.ts (Vikstrand and Ironwood), jetty.ts (all three piers and the channel buoy) and mine.ts (the Ironwood adit). Colliders, deck heights and post positions are unchanged.
+- Sea: world/sea.ts, moved out of fjord.ts, with chop, gusts, glitter and a clear sheet over shoals. The older surf overlay in ambience.ts is removed. core/fill-light.ts stops the shadowless fill light from giving a highlight, which had left a blue sheen on the ground.
+- Ground: outpost-ground.ts wears paths into the two outposts and lets turf grow between them. Steep ground in seasons.ts is bedded rock with cracks and ledges. barley-plot.ts has ploughed furrows.
+- Cost: the CI touch test timed out on 177da30 because frames had become slower. core/quality.ts now has `fur` and `detail`; Low draws no fur shells and lighter mountains (mountains.ts `Finish`), and the water mirror gets a plain copy of the hills. Software Chromium, ms a frame, main before the pass and now. Low, mobile: view-pasture 481 and 483, vikstrand 407 and 398, market 558 and 626, view-sailboat 361 and 440. High: view-pasture 935 and 1088, market 1040 and 1176. The market and High figures predate the last mountain change. No timing on a real GPU.
+- Checked: typecheck, all 694 unit tests, production build, and the hall-review, work-review, property, scene, landscape, hrafnfjord, touch and atmosphere specs in Chromium (12 of 12). The remaining browser specs are left to CI.
+- Known gaps: carts have no draught animals, the grouse in woodland-view.ts is the old model, night scenes are fairly dark, the archery range wall has odd black patches, and a storm sea has not been looked at.
 
 Combat, field actions, helmet fit and hit feedback merged in #128 (b8cf885) after all GitHub checks passed. #129 now targets main.
 

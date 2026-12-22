@@ -1,4 +1,5 @@
-import { wallLog } from './timber.ts'
+import { crafted } from './craft.ts'
+import { palette, type Joinery } from './joinery.ts'
 import { day } from './daylight.ts'
 import { exposed } from './weather.ts'
 import * as T from 'three'
@@ -44,6 +45,8 @@ export function homestead(land: Land) {
     ...surface('cloth'),
     vertexColors: true,
   })
+  // Logs, footings and roofs come from the carpenter's bench.
+  const plans: ((j: Joinery) => void)[] = []
   const bundles = new Map<T.Material, T.BufferGeometry[]>()
   function add(g: T.BufferGeometry, color: number, material: T.Material) {
     const tone = new T.Color(color).multiplyScalar(0.87 + 0.24 * rng())
@@ -85,6 +88,9 @@ export function homestead(land: Land) {
       parts.forEach((part) => part.dispose())
     }
     bundles.clear()
+    const joinery = plans.splice(0)
+    if (joinery.length)
+      group.add(crafted(72019, (j) => joinery.forEach((plan) => plan(j)), { name: group.name, reach: 24 }))
   }
   // Flat rubble and paving follow the actual land surface. Keep the top
   // within a few centimetres of the walkable terrain beneath.
@@ -112,46 +118,34 @@ export function homestead(land: Land) {
       across ? 0.13 : wall.d,
       0x37271d,
     )
-    const rows = Math.ceil(wall.h / 0.195)
-    const pitch = wall.h / rows
-    for (let row = 0; row < rows; row++) {
-      const extension = row % 2 === 0 ? 0.39 : 0.28
-      add(
-        wallLog(
-          wall.x,
-          floor + 0.125 + row * pitch,
-          wall.z,
-          across ? wall.w + (wall.z < house.z ? 0.05 : extension) : 0.239,
-          pitch * 1.04,
-          across ? 0.24 : wall.d + extension,
-        ),
-        row < 2 ? 0x674a32 : 0x916c48,
-        wood,
-      )
-    }
-    board(
-      wall.x,
-      floor - 0.18,
-      wall.z,
-      wall.w + 0.045,
-      0.44,
-      wall.d + 0.045,
-      0x615d51,
-      rubble,
-    )
+    const rows = Math.ceil(wall.h / 0.205), pitch = wall.h / rows
+    plans.push((j) => {
+      for (let row = 0; row < rows; row++) {
+        // Logs lie half a course higher along the gables, where they cross.
+        const y = floor + 0.1 + (row + (across ? 0 : 0.5)) * pitch, long = across ? wall.w / 2 : wall.d / 2
+        // The two front walls stop at the door posts.
+        const front = across && wall.z < house.z
+        const low = -long - (front && wall.x > house.x ? 0 : 0.2), high = long + (front && wall.x < house.x ? 0 : 0.2)
+        const tone = j.tone(row < 2 ? 0x6b5a48 : 0x85633f, 0.17)
+        if (across) j.log(new T.Vector3(wall.x + low, y, wall.z), new T.Vector3(wall.x + high, y, wall.z), 0.118, tone)
+        else if (row < rows - 1) j.log(new T.Vector3(wall.x, y, wall.z + low), new T.Vector3(wall.x, y, wall.z + high), 0.118, tone)
+      }
+    })
   }
+  plans.push((j) => j.footing(house.x, house.z, house.w, house.d, floor + 0.04, land.height,
+    (x, z) => z < house.z - house.d / 2 + 0.1 && Math.abs(x - house.x) < 0.78))
   for (const x of [house.x - 0.76, house.x + 0.76])
     board(x, floor + 1.15, house.z - house.d / 2, 0.22, 2.3, 0.36, 0x634027)
   // Close the span to the eaves without lowering the door clearance.
   const lintelBottom = 2.075
-  const lintelTop = house.h + 0.085
+  const lintelTop = house.h - 0.01
   board(
     house.x,
     floor + (lintelBottom + lintelTop) / 2,
     house.z - house.d / 2,
     1.91,
     lintelTop - lintelBottom,
-    0.42,
+    0.36,
     0x8c633e,
   )
   board(
@@ -186,22 +180,6 @@ export function homestead(land: Land) {
       i % 3 === 0 ? 0x919183 : 0x7b786d,
     )
   }
-  // Separate stones along the plinth break the silhouette without widening
-  // the wall colliders or cluttering the opening.
-  for (const side of [-1, 1])
-    for (let i = 0; i < 12; i++) {
-      const z = house.z - house.d * 0.5 + 0.19 + i * 0.38
-      const x = house.x + side * (house.w * 0.5 + 0.175 + 0.07 * rng())
-      const height = land.height(x, z)
-      add(
-        new T.IcosahedronGeometry(1, 1)
-          .scale(0.15 + 0.09 * rng(), 0.15 + 0.04 * rng(), 0.23 + 0.04 * rng())
-          .rotateY(rng() * 0.75)
-          .translate(x, height + 0.049, z),
-        i % 3 ? 0x6d685b : 0x676f4e,
-        exposedStone,
-      )
-    }
   // A carved door frame reads as an entrance from across the yard.
   for (const side of [-1, 1]) {
     const x = house.x + side * 0.765
@@ -268,80 +246,31 @@ export function homestead(land: Land) {
     const pitch = Math.atan2(rise, plot.d / 2)
     const length = Math.hypot(rise, plot.d / 2)
     const eave = y + plot.h
-    const rows = 6
-    const sections = Math.ceil((plot.w + 0.55) / 0.31)
-    const width = (plot.w + 0.55) / sections
     for (const side of [-1, 1]) {
       for (let i = 0; i <= 5; i++)
         board(
-          plot.x + plot.w * (i / 5 - 0.5),
-          eave + rise / 2,
+          plot.x + (plot.w - 0.1) * (i / 5 - 0.5),
+          eave + rise / 2 - 0.05,
           plot.z + (side * plot.d) / 4,
           0.105,
           0.17,
-          length + 0.4,
+          length + 0.36,
           0x583b27,
           wood,
           side * pitch,
         )
-      for (let j = 0; j < rows; j++) {
-        const t = (j + 0.5) / rows
-        for (let i = 0; i < sections; i++) {
-          if (
-            damaged &&
-            side === -1 &&
-            i >= 2 &&
-            i < sections - 1 &&
-            j >= 1 &&
-            j <= 4 &&
-            !(i === 2 && j === 1)
-          )
-            continue
-          board(
-            plot.x + width * (i + 0.5 - sections / 2),
-            eave + rise * (1 - t) + 0.095,
-            plot.z + (side * t * plot.d) / 2,
-            width + 0.02,
-            0.095,
-            length / rows + 0.11,
-            plot === shed &&
-              !damaged &&
-              side === -1 &&
-              i >= 2 &&
-              i < sections - 1 &&
-              j >= 1 &&
-              j <= 4
-              ? i % 2
-                ? 0x957347
-                : 0xa17f51
-              : j % 2
-                ? 0x564437
-                : 0x735d48,
-            wood,
-            side * pitch,
-          )
-        }
-      }
-      for (let y = 0.075; y < rise; y += 0.15)
-        board(
-          plot.x + (side * plot.w) / 2,
-          eave + y,
-          plot.z,
-          0.18,
-          0.16,
-          plot.d * (1 - y / rise),
-          0x725238,
-        )
+      plans.push((j) => j.gable(plot.x + (side * plot.w) / 2, plot.z, plot.d, eave, rise + 0.05, side as 1 | -1, palette.grey))
     }
-    board(
-      plot.x,
-      eave + rise + 0.133,
-      plot.z,
-      plot.w + 0.63,
-      0.17,
-      0.19,
-      0x503b2d,
-    )
+    const reach = 0.42
+    const cover = { x: plot.x, y: eave + rise + 0.1, z: plot.z, length: plot.w + 0.7, depth: plot.d + reach * 2, drop: (rise * (plot.d / 2 + reach)) / (plot.d / 2), sag: 0.03 }
+    // The storm took the middle of the front slope.
+    const torn = (u: number, t: number, side: number) =>
+      side < 0 && t > 0.14 && t < 0.86 && u > 0.2 + 0.07 * Math.sin(t * 17) && u < 0.86 + 0.05 * Math.sin(t * 23)
+    plans.push((j) => {
+      if (plot === shed && damaged) j.shakes(cover, { moss: 0.3, gap: torn })
+      else j.shakes(cover, { moss: 0.3, tint: plot === shed ? (u, t, side) => (torn(u, t, side) ? 0xa98656 : undefined) : undefined })
+      j.bargeboards(cover, { wide: 0.18 })
+    })
   }
   roof(house, floor, false)
 
@@ -389,36 +318,18 @@ export function homestead(land: Land) {
   }
   board(bench.x, benchY + 0.79, bench.z, bench.w, 0.13, bench.d, 0x8a603d)
   const shedY = land.height(shed.x, shed.z)
-  const courses = Math.ceil(shed.h / 0.185)
+  const courses = Math.ceil(shed.h / 0.19)
   const course = shed.h / courses
-  for (let row = 0; row < courses; row++) {
-    const y = shedY + (row + 0.5) * course
-    for (const side of [-1, 1])
-      add(
-        wallLog(
-          shed.x + (side * shed.w) / 2,
-          y,
-          shed.z,
-          0.18,
-          course * 1.04,
-          shed.d + 0.18,
-        ),
-        0x79563b,
-        wood,
-      )
-    add(
-      wallLog(
-        shed.x,
-        y,
-        shed.z + shed.d / 2,
-        shed.w + 0.27,
-        course * 1.04,
-        0.18,
-      ),
-      0x75543b,
-      wood,
-    )
-  }
+  plans.push((j) => {
+    for (let row = 0; row < courses; row++) {
+      const y = shedY + 0.09 + row * course, tone = () => j.tone(row < 2 ? 0x6b5a48 : 0x7b5f42, 0.17)
+      for (const side of [-1, 1]) {
+        const x = shed.x + (side * shed.w) / 2
+        j.log(new T.Vector3(x, y, shed.z - shed.d / 2), new T.Vector3(x, y, shed.z + shed.d / 2 + 0.18), 0.108, tone())
+      }
+      if (row < courses - 1) j.log(new T.Vector3(shed.x - shed.w / 2 - 0.18, y + course / 2, shed.z + shed.d / 2), new T.Vector3(shed.x + shed.w / 2 + 0.18, y + course / 2, shed.z + shed.d / 2), 0.108, tone())
+    }
+  })
   for (const side of [-1, 1])
     board(
       shed.x + side * shed.w * 0.43,
@@ -511,21 +422,6 @@ export function homestead(land: Land) {
         0x342a20,
         wood,
       )
-    for (let i = 0; i < 5; i++) {
-      const x = house.x + side * (1.08 + i * 0.413)
-      const bottom = Math.min(floor - 0.15, land.height(x, front - 0.2) - 0.08)
-      const cap = floor + 0.067 + rng() * 0.06
-      board(
-        x,
-        (cap + bottom) / 2,
-        front - 0.09,
-        0.41,
-        cap - bottom,
-        0.245 + rng() * 0.055,
-        0x665f52,
-        rubble,
-      )
-    }
   }
   bake(root)
 
@@ -537,19 +433,15 @@ export function homestead(land: Land) {
   bake(repaired)
   const logs = new T.Group()
   const pileY = land.height(timberPile.x, timberPile.z)
-  for (let row = 0; row < 3; row++)
-    for (let i = 0; i < 4 - row; i++)
-      add(
-        new T.CylinderGeometry(0.099, 0.122, timberPile.w - 0.18 * rng(), 8)
-          .rotateZ(Math.PI / 2)
-          .translate(
-            timberPile.x,
-            pileY + 0.07 + row * 0.16,
-            timberPile.z + (i - (3 - row) / 2) * 0.181,
-          ),
-        row === 2 ? 0x8c683f : 0x644830,
-        wood,
-      )
+  plans.push((j) => {
+    for (let row = 0; row < 3; row++)
+      for (let i = 0; i < 4 - row; i++) {
+        const y = pileY + 0.1 + row * 0.165,
+          z = timberPile.z + (i - (3 - row) / 2) * 0.195,
+          long = timberPile.w / 2 - 0.03 * ((row * 5 + i * 7) % 4)
+        j.log(new T.Vector3(timberPile.x - long, y, z), new T.Vector3(timberPile.x + long, y, z), 0.095, j.tone(row === 2 ? 0x8c683f : 0x6d543b), { sides: 8, joints: 3, crook: 0.1 })
+      }
+  })
   bake(logs)
   root.add(damaged, repaired, logs)
   repaired.visible = false

@@ -55,6 +55,26 @@ export const soilShader = `
  vec3 soil = diffuseColor.rgb;
  soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*wet));
  soil *= 1.+.23*ridge-.33*rut;
+ // Steep ground is bare rock: tilted beds, cracks, lichen, and turf that
+ // hangs on where a ledge gives it room.
+ float crag = 1.-smoothstep(.66,.86,up);
+ if(crag>.01){
+   vec2 wall = vec2(place.x*.8+place.z*.6,place.y);
+   float broad = cloudNoise(wall*vec2(.07,.11)+7.), beds = place.y*.62+place.x*.10+3.2*broad;
+   float band = cloudNoise(vec2(beds,wall.x*.05)), crack = cloudNoise(wall*vec2(.62,.17)+vec2(2.*band));
+   float grit = cloudNoise(wall*vec2(1.9,2.6));
+   vec3 stone = mix(vec3(.072,.070,.066),vec3(.205,.190,.168),.6*band+.4*grit);
+   stone *= (.62+.55*smoothstep(.16,.46,crack))*(.8+.45*broad);
+   stone = mix(stone,vec3(.155,.160,.095),.45*smoothstep(.62,.84,grit*.5+broad*.6));
+   float ledge = smoothstep(.50,.66,cloudNoise(wall*vec2(.11,.42)+3.)+.55*(up-.55))*smoothstep(.36,.6,up);
+   stone = mix(stone,vec3(.060,.082,.030)*(.7+.7*grit),ledge);
+   // Close up, the grain of the rock; it stands out with the cracks.
+   float near = 1.-smoothstep(.03,.16,length(fwidth(wall)));
+   float grain = near>0. ? cloudNoise(wall*vec2(7.3,9.7)) : .5;
+   stone *= 1.+.62*near*(grain-.5);
+   soil = mix(soil,stone,crag);
+   stoneRise = crag*(1.-.7*ledge)*(.17*smoothstep(.12,.5,crack)+.07*grit+.03*near*grain)*(1.-smoothstep(.25,.9,length(fwidth(wall))));
+ }
  soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);
  soil = mix(soil,soil*vec3(1.17,.89,.62),cover.y);
  soil *= 1.-.34*moisture-.14*pools-(.08+.23*clouds)*shade;
@@ -80,7 +100,8 @@ export const soilShader = `
    pools = 0.;
  }
  diffuseColor.rgb = mix(soil, vec3(.75,.82,.88)*(.71+.29*hollows),frost);
- roughnessFactor = mix(mix(roughnessFactor,.46,moisture),.085,pools);
+ // Wet soil is dark more than shiny; only the hollows glisten.
+ roughnessFactor = mix(mix(roughnessFactor,mix(.74,.52,smoothstep(.45,.75,hollows)),moisture),.085,pools);
  roughnessFactor = mix(roughnessFactor,.91,frost);
 `
 

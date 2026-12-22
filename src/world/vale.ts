@@ -36,7 +36,7 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
   const region = regionView(renderer, land, woods)
   const field = turf(),
     cabin = lodge()
-  const air = ambience(land, time, cabin.lamps)
+  const air = ambience(cabin.lamps)
   const quay = waterfront(land)
   const fauna = wildlife(time)
   const evening = nightLights(land, time)

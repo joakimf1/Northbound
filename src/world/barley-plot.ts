@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { barleyPlot } from './homestead-layout.ts'
 import type { BarleyStage } from './barley-state.ts'
-import { random, type Land } from './cove.ts'
+import { n, random, smooth, type Land } from './cove.ts'
 import { exposed } from './weather.ts'
 import { project, surface } from './grain.ts'
 import { vegetationWind } from './vegetation-wind.ts'
@@ -51,23 +51,33 @@ export function makeBarleyPlot(land: Land) {
   const root = new T.Group()
   root.name = 'ravnhavn:holding/barley-plot'
   const rowWidth = w / rows
-  const soil = new T.PlaneGeometry(w, d, rows * 4, 18).rotateX(-Math.PI / 2)
+  // The ploughed earth spills a little past the plot and sinks into the turf
+  // along a ragged edge.
+  const spill = 0.3
+  const soil = new T.PlaneGeometry(w + spill * 2, d + spill * 2, 58, 54).rotateX(-Math.PI / 2)
   const pos = soil.attributes.position!
   const colors = new Float32Array(pos.count * 3)
   const rng = random(49357)
-  const dirt = new T.Color(0x5d4031),
-    ridge = new T.Color(0x8b6650),
+  const dirt = new T.Color(0x4a3226),
+    ridge = new T.Color(0x86624a),
     color = new T.Color()
   for (let i = 0; i < pos.count; i++) {
     const px = pos.getX(i),
       pz = pos.getZ(i)
-    const furrow = (1 - Math.cos(((px + w / 2) / rowWidth) * Math.PI * 2)) / 2
+    // The plough wavered, and the clods broke unevenly.
+    const waver = 0.05 * Math.sin(pz * 1.7 + 0.6) + 0.02 * Math.sin(pz * 5.3)
+    const furrow = (1 - Math.cos(((px + waver + w / 2) / rowWidth) * Math.PI * 2)) / 2
+    const lump = 0.5 + 0.5 * n(px * 7.3, pz * 6.1),
+      crumb = rng()
+    const out = Math.max(Math.abs(px) - w / 2, Math.abs(pz) - d / 2) + 0.16 * n(px * 2.3 + 9, pz * 2.1)
+    const inside = 1 - smooth((out + 0.08) / 0.24)
+    const height = 0.02 + furrow * (0.075 + 0.05 * lump) + 0.022 * crumb
     const elevation = land.height(x + px, z + pz)
-    pos.setXYZ(i, x + px, elevation + 0.034 + furrow * 0.049, z + pz)
+    pos.setXYZ(i, x + px, elevation - 0.05 + (0.05 + height) * inside, z + pz)
     color
       .copy(dirt)
-      .lerp(ridge, furrow * 0.67)
-      .multiplyScalar(0.91 + rng() * 0.16)
+      .lerp(ridge, furrow * 0.5 + lump * 0.25)
+      .multiplyScalar(0.8 + crumb * 0.3)
     color.toArray(colors, i * 3)
   }
   soil.setAttribute('color', new T.BufferAttribute(colors, 3))
@@ -101,7 +111,9 @@ export function makeBarleyPlot(land: Land) {
   const mature = new T.MeshLambertMaterial({ vertexColors: true })
   vegetationWind(leaf, 0.14)
   vegetationWind(mature, 0.105)
-  const count = rows * stations
+  // Several plants at every place along the row.
+  const plants = 4
+  const count = rows * stations * plants
   const groups: Record<Exclude<BarleyStage, 'empty'>, T.InstancedMesh> = {
     sown: new T.InstancedMesh(
       new T.IcosahedronGeometry(0.029, 0),
@@ -118,11 +130,11 @@ export function makeBarleyPlot(land: Land) {
   }
   const dummy = new T.Object3D()
   for (let row = 0; row < rows; row++)
-    for (let i = 0; i < stations; i++) {
-      const index = row * stations + i
-      const px = x - w / 2 + (row + 0.5) * rowWidth + (rng() - 0.5) * 0.13
-      const pz = z - d / 2 + ((i + 0.5) * d) / stations + (rng() - 0.5) * 0.12
-      const y = land.height(px, pz) + 0.068
+    for (let i = 0; i < stations * plants; i++) {
+      const index = row * stations * plants + i
+      const px = x - w / 2 + (row + 0.5) * rowWidth + (rng() - 0.5) * 0.24
+      const pz = z - d / 2 + ((i + 0.5) * d) / (stations * plants) + (rng() - 0.5) * 0.08
+      const y = land.height(px, pz) + 0.09
       const size = 0.72 + rng() * 0.3
       const angle = rng() * Math.PI * 2
       for (const [stage, mesh] of Object.entries(groups)) {

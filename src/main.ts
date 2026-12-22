@@ -48,7 +48,7 @@ import { rainfall } from './world/seasons.ts'
 import { wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
 import { weather, windStrength, wetness, snowOnGround } from './world/weather.ts'
-import { quality } from './core/quality.ts'
+import { applyDetail, quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
 import { headingOf, readMarkers, writeMarkers, type Spot } from './ui/navigation.ts'
 import { deliveryId } from './npc/market-job.ts'
@@ -69,6 +69,7 @@ import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
 import { createFjord } from './world/fjord.ts'
 import { addPier } from './world/pier.ts'
+import { regionHeight } from './world/region.ts'
 import { FloatTest, type PhysicsWorld } from './world/physics.ts'
 import { createStats } from './ui/stats.ts'
 
@@ -173,13 +174,14 @@ async function start() {
   const cycle = dayControls()
   const changeWeather = weather(scene, light, cycle.clock, sun, water)
   const post = lighting(renderer, camera, sun)
-  const marker = addPier(scene)
+  const marker = addPier(scene, regionHeight)
   const physics: PhysicsWorld = new FloatTest()
   const clock = new FixedClock()
   const preset = document.querySelector<HTMLSelectElement>('#quality')!
   let settings = quality(preset.value)
   function resize() {
     settings = quality(preset.value)
+    applyDetail(settings)
     sprayBudget.value = settings.spray
     water.userData.hz = settings.hz
     if (light.shadow.mapSize.x !== settings.shadow) {

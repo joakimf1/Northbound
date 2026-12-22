@@ -6,7 +6,9 @@ import { hallFurnishings } from './hall-furnishings.ts'
 import * as T from 'three'
 import { Models } from '../assets/models.ts'
 import { surface } from './grain.ts'
-import { exposed } from './weather.ts'
+import { crafted } from './craft.ts'
+import { footbridge, longhouse } from './longhouse.ts'
+import { regionHeight } from './region.ts'
 import { hall } from './hall-layout.ts'
 
 /** Must match LIGHT_SCALE in tools/longhouse_model.py. */
@@ -70,8 +72,6 @@ export async function loadHall(scene: T.Scene) {
   lightMap.flipY = false
   root.name = hall.id
   root.position.set(hall.x, hall.floor, hall.z)
-  const outside = finish()
-  exposed(outside)
   const inside = finish(lightMap)
   const embers = new T.MeshBasicMaterial({
     vertexColors: true,
@@ -88,11 +88,12 @@ export async function loadHall(scene: T.Scene) {
     } else if (node.name.includes('embers')) {
       node.material = embers
       node.layers.set(1)
-    } else {
-      node.material = outside
-      node.castShadow = node.receiveShadow = true
-    }
+    } else node.visible = false
   })
+  // The outside and the bridge are built here, out of the village's timber.
+  const name = hall.id + '/outside'
+  root.add(crafted(815, (j) => longhouse(j, (x, z) => regionHeight(x + hall.x, z + hall.z) - hall.floor), { name, reach: 34 }))
+  scene.add(crafted(816, (j) => footbridge(j, regionHeight), { name }))
   const fire = new T.PointLight(0xff8a3c, 0, 11, 1.8)
   fire.position.set(0, 0.8, 0)
   root.add(fire, hallFurnishings())

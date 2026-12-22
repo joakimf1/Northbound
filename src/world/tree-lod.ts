@@ -20,7 +20,7 @@ const smooth = (a: number, b: number, x: number) => {
 
 /** How far the full crowns reach when trees are modelled out to `range`;
  * from there on a third of the triangles looks the same. */
-export const closeRange = (range: number) => Math.max(14, range * 0.5)
+export const closeRange = (range: number) => Math.max(12, range * 0.42)
 
 export interface TreeLevels {
   near?: number
