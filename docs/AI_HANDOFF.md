@@ -2,7 +2,7 @@
 
 ## Resume here
 
-PR #131, the whole graphics pass (parts 1 to 4 below), is merged into main as 485c547 on 2026-12-22, with every GitHub check green on its head c71da65. No other pull request is open.
+PR #131 (the whole graphics pass, parts 1 to 4 below) and PR #132 (the respawn fix) are merged into main, #132 as b3932fd on 2026-12-22 with every GitHub check green. Next is the pull request with the compass, the hunting camp and the stone, described below; then market day and ice fishing on the same branch.
 - Respawn (Claude, claude/happy-maxwell-dldu4m, 2026-12-22): a fix from 2026-12-16 that never got a pull request, taken over from claude/confident-meitner-jcs2w9 (82d9652). Falling into the sea, and travel between course, pier and trail, reset the locomotion blend (`reset()` in locomotion.ts, meshy.ts and animation.ts), so no fall pose or hard landing carries over. Checked: typecheck, 709 unit tests, build and all 42 browser tests. The carry-over lasts a fraction of a second, too short to see at software-rendering speed; tests/locomotion.test.ts shows it.
 - Owner's decisions, 2026-12-22, in this order, Claude working on them: turn the compass so that east is +x, with place names and dialogue; polish the hunting camp and the rock faces up close; then market day and ice fishing. Nothing may look low poly.
 
@@ -12,7 +12,7 @@ Compass, hunting camp and stone (Claude, claude/happy-maxwell-dldu4m, 2026-12-22
 - Rock: world/crag-map.ts works out one tiling picture of broken, bedded rock with its slopes, and seasons.ts reads it for steep ground (`cragShader`) and for loose stone (`boulderShader`, `exposed(material, { rock: true })`). Steep ground goes by the smoothed slope, so no triangle edge shows between rock and grass; soil.ts sorts by the corners' normals to match.
 - Stones: fjord-forms.ts `stone(seed, true | splits)` is a block with flat broken faces. old-stones.ts replaces landmarks.ts and `markers()` in wilds.ts: ship setting, memorial stone, ledge, cairns, and the arch above the falls, whose piers are now solid (routes.ts `oldArch`).
 - Forest floor: forest-plants.ts models birch boletes and fireweed. Nothing loose lies on rock faces and trees keep off them (cove.ts `uprightness`). Each tree now draws its own litter (litter.ts), so clearing one spot no longer moves every log; the logs have therefore moved once, and 'view-log' with them.
-- Checked: see the pull request. New review start: 'view-camp'.
+- Checked: typecheck, all 715 unit tests, production build and all 42 browser tests in Chromium. Software Chromium, ms a frame at 800 x 480, before and now: view-market 733 and 713, hunt 747 and 723, view-pasture 560 and 573, view-falls 583 and 587. No timing on a real GPU. New review start: 'view-camp'.
 
 Graphics pass, part 1: air, distance, stream and everything that grows (Claude, claude/happy-maxwell-dldu4m, owner request 2026-12-20: "go over all graphics ... free rein"). PR #131, merged with main e4fbed0 (#128 to #130, both sides kept).
 - Air (world/air.ts): one haze for terrain, sky and sea, thicker near the water, replacing three's fog chunk. world/horizon.ts draws the land from 165 m to 620 m on a 10 m grid with tree cards baked from the real trees (tree-cards.ts). mountains.ts has lit rock, snow and forest.
