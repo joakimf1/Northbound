@@ -1,4 +1,5 @@
 import { Vector3, type Camera } from 'three'
+import type { Strike } from '../character/strike.ts'
 import type { Target } from '../combat/arms.ts'
 import './combat-health.css'
 
@@ -44,6 +45,7 @@ function meter(parent: HTMLElement, id: string) {
       box.classList.toggle('hit', decay > 0.45)
       bar.setAttribute('aria-label', name)
       bar.setAttribute('aria-valuemax', String(max))
+      bar.style.setProperty('--parts', String(max))
       bar.setAttribute('aria-valuenow', String(hp))
       fill.style.width = (100 * hp) / max + '%'
       const t = Math.min(1, decay / 0.4)
@@ -57,6 +59,34 @@ function meter(parent: HTMLElement, id: string) {
   }
 }
 
+/** Seconds the strokes of a string stay up after the last one. */
+const lingers = 0.95
+
+// The strokes played in a row, so that a string can be learnt and repeated.
+function strokes(parent: HTMLElement) {
+  const line = document.createElement('p')
+  line.className = 'stroke-string'
+  line.hidden = true
+  parent.append(line)
+  let seen = 0,
+    left = 0
+  return (strike: Strike, visible: boolean, dt: number) => {
+    if (strike.count !== seen) {
+      seen = strike.count
+      if (!strike.chain) line.replaceChildren()
+      while (line.children.length > 4) line.firstChild!.remove()
+      const name = document.createElement('span')
+      name.textContent = strike.form.name
+      name.classList.toggle('mighty', strike.mighty)
+      line.append(name)
+      left = lingers
+    }
+    left = strike.playing ? lingers : Math.max(0, left - dt)
+    line.hidden = !visible || !left || !line.children.length
+    line.style.opacity = String(Math.min(1, left / 0.35))
+  }
+}
+
 // Read actual wound counts, including arrow hits, throws and parries. Keep
 // a defeated enemy visible just long enough to see the last damage segment.
 export function combatHealth(camera: Camera, targets: Target[]) {
@@ -64,9 +94,11 @@ export function combatHealth(camera: Camera, targets: Target[]) {
   hud.id = 'combat-health'
   document.body.append(hud)
   const self = meter(hud, 'player')
+  const string = strokes(hud)
   const meters = new Map<Target, ReturnType<typeof meter>>()
   const point = new Vector3()
-  return (dt: number, at: { x: number; z: number }, visible: boolean) => {
+  return (dt: number, at: { x: number; z: number }, visible: boolean, strike: Strike) => {
+    string(strike, visible, dt)
     let nearest = Infinity,
       player = 3
     const placed: { x: number; y: number }[] = []

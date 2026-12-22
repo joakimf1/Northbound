@@ -42,7 +42,9 @@ test('a sparring bout runs without errors', async ({ page }) => {
     // Z stabs as well as a click.
     if (i % 2) await page.keyboard.press('z')
     else await page.mouse.click(540, 340)
-    await frames(14)
+    await frames(3)
+    await expect(page.locator('.stroke-string')).toBeVisible()
+    await frames(11)
     if (toasts.some((t) => /Touch!|touches you/.test(t))) break
   }
   expect(toasts.join(' | ')).toMatch(/Touch!|touches you/)

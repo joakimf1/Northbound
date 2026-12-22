@@ -8,10 +8,14 @@ import type { Command } from './motor.ts'
  */
 export const stick = { x: 0, y: 0, active: false }
 
+/** Milliseconds the attack is held for a heavy blow. */
+export const heavyHold = 280
+
 export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   const keys = new Set<string>()
   let stance:Stance='stand'
   let move: Move | undefined
+  let press: { id: number; x: number; y: number; at: number } | undefined
   let auto = false,
     jump = false,
     walk = false,
@@ -24,6 +28,7 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
     bow = false
   const clear = () => {
     move = undefined
+    press = undefined
     guard = false
     bow = false
     auto = false
@@ -35,7 +40,16 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   }
   // A left click on the game view attacks; a drag still turns the camera.
   // Holding the right button on the game view guards.
-  let press: { id: number; x: number; y: number; at: number } | undefined
+  // Held still for a moment instead, it becomes a heavy blow.
+  let holding: ReturnType<typeof setTimeout> | undefined
+  const begin = (e: PointerEvent) => {
+    clearTimeout(holding)
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
+    holding = setTimeout(() => {
+      if (press) heavy = true
+      press = undefined
+    }, heavyHold)
+  }
   window.addEventListener('contextmenu', (e) => {
     if (e.target instanceof HTMLCanvasElement) e.preventDefault()
   })
@@ -43,18 +57,14 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   // tap on the view does nothing.
   window.addEventListener('pointerdown', (e) => {
     if (e.button === 2 && e.target instanceof HTMLCanvasElement) guard = true
-    press =
-      e.button === 0 &&
-      e.pointerType !== 'touch' &&
-      e.target instanceof HTMLCanvasElement
-        ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
-        : undefined
+    if (e.button === 0 && e.pointerType !== 'touch' && e.target instanceof HTMLCanvasElement) begin(e)
+    else press = undefined
   })
   const release = (e: PointerEvent) => {
     if (
       press?.id === e.pointerId &&
       Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6 &&
-      e.timeStamp - press.at < 400
+      e.timeStamp - press.at < heavyHold
     )
       attack = true
     press = undefined
@@ -62,14 +72,13 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
   // A second button pressed while another is down arrives as a move: the
   // guard (or a bow's draw) held with the right button, then a left click.
   window.addEventListener('pointermove', (e) => {
+    if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= 6)
+      press = undefined
     if (e.button === 2) guard = (e.buttons & 2) !== 0
     if (e.button === 0) {
-      if (e.buttons & 1)
-        press =
-          e.target instanceof HTMLCanvasElement
-            ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp }
-            : undefined
-      else release(e)
+      if (!(e.buttons & 1)) release(e)
+      else if (e.target instanceof HTMLCanvasElement) begin(e)
+      else press = undefined
     }
   })
   window.addEventListener('pointerup', (e) => {
@@ -152,7 +161,10 @@ export function keyboard(reset: (place: 'course' | 'pier' | 'trail') => void) {
       return pressed
     },
     takeHeavy() { const pressed = heavy; heavy = false; return pressed },
-    get guardSide() { return Number(keys.has('KeyA')) - Number(keys.has('KeyD')) },
+    /** −1 (right) to 1 (left): where a guard leans and a stroke comes from. */
+    get guardSide() {
+      return stick.active ? -stick.x : Number(keys.has('KeyA')) - Number(keys.has('KeyD'))
+    },
     takeKick() { const pressed=kick; kick=false; return pressed },
     takeCast() { const pressed = cast; cast = false; return pressed },
     /** True once per click on the game view or press of Z (attack). */

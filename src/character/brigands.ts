@@ -5,6 +5,7 @@
 // axe and shield built in (sparring-partner.ts).
 import { Group, MathUtils, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three'
 import { itemModel } from '../items/item-models.ts'
+import { withStrokes } from './axe-chop.ts'
 import { registry } from '../items/kit.ts'
 import { figure } from './figure-models.ts'
 import { cast, figures, type Person as Anyone } from './figures.ts'
@@ -69,7 +70,7 @@ export async function brigand(person: Person): Promise<Fighter> {
     if (clip) clip.name = name
     return clip ? [clip] : []
   })
-  return { ...equip(root, cast(person).id as Brigand), root, clips: [...clips.filter((c) => !(c.name in armedClips)), ...own] }
+  return { ...equip(root, cast(person).id as Brigand), root, clips: withStrokes([...clips.filter((c) => !(c.name in armedClips)), ...own]) }
 }
 
 export function equip(root: Object3D, id: Brigand): { weapon?: Object3D; shield?: Object3D } {

@@ -12,10 +12,17 @@ export type Defence='up'|'parry'|'none'
 export class Ambush {
   at:Spot
   home:Spot
-  health=3
+  /** Wounds he can take: a plain blow gives one, a mighty blow or an arrow two. */
+  health:number
+  readonly max:number
+  /** Seconds a plain blow no longer breaks off his attack. */
+  private poise=0
   hits=0
   clip='Alert'
   private attackAngle=0
+  private attacks=0
+  /** The way back of a double stroke is still to come. */
+  private again=false
   private side=1
   private recoil=0
   private time=0
@@ -24,23 +31,30 @@ export class Ambush {
   private recovery=0
   private stagger=0
   private retreat=0
-  constructor(home:Spot){
+  constructor(home:Spot,health=5){
+    this.health=this.max=health
     this.home=home
     this.at={...home}
   }
   fallBack() {
     this.retreat=12
     this.windup=0
+    this.again=false
     this.hits=0
   }
   get attacking(){ return this.windup>0 }
   strike(damage:1|2=1,zone:HitZone='body',force=.6){
     if(!this.health || this.retreat>0)return false
+    this.health=Math.max(0,this.health-damage)
+    // He takes the next plain blow on his feet after a mighty one, so an
+    // endless string is answered.
+    if(damage===1 && this.poise>0 && this.health)return true
+    if(damage===2)this.poise=2.1
     this.windup=0
+    this.again=false
     this.recoil=.12+.17*force
     this.stagger=(zone==='legs' ? .88 : .55) + .18*(force-.6)
     this.clip=zone==='head' ? 'Hit_React_2' : 'Hit_React'
-    this.health=Math.max(0,this.health-damage)
     return true
   }
   step(player:Spot,cart:Spot|undefined,defence:Defence,dt:number,guardYaw?:number,flank?:Spot){
@@ -55,6 +69,7 @@ export class Ambush {
     }
     const range=distance(player,this.at)
     this.recovery-=dt
+    this.poise-=dt
     this.retreat-=dt
     this.stagger-=dt
     if(this.recoil>0){
@@ -69,7 +84,15 @@ export class Ambush {
         return
       }
       this.recovery=1.15
-      if(range>2.05 || Math.cos(this.attackAngle-angle)<.72)return 'miss'
+      const facing=this.attackAngle
+      if(this.again){
+        // The axe comes straight back, turned a little after a sidestep.
+        this.again=false
+        this.windup=.45
+        const off=Math.atan2(Math.sin(angle-this.attackAngle),Math.cos(angle-this.attackAngle))
+        this.attackAngle+=Math.max(-.5,Math.min(.5,off))
+      }
+      if(range>2.05 || Math.cos(facing-angle)<.72)return 'miss'
       if (guardYaw!==undefined) {
         const bearing=Math.atan2(player.x-this.at.x,player.z-this.at.z)
         if (!guardCovers(guardYaw,bearing,false)) defence='none'
@@ -77,6 +100,8 @@ export class Ambush {
       }
       if(defence==='up')return 'block'
       if(defence==='parry'){
+        this.again=false
+        this.windup=0
         this.recoil=.26
         this.stagger=1.25
         this.clip='Hit_React'
@@ -84,9 +109,13 @@ export class Ambush {
       }
       if(++this.hits>=3){
         this.hits=0
+        this.again=false
+        this.windup=0
         this.retreat=12
         return 'defeat'
       }
+      this.again=false
+      this.windup=0
       return 'hit'
     }
     const chasing=this.retreat<=0 && range<17 && distance(player,this.home)<29
@@ -111,7 +140,9 @@ export class Ambush {
     else if(chasing && this.recovery<=0){
       this.side*=-1
       this.attackAngle=angle
-      this.clip='Left_Slash'
+      // Two of three attacks are a cut and the way back.
+      this.again=this.attacks++%3!==0
+      this.clip=this.again ? 'Reap' : 'Left_Slash'
       this.windup=.57
       return 'swing'
     }

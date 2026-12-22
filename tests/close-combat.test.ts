@@ -74,11 +74,12 @@ test('high road raiders take turns, share hits and give ground after defeat',()=
 
 test('a wounded survivor surrenders and cannot award another victory',()=>{
   const band=new RoadBand(player,true)
-  for (const i of [1,1,0,0])assert.ok(band.strike(i,'body'))
+  // The flanker falls first, after five blows; three on the other leave him two.
+  for (const i of [1,1,1,1,0,0,0])assert.ok(band.strike(i,'body'))
   assert.ok(!band.cleared)
-  assert.ok(band.strike(0,'body'))
+  assert.ok(band.strike(1,'body'))
   assert.ok(band.cleared)
-  assert.ok(!band.strike(1,'body'))
+  assert.ok(!band.strike(0,'body'))
 })
 
 test('raiders, the draug and a sparring partner separate even from the same starting point', () => {

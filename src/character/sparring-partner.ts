@@ -15,9 +15,10 @@ import {fallRig} from './fall.ts'
 import {droppedAxe} from './dropped-axe.ts'
 import { Models } from '../assets/models.ts'
 import { characterUrl } from './character-files.ts'
-import { withChop } from './axe-chop.ts'
+import { withStrokes } from './axe-chop.ts'
 import { brigand, brigands } from './brigands.ts'
 import type { Capsule } from '../combat/sweep.ts'
+import { foeAttacks, type FoeAttack } from '../combat/foe-attacks.ts'
 import { Sparring, type SparState } from '../combat/sparring.ts'
 import { sites } from '../world/sites.ts'
 import { dwellings } from '../world/ravnhavn-layout.ts'
@@ -50,11 +51,10 @@ const models = new Models(
 )
 
 /** Clip per bout state; `walk` replaces `guard` while he steps. */
-const clipFor: Record<SparState | 'walk' | 'flinch2', string> = {
+const clipFor: Record<Exclude<SparState, 'attack'> | 'walk' | 'flinch2', string> = {
   waiting: 'Idle_12',
   guard: 'Alert',
   walk: 'Walking',
-  attack: 'Left_Slash',
   block: 'Block',
   flinch: 'Hit_React',
   flinch2: 'Hit_React_2',
@@ -72,7 +72,7 @@ const axeHead = new Vector3(0.483, 0.334, -0.18)
 const axeSpan = [0.35, 1.18] as const
 /** The outlaw's hand axe in its own frame: up the haft to the edge. */
 const haftSpan = [0.16, 0.6] as const
-const once = new Set(['attack', 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
+const once = new Set([...Object.keys(foeAttacks), 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
 const fade = 0.2
 
 /**
@@ -102,7 +102,10 @@ export async function loadSparringPartner(
   parent.add(root)
   const mixer = new AnimationMixer(model)
   const actions = new Map<string, AnimationAction>()
-  for (const [key, name] of Object.entries(clipFor)) {
+  // What he has the clips for, he can do.
+  const repertoire = (Object.keys(foeAttacks) as FoeAttack[]).filter((id) =>
+    clips.some((c) => c.name === foeAttacks[id].clip))
+  for (const [key, name] of [...Object.entries(clipFor), ...repertoire.map((id) => [id, foeAttacks[id].clip] as const)]) {
     const clip = clips.find((c) => c.name === name)
     if (!clip) throw new Error('Sparring partner lacks clip ' + name)
     // Attacks and reactions must not carry him off his spot.
@@ -113,7 +116,7 @@ export async function loadSparringPartner(
     }
     actions.set(key, action)
   }
-  const bout = new Sparring(home, undefined, Math.random, walled)
+  const bout = new Sparring(home, undefined, Math.random, walled, repertoire)
   let hand: Object3D | undefined
   model.traverse((node) => {
     if (!hand && /RightHand$/.test(node.name)) hand = node
@@ -152,7 +155,7 @@ export async function loadSparringPartner(
             : 'flinch'
           : (s === 'guard' || s === 'waiting') && bout.pace > 0.2
             ? 'walk'
-            : s
+            : s === 'attack' ? bout.attack : s
       // The same one-shot clip again (a second attack): play it from the top.
       const again =
         key === showing && once.has(key) && bout.time < 0.05 && actions.get(key)!.time > 0.3
@@ -214,5 +217,5 @@ export async function loadSparringPartner(
 /** Brand's body and arms, which the draug at the barrow has too. */
 export async function frostfang() {
   const { root, clips } = await models.instantiate('sparring-partner')
-  return { root, clips: withChop(clips) }
+  return { root, clips: withStrokes(clips) }
 }

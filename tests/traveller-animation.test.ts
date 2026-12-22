@@ -1,40 +1,18 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
 import { Group, Quaternion, Vector3, AnimationMixer, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { fallRig } from '../src/character/fall.ts'
 import { droppedAxe } from '../src/character/dropped-axe.ts'
 import { loadMeshyTraveller } from '../src/character/meshy.ts'
-import { propPose } from '../src/character/prop-pose.ts'
-import { Strike } from '../src/character/strike.ts'
-import { Sheath } from '../src/character/draw.ts'
 import { gear } from '../src/character/gear.ts'
 import { registry } from '../src/items/kit.ts'
 import { Equipment } from '../src/items/equipment.ts'
-import { sweepHit } from '../src/combat/sweep.ts'
 import { rowingPose } from '../src/character/rowing.ts'
 import type { Rig } from '../src/character/rig.ts'
 import curl from '../src/character/oar-grip.json' with { type: 'json' }
 import { oarGrip } from '../src/character/oar-grip.ts'
-
-// Test the shipped player as well as the procedural fixture. Remove only the
-// image references so the GLB can be sampled without a browser image decoder.
-const traveller = () => rigAsset('meshy-traveller-male')
-async function rigAsset(name: string) {
-  const file = readFileSync('public/assets/characters/' + name + '.glb')
-  const size = file.readUInt32LE(12)
-  const json = JSON.parse(file.toString('utf8', 20, 20 + size))
-  json.materials = json.materials.map(() => ({}))
-  delete json.images
-  delete json.textures
-  const header = Buffer.from(JSON.stringify(json))
-  assert.ok(header.length <= size)
-  file.fill(32, 20, 20 + size)
-  header.copy(file, 20)
-  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(file).buffer, '')
-}
+import { fighter, rigAsset, traveller } from './fighter.ts'
 
 test('all traveller clips keep the skinned skeleton finite throughout playback', async () => {
   const { scene, animations } = await traveller()
@@ -126,86 +104,20 @@ test('both palm centres track the moving handles through the idle scan and fishi
   }
 })
 
-test('buffered weapon arcs cross a target in front of the shipped traveller', async (t) => {
-  // Keep the production mixer, socket placement, IK and sweep. Only skip
-  // image decoding and the network load.
+test('the support palm stays on the moving haft through carry, guard and a whole string', async t=>{
   t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
-  const pose = { x: 0, y: 0, z: 0, yaw: 0, speed: 0, side: 0, forward: 0,
-    vy: 0, grounded: true, turn: 0 }
-  for (const id of ['sword', 'broad-axe', 'spear']) {
-    const actor = await loadMeshyTraveller()
-    const held = gear(actor.model, actor.rigId!, () => new Group())
-    held.sync(Equipment.from(registry, {
-      'mainHand/0': { item: 'northbound:' + id, count: 1 },
-    }))
-    const layer = propPose(actor.root)
-    const blade = new Sheath(), strike = new Strike()
-    blade.ready(true)
-    const target = { x: 0, y0: .85, y1: 1.55, radius: .3, z: id === 'spear' ? -2.4 : -1.7 }
-    const base = new Vector3(), tip = new Vector3()
-    const hits = new Set<number>()
-    const path: Vector3[] = []
-    for (let i = 0; i < 190; i++) {
-      if (i === 20 || i === 48) strike.press(blade)
-      layer.restore()
-      blade.update(1 / 60)
-      strike.update(1 / 60, blade)
-      actor.update(pose, 1 / 60, () => 0, blade, strike)
-      layer.update(strike, 0, blade.guard)
-      const a = base.toArray(), b = tip.toArray()
-      assert.ok(held.bladeSegment('mainHand', base, tip))
-      if (!strike.cutting) continue
-      if (strike.followUp) path.push(tip.clone())
-      if (sweepHit(a, b, base.toArray(), tip.toArray(), target)) hits.add(strike.count)
-    }
-    assert.deepEqual([...hits], [1, 2], id)
-    const start = path[0]!, end = path.at(-1)!
-    if (id === 'sword') assert.ok(start.x > 1 && end.x < -.6)
-    if (id === 'broad-axe') assert.ok(start.y > 2 && end.y < .75)
-    if (id === 'spear') {
-      const far = Math.min(...path.map(p => p.z))
-      assert.ok(start.z - far > .7 && end.z - far > .25)
-    }
-  }
-})
-
-test('the support palm stays on the moving haft through carry, guard and both cuts', async t=>{
-  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
-  const {itemModel}=await import('../src/items/item-models.ts')
-  const pose={x:0,y:0,z:0,yaw:0,speed:0,side:0,forward:0,vy:0,grounded:true,turn:0}
   for (const id of ['dane-axe','hunting-spear']) {
-    const actor=await loadMeshyTraveller()
-    const held=gear(actor.model,actor.rigId!,itemModel)
-    held.sync(Equipment.from(registry,{'mainHand/0':{item:'northbound:'+id,count:1}}))
-    const layer=propPose(actor.root)
-    const blade=new Sheath(), strike=new Strike()
-    blade.ready(true)
-    const base=new Vector3(), tip=new Vector3(), palm=new Vector3()
-    const hits=new Set<number>()
-    let gap=0, min=Infinity, max=0
-    const target={ x:0, y0:.76, y1:1.58, radius:.33, z:id==='dane-axe'?-1.63:-2.05 }
-    for(let i=0;i<266;i++){
-      if(i===52)strike.press(blade)
-      if(i===69)strike.press(blade,'heavy')
-      layer.restore()
-      blade.update(1/60)
-      strike.update(1/60,blade)
-      actor.update(pose,1/60,()=>0,blade,strike)
-      layer.update(strike,i<48?Math.sin(i/48*Math.PI):0,blade.guard)
-      const a=base.toArray(), b=tip.toArray()
-      assert.ok(held.bladeSegment('mainHand',base,tip))
-      const left=actor.bones.leftHand
-      palm.set(0,.102,-.035).divideScalar(left.getWorldScale(new Vector3()).x)
-      left.localToWorld(palm)
-      held.node('mainHand')!.worldToLocal(palm)
-      gap=Math.max(gap,Math.hypot(palm.x,palm.z))
-      min=Math.min(min,palm.y)
-      max=Math.max(max,palm.y)
-      if(strike.cutting && sweepHit(a,b,base.toArray(),tip.toArray(),target)) hits.add(strike.count)
+    const f=await fighter(id)
+    let gap=0
+    const step=(guard=0)=>{ f.step(1/60,1.6,[],guard); gap=Math.max(gap,f.palmGap()) }
+    for(let i=0;i<48;i++)step(Math.sin(i/48*Math.PI))
+    for(const kind of ['light','light','heavy'] as const){
+      f.strike.press(f.blade,kind,1,f.style)
+      for(let i=0;i<32;i++)step()
     }
+    for(let i=0;i<150;i++)step()
+    assert.equal(f.strike.count,3)
     assert.ok(gap<.006,id+' palm gap '+gap)
-    assert.ok(min>.15 && max-min>.1,id+' hand travel '+min+' to '+max)
-    assert.deepEqual([...hits],[1,2],id)
   }
 })
 
@@ -262,104 +174,6 @@ test('rest pins the pelvis to its seat and the horn follows the hand only while 
   assert.ok(!horn.visible)
   const recovered=hips.getWorldPosition(new Vector3())
   assert.ok(recovered.distanceTo(standing)<.01)
-})
-
-test('all three light strikes reach a standing opponent and keep both grips on long weapons', async (t) => {
-  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
-  const { styleFor } = await import('../src/character/weapon-motion.ts')
-  const { itemModel } = await import('../src/items/item-models.ts')
-  const pose = {
-    x: 0,
-    y: 0,
-    z: 0,
-    yaw: 0,
-    speed: 0,
-    side: 0,
-    forward: 0,
-    vy: 0,
-    grounded: true,
-    turn: 0,
-  }
-  const ranges = {
-    sword: 1.7,
-    'hand-axe': 1.4,
-    'broad-axe': 1.5,
-    'bearded-axe': 1.5,
-    ravenbite: 1.55,
-    spear: 2.35,
-    'hunting-spear': 2.04,
-    'dane-axe': 1.65,
-    javelin: 1.85,
-  }
-  const results = []
-  for (const [name, distance] of Object.entries(ranges)) {
-    const id = 'northbound:' + name,
-      spec = registry.get(id).equip
-    const actor = await loadMeshyTraveller()
-    const layer = propPose(actor.root)
-    const held = gear(actor.model, actor.rigId!, itemModel)
-    held.sync(Equipment.from(registry, { 'mainHand/0': { item: id, count: 1 } }))
-    const blade = new Sheath(),
-      strike = new Strike()
-    blade.ready(true)
-    const base = new Vector3(),
-      tip = new Vector3(),
-      palm = new Vector3()
-    const target = { x: 0, z: -distance, y0: 0.76, y1: 1.55, radius: 0.32 }
-    const hits = new Set<number>()
-    const third: Vector3[] = []
-    let gap = 0,
-      jump = 0
-    for (let i = 0; i < 350; i++) {
-      if (i === 20 || (strike.playing && strike.count < 3 && strike.cutting && !strike.queued))
-        strike.press(
-          blade,
-          'light',
-          name === 'dane-axe' ? 0.84 : name === 'javelin' ? 1.15 : 1,
-          styleFor(spec),
-        )
-      layer.restore()
-      blade.update(1 / 60)
-      const before = strike.count
-      strike.update(1 / 60, blade)
-      actor.update(pose, 1 / 60, () => 0, blade, strike)
-      layer.update(strike, 0, blade.guard)
-      const a = base.toArray(),
-        b = tip.toArray()
-      assert.ok(held.bladeSegment('mainHand', base, tip))
-      if (before && before !== strike.count)
-        jump = Math.max(jump, tip.distanceTo(new Vector3(...b)))
-      if (spec?.twoHanded) {
-        const left = actor.bones.leftHand
-        palm.set(0, 0.102, -0.035).divideScalar(left.getWorldScale(new Vector3()).x)
-        left.localToWorld(palm)
-        held.node('mainHand')!.worldToLocal(palm)
-        gap = Math.max(gap, Math.hypot(palm.x, palm.z))
-      }
-      if (!strike.cutting) continue
-      if (strike.chain === 2) third.push(tip.clone())
-      if (sweepHit(a, b, base.toArray(), tip.toArray(), target)) hits.add(strike.count)
-    }
-    results.push({ name, hits: [...hits], gap, jump, third })
-  }
-  for (const { name, hits, gap, jump, third } of results) {
-    assert.deepEqual(hits, [1, 2, 3], name)
-    assert.ok(gap < 0.006, name + ' palm gap ' + gap)
-    assert.ok(jump < 0.015, name + ' tip discontinuity ' + jump)
-    assert.ok(third.length > 8)
-    if (name.includes('spear') || name === 'javelin') {
-      const z = Math.min(...third.map((v) => v.z))
-      assert.ok(
-        third[0]!.z - z > 0.36 && third.at(-1)!.z - z > 0.13,
-        name + ' must extend and withdraw',
-      )
-    } else {
-      assert.ok(
-        third[0]!.x < -0.3 && third.at(-1)!.x > 0.6,
-        name + ' must cross back from the left',
-      )
-    }
-  }
 })
 
 test('both duel rigs fall onto the ground, then restore the animated skeleton', async () => {
@@ -427,97 +241,4 @@ test('the helmet sits level in the bind pose and stays in the head frame', async
   }
   worn.sync(new Equipment(registry))
   assert.deepEqual(skin.geometry.getAttribute('position').array, original)
-})
-
-test('light and finishing attacks with each melee weapon reach a close opponent', async (t) => {
-  t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
-  const { styleFor } = await import('../src/character/weapon-motion.ts')
-  const { itemModel } = await import('../src/items/item-models.ts')
-  const pose = {
-    x: 0,
-    y: 0,
-    z: 0,
-    yaw: 0,
-    speed: 0,
-    side: 0,
-    forward: 0,
-    vy: 0,
-    grounded: true,
-    turn: 0,
-  }
-  const wolf = [
-    { x: 0, z: -1.42, y0: 0.36, y1: 0.88, radius: 0.34 },
-    { x: 0, z: -0.785, y0: 0.73, y1: 0.97, radius: 0.24 },
-  ]
-  const missed: string[] = []
-  for (const low of [true, false])
-    for (const kind of ['light', 'heavy'] as const)
-      for (const name of [
-        'sword',
-        'seax',
-        'hand-axe',
-        'broad-axe',
-        'bearded-axe',
-        'ravenbite',
-        'spear',
-        'dane-axe',
-        'hunting-spear',
-        'javelin',
-      ]) {
-        const targets = low ? wolf : [{ x: 0, z: -1.24, y0: 0.48, y1: 1.5, radius: 0.32 }]
-        const id = 'northbound:' + name
-        const actor = await loadMeshyTraveller()
-        const layer = propPose(actor.root)
-        const held = gear(actor.model, actor.rigId!, itemModel, true)
-        held.sync(Equipment.from(registry, { 'mainHand/0': { item: id, count: 1 } }))
-        const blade = new Sheath(),
-          strike = new Strike()
-        blade.ready(true)
-        const base = new Vector3(),
-          tip = new Vector3()
-        let clearance = Infinity,
-          frame = 0
-        let hit = false
-        for (let i = 0; i < 108; i++) {
-          if (i === 18)
-            strike.press(
-              blade,
-              kind,
-              name === 'dane-axe' ? 0.84 : 1,
-              styleFor(registry.get(id).equip),
-            )
-          layer.restore()
-          blade.update(1 / 60)
-          strike.update(1 / 60, blade)
-          if (i === 18) strike.focus(low ? 1.42 : 1.24, low, 1)
-          held.stow('mainHand', false)
-          actor.update(pose, 1 / 60, () => 0, blade, strike)
-          layer.update(strike, 0, blade.guard)
-          const a = base.toArray(),
-            b = tip.toArray()
-          assert.ok(held.bladeSegment('mainHand', base, tip))
-          if (strike.playing && registry.get(id).equip?.twoHanded) {
-            const head = actor.bones.head.getWorldPosition(new Vector3())
-            head.y += 0.115
-            held.node('mainHand')!.worldToLocal(head)
-            const height = Math.max(
-              name === 'hunting-spear' ? -0.65 : -0.165,
-              Math.min(name === 'hunting-spear' ? 1.54 : 1.19, head.y),
-            )
-            const d = Math.hypot(head.x, head.z, head.y - height)
-            if (d < clearance) {
-              clearance = d
-              frame = i
-            }
-          }
-          if (
-            strike.cutting &&
-            targets.some((c) => sweepHit(a, b, base.toArray(), tip.toArray(), c))
-          )
-            hit = true
-        }
-        assert.ok(clearance > 0.18, name + ' shaft too close to head at frame ' + frame)
-        if (!hit) missed.push(name + ' ' + kind + (low ? ' wolf' : ' raider'))
-      }
-  assert.deepEqual(missed, [])
 })

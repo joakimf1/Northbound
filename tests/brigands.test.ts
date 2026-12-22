@@ -8,8 +8,9 @@ import { brigands, equip, letGo, roadBands, type Brigand } from '../src/characte
 import { dress, dyed } from '../src/character/dress.ts'
 import { outfits, wardrobe, type Figure, type Outfit } from '../src/character/outfits.ts'
 import { droppedAxe } from '../src/character/dropped-axe.ts'
-import { chop, withChop } from '../src/character/axe-chop.ts'
+import { chop, withStrokes } from '../src/character/axe-chop.ts'
 import { fallRig } from '../src/character/fall.ts'
+import { foeAttacks } from '../src/combat/foe-attacks.ts'
 import { raiderTiming } from '../src/combat/sparring.ts'
 import { sweepHit } from '../src/combat/sweep.ts'
 import { lines } from '../src/economy/caravans.ts'
@@ -101,7 +102,7 @@ test('the chop falls on an opponent ahead while a blow can land, and not before'
 
 test("Brand's own chop lands in the same time and leaves him on his spot", async () => {
   const { scene, animations } = await load('npc-frostfang-raider.glb')
-  const at = pose(scene, withChop(animations), 'Left_Slash')
+  const at = pose(scene, withStrokes(animations), 'Left_Slash')
   const hand = scene.getObjectByName('mixamorigRightHand')!
   const hips = scene.getObjectByName('mixamorigHips')!
   const [from, to] = raiderTiming.attack.hit
@@ -122,6 +123,49 @@ test("Brand's own chop lands in the same time and leaves him on his spot", async
   }
   assert.ok(touches.some((t) => t >= from && t <= to), 'never lands: ' + touches.map((t) => t.toFixed(2)))
   assert.ok(touches.every((t) => t > from - 0.05), 'touches at ' + touches.map((t) => t.toFixed(2)))
+})
+
+test('the wide cut and its way back both cross an opponent, on every one of them', async () => {
+  for (const id of [...ids, undefined]) {
+    const { scene, animations } = await load(id ? brigands[id].file : 'npc-frostfang-raider.glb')
+    const weapon = id && equip(scene, id).weapon
+    const hand = scene.getObjectByName('mixamorigRightHand')!
+    const hips = scene.getObjectByName('mixamorigHips')!
+    const clips = withStrokes(animations)
+    const { clip, length, hits } = foeAttacks.reap
+    const at = pose(scene, clips, clip)
+    const edge = (t: number) => {
+      at(t)
+      const point = (y: number, span: number) => (weapon
+        ? new Vector3(0, y, 0).applyMatrix4(weapon.matrixWorld)
+        : new Vector3(0.483, 0.334, -0.18).multiplyScalar(span).applyMatrix4(hand.matrixWorld)).toArray()
+      return [point(0.16, 0.35), point(0.6, 1.18)] as const
+    }
+    for (const [i, [from, to]] of hits.entries()) {
+      let touched = false
+      // He steps in again for the second one (Sparring, Ambush).
+      const target = { x: 0, z: i ? 0.95 : 1.1, y0: 0.55, y1: 1.55, radius: 0.32 }
+      for (let t = from; t <= to; t += 1 / 60) {
+        const [a0, a1] = edge(t), [b0, b1] = edge(t + 1 / 60)
+        if (sweepHit(a0, a1, b0, b1, target)) touched = true
+      }
+      assert.ok(touched, `${id ?? 'Brand'} misses at ${from}`)
+    }
+    for (let t = 0; t < length; t += 0.1) {
+      at(t)
+      const { x, z } = hips.getWorldPosition(new Vector3())
+      assert.ok(Math.hypot(x, z) < 0.55, `${id ?? 'Brand'} wanders off at ${t.toFixed(1)}: ${x.toFixed(2)} ${z.toFixed(2)}`)
+    }
+  }
+})
+
+test('Brand has a string of his own and a kick, which the brigands do not', async () => {
+  const names = (clips: { name: string }[]) => Object.values(foeAttacks).map((a) => a.clip).filter((n) => clips.some((c) => c.name === n))
+  const brand = withStrokes((await load('npc-frostfang-raider.glb')).animations)
+  assert.deepEqual(names(brand), ['Left_Slash', 'Reap', 'Combo', 'Kick'])
+  for (const { clip, length } of Object.values(foeAttacks))
+    assert.ok(Math.abs(brand.find((c) => c.name === clip)!.duration - length) < 0.06, clip)
+  assert.ok(!names(withStrokes((await load(brigands[ids[0]!].file)).animations)).includes('Kick'))
 })
 
 test('every hand closes on the haft', async () => {

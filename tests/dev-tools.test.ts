@@ -35,12 +35,15 @@ import { residents } from '../src/world/roster.ts'
 await RAPIER.init()
 const silver = 'northbound:silver-penny'
 
-test('the tools are offered in a dev build or with ?dev', () => {
+test('the tools are offered in a dev build, a Codespace or with ?dev', () => {
   assert.equal(devEnabled(true, ''), true)
   assert.equal(devEnabled(false, ''), false)
   assert.equal(devEnabled(false, '?dev'), true)
   assert.equal(devEnabled(false, '?a=1&dev=1'), true)
   assert.equal(devEnabled(false, '?developer'), false)
+  assert.equal(devEnabled(false, '', 'some-name-4173.app.github.dev'), true)
+  assert.equal(devEnabled(false, '', 'app.github.dev.example.com'), false)
+  assert.equal(devEnabled(false, '', 'localhost'), false)
 })
 
 test('silver and items go in the bag as far as it has room', () => {

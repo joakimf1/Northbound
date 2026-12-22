@@ -20,9 +20,12 @@ export const air = {
   airGlow: share(0, 0, 0),
   /** 1 / scale height (m⁻¹), and density (m⁻¹) at sea level. */
   airShape: share(1 / 95, 0.0022),
+  /** Low mist (mist.ts): the height it lies on, 1 / its scale height (m⁻¹),
+   * density (m⁻¹, 0 for none) and how far it has drifted. */
+  airBank: share(0, 0.25, 0, 0),
 }
 
-/** How much of the view the air hides over an offset from the camera. */
+/** How much of the view the air hides over an offset from the camera, low mist aside. */
 export function airAmount(
   offset: { x: number; y: number; z: number },
   eyeY: number,
@@ -40,16 +43,32 @@ export function airAmount(
 export const airShader = `
   uniform vec3 airHaze, airSun, airGlow;
   uniform vec2 airShape;
+  uniform vec4 airBank;
   vec3 airTint(vec3 ray){
     // d to the 2nd, 6th and 28th: every pixel pays for this, so no pow().
     float d = max(0., dot(ray, airSun)), d2 = d*d, d4 = d2*d2, d8 = d4*d4;
     return airHaze + airGlow * (.16*d2 + .34*d2*d4 + .5*d4*d8*d8*d8);
   }
+  // Three looks along the way through the mist near the viewer. It has no
+  // surface of its own, so nothing that stands in it is cut by an edge.
+  float airMist(vec3 offset, float far){
+    float reach = min(far, 80.), sum = 0.;
+    for(int i=0;i<3;i++){
+      vec3 p = cameraPosition + offset*(reach/far*(.22+.36*float(i)));
+      float drift = airBank.w;
+      sum += exp(-max(0., p.y-airBank.x)*airBank.y) * (.52
+        + .48*sin(p.x*.071+1.3*sin(p.z*.053+drift)+.7*drift)*sin(p.z*.089-1.1*sin(p.x*.047-.8*drift)));
+    }
+    return airBank.z*reach*sum*.333;
+  }
   float airAmount(vec3 offset){
+    float far = length(offset);
     float climb = max(-4., offset.y*airShape.x);
     float column = exp(-max(0., cameraPosition.y)*airShape.x)
       * (abs(climb) < .001 ? 1. : (1.-exp(-climb))/climb);
-    return 1.-exp(-airShape.y*length(offset)*column);
+    float depth = airShape.y*far*column;
+    if(airBank.z > 0. && far > .01) depth += airMist(offset, far);
+    return 1.-exp(-depth);
   }`
 
 T.ShaderChunk.fog_pars_vertex = `

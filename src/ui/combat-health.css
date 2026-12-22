@@ -59,8 +59,33 @@ body.clean #combat-health,
     #30271fcc 0 calc(100% / var(--parts, 3))
   );
 }
-.health-track[aria-valuemax='2'] {
-  --parts: 2;
+.stroke-string {
+  position: absolute;
+  left: 50%;
+  bottom: 17vh;
+  margin: 0;
+  max-width: 92vw;
+  transform: translateX(-50%) scale(var(--s, 1));
+  transform-origin: bottom center;
+  white-space: nowrap;
+  font:
+    600 14px/1.6 Georgia,
+    serif;
+  letter-spacing: 0.05em;
+}
+.stroke-string span {
+  opacity: 0.62;
+}
+.stroke-string span + span::before {
+  content: '·';
+  margin: 0 0.55em;
+}
+.stroke-string span:last-child {
+  opacity: 1;
+  font-size: 17px;
+}
+.stroke-string span.mighty {
+  color: #ffce75;
 }
 .combat-meter b {
   position: absolute;

@@ -8,11 +8,16 @@ import {separate} from './spacing.ts'
 // guard against his swing when facing him, and a guard raised just in time
 // is a parry that staggers him and leaves him open. After a touch either
 // way he steps back for a moment; now and then he follows one swing with
-// another at once. He steps round walls and sheds rather than into them.
+// another at once, or fights with a string of two blows. A player who hides
+// behind a guard gets a kick that opens it. Struck, he reels: the rest of the
+// player's string holds him there, and the blow that ends it touches again,
+// but then he is wary and lifts his shield at the next one. A heavy blow or a
+// kick goes through that. He steps round walls and sheds rather than into them.
 // Nobody dies:
 // defeat in Northbound is never death (docs/GAME_DESIGN.md).
 
 import { guardCovers, type HitZone } from './contact.ts'
+import { foeAttacks, type FoeAttack } from './foe-attacks.ts'
 
 export type SparState =
   | 'waiting' // idle at his spot, not fighting
@@ -36,7 +41,7 @@ export interface SparTiming {
 
 /** Timings for the raider's clips (docs/ASSET_INTAKE.md). */
 export const raiderTiming: SparTiming = {
-  attack: { length: 2.1, hit: [0.66, 0.9] },
+  attack: { length: foeAttacks.chop.length, hit: foeAttacks.chop.hits[0]! },
   flinch: 0.95,
   stagger: 1.5,
   rest: 6,
@@ -66,6 +71,8 @@ export interface Opponent extends Spot {
 export type SparEvent =
   | { kind: 'challenge' }
   | { kind: 'swing' }
+  /** A kick: `broken` when it went through a guard. */
+  | { kind: 'kicked'; broken: boolean }
   | { kind: 'touch-player'; zone?: HitZone }
   | { kind: 'guarded' }
   | { kind: 'parried' }
@@ -113,6 +120,11 @@ export class Sparring {
   readonly timing: SparTiming
   private pause = 1.2
   private shove = 0
+  /** Seconds he still expects the next blow. */
+  private wary = 0
+  /** What he is attacking with, and which of its blows has landed. */
+  attack: FoeAttack = 'chop'
+  private landed = -1
   private side = 1
   private orbit = 0
   private held = 0
@@ -123,12 +135,12 @@ export class Sparring {
     return (
       this.state === 'stagger' ||
       this.state === 'flinch' ||
-      (this.state === 'attack' && this.time > this.timing.attack.hit[1])
+      (this.state === 'attack' && this.time > this.stroke.hits.at(-1)![1])
     )
   }
   clash() {
-    if (!this.cutting || this.touchedThisSwing) return false
-    this.touchedThisSwing = true
+    if (!this.cutting || this.touchedThisSwing || this.attack === 'kick') return false
+    this.landed = this.window
     this.enter('stagger')
     this.nextPause()
     return true
@@ -148,9 +160,23 @@ export class Sparring {
     if (kind === 'strip') this.disarmed = 3.1
   }
 
-  private touchedThisSwing = false
+  private get stroke() {
+    return foeAttacks[this.attack]
+  }
+  /** Which of the attack's blows can land now, or −1. */
+  private get window() {
+    return this.state === 'attack' ? this.stroke.hits.findIndex(([a, b]) => this.time >= a && this.time <= b) : -1
+  }
+  private get touchedThisSwing() {
+    return this.landed >= this.window
+  }
+  /** True until the last blow of his attack: time to guard or get out of it. */
+  get warning() {
+    return this.state === 'attack' && this.time < this.stroke.hits.at(-1)![0]
+  }
   private regroup = 0
   private readonly random: () => number
+  private readonly repertoire: readonly FoeAttack[]
   private readonly blocked: (x: number, z: number) => boolean
   constructor(
     home: Spot & { yaw: number },
@@ -158,11 +184,14 @@ export class Sparring {
     random: () => number = Math.random,
     /** True where he cannot stand (walls, sheds); none by default. */
     blocked: (x: number, z: number) => boolean = () => false,
+    /** What he can do beside the plain chop. */
+    repertoire: readonly FoeAttack[] = ['chop'],
   ) {
     this.home = home
     this.timing = timing
     this.random = random
     this.blocked = blocked
+    this.repertoire = repertoire
     this.x = home.x
     this.z = home.z
     this.yaw = home.yaw
@@ -177,8 +206,15 @@ export class Sparring {
 
   /** True while his swing can touch the player. */
   get cutting() {
-    const [a, b] = this.timing.attack.hit
-    return this.state === 'attack' && this.time >= a && this.time <= b
+    return this.window >= 0
+  }
+
+  /** Picks his next attack: a kick for a player who only guards. */
+  private choose(guarding: boolean): FoeAttack {
+    const can = (id: FoeAttack) => this.repertoire.includes(id)
+    if (guarding && can('kick') && this.random() < 0.55) return 'kick'
+    const swings = (['chop', 'reap', 'combo'] as const).filter(can)
+    return swings[Math.min(swings.length - 1, Math.floor(this.random() * swings.length))] ?? 'chop'
   }
 
   private enter(state: SparState) {
@@ -194,13 +230,20 @@ export class Sparring {
 
   /**
    * The player's blade reached him. Returns 'blocked', 'touched' or
-   * 'yielded' (the third touch), or undefined when he is not in a bout.
+   * 'yielded' (the third touch), 'pressed' when it kept him reeling in the
+   * middle of a string, or undefined when he is not in a bout.
    */
-  struck(zone?: HitZone, breakGuard = false, force = 0): 'blocked' | 'touched' | 'yielded' | undefined {
+  struck(zone?: HitZone, breakGuard = false, force = 0, following = false): 'blocked' | 'pressed' | 'touched' | 'yielded' | undefined {
     if (!this.fighting || this.fallen > 0) return undefined
     if (this.state === 'block' && !breakGuard) return 'blocked'
-    this.score.player++
     this.flinchVariant = zone ? Number(zone !== 'body') : 1 - this.flinchVariant
+    if (following && this.state === 'flinch' && !breakGuard) {
+      this.shove = 0.06 + 0.08 * force
+      this.enter('flinch')
+      return 'pressed'
+    }
+    this.score.player++
+    if (breakGuard) this.wary = 2.4
     this.nextPause()
     this.regroup = regroupTime
     if (this.score.player >= Sparring.touches) {
@@ -224,7 +267,11 @@ export class Sparring {
 
   /** A blow reaching the player: guarded, parried or a touch. */
   private land(player: Opponent): SparEvent[] {
-    this.touchedThisSwing = true
+    this.landed = this.window
+    if (this.attack === 'kick') {
+      const broken = (player.guard ?? 'none') !== 'none'
+      return player.untouchable ? [{ kind: 'guarded' }] : [{ kind: 'kicked', broken }]
+    }
     // Facing him with the guard up, the player takes it on the arm.
     const guard = player.guard ?? 'none'
     const bearing = Math.atan2(player.x - this.x, player.z - this.z)
@@ -238,6 +285,8 @@ export class Sparring {
       return [{ kind: 'guarded' }]
     }
     this.score.partner++
+    // One touch a string: the way back passes over a player who reels.
+    this.landed = Infinity
     this.regroup = regroupTime
     if (this.score.partner >= Sparring.touches) {
       this.enter('won')
@@ -253,6 +302,7 @@ export class Sparring {
     this.fallen = Math.max(0, this.fallen - step)
     this.disarmed = Math.max(0, this.disarmed - step)
     this.held = Math.max(0, this.held - step)
+    this.wary = Math.max(0, this.wary - step)
     if (this.fallen || this.held) {
       this.pace = 0
       return events
@@ -298,12 +348,13 @@ export class Sparring {
         }
         if (!this.disarmed) this.pause -= step
         const facing = Math.abs(wrap(toward - this.yaw)) < 0.5
-        if (player.strikes && distance < reach + 0.6 && this.random() < 0.4) {
+        if (player.strikes && distance < reach + 0.6 && (this.wary > 0 || this.random() < 0.4)) {
           this.enter('block')
         } else if (!this.disarmed && this.pause <= 0 && distance < reach && facing) {
           this.side *= -1
+          this.attack = this.choose((player.guard ?? 'none') !== 'none')
           this.enter('attack')
-          this.touchedThisSwing = false
+          this.landed = -1
           events.push({ kind: 'swing' })
         }
         break
@@ -314,17 +365,22 @@ export class Sparring {
         break
       case 'attack': {
         // Committed: he turns a little toward the player while winding up.
-        if (this.time > this.timing.attack.hit[0]) wantYaw = this.yaw
-        if (this.time >= lunge.from && this.time <= lunge.to && distance > lunge.nearest)
-          move = lunge.speed
-        if (this.cutting && !this.touchedThisSwing && !this.swept) {
+        const [first, last] = [this.stroke.hits[0]!, this.stroke.hits.at(-1)!]
+        // Between the blows of a string he comes round after a sidestep.
+        if (this.window >= 0 || this.time > last[0]) wantYaw = this.yaw
+        const stepping = (from: number) => this.time >= from + lunge.from && this.time <= from + lunge.to
+        if (distance > lunge.nearest) {
+          if (stepping(0)) move = lunge.speed * (this.attack === 'kick' ? 1.7 : 1)
+          else if (last !== first && stepping(last[0] - first[0])) move = lunge.speed * 1.7
+        }
+        if (this.cutting && !this.touchedThisSwing && (!this.swept || this.attack === 'kick')) {
           const off = Math.abs(wrap(toward - this.yaw))
-          if (distance < reach && off < cone) {
+          if (distance < (this.attack === 'kick' ? 1.6 : reach) && off < cone) {
             events.push(...this.land(player))
             if (this.state !== 'attack') break
           }
         }
-        if (this.time >= this.timing.attack.length) {
+        if (this.time >= this.stroke.length) {
           this.enter('guard')
           this.nextPause()
           // Now and then a second swing follows at once.
@@ -335,6 +391,8 @@ export class Sparring {
       case 'flinch':
         wantYaw = this.yaw
         if (this.time >= this.timing.flinch) this.enter('guard')
+        // Fooled once: the shield is up before the next string begins.
+        else if (this.wary > 0 && this.time > 0.3 && player.strikes) this.enter('block')
         break
       case 'stagger':
         wantYaw = this.yaw

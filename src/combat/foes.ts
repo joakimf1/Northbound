@@ -87,8 +87,9 @@ export function foes(host: FoesHost) {
   function award(foe: Foe, zone: HitZone, technique?: Hold) {
     const result = foe.bout.struck(
       zone,
-      !!technique || strike.kind === 'kick' || strike.kind === 'bash',
+      !!technique || strike.mighty || strike.kind === 'kick' || strike.kind === 'bash',
       technique ? 0 : strike.force,
+      !technique && strike.blow.following,
     )
     if (!result) return
     const { player, partner: his } = foe.bout.score
@@ -96,6 +97,11 @@ export function foes(host: FoesHost) {
       strike.contact(true)
       play('block')
       impact.hit(0.3)
+      return
+    }
+    if (result === 'pressed') {
+      play('hit', 0.7)
+      impact.hit(strike.force * 0.7)
       return
     }
     if (technique) foe.bout.releaseHold(technique)
@@ -123,7 +129,7 @@ export function foes(host: FoesHost) {
           id: 'partner',
           health: () => ({
             name: 'Brand', hp: 3-loaded.bout.score.player, max:3,
-            player:3-loaded.bout.score.partner, warning:loaded.bout.state==='attack' && loaded.bout.time<.66,
+            player:3-loaded.bout.score.partner, warning:loaded.bout.warning,
             engaged:loaded.bout.fighting && loaded.root.visible,
           }),
           capsule: loaded.target,
@@ -150,7 +156,7 @@ export function foes(host: FoesHost) {
           id: 'outlaw', bleeds: true,
           health: () => ({
             name: 'Outlaw', hp: 3-loaded.bout.score.player, max:3,
-            player:3-loaded.bout.score.partner, warning:loaded.bout.state==='attack' && loaded.bout.time<.66,
+            player:3-loaded.bout.score.partner, warning:loaded.bout.warning,
             engaged:loaded.bout.fighting && loaded.root.visible,
           }),
           capsule: loaded.target,
@@ -261,6 +267,15 @@ export function foes(host: FoesHost) {
         impact.hit(0.9)
         say(`${name} touches you, ${player}–${his}.${said('touch-player')}`)
         guardedRun = 0
+      }
+      if (event.kind === 'kicked') {
+        play('hit', 0.6)
+        impact.hit(0.7)
+        host.flinch('body')
+        if (event.broken) {
+          guard.broken()
+          say(`${name} kicks your guard open.`)
+        }
       }
       if (event.kind === 'guarded') {
         play('block')

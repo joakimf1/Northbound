@@ -12,6 +12,7 @@
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { prune } from '@gltf-transform/functions'
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
 const [targetPath, outputPath, ...specs] = process.argv.slice(2)
 if (!targetPath || !outputPath || !specs.length) {
@@ -77,7 +78,8 @@ function sampleAt({ times, values }, t, size) {
   return size === 4 ? norm(out) : out
 }
 
-const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready])
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
 const target = await io.read(targetPath)
 const T = skeleton(target)
 const buffer = target.getRoot().listBuffers()[0]

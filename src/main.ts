@@ -530,7 +530,7 @@ async function start() {
   let tipAt = -Infinity
   // Developer tools (src/dev/tools.ts): Esc → Settings → Developer, and O
   // to fly, in a dev build or with ?dev in the address.
-  const developer = devEnabled(import.meta.env.DEV, location.search)
+  const developer = devEnabled(import.meta.env.DEV, location.search, location.hostname)
   let flight = false
   const setFlying = (on: boolean) => {
     flight = on
@@ -768,7 +768,7 @@ async function start() {
     at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.force)
+    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.blow)
   arms.targets.push(...traffic.targets)
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
@@ -829,7 +829,12 @@ async function start() {
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
-      const request = input.takeMove()
+      let request = input.takeMove()
+      // With a fight on, Space springs aside (with Shift: a roll) instead of up.
+      if (command.jump && !request && !held && motor === outside && arms.engaged(motor.current)) {
+        request = command.pace === 'sprint' ? 'roll' : 'step'
+        command.jump = false
+      }
       if (preview !== 'Live' || boarding.active || aboard() || motor !== outside || outside.flying) {
         field.stop()
         moves.clear()
@@ -1158,6 +1163,7 @@ async function start() {
         frame,
         onBoat,
         busy: panels.anyOpen() || handsDown || !!moves.active,
+        evading: moves.active?.kind === 'step' || moves.active?.kind === 'roll',
         live: preview === 'Live',
         outside: motor === outside,
         input,
@@ -1279,7 +1285,7 @@ async function start() {
         else if (body.id === 'sparring-partner')
           root.visible = Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
-    health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen())
+    health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen(),arms.strike)
     renderer.info.reset()
     lamps.update(camera)
     renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)

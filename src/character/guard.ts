@@ -41,6 +41,12 @@ export class Guard {
   counter = 0
   /** A confirmed parry opens a brief riposte, even after releasing guard. */
   parried() { this.counter = .72 }
+  /** Kicked open: it cannot be raised again for a moment. */
+  private open = 0
+  broken() {
+    this.reset()
+    this.open = 0.6
+  }
   /** A blow landing now would be parried. */
   get parrying() {
     return this.up && this.age <= parryWindow + this.bonus
@@ -58,7 +64,8 @@ export class Guard {
   update(dt: number, want: boolean, sheath: Sheath, strike?: Strike, side = 0) {
     const step = Math.max(0, dt)
     this.counter = strike?.playing ? 0 : Math.max(0,this.counter-step)
-    const ready = sheath.state === 'drawn' && !strike?.playing
+    this.open = Math.max(0, this.open - step)
+    const ready = sheath.state === 'drawn' && !strike?.playing && !this.open
     const held = want && ready
     if (held && !this.held) {
       this.age = 0

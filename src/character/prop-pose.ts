@@ -1,4 +1,4 @@
-import { haftPose } from './haft.ts'
+import { haftPose, leaning, offGround, turnOver } from './haft.ts'
 import { twoHands, javelin, ravenbite } from '../items/armoury.ts'
 import { applyFinish } from '../items/finishes.ts'
 import { residentGrip } from './resident-grip.ts'
@@ -12,6 +12,15 @@ import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
 import type { Strike } from './strike.ts'
 
 const shieldId = 'northbound:round-shield'
+
+// How a weapon lies in the fist at rest, in the hand's own frame.
+const across = new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, Math.PI / 2, 'ZYX'))
+
+/** From the fist to the end of what is held, in metres. */
+export function reachOf(node?: Object3D): number {
+  const { edge, blade } = node?.userData ?? {}
+  return (edge ?? blade)?.[1] ?? heldProps.get(node?.name.slice(5) ?? '') ?? 0.88
+}
 
 // A layer over the clip. Preserve the mixer's rotations even on frames where
 // a stationary clip does not rewrite them.
@@ -31,7 +40,10 @@ export function propPose(root: Object3D) {
   const haft = haftPose(arms)
   const joints = arms.flatMap(({ arm, fore, hand }) => [arm, fore, hand])
   const saved = joints.map(() => new Quaternion())
+  const solved = new Quaternion()
+  const mount = new Quaternion()
   let applied = false
+  let seat: Quaternion | undefined
   const restore = () => {
     if (!applied) return
     joints.forEach((joint, i) => joint.quaternion.copy(saved[i]!))
@@ -44,12 +56,19 @@ export function propPose(root: Object3D) {
     const prop = right.hand.children.find((node) =>
       node.visible && node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))
     const shield = left.hand.children.find((node) => node.visible && node.name === 'gear:' + shieldId)
+    const swing = strike?.swing ?? 0
+    // The seax keeps the grip it was drawn with, except in a recorded swing.
+    const seax = prop ? undefined : right.hand.children.find((node) => node.visible && node.name === 'gear:northbound:seax')
+    if (seax) {
+      seat ??= seax.quaternion.clone()
+      seax.quaternion.slerpQuaternions(seat, leaning, strike?.slash ?? 0)
+    }
     if (!prop && !shield) return
     joints.forEach((joint, i) => saved[i]!.copy(joint.quaternion))
     applied = true
     root.getWorldQuaternion(basis)
     function poseArm(
-      side: number, x: number, y: number, z: number, orientation: Quaternion,
+      side: number, x: number, y: number, z: number, orientation: Quaternion, clip = 0,
     ) {
       const { arm, fore, hand } = arms[side]!
       arm.getWorldPosition(target)
@@ -57,11 +76,20 @@ export function propPose(root: Object3D) {
       target.add(axis)
       // Keep a share of the clip's arm swing, including the guard's shield push.
       hand.getWorldPosition(animated)
-      const swing = side === 1 ? .36 : .2
-      target.lerp(animated, MathUtils.lerp(swing, .06, strike?.weight ?? 0))
+      const sway = side === 1 ? .36 : .2
+      target.lerp(animated, MathUtils.lerp(sway, side === 1 && strike?.form.hand === 'clip' ? .3 : .06, strike?.weight ?? 0))
+      target.lerp(animated, clip)
       axis.set(side === 0 ? 1 : -1, 0, 0).applyQuaternion(basis)
+      orientation.premultiply(basis)
+      if (clip) {
+        // Between a recorded swing and this pose the weapon turns over in
+        // the hand; the fist goes along with it.
+        orientation.multiply(across)
+        turnOver(orientation, hand.getWorldQuaternion(solved).multiply(leaning), clip)
+        orientation.multiply(mount.slerpQuaternions(across, leaning, clip).invert())
+      }
       solveTwoBone(arm, fore, hand, target, axis)
-      setWorldRotation(hand, orientation.premultiply(basis))
+      setWorldRotation(hand, orientation)
     }
 
     if (prop) {
@@ -70,18 +98,22 @@ export function propPose(root: Object3D) {
       const axe = id===ravenbite || id==='northbound:bearded-axe' || id === 'northbound:broad-axe' || id === 'northbound:hand-axe'
       const scale = right.hand.getWorldScale(axis).x
       prop.position.set(0, .102, -.035).divideScalar(scale)
-      // Hand local X spans the curled fingers. Local Y runs down the palm.
-      prop.rotation.set(0, -Math.PI / 2, Math.PI / 2, 'ZYX')
-      prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
+      prop.quaternion.copy(across)
+      if (!twoHands(id)) prop.quaternion.slerp(leaning, swing)
+      // A spear swung like a staff also strikes with its shaft.
+      const staff = swing > .5 && (spear || id === 'northbound:hunting-spear')
+      prop.userData.edge ??= prop.userData.blade ?? [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
+      prop.userData.blade = staff ? [.35, prop.userData.edge[1]] : prop.userData.edge
       if (twoHands(id)) {
         if (strike?.shortGrip && id === 'northbound:hunting-spear')
           prop.translateY(-.61 * strike.shortGrip / scale)
-        haft(basis,id==='northbound:hunting-spear',strike,guard,ready)
+        haft(basis,id==='northbound:hunting-spear',strike,guard,ready,swing,
+          prop.userData.edge[1]+.05, root.getWorldPosition(axis).y)
         return
       }
-      // Blend a follow-up directly out of and back to ready. Replaying
-      // the opener underneath would push the hand forward on recovery.
-      const t = strike?.playing && !strike.followUp && strike.chain!==2 && strike.kind!=='kick' ? strike.sample : 0
+      // A recorded swing moves the arm itself. The thrusts are solved here.
+      const line = strike?.playing && strike.kind !== 'throw' ? strike.form.hand : undefined
+      const t = strike?.playing && (strike.kind === 'throw' || line === 'mid') ? strike.sample : 0
       const reach = MathUtils.smoothstep(t, .37, .83) * (1 - MathUtils.smoothstep(t, 1.03, 1.85))
       const lift = Math.sin(Math.PI * MathUtils.smoothstep(t, .15, .7))
       // The shared body clip gets a separate silhouette for each prop.
@@ -92,76 +124,23 @@ export function propPose(root: Object3D) {
       let x = .17 - reach * .13 + (axe ? .09 * lift : 0)
       let y = -.37 + .075 * ready + .32 * reach + lift * arc
       let z = -.24 - .06 * ready - .35 * reach
-      if (strike?.followUp && strike.playing) {
+      if (strike && (line === 'high' || line === 'low')) {
         // The whole body still supplies the step and weight transfer. Build
-        // the second stroke from shoulder-relative targets in metres, then
-        // solve the arm once. Return to the same grip before another chain.
+        // the thrust from shoulder-relative targets in metres, then solve the
+        // arm once.
         const time = strike.sample
-        const [start, end] = strike.stroke.hit
-        const draw = MathUtils.smoothstep(time, strike.stroke.from, start)
+        const [start, end] = strike.form.hit
+        const draw = MathUtils.smoothstep(time, strike.form.from, start)
         const cut = MathUtils.smoothstep(time, start, end)
-        const blend = draw * (1 - MathUtils.smoothstep(time, end, strike.stroke.commit))
+        const blend = draw * (1 - MathUtils.smoothstep(time, end, strike.form.commit))
         const through = Math.sin(Math.PI * cut)
-        if (spear) {
-          // High thrust from beside the ear, withdrawing along the shaft.
-          x = MathUtils.lerp(x, .14 - .15 * through, blend)
-          y = MathUtils.lerp(y, .14 - .13 * through, blend)
-          z = MathUtils.lerp(z, -.13 - .55 * through, blend)
-          tilt = MathUtils.lerp(tilt, -1.7 + .12 * through, blend)
-          yaw = MathUtils.lerp(yaw, .14, blend)
-        } else if (axe) {
-          // Lift past the right shoulder, drive down and finish below the ribs.
-          x = MathUtils.lerp(x, .23 - .33 * cut, blend)
-          y = MathUtils.lerp(y, .43 - .86 * cut, blend)
-          z = MathUtils.lerp(z, -.16 - .41 * through - .16 * cut, blend)
-          tilt = MathUtils.lerp(tilt, .26 - 2.55 * cut, blend)
-          yaw = MathUtils.lerp(yaw, .05 + .21 * cut, blend)
-        } else {
-          // Sword crosses the centreline on a descending diagonal.
-          x = MathUtils.lerp(x, .42 - .82 * cut, blend)
-          y = MathUtils.lerp(y, .19 - .44 * cut, blend)
-          z = MathUtils.lerp(z, -.26 - .35 * through, blend)
-          tilt = MathUtils.lerp(tilt, -.85 - 1.21 * cut, blend)
-          yaw = MathUtils.lerp(yaw, -1.15 + 2.52 * cut, blend)
-        }
-      }
-      if (strike?.playing && strike.chain === 2) {
-        const time = strike.sample
-        const [start, end] = strike.stroke.hit
-        const swing = MathUtils.smoothstep(time, start, end)
-        const blend =
-          MathUtils.smoothstep(time, strike.stroke.from, start) *
-          (1 - MathUtils.smoothstep(time, end, strike.stroke.commit))
-        const drive = Math.sin(Math.PI * swing)
-        // Return from the low side. A sword rises across the centreline,
-        // a short axe hooks back across the ribs, a spear lifts from the hip.
-        const side = spear ? 0.1 - 0.13 * drive : -0.43 + 0.82 * swing
-        const high = spear ? -0.38 + 0.22 * drive : axe ? -0.13 + 0.07 * drive : -0.4 + 0.6 * swing
-        const angle = spear
-          ? -1.31 - 0.16 * drive
-          : axe
-            ? -1.65 + 0.24 * swing
-            : -2.15 + 1.21 * swing
-        x = MathUtils.lerp(x, side, blend)
-        y = MathUtils.lerp(y, high, blend)
-        z = MathUtils.lerp(z, -0.24 - 0.41 * drive, blend)
-        tilt = MathUtils.lerp(tilt, angle, blend)
-        yaw = MathUtils.lerp(yaw, spear ? 0.08 : 1.18 - 2.36 * swing, blend)
-      }
-      // Ripostes return across the opponent's open side. Heavy attacks
-      // travel a longer arc and recover lower than buffered light cuts.
-      if (strike?.playing && strike.kind==='counter') {
-        const drive=Math.sin(Math.PI*MathUtils.smoothstep(t,.33,1.39))
-        x += (spear ? -.08 : -.32)*drive
-        y += (axe ? .16 : .085)*drive
-        yaw += (spear ? .16 : .94)*drive
-        tilt -= .27*drive
-      }
-      if (strike?.playing && strike.kind==='heavy') {
-        const draw=Math.sin(Math.PI*MathUtils.smoothstep(strike.time,.15,.89))
-        const drop=Math.sin(Math.PI*MathUtils.smoothstep(strike.time,.76,1.66))
-        y += .14*draw-.13*drop
-        tilt += .31*draw-.23*drop
+        const high = line === 'high'
+        // From beside the ear and back along the shaft, or up from the hip.
+        x = MathUtils.lerp(x, high ? .14 - .15 * through : .1 - .13 * through, blend)
+        y = MathUtils.lerp(y, high ? .14 - .13 * through : -.38 + .22 * through, blend)
+        z = MathUtils.lerp(z, high ? -.13 - .55 * through : -.24 - .41 * through, blend)
+        tilt = MathUtils.lerp(tilt, high ? -1.7 + .12 * through : -1.31 - .16 * through, blend)
+        yaw = MathUtils.lerp(yaw, high ? .14 : .08, blend)
       }
       if (!strike?.playing && !guard && !spear && strike) {
         // Let the hand drop beside the thigh and bring the point forward as
@@ -178,8 +157,6 @@ export function propPose(root: Object3D) {
         z=MathUtils.lerp(z,.15-.79*cast,raise)
         tilt=MathUtils.lerp(tilt,-1.37-.21*cast,raise)
         yaw=0
-      } else if (strike?.playing && strike.kind==='bash') {
-        x=.27; y=-.28; z=-.14; tilt=-.47; yaw=-.27
       } else if (!strike?.playing && guard>0 && !shield) {
         x-=.23*guard
         y+=.36*guard
@@ -188,7 +165,7 @@ export function propPose(root: Object3D) {
         tilt-=.5*guard
       }
       if (strike?.style && strike.playing) {
-        const { link: carry, linkingThird: back, release, recoil } = strike
+        const { release, recoil } = strike
         // Let the wrist give at contact. On a block, abandon the rest
         // of the arc and draw the weapon back to its normal guard.
         x = MathUtils.lerp(x, 0.17, release) + 0.07 * recoil
@@ -196,20 +173,6 @@ export function propPose(root: Object3D) {
         z = MathUtils.lerp(z, -0.24 - 0.06 * ready, release) + 0.12 * recoil
         tilt = MathUtils.lerp(tilt, spear ? -0.14 : -0.52, release) + 0.21 * recoil
         yaw = MathUtils.lerp(yaw, -0.18, release) - 0.14 * recoil
-        // Carry the hand into the queued wind-up, including across
-        // the instant the underlying body clip loops.
-        if (carry) {
-          x = MathUtils.lerp(x, spear ? 0.19 : back ? -0.22 : 0.31, carry)
-          y = MathUtils.lerp(y, back ? -0.26 : axe ? 0.18 : 0.06, carry)
-          z = MathUtils.lerp(z, spear ? -0.13 : -0.27, carry)
-          tilt = MathUtils.lerp(tilt, spear ? -1.18 : back ? -1.57 : axe ? 0.08 : -0.81, carry)
-          yaw = MathUtils.lerp(yaw, spear ? 0.1 : back ? 0.84 : axe ? 0.05 : -0.88, carry)
-        }
-      }
-      // Pull the elbow in so a short chop crosses the near shoulder.
-      if (axe && strike?.shortGrip && !strike.followUp && !strike.chain) {
-        x -= .23 * strike.shortGrip
-        z += .15 * strike.shortGrip
       }
       if(spear && strike?.shortGrip){
         const grip=strike.shortGrip*(id===javelin?.6:1)
@@ -219,22 +182,30 @@ export function propPose(root: Object3D) {
       }
       if (strike?.finishing) {
         z -= .09 * strike.drive
-        y -= (spear ? .07 : .14) * strike.drive
-        tilt -= (axe ? .23 : .09) * strike.drive
+        y -= .07 * strike.drive
+        tilt -= .09 * strike.drive
       }
-      const dip=strike?.dip ?? 0
+      const dip=(strike?.dip ?? 0)*(1-swing)
       y-=.26*dip
       tilt-=.37*dip
       rotation.setFromEuler(angles.set(tilt, yaw, 0, 'YXZ'))
       rotation.multiply(palm)
-      poseArm(0, x, y, z, rotation)
+      if (swing < 1) poseArm(0, x, y, z, rotation, swing)
+      if (swing > .5) {
+        const floor = root.getWorldPosition(axis).y
+        right.hand.getWorldPosition(animated)
+        axis.set(0, 1, 0).applyQuaternion(prop.getWorldQuaternion(solved))
+        if (offGround(axis, animated.y - floor, prop.userData.edge[1], solved, swing))
+          setWorldRotation(right.hand, solved.multiply(right.hand.getWorldQuaternion(rotation)))
+      }
     }
     if (shield) {
       const scale = left.hand.getWorldScale(axis).x
       shield.position.set(0, -.018, -.012).divideScalar(scale)
       shield.rotation.set(0, -Math.PI / 2, 0)
-      const bash = strike?.playing && strike.kind==='bash' ? MathUtils.smoothstep(strike.time,.15,.74)
-        *(1-MathUtils.smoothstep(strike.time,1,1.7)) : 0
+      const [brace, met] = strike?.form.hit ?? [0, 0]
+      const bash = strike?.playing && strike.kind==='bash' ? MathUtils.smoothstep(strike.time,brace-.42,brace+.08)
+        *(1-MathUtils.smoothstep(strike.time,met,met+.45)) : 0
       const cover=Math.max(guard,bash)
       rotation.setFromEuler(angles.set(-1.1, -.24 - cover * 1.33 + direction*.51, .04, 'YXZ'))
       rotation.multiply(shieldFrame)

@@ -2,15 +2,67 @@ import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
 import { setWorldRotation, solveTwoBone } from './foot-ik.ts'
 import type { Strike } from './strike.ts'
 
+/**
+ * How a weapon lies in the fist in a recorded swing, in the hand's own frame:
+ * leaning toward the knuckles, as a hilt does in an outstretched hand.
+ */
+export const leaning = new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, Math.PI / 2 - 0.5, 'ZYX'))
+
+const level = new Vector3()
+const none = new Quaternion()
+
+/**
+ * The turn that keeps the end of a weapon out of the ground: `axis` points
+ * along it (and is changed), the hand is `height` metres up and the end
+ * `length` metres on. False when it is clear already. A weapon that turns over
+ * on its way to another stroke (`swing` < 1) passes the ground as it comes:
+ * held clear of it, the end would jump across as it passes the feet.
+ */
+export function offGround(axis: Vector3, height: number, length: number, out: Quaternion, swing = 1) {
+  const least = Math.min(0.9, Math.max(-0.99, (0.1 - height) / length))
+  if (axis.y >= least) return false
+  level.set(axis.x, 0, axis.z)
+  if (level.lengthSq() < 1e-4) return false
+  level.normalize().multiplyScalar(Math.sqrt(1 - least * least)).setY(least)
+  out.setFromUnitVectors(axis, level)
+  const share = MathUtils.smoothstep(swing, 0.82, 1)
+  if (share < 1) out.slerp(none, 1 - share)
+  axis.applyQuaternion(out)
+  return true
+}
+
+const from = new Vector3(), to = new Vector3()
+const arc = new Quaternion(), twist = new Quaternion()
+
+/**
+ * Turns `held`, a weapon along its own y, `share` of the way to `next`. The
+ * point takes the short way there and the shaft rolls in the hands on its
+ * own; one turn for both can whip the point round the back.
+ */
+export function turnOver(held: Quaternion, next: Quaternion, share: number) {
+  arc.setFromUnitVectors(from.set(0, 1, 0).applyQuaternion(held), to.set(0, 1, 0).applyQuaternion(next))
+  twist.copy(arc).multiply(held).invert().multiply(next)
+  const roll = 2 * Math.atan2(twist.y, twist.w)
+  const angle = roll > Math.PI ? roll - 2 * Math.PI : roll < -Math.PI ? roll + 2 * Math.PI : roll
+  held.premultiply(arc.slerp(none, 1 - share))
+  return held.multiply(twist.setFromAxisAngle(to.set(0, 1, 0), angle * share))
+}
+
 type Arm = { arm: Object3D; fore: Object3D; hand: Object3D }
 const smooth = MathUtils.smoothstep
 
 // Solve a single rigid haft, then both wrists. The distance between the
-// grips shrinks as the upper hand slides down the axe on the downswing.
+// grips shrinks as the upper hand slides down the axe on the downswing. In a
+// recorded swing the haft follows the clip's right hand and the left hand
+// holds on wherever both arms can reach.
 export function haftPose(arms: Arm[]) {
   const centre = new Vector3(),
     axis = new Vector3(),
     delta = new Vector3()
+  const wrist = new Vector3(),
+    swung = new Vector3(),
+    lead = new Quaternion(),
+    turned = new Quaternion()
   const frame = new Quaternion(),
     angles = new Euler()
   const reach = arms.map(({ arm, fore, hand }, i) => ({
@@ -33,50 +85,40 @@ export function haftPose(arms: Arm[]) {
     strike: Strike | undefined,
     guard: number,
     ready: number,
+    swing = 0,
+    length = 1,
+    floor = 0,
   ) => {
     // Keep the rear shaft below the jaw and load the axe outside the temple.
-    const t = strike?.playing && strike.kind !== 'kick' ? strike.sample : 0
-    const heavy = strike?.kind === 'heavy'
-    const second = !!strike?.followUp
-    const third = strike?.chain === 2
+    const line = strike?.playing && strike.kind !== 'throw' ? strike.form.hand : 'clip'
+    const t = strike && line !== 'clip' ? strike.sample : 0
     const rebound = strike?.recoil ?? 0
     const finish = strike?.finishing ? strike.drive : 0
-    const carry = strike?.link ?? 0
-    const back = strike?.linkingThird
     const load = smooth(t, 0.15, 0.56)
     const cut = smooth(t, 0.56, 1.2)
     const active = load * (1 - smooth(t, 1.2, 1.88)) * (1 - (strike?.release ?? 0))
     const drive = Math.sin(cut * Math.PI) * active
-    const withdraw = third && spear ? 0.18 * smooth(cut, 0.49, 1) * active : 0
-    const counter = strike?.kind === 'counter'
-    const sweep = second && !heavy
-    // Change levels for the third thrust. The long axe travels back
-    // from the low left with a rising diagonal, both wrists on one shaft.
-    let height: number, pitch: number, yaw: number
-    if (third) {
-      height = spear ? -0.36 + 0.14 * drive : -0.33 + 0.52 * cut
-      const tilt = spear ? -1.27 - 0.18 * cut : -2.03 + 1.06 * cut
-      pitch = MathUtils.lerp(spear ? -0.92 : -0.56, tilt, active)
-      yaw = MathUtils.lerp(spear ? 0.5 : 0.44, spear ? 0.09 : 1.18 - 2.36 * cut, active)
-    } else if (spear) {
-      height = heavy ? 0.055 - 0.205 * cut : second ? 0.055 : -0.1
-      pitch = MathUtils.lerp(-0.92, -1.52 - (second ? 0.19 : 0), active)
-      yaw = 0.5 - (counter ? 0.7 : 0.48) * active
-    } else {
-      height = sweep ? 0.09 - 0.15 * cut : heavy ? 0.44 - 0.91 * cut : 0.28 - 0.64 * cut
-      pitch = MathUtils.lerp(-0.56, sweep ? -1.5 : 0.32 - 2.64 * cut, active)
-      const traverse = counter ? (0.48 - cut) * 2.1 - 0.44 : sweep ? (cut - 0.5) * 2.65 - 0.44 : -0.4
-      yaw = 0.44 + traverse * active
-    }
+    const low = line === 'low',
+      high = line === 'high'
+    // Change levels between the thrusts, both wrists on one shaft.
+    const withdraw = low ? 0.18 * smooth(cut, 0.49, 1) * active : 0
+    const height = low ? -0.36 + 0.14 * drive : high ? 0.055 : -0.1
+    const pitch = MathUtils.lerp(spear ? -0.92 : -0.56, low ? -1.27 - 0.18 * cut : -1.52 - (high ? 0.19 : 0), active)
+    const yaw = MathUtils.lerp(spear ? 0.5 : 0.44, low ? 0.09 : 0.02, active)
     const raise = guard * (1 - active)
     const roll = -(0.43 + 0.42 * raise) * (1 - active * 0.68)
-    const tilt = MathUtils.lerp(pitch, spear ? -1.18 : back ? -1.82 : -1.29, carry)
-    const across = MathUtils.lerp(yaw, spear ? 0.14 : back ? 0.87 : -0.82, carry)
+    const dip = (strike?.dip ?? 0) * (1 - swing)
     frame
-      .setFromEuler(angles.set(tilt + 0.19 * rebound - .26*(strike?.dip ?? 0), across - 0.11 * rebound, roll, 'YXZ'))
+      .setFromEuler(angles.set(pitch + 0.19 * rebound - .26*dip, yaw - 0.11 * rebound, roll, 'YXZ'))
       .premultiply(basis)
+    // Where the clip has the right hand, before this moves it.
+    if (swing > 0) {
+      const { hand } = arms[0]!
+      hand.getWorldPosition(wrist)
+      turnOver(frame, hand.getWorldQuaternion(lead).multiply(leaning), swing)
+    }
     axis.set(0, 1, 0).applyQuaternion(frame)
-    const space = spear ? 0.42 - 0.14 * drive : 0.4 - 0.19 * drive
+    const space = MathUtils.lerp(spear ? 0.42 - 0.14 * drive : 0.4 - 0.19 * drive, 0.3, swing)
     for (const grip of reach) {
       grip.arm.getWorldPosition(grip.shoulder)
       if (!grip.radius) {
@@ -87,20 +129,20 @@ export function haftPose(arms: Arm[]) {
           0.005
       }
     }
+    if (swing > 0 && offGround(axis, wrist.y - floor, length, turned, swing)) frame.premultiply(turned)
     centre.copy(reach[0]!.shoulder).lerp(reach[1]!.shoulder, 0.5)
     centre.add(
       delta
         .set(
-          0.06 + 0.1 * active - 0.12 * drive + (heavy ? .11 * active * (1 - cut) : 0) + (back ? -0.16 : 0.1) * carry,
-          MathUtils.lerp(-0.34 + 0.08 * ready, height, active) - .19*(strike?.dip ?? 0) +
+          0.06 + 0.1 * active - 0.12 * drive,
+          MathUtils.lerp(-0.34 + 0.08 * ready, height, active) - .19*dip +
             0.29 * raise +
-            (back ? -0.04 : 0.24) * carry +
             0.05 * rebound - .07 * finish,
           -0.32 -
             0.08 * ready -
             0.21 * drive -
             0.07 * raise +
-            (heavy && !spear ? .025 : .12) * active +
+            .12 * active +
             0.1 * rebound +
             withdraw - .08 * finish,
         )
@@ -113,8 +155,20 @@ export function haftPose(arms: Arm[]) {
         .applyQuaternion(grip.rotation)
         .addScaledVector(axis, (i - 0.5) * space)
     })
+    if (swing > 0) {
+      centre.lerp(swung.copy(wrist).sub(reach[0]!.offset), swing)
+      // Let the left hand roll about the haft to where its arm comes from.
+      const left = reach[1]!
+      swung.copy(centre).addScaledVector(axis, space / 2)
+      delta.copy(left.shoulder).sub(swung).projectOnPlane(axis)
+      swung.copy(left.offset).projectOnPlane(axis)
+      const angle = Math.atan2(swung.cross(delta).dot(axis), left.offset.dot(delta))
+      turned.setFromAxisAngle(axis, angle * swing)
+      left.rotation.premultiply(turned)
+      left.offset.applyQuaternion(turned)
+    }
     // Project the midpoint into both arms' reach, preserving grip spacing.
-    for (let pass = 0; pass < 5; pass++)
+    for (let pass = 0; pass < 5 + 27 * swing; pass++)
       for (const g of reach) {
         delta.copy(centre).add(g.offset).sub(g.shoulder)
         const d = delta.length()
