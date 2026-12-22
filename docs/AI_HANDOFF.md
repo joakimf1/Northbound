@@ -2,6 +2,10 @@
 
 ## Resume here
 
+PR #131, the whole graphics pass (parts 1 to 4 below), is merged into main as 485c547 on 2026-12-22, with every GitHub check green on its head c71da65. No other pull request is open.
+- Waiting for the owner: whether to turn the compass so that east is +x (see "Known mismatch" in part 3).
+- Next, if the owner wants more: time the game on a real GPU, then the hunting camp's stations and the rock faces up close.
+
 Graphics pass, part 1: air, distance, stream and everything that grows (Claude, claude/happy-maxwell-dldu4m, owner request 2026-12-20: "go over all graphics ... free rein"). PR #131, merged with main e4fbed0 (#128 to #130, both sides kept).
 - Air (world/air.ts): one haze for terrain, sky and sea, thicker near the water, replacing three's fog chunk. world/horizon.ts draws the land from 165 m to 620 m on a 10 m grid with tree cards baked from the real trees (tree-cards.ts). mountains.ts has lit rock, snow and forest.
 - Stream and falls (watercourse.ts, water-maps.ts): a real bed seen through moving water, sky reflection, foam, wakes round boulders (`boulders`, `wake`), layered sheets at the falls. seasons.ts has the cobble bed and banks.
