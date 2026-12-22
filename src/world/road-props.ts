@@ -1,16 +1,24 @@
 import { stone } from './fjord-forms.ts'
 import { openFires } from './night-lights.ts'
 import { windTime } from './weather.ts'
-import { Group, Vector3, TorusGeometry, IcosahedronGeometry } from 'three'
+import { Group, Vector3, TorusGeometry, IcosahedronGeometry, PlaneGeometry } from 'three'
 import { Yard, tar, oak, edge, type materials } from './fjord-carpentry.ts'
 
 type Wood=ReturnType<typeof materials>
-export function handcart(mat:Wood,colour:number) {
+/** Where the horse stands between the shafts, metres ahead of the axle. */
+export const hitch=2.35
+/** A two-wheeled cart; it goes toward -z. */
+export function horseCart(mat:Wood,colour:number) {
   const body=new Yard(),wheel=new Yard(),load=new Yard()
   body.box(0,.47,0,1.47,.12,.12,tar)
+  body.box(0,.6,-.82,1,.09,.09,tar)
   for(let j=-2;j<=2;j++) body.box(.21*j,.59,0,.204,.1,1.53,oak)
   for(const sign of [-1,1]){
-    body.beam([sign*.5,.55,.73],[sign*.32,.86,-1.96],.043,tar)
+    // The shafts rise to the rings on the pad and end at the collar.
+    body.beam([sign*.46,.56,.73],[sign*.46,.6,-.8],.045,tar)
+    body.beam([sign*.46,.6,-.76],[sign*.37,.97,-hitch],.041,tar)
+    body.beam([sign*.37,.97,-hitch+.03],[sign*.31,1.03,-hitch-.5],.036,tar)
+    body.beam([sign*.31,1.03,-hitch-.44],[sign*.24,1.06,-hitch-.46],.014,edge)
     for(const z of [-.7,.7])body.box(sign*.5,.8,z,.07,.62,.065,tar)
     for(const y of [.73,.93]){
       body.box(sign*.51,y,0,.065,.16,1.5,oak)
@@ -24,12 +32,24 @@ export function handcart(mat:Wood,colour:number) {
       wheel.beam([x,0,0],[x,.41*Math.sin(a),.41*Math.cos(a)],.022,edge)
     }
     for(const z of [-.36,.36]){
-      load.part(new IcosahedronGeometry(1,1).scale(.28,.33,.36).translate(sign*.21,.93,z),0xb89b69,'cloth')
+      load.part(new IcosahedronGeometry(1,1).scale(.25,.2,.33).translate(sign*.23,.94,z*1.05),0xb89b69,'cloth')
     }
-    load.beam([sign*.43,1,-.63],[0,1.36,-.63],.018,edge)
-    load.beam([sign*.43,1,.63],[0,1.36,.63],.018,edge)
   }
-  load.part(new IcosahedronGeometry(1,2).scale(.52,.27,.76).translate(0,1.08,0),colour,'cloth')
+  // A tarpaulin pulled tight over chests and bales, and lashed down.
+  const top=(x:number,z:number)=>{
+    const u=Math.min(1,Math.abs(x)/.5),w=Math.min(1,Math.abs(z)/.66)
+    const lump=.055*Math.sin(z*5.1+1)*Math.cos(x*4.3)+.03*Math.sin(z*11+x*7)
+    const lashed=.028*Math.max(0,1-Math.abs(Math.abs(z)-.3)/.09)
+    return .98+(.3+lump)*(1-u**4)**.6*(1-w**6)**.7-lashed
+  }
+  const sheet=new PlaneGeometry(1,1.32,20,28).rotateX(-Math.PI/2),at=sheet.attributes.position!
+  for(let i=0;i<at.count;i++)at.setY(i,top(at.getX(i),at.getZ(i)))
+  sheet.computeVertexNormals()
+  load.part(sheet,colour,'cloth')
+  for(const z of [-.3,.3])for(let i=0;i<10;i++){
+    const a=-.5+i*.1,b=a+.1
+    load.beam([a,top(a,z)+.012,z],[b,top(b,z)+.012,z],.013,0xb99a68)
+  }
   const root=body.finish(mat),wheels=wheel.finish(mat),goods=load.finish(mat)
   wheels.position.y=.47
   root.add(wheels,goods)

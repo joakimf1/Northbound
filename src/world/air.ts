@@ -81,6 +81,7 @@ const day = new T.Color(0x94b2d2),
   night = new T.Color(0x132237),
   ember = new T.Color(0xff8a4c),
   gold = new T.Color(0xffd9a6),
+  rose = new T.Color(0xc98d8e),
   haze = new T.Color(),
   glow = new T.Color()
 
@@ -102,11 +103,14 @@ export interface Sky {
 /** Sets the air for the time of day and weather; returns the haze colour. */
 export function setAir(sky: Sky, light: T.Vector3) {
   const { daylight, warmth, cloud, mist } = sky
+  // Strongest with the sun on the horizon, gone once the night has come.
+  const twilight = 4 * daylight * (1 - daylight) * (1 - cloud) * (1 - 0.7 * mist)
   haze
     .copy(day)
     .lerp(ember, 0.13 * warmth * (1 - cloud))
     .lerp(overcast, 0.85 * cloud)
     .lerp(bank, 0.8 * mist)
+    .lerp(rose, 0.42 * twilight)
     .multiplyScalar(1 - 0.24 * warmth)
     .lerp(night, 1 - daylight)
   haze.toArray(air.airHaze.value)
@@ -115,7 +119,8 @@ export function setAir(sky: Sky, light: T.Vector3) {
     glow
       .copy(gold)
       .lerp(ember, warmth)
-      .multiplyScalar(sky.direct * open * (0.16 + 0.62 * warmth))
+      .multiplyScalar(open * Math.max(sky.direct * (0.16 + 0.62 * warmth), 0.62 * twilight ** 0.5 * (1 - sky.direct)))
+  else if (daylight > 0.01) glow.copy(ember).multiplyScalar(0.62 * open * twilight ** 0.5)
   else glow.setRGB(0.03, 0.045, 0.075).multiplyScalar(sky.moonlight * open)
   glow.toArray(air.airGlow.value)
   light.toArray(air.airSun.value)

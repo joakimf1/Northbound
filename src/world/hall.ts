@@ -94,7 +94,7 @@ export async function loadHall(scene: T.Scene) {
   const name = hall.id + '/outside'
   root.add(crafted(815, (j) => longhouse(j, (x, z) => regionHeight(x + hall.x, z + hall.z) - hall.floor), { name, reach: 34 }))
   scene.add(crafted(816, (j) => footbridge(j, regionHeight), { name }))
-  const fire = new T.PointLight(0xff8a3c, 0, 11, 1.8)
+  const fire = new T.PointLight(0xff9c50, 0, 11, 1.8)
   fire.position.set(0, 0.8, 0)
   root.add(fire, hallFurnishings())
   scene.add(root)

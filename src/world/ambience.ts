@@ -40,6 +40,11 @@ export function ambience(lamps: T.PointLight[]) {
     new T.MeshBasicMaterial({ color: new T.Color(5, 1.2, 0.12) }),
     lamps.length * 7,
   )
+  // A spark drifting past the lens would fill the picture.
+  sparks.material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      if (length((modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz) < 1.6) gl_Position = vec4(2., 2., 2., 1.);`)
+  }
   fire.frustumCulled = sparks.frustumCulled = false
   root.add(fire, sparks)
   const temp = new T.Object3D()

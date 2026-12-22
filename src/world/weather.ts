@@ -82,7 +82,9 @@ export function weather(
     (o) => o instanceof T.DirectionalLight && o !== light,
   ) as T.DirectionalLight
   const newDawn = new T.Color(0xffc69b),
-    dusk = new T.Color(0xffad72)
+    dusk = new T.Color(0xffad72),
+    nightSky = new T.Color(0x86aef5),
+    nightGround = new T.Color(0x56607a)
   const fog = scene.fog as T.FogExp2
   const banks = mistBanks(scene, fog.color, windTime)
   let t = 0,
@@ -166,13 +168,18 @@ export function weather(
     const lunarKey = solar.elevation < 0
     if (lunarKey) {
       light.color.set(0x98bcff)
-      light.intensity = 0.64 * moonlight + flash * 5
+      light.intensity = 1.25 * moonlight + flash * 5
     }
     light.userData.direction = lunarKey ? moon.value : sun
     water.material.uniforms.sunDirection!.value.copy(light.userData.direction)
     // Twilight keeps the sky's light on the ground after the sun is gone.
+    // At night it is blue, and stronger under an open sky.
+    const dark = 1 - day.value
+    hemi.color.set(0xbcd8ff).lerp(nightSky, dark)
+    hemi.groundColor.set(0x968374).lerp(nightGround, dark)
     hemi.intensity =
       0.62 +
+      dark * (0.2 + 0.4 * (1 - cloud) + 0.55 * moonlight) +
       (1.03 - 0.3 * levels.warmth) * day.value +
       1.7 * day.value * (1 - day.value)
     fill.intensity = 0.15 + 0.48 * day.value
@@ -193,7 +200,8 @@ export function weather(
           mist,
           dawn,
         },
-        light.userData.direction,
+        // The afterglow stays where the sun went down.
+        day.value > 0.01 ? sun : light.userData.direction,
       ),
     )
     banks(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48))

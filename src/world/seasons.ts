@@ -59,7 +59,9 @@ export const soilShader = `
  // hangs on where a ledge gives it room.
  float crag = 1.-smoothstep(.66,.86,up);
  if(crag>.01){
-   vec2 wall = vec2(place.x*.8+place.z*.6,place.y);
+   // Seen from the side the triangle faces most, so nothing smears.
+   vec2 wall = vec2(abs(facet.x)>abs(facet.z) ? place.z : place.x,place.y);
+   float span = length(fwidth(place));
    float broad = cloudNoise(wall*vec2(.07,.11)+7.), beds = place.y*.62+place.x*.10+3.2*broad;
    float band = cloudNoise(vec2(beds,wall.x*.05)), crack = cloudNoise(wall*vec2(.62,.17)+vec2(2.*band));
    float grit = cloudNoise(wall*vec2(1.9,2.6));
@@ -69,11 +71,11 @@ export const soilShader = `
    float ledge = smoothstep(.50,.66,cloudNoise(wall*vec2(.11,.42)+3.)+.55*(up-.55))*smoothstep(.36,.6,up);
    stone = mix(stone,vec3(.060,.082,.030)*(.7+.7*grit),ledge);
    // Close up, the grain of the rock; it stands out with the cracks.
-   float near = 1.-smoothstep(.03,.16,length(fwidth(wall)));
-   float grain = near>0. ? cloudNoise(wall*vec2(7.3,9.7)) : .5;
+   float near = 1.-smoothstep(.03,.16,span);
+   float grain = near>0. ? .62*cloudNoise(wall*vec2(7.3,9.7))+.38*cloudNoise(wall*vec2(31.,37.)+4.) : .5;
    stone *= 1.+.62*near*(grain-.5);
    soil = mix(soil,stone,crag);
-   stoneRise = crag*(1.-.7*ledge)*(.17*smoothstep(.12,.5,crack)+.07*grit+.03*near*grain)*(1.-smoothstep(.25,.9,length(fwidth(wall))));
+   stoneRise = crag*(1.-.7*ledge)*(.17*smoothstep(.12,.5,crack)+.07*grit+.03*near*grain)*(1.-smoothstep(.25,.9,span));
  }
  soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);
  soil = mix(soil,soil*vec3(1.17,.89,.62),cover.y);

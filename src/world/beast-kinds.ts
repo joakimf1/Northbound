@@ -681,7 +681,117 @@ function sheep(horned = false): Kind {
   })
 }
 
-const makers = { wolf, fox, stag, elk, boar, bear, hare, sheep: () => sheep(), ram: () => sheep(true) }
+// -------------------------------------------------------------------- horse
+/** The dun horse of the fjords: short, deep in the body, with a clipped
+ * standing mane that is dark in the middle. In harness it wears a collar, a
+ * pad with a girth, breeching and a halter. */
+function horse(harness = false): Kind {
+  const coat = hex(0xc09a68), back = hex(0xa67f50), pale = hex(0xe3cfa9), sock = hex(0x4a3a2c), dark = hex(0x1d1815), cream = hex(0xeadfc4)
+  const poll: V = [0, 1.62, 0.9]
+  const trunk: Flesh[] = [
+    { bone: 'chest', a: [0, 1.06, 0.44], b: [0, 1.03, 0.14], ra: 0.235, rb: 0.3, wide: 0.78, blend: 0.16, tone: coat, hair: 0.012 },
+    { bone: 'spine', a: [0, 1.02, 0.14], b: [0, 1.04, -0.26], ra: 0.302, rb: 0.292, wide: 0.88, blend: 0.16, tone: coat, hair: 0.012 },
+    { bone: 'pelvis', a: [0, 1.09, -0.3], b: [0, 1.1, -0.56], ra: 0.27, rb: 0.215, wide: 1, blend: 0.14, tone: coat, hair: 0.012 },
+    { bone: 'pelvis', a: [0.09, 1.1, -0.42], b: [0.1, 1.0, -0.62], ra: 0.17, rb: 0.15, wide: 0.9, blend: 0.1, tone: coat, hair: 0.012 },
+    { bone: 'chest', a: [0, 1.3, 0.3], b: [0, 1.26, -0.05], ra: 0.075, rb: 0.07, blend: 0.16, tone: back, hair: 0.014 },
+    { bone: 'chest', a: [0.09, 1.2, 0.3], b: [0.14, 0.98, 0.5], ra: 0.12, rb: 0.12, wide: 0.62, blend: 0.12, tone: coat, hair: 0.012 },
+    { bone: 'chest', a: [0.06, 0.95, 0.56], b: [0.06, 0.88, 0.4], ra: 0.1, rb: 0.11, blend: 0.1, tone: coat, hair: 0.012 },
+  ]
+  return kind({
+    name: harness ? 'carthorse' : 'horse',
+    spine: { pelvis: [0, 1.18, -0.48], spine: [0, 1.22, -0.06], chest: [0, 1.14, 0.32], neck1: [0, 1.2, 0.5], neck2: [0, 1.42, 0.72] },
+    head: { poll, length: 0.51, pitch: 0.82 },
+    jaw: [0, -0.12, 0.2],
+    tail: [[0, 1.26, -0.74], [0, 1.02, -0.86], [0, 0.72, -0.88]],
+    fore: [[0.15, 0.98, 0.45], [0.165, 0.82, 0.3], [0.15, 0.46, 0.35], [0.15, 0.145, 0.335], [0.15, 0, 0.405]],
+    hind: [[0.12, 1.14, -0.5], [0.17, 0.86, -0.33], [0.145, 0.53, -0.63], [0.145, 0.145, -0.54], [0.145, 0, -0.47]],
+    foreLook: { r: [0.15, 0.105, 0.088, 0.054, 0.039, 0.045, 0.043], foot: 0.064, hoof: true, tones: [coat, coat, sock], hair: 0.01, wide: 0.66 },
+    hindLook: { r: [0.235, 0.145, 0.118, 0.056, 0.043, 0.046, 0.044], foot: 0.062, hoof: true, tones: [coat, coat, sock], hair: 0.01, wide: 0.62 },
+    body: [
+      ...trunk,
+      { bone: 'neck1', a: [0, 1.42, 0.7], b: [0, 1.13, 0.42], ra: 0.185, rb: 0.245, wide: 0.62, blend: 0.14, tone: coat, hair: 0.012 },
+      { bone: 'neck2', a: [0, 1.58, 0.85], b: [0, 1.38, 0.68], ra: 0.13, rb: 0.185, wide: 0.66, blend: 0.1, tone: coat, hair: 0.012 },
+      // The mane stands in a crescent, dark between pale outer hairs.
+      { bone: 'neck1', a: [0, 1.595, 0.58], b: [0, 1.345, 0.32], ra: 0.088, rb: 0.05, wide: 0.36, blend: 0.02, tone: dark, hair: 0.05 },
+      { bone: 'neck2', a: [0, 1.715, 0.79], b: [0, 1.595, 0.58], ra: 0.07, rb: 0.088, wide: 0.36, blend: 0.02, tone: dark, hair: 0.05 },
+      { bone: 'tail1', a: [0, 1.27, -0.72], b: [0, 1.04, -0.85], ra: 0.05, rb: 0.062, wide: 0.9, blend: 0.03, tone: cream, hair: 0.045 },
+      { bone: 'tail2', a: [0, 1.04, -0.85], b: [0, 0.72, -0.88], ra: 0.066, rb: 0.075, wide: 0.9, blend: 0.03, tone: dark, hair: 0.07 },
+      { bone: 'tail3', a: [0, 0.72, -0.88], b: [0, 0.34, -0.87], ra: 0.075, rb: 0.03, wide: 0.9, blend: 0.03, tone: dark, hair: 0.08 },
+    ],
+    skull: [
+      { bone: 'head', a: [0, 0.02, 0.3], b: [0, 0.01, 0.04], ra: 0.165, rb: 0.17, wide: 0.84, blend: 0.1, tone: coat, hair: 0.014 },
+      { bone: 'head', a: [0.085, -0.115, 0.26], b: [0.07, -0.09, 0.06], ra: 0.135, rb: 0.13, wide: 0.6, blend: 0.08, tone: coat, hair: 0.012 },
+      { bone: 'head', a: [0.085, 0.07, 0.37], b: [0.09, 0.075, 0.26], ra: 0.05, rb: 0.05, blend: 0.06, tone: coat, hair: 0.01 },
+      { bone: 'head', a: [0, -0.02, 0.86], b: [0, 0.015, 0.34], ra: 0.115, rb: 0.155, wide: 0.86, blend: 0.08, tone: coat, hair: 0.008 },
+      { bone: 'head', a: [0.045, -0.022, 0.93], b: [0.04, -0.035, 0.82], ra: 0.082, rb: 0.088, blend: 0.06, tone: pale, hair: 0.006 },
+      { bone: 'jaw', a: [0, -0.115, 0.885], b: [0, -0.13, 0.2], ra: 0.066, rb: 0.09, wide: 0.9, blend: 0.02, tone: pale, hair: 0.008 },
+      // The forelock.
+      { bone: 'head', a: [0, 0.155, 0.02], b: [0, 0.165, 0.2], ra: 0.05, rb: 0.03, wide: 0.9, blend: 0.03, tone: dark, hair: 0.05 },
+    ],
+    eye: { at: [0.1, 0.045, 0.36], r: 0.036, iris: hex(0x2c1a10), out: [1, 0.15, 0.3] },
+    ear: { at: [0.07, 0.12, -0.02], up: [0.28, 0.82, -0.5], face: [0.5, 0.35, 0.8], length: 0.25, width: 0.14, outside: back, inside: hex(0xd9c39c), tip: dark, round: 0.14, hair: 0.005 },
+    paint: (p, n, tone) => {
+      const crest = p[2] > 0.2 && p[1] > 1.35 ? step(0.3, 0.06, tone[0]) : 0
+      if (crest) blend(tone, cream, crest * step(0.009, 0.018, Math.abs(p[0])))
+      else if (p[2] > -0.68 && p[1] > 0.62) {
+        blend(tone, pale, step(-0.35, -0.95, n[1]) * 0.6)
+        // The stripe along the spine.
+        if (p[2] < 0.36 && n[1] > 0.6) blend(tone, dark, step(0.032, 0.016, Math.abs(p[0])) * step(1.2, 1.26, p[1]) * 0.85)
+      }
+      // Faint bars above the dark knees.
+      if (p[1] < 0.62 && p[1] > 0.36) blend(tone, sock, step(0.62, 0.42, p[1]) * (0.75 + 0.25 * Math.sin(p[1] * 95)))
+      const k = mottle(p, 11, 0.05)
+      for (let i = 0; i < 3; i++) tone[i]! *= k
+    },
+    marks: (at, k) => [
+      { a: at([0.06, -0.075, 0.95]), b: at([0.075, -0.07, 0.72]), r: 0.013 * k, tone: gum },
+      { a: at([0.052, 0.01, 0.955]), b: at([0.062, 0.03, 0.93]), r: 0.024 * k, tone: [0.004, 0.003, 0.003], soft: 0.4 },
+      { a: at([0.03, -0.03, 0.99]), b: at([0.05, -0.02, 0.93]), r: 0.05 * k, tone: hex(0x6d5c50), strength: 0.75, soft: 0.8 },
+      { a: at([0.1, 0.045, 0.4]), b: at([0.115, 0.05, 0.3]), r: 0.038 * k, tone: nose, soft: 0.6 },
+    ],
+    extras: ({ at }, skin, coarse) => {
+      if (!harness) return []
+      const leather = hex(0x3a2417), wool = hex(0x8a2f24), iron = hex(0x55504a)
+      const n = coarse ? 6 : 14, sides = coarse ? 4 : 6
+      // A strap over half the body, from the crest to the belly, on the skin.
+      const strap = (bone: Bone, flesh: Flesh[], c: V, lean: number, r: number, tone: V, from = 0, to = Math.PI, lift = 0.4) => {
+        const path = Array.from({ length: n + 1 }, (_, i): V => {
+          const a = from + ((to - from) * i) / n, up = Math.cos(a), o: V = [Math.sin(a) + 1e-4, up, up * lean]
+          const q = touch(flesh, c, o), l = Math.hypot(...o)
+          return [Math.max(0, q[0] + (o[0] / l) * r * lift), q[1] + (o[1] / l) * r * lift, q[2] + (o[2] / l) * r * lift]
+        })
+        return both(tube(id(bone), path, path.map(() => r), () => tone, sides, 0.35), bone)
+      }
+      const haunch: Flesh[] = [...trunk, { bone: 'hindL.upper', a: [0.12, 1.14, -0.5], b: [0.17, 0.86, -0.33], ra: 0.235, rb: 0.145, wide: 0.62, blend: 0.19, tone: coat }]
+      const shoulder: Flesh[] = [...trunk, { bone: 'neck1', a: [0, 1.4, 0.7], b: [0, 1.12, 0.42], ra: 0.17, rb: 0.235, wide: 0.6, blend: 0.14, tone: coat }]
+      const line = (bone: Bone, points: V[], r: number, tone: V) => both(tube(id(bone), points, points.map(() => r), () => tone, sides, 0.35), bone)
+      return [
+        // A stuffed collar with wooden hames, lying back on the shoulder.
+        ...strap('chest', shoulder, [0, 1.12, 0.47], -0.42, 0.05, leather),
+        ...strap('chest', shoulder, [0, 1.12, 0.43], -0.42, 0.028, hex(0x8a6842), 0.12, 2.5, 1.6),
+        // The pad on a folded wool cloth, its girth, and the breeching.
+        ...strap('spine', trunk, [0, 1.05, 0.03], 0, 0.034, wool, 0, 1.0),
+        ...strap('spine', trunk, [0, 1.05, -0.03], 0, 0.034, wool, 0, 1.0),
+        ...strap('spine', trunk, [0, 1.05, 0], 0, 0.022, leather, 0, Math.PI, 1.6),
+        ...strap('pelvis', trunk, [0, 1.1, -0.42], 0, 0.013, leather, 0, 1.75),
+        ...line('pelvis', Array.from({ length: n + 1 }, (_, i) => {
+          const a = 0.35 - (i / n) * (0.35 + Math.PI / 2), o: V = [Math.cos(a) + 1e-4, 0, Math.sin(a)]
+          const q = touch(haunch, [0, 1, -0.42], o)
+          return [q[0] + o[0] * 0.01, q[1], q[2] + o[2] * 0.01] as V
+        }), 0.019, leather),
+        ...line('spine', [[0.02, 1.36, 0.02], [0.025, 1.36, -0.2], [0.02, 1.365, -0.42]], 0.011, leather),
+        // Rings that carry the shafts.
+        ...line('spine', [[0.3, 1.02, 0.03], [0.345, 1.0, 0.03], [0.345, 0.94, 0.03], [0.3, 0.92, 0.03]], 0.012, iron),
+        // The halter: noseband, cheek strap and browband.
+        ...line('head', [[0, 0.09, 0.62], [0.06, 0.06, 0.62], [0.09, -0.01, 0.62], [0.085, -0.09, 0.62], [0.05, -0.16, 0.62], [0, -0.18, 0.62]].map((q) => { const w = at(q as unknown as V), c = at([0, -0.03, 0.62]), o: V = [w[0] - c[0] + 1e-4, w[1] - c[1], w[2] - c[2]]; return skin(c, o) }), 0.0095, leather),
+        ...line('head', [[0.09, -0.02, 0.62], [0.12, -0.02, 0.44], [0.13, 0.0, 0.24], [0.12, 0.08, 0.08], [0.05, 0.17, 0.02]].map((q) => { const w = at(q as unknown as V); return skin([0, w[1], w[2]], [1, 0, 0]) }), 0.0085, leather),
+      ]
+    },
+    cell: 0.0165, soft: 0.02, graze: [1.25, 1.05], lie: 0.34, walk: 1.55, run: 3.6, fast: 'trot', girth: 0.24,
+  })
+}
+
+const makers = { wolf, fox, stag, elk, boar, bear, hare, sheep: () => sheep(), ram: () => sheep(true), horse: () => horse(), carthorse: () => horse(true) }
 export type BeastName = keyof typeof makers
 export const beastNames = Object.keys(makers) as BeastName[]
 const made = new Map<BeastName, Kind>()

@@ -89,9 +89,11 @@ export function lodge() {
   canvas.width = canvas.height = 128
   const ctx = canvas.getContext('2d')!
   const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64)
-  gradient.addColorStop(0, '#ffdda4')
-  gradient.addColorStop(0.15, '#ff892683')
-  gradient.addColorStop(1, '#ff631000')
+  // Falls away steeply and ends without an edge.
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12
+    gradient.addColorStop(t, `rgba(255,${Math.round(214 - 96 * t ** 0.5)},${Math.round(150 - 108 * t ** 0.5)},${(0.9 * (1 - t) ** 4 + 0.1 * (1 - t) ** 2).toFixed(4)})`)
+  }
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 128, 128)
   const glow = new T.SpriteMaterial({
@@ -115,14 +117,14 @@ export function lodge() {
     for (const dx of [-0.1, 0.1])
       for (const dz of [-0.1, 0.1])
         beam(X + dx, Y, Z + dz, 0.021, 0.35, 0.021, 0x2d2420)
-    const light = new T.PointLight(0xff7622, intensity, 8, 1.7)
+    const light = new T.PointLight(0xffa35c, intensity * 0.78, 9.5, 1.7)
     light.position.set(X, Y, Z)
-    light.userData.power = intensity
+    light.userData.power = light.intensity
     lamps.push(light)
     root.add(light)
     const halo = new T.Sprite(glow)
     halo.position.copy(light.position)
-    halo.scale.setScalar(1.34)
+    halo.scale.setScalar(2)
     root.add(halo)
   }
   // Hung from the ridge of the porch.

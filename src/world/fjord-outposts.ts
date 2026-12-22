@@ -177,7 +177,7 @@ export function outposts() {
   const building:(()=>void)[]=[]
   const laundry = new Map<T.Group, T.Mesh[]>()
   const life = outpostLife()
-  const firelight = new T.PointLight(0xff802c, 0, 6, 1.7)
+  const firelight = new T.PointLight(0xffa055, 0, 6.5, 1.7)
   firelight.visible = false
   root.add(firelight)
   const clock = { value: 0 }
