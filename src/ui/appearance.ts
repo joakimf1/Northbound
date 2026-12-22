@@ -1,5 +1,6 @@
 import { cloaks } from '../character/cloaks.ts'
-import { DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
+import { stancesOf } from '../character/stances.ts'
+import { AnimationMixer, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { appearanceKey, beard, build, cloth, hair, original, readAppearance,
   travellerAppearance, type Appearance } from '../character/appearance.ts'
@@ -90,9 +91,9 @@ export function appearanceEditor(model: Object3D) {
 
 // Render only on changes. The preview never moves the live actor or its camera.
 function createPreview(portrait: Object3D) {
-  const renderer = new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+  const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
   renderer.setSize(600, 800, false)
-  renderer.setClearColor(0x243840)
+  renderer.setClearColor(0x1b3038, .55)
   const camera = new OrthographicCamera(-.75,.75,1,-1,.01,10)
   const scene = new Scene()
   const key = new DirectionalLight(0xffebd5, 2.4)
@@ -101,6 +102,13 @@ function createPreview(portrait: Object3D) {
   rim.position.set(-3,2,2)
   scene.add(portrait, key, rim, new HemisphereLight(0xfffafa,0xddeeff,1.9))
   const apply = travellerAppearance(portrait)!
+  // At ease rather than with his arms out, the way the rig was made.
+  const ease = stancesOf('meshy-traveller-male', portrait)?.get('ease')
+  if (ease) {
+    const mixer = new AnimationMixer(portrait)
+    mixer.clipAction(ease).play()
+    mixer.setTime(1)
+  }
   return {
     canvas: renderer.domElement,
     render(style: Appearance, close: boolean, angle: number) {

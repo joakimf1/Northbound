@@ -137,8 +137,9 @@ import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
-import { packPortrait } from './ui/pack-art.ts'
+import { packView } from './ui/pack-view.ts'
 import './ui/fieldbook.css'
+import './ui/inventory.css'
 import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
 import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
@@ -324,7 +325,7 @@ async function start() {
   })
   const winterIce = iceView(scene)
   const belongings = inventoryPanel(bag, {
-    portrait: meshy && packPortrait(body),
+    view: meshy && packView(body, meshy.model),
     appearance,
     changed: () => {
       arms.bagChanged()
@@ -332,6 +333,7 @@ async function start() {
     },
     canOpen: () => !panels.anyOpen('belongings'),
     use: eat,
+    go: (code) => dispatchEvent(new KeyboardEvent('keydown', { code })),
   })
   panels.register('belongings', () => belongings.active)
   scene.add(body)
@@ -1189,7 +1191,7 @@ async function start() {
         // The archer's arms: bow arm toward the aim, drawing hand to the cheek.
         arms.poseBow(pose)
         if (handsFree) {
-          heldPose?.update(strike, guard.weight, blade.guard, guard.angle)
+          heldPose?.update(strike, guard.weight, blade.guard, guard.angle, blade.state === 'sheathed' && !freeHands)
           strokes?.update(fight, strike, (x, y, z) => motor.floor(x, y, z), { ...meshy.stance, guard })
         }
         // Close the hand on the sheathed grip as it draws or lets go.
@@ -1295,9 +1297,12 @@ async function start() {
     renderer.info.reset()
     lamps.update(camera)
     renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
-    post.draw(scene, view.enhanced)
+    // The inventory covers the world and has a picture of its own to draw.
+    if (!belongings.active) {
+      post.draw(scene, view.enhanced)
+      if (watchdog.frame(dt) && view.lower()) watchdog.settle()
+    }
     stats(dt)
-    if (watchdog.frame(dt) && view.lower()) watchdog.settle()
   })
 }
 

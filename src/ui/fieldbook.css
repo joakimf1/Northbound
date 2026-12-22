@@ -1,5 +1,5 @@
 /* Warm paper, iron-gall ink and a red pencil mark for the active choice. */
-body > :is(#local-map.ledger, #holding-panel.ledger, #inventory, #journal, #local-map, #holding-panel, #trade-panel, #dialogue) {
+body > :is(#local-map.ledger, #holding-panel.ledger, #journal, #local-map, #holding-panel, #trade-panel, #dialogue) {
   --ink: #30251b;
   --quiet: #604f3e;
   --faint: #735c45;
@@ -48,74 +48,23 @@ body .ledger button:hover:not(:disabled), #dialogue button:hover,
   padding: 0 14px;
   border-left: 3px solid var(--brass);
 }
-#journal .book-pages, #inventory .pack-filters {
+#journal .book-pages {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   border-bottom: 1px solid var(--rule);
 }
-#journal .book-pages button, #inventory .pack-filters button {
+#journal .book-pages button {
   padding: 8px 3px;
   border: 0;
   border-bottom: 2px solid transparent;
   font: 16px Georgia, serif;
 }
-#journal .book-pages button[aria-pressed=true], #inventory .pack-filters button[aria-pressed=true] {
+#journal .book-pages button[aria-pressed=true] {
   background: transparent;
   color: var(--brass);
   border-bottom-color: currentColor;
 }
-#inventory { width: min(860px, calc(100vw - 24px)); }
-#inventory .body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.85fr); }
-#inventory .body > section { min-width: 0; }
-#inventory .pack-portrait {
-  z-index: auto;
-  margin: 10px auto 0;
-  width: min(100%, 23vh);
-  height: auto;
-  cursor: default;
-  filter: drop-shadow(3px 5px 4px #39231240);
-}
-#inventory .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
-  gap: 4px 8px;
-}
-#inventory .slot {
-  position: relative;
-  padding: 6px;
-  align-content: start;
-  justify-content: center;
-  text-align: center;
-  gap: 2px;
-  border-color: #71533933;
-}
-#inventory .slot canvas {
-  cursor: inherit;
-  z-index: auto;
-  width: 100%;
-  height: 52px;
-  object-fit: contain;
-}
-#inventory .slot span:first-of-type { width: 100%; }
-#inventory .slot .facts { font-size: 12px; }
-#inventory .slot[aria-pressed=true], #inventory .worn button[aria-pressed=true] {
-  box-shadow: inset 0 -2px var(--brass);
-}
-#inventory .body > section:first-child { align-self: start; }
-#inventory .pack-filters {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: #f2e3c5;
-}
-#inventory .pack-filters button { padding-block: 10px; }
-#inventory .detail { align-items: center; }
-#inventory .detail button { margin-left: auto; }
-#inventory .detail button:focus-visible { outline-color: var(--brass); }
-#inventory .worn button { font-size: 14px; }
-#inventory .worn button .facts { font-size: 12px; }
-#inventory .appearance button[aria-pressed=true] { color: var(--ink); }
 body > aside #motion { display: none; }
 body > footer nav, body > aside { gap: 4px; }
 body > footer nav button, body > aside #guide, #journal-shortcut {
@@ -132,9 +81,6 @@ body #journal-shortcut[aria-expanded=true] {
 body > header h1 { font-size: clamp(22px, 2vw, 32px); }
 body > header small { letter-spacing: .22em; }
 @media (max-width: 640px) {
-  #inventory .body { grid-template-columns: 1fr; }
-  #inventory .pack-portrait { float: left; width: 28%; margin-right: 12px; }
-  #inventory .worn { overflow: hidden; }
   #journal .ledger-foot p { display: none; }
 }
 @media (max-height: 500px) {
@@ -156,7 +102,4 @@ body > header small { letter-spacing: .22em; }
 }
 #local-map.ledger > p { color: var(--quiet); }
 
-#inventory:focus { outline: none; }
-#inventory .slot { scroll-margin-top: 48px; }
-#inventory .pack-portrait { width: min(100%, 29vh); }
 body:has(:is(#inventory, #journal, #local-map, #trade-panel, #holding-panel):not([hidden])) > :is(aside, footer, #compass) { visibility: hidden; }

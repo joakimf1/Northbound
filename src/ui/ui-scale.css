@@ -9,7 +9,7 @@
 }
 
 /* Centred sheets. */
-:root.ui-scaled :is(#inventory, #local-map, #holding-panel, #trade-panel, #journal) {
+:root.ui-scaled :is(#local-map, #holding-panel, #trade-panel, #journal) {
   transform: translate(-50%, -50%) scale(var(--s));
   max-width: calc((100vw - 2rem) / var(--s));
   max-height: calc((100vh - 2rem) / var(--s));
@@ -41,8 +41,8 @@
   transform-origin: 0 0;
 }
 
-/* The menus lay out in the page flow, so zoom serves there. */
-:root.ui-scaled #menu > * {
+/* The menus and the inventory fill the screen, so zoom serves there. */
+:root.ui-scaled :is(#menu > *, #inventory .pack) {
   zoom: var(--s);
 }
 :root.ui-scaled #menu .settings {

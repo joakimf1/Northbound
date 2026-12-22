@@ -99,12 +99,15 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   // but is no longer drawn: on a slow runner that alone took half the time.
   await page.evaluate(() => Object.assign(window, { undrawn: true }))
 
-  // The bag: the stick and buttons step aside, Back closes it.
+  // The bag: the stick and buttons step aside, its own cross closes it.
   await page.locator('#touch .bag').tap()
   await frames(8)
   await expect(page.locator('#inventory')).toBeVisible()
   await expect(page.locator('#touch .jump')).toBeHidden()
-  await page.locator('#touch .back').tap()
+  await expect(page.locator('#touch .bag')).toBeHidden()
+  await page.locator('#inventory .diamond').tap()
+  await expect(page.getByRole('heading', { name: 'Bag' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Close', exact: true }).tap()
   await frames(8)
   await expect(page.locator('#inventory')).toBeHidden()
   await expect(page.locator('#touch .jump')).toBeVisible()
