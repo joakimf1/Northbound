@@ -9,7 +9,7 @@ import type { Floor } from './foot-ik.ts'
 import { inHand } from './prop-pose.ts'
 import { seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
-import { inGrip, type Grip } from './stroke-poses.ts'
+import { driven, inGrip, type Grip } from './stroke-poses.ts'
 
 const daneAxe = 'northbound:dane-axe'
 /** Metres a weapon is drawn back through the hands at close quarters. */
@@ -60,15 +60,17 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       const { form } = strike
       // A recorded stroke has the body to itself.
       const rest = still * (1 - strike.recorded)
+      const shoves = strike.id === 'bash' && strike.playing ? strike.bodyWeight : 0
+      const covers = Math.max(shoves, rest * (guard?.weight ?? 0))
       breath += dt
       const share = body.update(dt, {
         layers: [
           { id: ({ one: 'stand', haft: 'standHaft', shaft: 'standPike' } as const)[grip], time: breath, weight: rest },
-          ...(guard && !shield ? [{ id: both ? 'bar' : 'parry', time: breath, weight: rest * guard.weight } as const] : []),
+          ...(guard ? [{ id: both ? 'bar' : shield ? 'wall' : 'parry', time: breath, weight: rest * guard.weight } as const] : []),
           ...strokeLayers(strike, grip),
         ],
         step: form.pose && strike.playing ? { id: inGrip(form.pose, grip), time: strike.time, count: strike.count, travel: strike.travel } : undefined,
-        both, freeHand: !both, cover: shield && !both ? rest * (guard?.weight ?? 0) : undefined, dip: strike.dip, give: strike.recoil, yields: struck,
+        both, freeHand: !both, cover: shield && !both ? covers : undefined, drive: shoves && shoves * driven(strike.time), dip: strike.dip, give: strike.recoil, yields: struck,
         aside: guard && rest * guard.weight * guard.angle,
       }, (x, z) => floor(x, root.position.y, z))
       if (shield && share && !both) seatShield(shield, body.boardFaces, share)

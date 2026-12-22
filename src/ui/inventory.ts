@@ -179,6 +179,8 @@ export function inventoryPanel(
     return bag.equipment.entries().map((e) => e.position).filter((p) => p.startsWith(slot + '/'))
       .sort((a, b) => Number(b.split('/')[1]) - Number(a.split('/')[1]))[0]
   }
+  /** Tells pictures of his own clothes apart. */
+  const looks = () => clothesDye() + (bag.equipment.at('cloak/0') ? ' cloak' : '')
   const bothHands = () => !!bag.equipment.mainHand()?.equip?.twoHanded
 
   function openSlot(slot: SlotKind) {
@@ -247,7 +249,7 @@ export function inventoryPanel(
       b.classList.add('taken')
       b.append(pictureOf(main))
     } else {
-      const mine = own[slot] && view?.clothes(own[slot].kind, clothesDye())
+      const mine = own[slot] && view?.clothes(own[slot].kind, looks())
       if (mine) name = own[slot]!.name
       else b.classList.add('empty')
       b.append(mine ?? picture(shadows[slot]))
@@ -419,7 +421,7 @@ export function inventoryPanel(
       for (const { position, stack } of equipment.entries()) {
         if (position.startsWith(open.slot + '/')) grid.append(tile('worn:' + position, stack, { kind: 'worn', position }, unequip))
       }
-      const mine = own[open.slot], look = !grid.childElementCount && mine && view?.clothes(mine.kind, clothesDye())
+      const mine = own[open.slot], look = !grid.childElementCount && mine && view?.clothes(mine.kind, looks())
       if (look) {
         const b = button('own', 'slot filled', () => {}, look, make('span', 'name', mine.name), make('span', 'tag', 'Worn'))
         b.title = mine.name

@@ -190,8 +190,9 @@ export class Strike {
     )
   }
   get sample() {
+    const { turns = Infinity } = this.form
     return this.caughtAt === undefined
-      ? this.time
+      ? Math.min(this.time, 2 * turns - this.time)
       : this.caughtAt - (this.form.pose ? 0.04 : 0.11) * smooth(0, 0.13, this.contactAge)
   }
   get release() {

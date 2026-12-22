@@ -164,7 +164,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         const member=band.members[index]!
         const foe=member.at
         place(actor.root,foe,member.bearing??face(foe,distance(at,foe)<17?at:p??centre))
-        actor.show(dt,!member.health?'Surrender':member.clip,member.clip==='Walking'?1.28:1,regionHeight)
+        actor.show(dt,!member.health?'Surrender':member.clip,member.clip==='Walking'?1.28:1,regionHeight,member.blows)
         const y=actor.root.position.y
         Object.assign(capsule,{x:foe.x,z:foe.z,y0:y+.35,y1:y+1.56})
       })

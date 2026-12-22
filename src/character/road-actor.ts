@@ -1,12 +1,14 @@
 import { AnimationMixer, Group, LoopOnce, type AnimationAction } from 'three'
 import { regionalWorker } from './residents.ts'
 import { foeAttacks, type FoeAttack } from '../combat/foe-attacks.ts'
-import { foeBody } from './foe-body.ts'
+import { foeBody, type Blow } from './foe-body.ts'
 import { brigand, letGo, type Fighter, type Person } from './brigands.ts'
 import { frostfang } from './sparring-partner.ts'
 
 /** The wind-up of an ambush, in seconds (src/combat/ambush.ts). */
 const windup=.57
+/** Blows are told (foe-body.ts), not played as clips. */
+const blowOf:Partial<Record<string,Blow>>={Hit_React:'doubled',Hit_React_2:'rocked',Reeled:'reeled'}
 const attackOf=(clip:string)=>clip in foeAttacks ? clip as FoeAttack : undefined
 
 export function roadActor(file:'merchant'|'guard'|'draug'|Person){
@@ -29,7 +31,7 @@ export function roadActor(file:'merchant'|'guard'|'draug'|Person){
     mixer=new AnimationMixer(model)
     for(const clip of clips){
       const action=mixer.clipAction(clip)
-      if(['Hit_React','Hit_React_2','Surrender'].includes(clip.name)){
+      if(clip.name==='Surrender'){
         action.setLoop(LoopOnce,1)
         action.clampWhenFinished=true
       }
@@ -38,8 +40,8 @@ export function roadActor(file:'merchant'|'guard'|'draug'|Person){
   }
   root.visible=false
   return {root,get ready(){return !!mixer},
-    /** `clip` is one of his clips, or an attack (src/combat/foe-attacks.ts). `floor` is the height of the ground. */
-    show(dt:number,clip:string,rate=1,floor:(x:number,z:number)=>number=()=>root.position.y){
+    /** `clip` is one of his clips, or an attack (src/combat/foe-attacks.ts). `floor` is the height of the ground, `blows` counts those he has taken. */
+    show(dt:number,clip:string,rate=1,floor:(x:number,z:number)=>number=()=>root.position.y,blows=0){
       if(!loading)void load().catch(e=>console.warn('Road actor unavailable',file,e))
       body?.restore()
       const begins=clip!==asked ? attackOf(clip) : undefined
@@ -49,19 +51,19 @@ export function roadActor(file:'merchant'|'guard'|'draug'|Person){
         time=0
         count++
       }
-      const struck=/^Hit_React|^Surrender/.test(clip)
+      const yields=clip==='Surrender',id=fighter ? blowOf[clip] : undefined
       if(attack){
         const {hits,length}=foeAttacks[attack]
         // The axe comes down as the wind-up of an ambush ends.
         time+=dt*hits[0]![0]/windup
         // A stroke that has landed is carried through before he moves on.
         const spent=hits.at(-1)![1]+.28
-        if(struck || time>=length || (clip==='Walking' && time>=spent))attack=undefined
+        if(yields || id || time>=length || (clip==='Walking' && time>=spent))attack=undefined
       }
-      const next=actions.get(attack || attackOf(clip) ? 'Alert' : clip)??actions.get('Idle')??actions.get('Idle_12')
+      const next=actions.get(attack || id || attackOf(clip) ? 'Alert' : clip)??actions.get('Idle')??actions.get('Idle_12')
       if(!next || !mixer)return
       root.visible=true
-      drop?.(clip==='Surrender',dt)
+      drop?.(yields,dt)
       if(playing!==next){
         next.reset().setEffectiveWeight(1).play()
         if(playing)next.crossFadeFrom(playing,.18,false)
@@ -71,6 +73,6 @@ export function roadActor(file:'merchant'|'guard'|'draug'|Person){
       mixer.update(dt)
       if(!body)return
       root.updateMatrixWorld(true)
-      body.update(dt,{guard:!attack && playing===actions.get('Alert'),attack,time,count,taken:struck},floor)
+      body.update(dt,{guard:!attack && playing===actions.get('Alert'),attack,time,count,blow:id && {id,count:blows},taken:yields},floor)
     }}
 }

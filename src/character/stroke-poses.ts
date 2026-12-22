@@ -104,6 +104,57 @@ const told = {
       fist: [0.22, -0.1, 0.36], point: [-0.88, 0.45, 0.12], edge: [0, -0.2, 0.98],
     }),
   },
+  // Behind a raised shield, the weapon back and ready.
+  wall: {
+    rest: true,
+    moments: breath({
+      ...ready, hips: [0, -0.13, -0.03], turn: -16, chest: -26, lean: 13, fist: [0.33, -0.3, 0.12], arm: [22, 95],
+    }),
+  },
+  // The shield driven ahead with the shoulder and the hips behind it.
+  shove: {
+    step: { foot: 'left', from: 0.05, to: 0.28 },
+    moments: [
+      [0, { ...ready, arm: [20, 95] }],
+      [0.14, { hips: [0.01, -0.13, -0.03], turn: -6, chest: -8, lean: 8, fist: [0.35, -0.33, 0.1], arm: [32, 98] }],
+      [0.28, { hips: [0, -0.14, 0.12], turn: -26, chest: -44, lean: 19, fist: [0.36, -0.36, 0.04], arm: [24, 98] }],
+      [0.4, { hips: [0, -0.15, 0.13], turn: -27, chest: -46, lean: 20, fist: [0.36, -0.37, 0.03], arm: [24, 98] }],
+      [0.62, { hips: [0, -0.12, 0.06], turn: -18, chest: -31, lean: 14, fist: [0.35, -0.34, 0.1], arm: [26, 98] }],
+      [0.78, { hips: [0, -0.09, 0.02], turn: -13, chest: -25, lean: 11, fist: [0.32, -0.31, 0.18], arm: [28, 97] }],
+      [0.95, ready],
+    ],
+  },
+  // Struck in the body: doubled up over it.
+  doubled: {
+    moments: [
+      [0, { ...ready, arm: [20, 95] }],
+      [0.12, { hips: [0, -0.11, -0.12], turn: -4, chest: -6, lean: 27, side: -3, fist: [0.26, -0.4, 0.24], arm: [15, 90], free: [-0.05, -0.4, 0.22] }],
+      [0.32, { hips: [0, -0.14, -0.12], turn: -6, chest: -10, lean: 31, fist: [0.27, -0.42, 0.22], arm: [12, 88], free: [-0.03, -0.42, 0.2] }],
+      [0.6, { hips: [0, -0.11, -0.07], turn: -9, chest: -16, lean: 19, side: 0, fist: [0.25, -0.35, 0.25], arm: [15, 92] }],
+      [0.92, ready],
+    ],
+  },
+  // Struck in the head: thrown round and back.
+  rocked: {
+    moments: [
+      [0, { ...ready, arm: [20, 95] }],
+      [0.1, { hips: [0.03, -0.05, -0.09], turn: 6, chest: 22, lean: -7, side: 7, fist: [0.3, -0.27, 0.24], arm: [25, 100], free: [-0.3, -0.16, 0.24] }],
+      [0.28, { hips: [0.03, -0.09, -0.11], turn: 4, chest: 16, lean: -3, side: 8, fist: [0.31, -0.33, 0.22], arm: [25, 96], free: [-0.24, -0.1, 0.27] }],
+      [0.58, { hips: [0.01, -0.11, -0.05], turn: -6, chest: -10, lean: 11, side: 2, fist: [0.27, -0.33, 0.25], arm: [20, 94], free: [-0.18, -0.22, 0.3] }],
+      [0.92, ready],
+    ],
+  },
+  // Beaten aside: open and off balance.
+  reeled: {
+    moments: [
+      [0, { ...ready, arm: [20, 95] }],
+      [0.14, { hips: [0.02, -0.04, -0.12], turn: -20, chest: -44, lean: -10, side: 5, fist: [0.46, -0.1, 0.08], arm: [42, 80], free: [-0.42, -0.12, 0.2] }],
+      [0.42, { hips: [0.03, -0.1, -0.14], turn: -22, chest: -46, lean: -3, side: 7, fist: [0.45, -0.24, 0.06], arm: [40, 78], free: [-0.4, -0.22, 0.2] }],
+      [0.8, { hips: [0.01, -0.13, -0.08], turn: -16, chest: -34, lean: 14, side: 3, fist: [0.36, -0.4, 0.14], arm: [24, 86], free: [-0.27, -0.3, 0.26] }],
+      [1.1, { hips: [0, -0.11, -0.04], turn: -12, chest: -25, lean: 14, side: 0, fist: [0.29, -0.35, 0.21], arm: [20, 92] }],
+      [1.45, ready],
+    ],
+  },
   // Down across the front, from over the right shoulder past the left knee.
   hew: {
     step: { foot: 'right', from: 0.08, to: 0.28 }, swing: [2, 4],
@@ -141,8 +192,8 @@ const told = {
       [0.22, { hips: [0.02, -0.15, 0.03], turn: -6, chest: -34, lean: 11, fist: [0.41, -0.12, 0.17], point: [0.85, 0.51, 0.12], arm: [65, 95], free: [-0.18, -0.18, 0.3] }],
       [0.29, { hips: [0, -0.16, 0.08], turn: 14, chest: 6, lean: 14, side: 0, fist: [0.13, -0.17, 0.5], point: [0.34, 0.23, 0.91], arm: [85, 45], free: [-0.26, -0.25, 0.14] }],
       [0.355, { hips: [-0.01, -0.16, 0.08], turn: 22, chest: 30, lean: 14, fist: [-0.14, -0.18, 0.42], point: [-0.58, 0.4, 0.71], arm: [80, 28] }],
-      [0.45, { hips: [-0.01, -0.14, 0.06], turn: 26, chest: 43, lean: 12, side: -3, fist: [-0.26, -0.15, 0.22], point: [-0.82, 0.56, 0.11], arm: [35, 42], free: [-0.27, -0.28, 0.05] }],
-      [0.56, { hips: [-0.01, -0.13, 0.05], turn: 24, chest: 40, lean: 12, fist: [-0.25, -0.18, 0.23], point: [-0.86, 0.5, 0.12], arm: [-5, 62] }],
+      [0.45, { hips: [-0.01, -0.14, 0.06], turn: 26, chest: 43, lean: 12, side: -3, fist: [-0.26, -0.15, 0.24], point: [-0.82, 0.56, 0.11], arm: [35, 42], free: [-0.27, -0.28, 0.05] }],
+      [0.56, { hips: [-0.01, -0.13, 0.05], turn: 24, chest: 40, lean: 12, fist: [-0.25, -0.18, 0.245], point: [-0.86, 0.5, 0.12], arm: [-5, 62] }],
       [1, ready],
     ],
   },
@@ -519,6 +570,15 @@ const both: Record<Exclude<Grip, 'one'>, Partial<Record<StrokePose, StrokePose>>
 }
 /** The same stroke as told for that grip. */
 export const inGrip = (id: StrokePose, grip: Grip): StrokePose => (grip !== 'one' && both[grip][id]) || id
+
+/** How far the shield goes ahead of its place, in metres, so long into a shove. */
+export function driven(t: number) {
+  const u = (from: number, to: number) => {
+    const s = Math.min(1, Math.max(0, (t - from) / (to - from)))
+    return s * s * (3 - 2 * s)
+  }
+  return -0.05 * u(0, 0.13) + 0.23 * u(0.15, 0.28) - 0.18 * u(0.4, 0.75)
+}
 
 /** The step that goes with a stroke. */
 export const footing = (id: StrokePose): Footing | undefined => (told[id] as Told).step

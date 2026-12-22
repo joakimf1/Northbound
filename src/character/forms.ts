@@ -1,8 +1,8 @@
 // The strokes a fighter knows, kept free of three.js so they can be tested.
 // How the body moves through each is told in stroke-poses.ts, in seconds from
 // its beginning; here is when it can hit, when the next stroke can take over
-// and what it does. The kick and the shove are recorded clips on the
-// traveller's model instead (docs/ASSET_INTAKE.md). Strokes are strung
+// and what it does. The kick is a recorded clip on the traveller's
+// model instead (docs/ASSET_INTAKE.md). Strokes are strung
 // together: every weapon has its own order of quick strokes, and what a heavy
 // blow becomes depends on how many quick ones led up to it. The order is one
 // in which each stroke begins about where the last one left the weapon.
@@ -29,6 +29,8 @@ export interface Form extends Stroke {
   /** The body's way through it, or else the recorded clip. */
   pose?: StrokePose
   clip?: string
+  /** The clip turns here and goes back the way it came. */
+  turns?: number
   /** Steps in: from and to in seconds, and metres forward. */
   step: readonly [number, number, number]
   /** Between the two bodies when the blade meets, in metres. */
@@ -81,9 +83,9 @@ export const forms = {
   // Lets go of a throwing spear at the first moment it could hit.
   cast: told('Throw', 'cast', [0.5, 0.6, 0.8, 1.25], 0, {}),
   // Shoulder and shield together.
-  bash: recorded('Shove', 'Shield_Push_Left', 0.55, [1.05, 1.26, 1.42, 1.9], 1.5, { step: [0.9, 1.15, 0.2], gap: 0.95, force: 0.5 }),
-  // The heel to the chest.
-  kick: recorded('Front kick', 'Front_Kick', 0.36, [0.66, 0.9, 1.12, 1.5], 1.25, { step: [0.36, 0.86, 0.75], force: 0.68 }),
+  bash: told('Shove', 'shove', [0.22, 0.4, 0.55, 0.95], 0.3, { step: [0.05, 0.3, 0.3], gap: 0.95, force: 0.5 }),
+  // The heel to the chest, and the leg drawn back.
+  kick: recorded('Front kick', 'Front_Kick', 0.36, [0.66, 0.88, 1.08, 1.32], 1.25, { turns: 0.86, step: [0.36, 0.84, 0.75], force: 0.68 }),
 } as const satisfies Record<string, Form>
 
 export type FormId = keyof typeof forms

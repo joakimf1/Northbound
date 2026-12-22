@@ -486,8 +486,12 @@ function penny() {
 // --- Clothes ---------------------------------------------------------------
 
 type Keep = (weights: Map<string, number>, at: Vector3, colour?: Color) => boolean
-/** What of a figure's skin passes `keep`, standing as it was modelled. */
-export async function cutOut(file: string, keep: Keep, light = 1) {
+/**
+ * What of a figure's skin passes `keep`, standing as it was modelled. `leave`
+ * is GLSL that is true where something else shows, from the place `at` and
+ * the colour there: `c`, or `soft` a little blurred.
+ */
+export async function cutOut(file: string, keep: Keep, light = 1, leave = '') {
   const { scene } = await loader.loadAsync('/assets/characters/' + file)
   const out = new Group()
   scene.updateMatrixWorld(true)
@@ -520,6 +524,14 @@ export async function cutOut(file: string, keep: Keep, light = 1) {
     material.metalnessMap = null
     material.roughness = Math.max(0.75, material.roughness)
     if (light !== 1) material.color.multiplyScalar(light)
+    // Each cut is a program of its own.
+    material.customProgramCacheKey = () => leave
+    if (leave) material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {\nvAt = position;')
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+          { vec3 at = vAt, c = texture2D(map, vMapUv).rgb, soft = texture2D(map, vMapUv, 3.5).rgb; if (${leave}) discard; }`)
+    }
     out.add(new Mesh(used, material))
   })
   return out
@@ -535,6 +547,8 @@ function closer(pair: Group, by: number) {
 }
 const garment = (low: number, high: number, reach = 9) => (w: Map<string, number>, p: Vector3) =>
   p.y > low && p.y < high && Math.abs(p.x) < reach && sum(w, 'Head', 'head', 'LeftHand', 'RightHand') < 0.45
+/** Skin, by its colour: lighter than leather and redder than linen. */
+const skin = 'soft.r > 0.2 && soft.r > soft.g * 1.55 && c.r > c.g * 1.4'
 
 // ---------------------------------------------------------------------------
 
@@ -749,10 +763,10 @@ export const goods: Record<string, Good> = {
   },
   // Clothes and armour.
   'iron-helmet': async () => ({ item: ironHelmet(), turn: [6, 240, 0] }),
-  'linen-shirt': async () => ({ item: await cutOut('npc-settler-hand.glb', garment(0.7, 1.52, 0.42)) }),
-  'wool-tunic': async () => ({ item: await cutOut('npc-peasant.glb', garment(0.66, 1.5, 0.5)) }),
-  'padded-jacket': async () => ({ item: await cutOut('npc-settler-woodsman.glb', garment(0.72, 1.55)) }),
-  'mail-shirt': async () => ({ item: await cutOut('npc-guard.glb', garment(0.56, 1.55)) }),
+  'linen-shirt': async () => ({ item: await cutOut('npc-settler-hand.glb', garment(0.7, 1.52, 0.42), 1, skin + ' || (abs(at.x) > 0.27 && at.y < 1.055)') }),
+  'wool-tunic': async () => ({ item: await cutOut('npc-peasant.glb', garment(0.66, 1.5, 0.5), 1, skin + ' || (abs(at.x) > 0.33 && at.y < 1.005)') }),
+  'padded-jacket': async () => ({ item: await cutOut('npc-settler-woodsman.glb', garment(0.72, 1.55), 1, skin) }),
+  'mail-shirt': async () => ({ item: await cutOut('npc-guard.glb', garment(0.56, 1.55), 1, skin) }),
   'wool-trousers': async () => ({ item: await cutOut('npc-merchant.glb', (_, p) => p.y < 0.62 && p.y > 0.2), turn: [4, 14, 0] }),
   'leather-shoes': async () => ({ item: closer(await cutOut('npc-fisherman.glb', (_, p) => p.y < 0.4), 0.05), turn: [8, 24, 0] }),
   'leather-gloves': async () => {
@@ -769,7 +783,10 @@ export const goods: Record<string, Good> = {
     buckle.position.copy(at).add(v(-Math.sin(end), 0, Math.cos(end)).multiplyScalar(0.016)).multiplyScalar(1.03)
     return { item: group(new Mesh(g, hide), buckle), turn: [38, 40, 0] }
   },
-  'wool-cloak': async () => ({ item: await cutOut('npc-merchant.glb', (w, p) => p.y > 1.16 && p.y < 1.56 && sum(w, 'Head') < 0.4 && sum(w, 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand') < 0.3) }),
+  'wool-cloak': async () => ({ item: await cutOut('npc-merchant.glb', (w, p) => p.y > (p.z < -0.12 ? 0.9 : 1.16) && p.y < 1.56 && sum(w, 'Head') < 0.4 && sum(w, 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand') < 0.3, 1,
+    // The green tunic, its golden hem, the neck and the belt.
+    `soft.g > soft.r * 1.03 || soft.g > soft.r * .86 && soft.b < soft.g * .74 && (abs(at.x) < .15 && at.y > 1.2 || at.y < 1.12)
+      || c.r > .4 && abs(at.x) < .1 && at.y > 1.36 && c.b < c.r * .75 || at.y < 1.15 && soft.r > soft.g * 1.85`) }),
   // The parts of the view itself.
   satchel: async () => {
     const hide = await stuff('brown_leather', [1.4, 1.1], { color: 0xb0b48a }, 1.2), dark = await stuff('brown_leather', [1, 0.4], { color: 0x8d8c68 }, 1.2)

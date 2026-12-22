@@ -64,8 +64,12 @@ export interface Shown {
   both?: boolean
   /** The free hand is told too (nothing is held in it). */
   freeHand?: boolean
-  /** A shield on the left arm, kept toward the opponent; 0–1 raised to cover. */
+  /** A shield on the left arm, kept toward the opponent; 1 raised to cover, −1 thrown aside. */
   cover?: number
+  /** Metres the shield is driven ahead of its place. */
+  drive?: number
+  /** 0–1: the head is knocked away from whom it looks at. */
+  dazed?: number
   /** 0–1: lower, for low prey. */
   dip?: number
   /** 0–1: the body gives as the blow meets something. */
@@ -144,7 +148,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       clip: new Vector3(), clipTurn: new Quaternion(), clipKnee: new Vector3(),
       /** Where the ankle is in the world, and which way the toes point. */
       at: new Vector3(), yaw: 0,
-      start: new Vector3(), startYaw: 0,
+      start: new Vector3(), startYaw: 0, heel: 0,
       step: 1, begun: 0, lasts: 0.2,
     }
   })
@@ -233,7 +237,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   }
   const toes = (i: number, front: number) => facing.y + (i === front ? 0.05 : 0.75) * -feet[i]!.side
 
-  const wasAt = new Vector3()
+  const wasAt = new Vector3(), going = new Vector3()
   let speed = 0
   let front = 0, plan: { foot: number; from: number; to: number } | undefined
   function walk(dt: number, s: Shown, floor: (x: number, z: number) => number) {
@@ -243,7 +247,9 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       plan = told && { foot: told.foot === 'right' ? 1 : 0, from: told.from, to: told.to }
     }
     if (!s.step) plan = undefined
-    speed += (Math.min(6, a1.copy(rootAt).sub(wasAt).setY(0).length() / Math.max(dt, 1e-4)) - speed) * Math.min(1, dt * 12)
+    going.copy(rootAt).sub(wasAt).setY(0).divideScalar(Math.max(dt, 1e-4)).clampLength(0, 6)
+    const pushed = !s.step && going.length() > 0.8
+    speed += (going.length() - speed) * Math.min(1, dt * 12)
     wasAt.copy(rootAt)
     if (plan && s.step!.time >= plan.from) {
       // The rear foot only passes the other when the body goes along; else
@@ -257,14 +263,19 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       foot.lasts = plan.to - plan.from
       plan = undefined
     }
-    feet.forEach((foot, i) => {
+    // Pushed or walking, the foot on that side goes first, and lands ahead
+    // of where the body is.
+    const leads = Number(a2.copy(feet[1]!.at).sub(feet[0]!.at).dot(going) > 0)
+    for (const i of pushed ? [leads, 1 - leads] : [0, 1]) {
+      const foot = feet[i]!
       home(i, front, target)
       const other = feet[1 - i]!
       if (foot.step >= 1 && !plan && other.step >= 0.75) {
         // Left behind by the body: a short step after it.
         const off = Math.hypot(foot.at.x - target.x, foot.at.z - target.z)
         const twist = Math.abs(Math.atan2(Math.sin(toes(i, front) - foot.yaw), Math.cos(toes(i, front) - foot.yaw)))
-        if (off > 0.17 * size.scale || twist > 0.6) {
+        const far = pushed ? (i === leads ? 0.05 : 0.3) : 0.17
+        if (off > far * size.scale || twist > 0.6) {
           foot.start.copy(foot.at)
           foot.startYaw = foot.yaw
           foot.step = 0
@@ -277,7 +288,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         foot.at.lerpVectors(foot.start, target, u)
         foot.yaw = foot.startYaw + Math.atan2(Math.sin(toes(i, front) - foot.startYaw), Math.cos(toes(i, front) - foot.startYaw)) * u
       }
-    })
+    }
     feet.forEach((foot) => {
       const lift = foot.step < 1 ? Math.sin(Math.PI * foot.step) * Math.min(0.09, 0.03 + 0.2 * foot.start.distanceTo(foot.at)) * size.scale : 0
       foot.at.y = floor(foot.at.x, foot.at.z) + size.ankle + lift
@@ -291,6 +302,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       foot.toe.getWorldPosition(a1).sub(foot.at)
       foot.yaw = Math.atan2(-a1.x, -a1.z)
       foot.step = 1
+      foot.heel = 0
     })
     const ahead = (i: number) => a1.copy(feet[i]!.at).sub(rootAt).applyQuaternion(q.copy(rootQ).invert()).z
     // The left one, unless the right one is well in front.
@@ -387,7 +399,8 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     })
     // The eyes on the opponent, as far as the neck turns.
     const away = MathUtils.clamp(-p[at.chest]!, -68, 68)
-    lean(p[at.chest]! + away, p[at.lean]! * 0.35 + 8 * low, 0, headQ)
+    const dazed = s.dazed ?? 0
+    lean(p[at.chest]! + away * (1 - dazed) + 14 * dazed, p[at.lean]! * 0.35 + 8 * low - 13 * dazed, 12 * dazed, headQ)
     place(neck, qb.copy(chestQ).slerp(headQ, 0.45), neckOwn)
     place(head, headQ, headOwn)
     // Fading in or out, the limbs reach from where the body is on the way.
@@ -416,7 +429,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     else weaponArm(arms[1]!, fist, p[at.lead]!, p[at.arm]! * deg, p[at.arm + 1]! * deg, p[at.arm + 2]!)
     m.makeBasis(side.crossVectors(edge, point), point, a1.copy(edge).negate())
     lies.copy(arms[1]!.end.getWorldQuaternion(qb)).invert().multiply(qa.setFromRotationMatrix(m))
-    if (s.cover !== undefined && !s.both) boardArm(dt, p[at.chest]!, s.cover, s.aside ?? 0)
+    if (s.cover !== undefined && !s.both) boardArm(dt, p[at.chest]!, s.cover, s.aside ?? 0, s.drive ?? 0)
     else if (s.freeHand && !s.both) {
       const arm = arms[0]!
       read(p, at.free, target).multiplyScalar(k).applyQuaternion(rootQ).add(middle)
@@ -455,7 +468,8 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       let heel = foot.step < 1 ? 0.5 * Math.sin(Math.PI * foot.step) * (1 - foot.step) * mine : 0
       if (!raised(heel)) {
         let low = heel
-        heel = 0.95
+        // The heel comes up fast, not at once.
+        heel = Math.min(0.95, Math.max(heel, foot.heel) + 0.6)
         if (!raised(heel)) {
           // The body has gone further than the leg is long: the toes drag.
           const down = target.y - from.y, apart = Math.hypot(target.x - from.x, target.z - from.z)
@@ -472,6 +486,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         }
         raised(heel)
       }
+      foot.heel = heel
       pole.set(foot.side * 0.22, 0, -1).applyQuaternion(qb.setFromAxisAngle(Y, foot.yaw * 0.7 + facing.y * 0.3))
       pole.lerp(foot.clipKnee, 1 - mine)
       bendTo(foot.upper, foot.lower, foot.end, target, pole, hinge.legs[i]!)
@@ -713,11 +728,11 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     return clear
   }
 
-  function boardArm(dt: number, chest: number, cover: number, aside: number) {
+  function boardArm(dt: number, chest: number, cover: number, aside: number, drive: number) {
     const arm = arms[0]!, k = size.scale
     const yaw = MathUtils.clamp(chest, -45, 45) * (1 - cover) * 0.55 * deg + aside * 0.7
     q.setFromAxisAngle(Y, yaw).premultiply(rootQ)
-    boardAt.set(MathUtils.lerp(-0.25, -0.07, cover), MathUtils.lerp(-0.15, -0.05, cover), -MathUtils.lerp(0.29, 0.4, cover)).applyQuaternion(q)
+    boardAt.set(MathUtils.lerp(-0.25, -0.07, cover), MathUtils.lerp(-0.15, -0.05, cover), -MathUtils.lerp(0.29, 0.4, cover) - drive).applyQuaternion(q)
     facesTo.set(MathUtils.lerp(-0.42, -0.06, cover), 0.17, -1).normalize().applyQuaternion(q)
     // With the weapon on that side the shield makes room: below a high fist
     // and above a low one, turned to the left.
@@ -725,7 +740,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     const there = 1 - MathUtils.smoothstep(a1.x, -0.12, 0.1), above = 1 - MathUtils.smoothstep(a1.y, -0.34, -0.1)
     // It opens at once and closes behind the blow.
     opened = boardShown ? Math.max(there, opened + (there - opened) * Math.min(1, dt * 7)) : there
-    const open = opened * (1 - cover)
+    const open = opened * Math.min(1, 1 - cover)
     boardAt.lerp(a2.set(-0.48, MathUtils.lerp(-0.47, -0.08, above), -0.2).applyQuaternion(rootQ), open)
     facesTo.lerp(a2.set(-0.75, 0.12, -0.65).normalize().applyQuaternion(rootQ), open).normalize()
     boardAt.multiplyScalar(k).add(middle)

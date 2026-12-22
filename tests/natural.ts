@@ -220,7 +220,7 @@ export function watch(root: Object3D, model: Object3D, hands = travellerHands, o
   const worst = new Map<Fault, { off: number; says: string }>()
   return {
     see(held: Held, when: string, { jumps = true } = {}) {
-      const o = measure(root, model, held, hands), jump = hurried().most
+      const o = measure(root, model, held, hands), { most: jump, which } = hurried()
       const found: Record<Fault, number> = {
         rightWrist: o.right.bend, leftWrist: o.left.bend, rightForearm: o.right.twist, leftForearm: o.left.twist,
         shins: o.shins, thighs: o.thighs, feetApart: o.wide, balance: o.balance, waist: o.twist, ...o.room, jump: jumps ? jump : 0,
@@ -228,7 +228,7 @@ export function watch(root: Object3D, model: Object3D, hands = travellerHands, o
       for (const [name, value] of Object.entries(found) as [Fault, number][]) {
         const [least, most] = own[name] ?? limits[name]
         const off = Math.max(least - value, value - most)
-        if (off > 0 && off > (worst.get(name)?.off ?? 0)) worst.set(name, { off, says: `${name} ${value.toFixed(Math.abs(value) > 3 ? 0 : 2)} at ${when}` })
+        if (off > 0 && off > (worst.get(name)?.off ?? 0)) worst.set(name, { off, says: `${name}${name === 'jump' ? ` of ${which}` : ''} ${value.toFixed(Math.abs(value) > 3 ? 0 : 2)} at ${when}` })
       }
     },
     /** The faults seen so far, forgotten when told. */

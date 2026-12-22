@@ -265,6 +265,7 @@ async function start() {
   function syncGear() {
     edgeWear.clear()
     worn?.sync(bag.equipment)
+    appearance?.cloak(!!bag.equipment.at('cloak/0'))
     underRoof(body)
     for (const { stack } of bag.equipment.entries()) {
       const finish = finishFor(stack.item, stack.variant)
@@ -326,7 +327,7 @@ async function start() {
   const winterIce = iceView(scene)
   const belongings = inventoryPanel(bag, {
     view: meshy && packView(body, meshy.model),
-    appearance,
+    appearance: appearance?.open,
     changed: () => {
       arms.bagChanged()
       syncGear()
@@ -561,7 +562,7 @@ async function start() {
   }
   const menu = menus(
     {
-      appearance,
+      appearance: appearance?.open,
       newGame() {
         setFlying(false)
         resetGame(game)

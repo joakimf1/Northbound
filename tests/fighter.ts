@@ -14,12 +14,13 @@ import { Strike } from '../src/character/strike.ts'
 import { styleFor } from '../src/character/weapon-motion.ts'
 import { sweepHit, type Capsule } from '../src/combat/sweep.ts'
 import { Equipment } from '../src/items/equipment.ts'
-import { itemModel } from '../src/items/item-models.ts'
+import { itemModel, useItemAsset } from '../src/items/item-models.ts'
 import { registry } from '../src/items/kit.ts'
 
 /** A character file with only its image references removed. */
-export async function rigAsset(name: string) {
-  const file = readFileSync('public/assets/characters/' + name + '.glb')
+export const rigAsset = (name: string) => bare('characters/' + name)
+async function bare(path: string) {
+  const file = readFileSync('public/assets/' + path + '.glb')
   const size = file.readUInt32LE(12)
   const json = JSON.parse(file.toString('utf8', 20, 20 + size))
   json.materials = json.materials.map(() => ({}))
@@ -35,8 +36,14 @@ export const traveller = () => rigAsset('meshy-traveller-male')
 
 export const melee = ['seax', 'sword', 'hand-axe', 'broad-axe', 'bearded-axe', 'ravenbite', 'dane-axe', 'spear', 'hunting-spear', 'javelin'] as const
 
+/** The game's own files. Without them the stand-ins would be measured. */
+let arms: Promise<unknown> | undefined
+export const loadArms = () => arms ??= Promise.all(['seax', 'sword', 'hand-axe', 'broad-axe', 'spear', 'round-shield'].map(async (name) =>
+  useItemAsset('northbound:' + name, (await bare('items/' + name)).scene)))
+
 /** Needs `GLTFLoader.prototype.loadAsync` mocked with `traveller`. */
 export async function fighter(weapon: string, shield = false) {
+  await loadArms()
   const spec = registry.get('northbound:' + weapon).equip
   const actor = await loadMeshyTraveller()
   const held = gear(actor.model, actor.rigId!, itemModel, true)

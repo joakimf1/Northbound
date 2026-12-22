@@ -2,7 +2,7 @@
 // clips, strokes and shield.
 import { AnimationMixer, Box3, Group, Vector3 } from 'three'
 import { brigands, equip, type Brigand } from '../src/character/brigands.ts'
-import { foeBody, frostfangBoard } from '../src/character/foe-body.ts'
+import { foeBody, frostfangBoard, type Fighting } from '../src/character/foe-body.ts'
 import type { FoeAttack } from '../src/combat/foe-attacks.ts'
 import { rigAsset } from './fighter.ts'
 import { boardOf, type Held } from './natural.ts'
@@ -37,11 +37,11 @@ export async function opponent(id?: Brigand) {
   }
   return {
     root, scene,
-    step(attack?: FoeAttack, time?: number, count = 1) {
+    step(attack?: FoeAttack, time?: number, count = 1, more: Partial<Fighting> = {}) {
       body.restore()
       mixer.update(dt)
       root.updateMatrixWorld(true)
-      body.update(dt, { guard: !attack, attack, time, count }, () => 0)
+      body.update(dt, { guard: !attack, attack, time, count, ...more }, () => 0)
       root.updateMatrixWorld(true)
       // As swept in sparring-partner.ts.
       return [point(0.16, 0.35).toArray(), point(0.6, 1.18).toArray()] as const

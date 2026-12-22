@@ -4,13 +4,16 @@
 // through its owner. See tests/natural.ts for the measures.
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Vector3, type SkinnedMesh } from 'three'
+import { Box3, Vector3, type Mesh, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { brigands, type Brigand } from '../src/character/brigands.ts'
 import { forms, weapons, type FormId } from '../src/character/forms.ts'
 import { foeAttacks } from '../src/combat/foe-attacks.ts'
-import { fighter, melee, traveller } from './fighter.ts'
+import { fighter, loadArms, melee, traveller } from './fighter.ts'
+import { itemModel } from '../src/items/item-models.ts'
+import { registry } from '../src/items/kit.ts'
 import { boardOf, flaps, frostfangHands, watch, type Held } from './natural.ts'
+import type { Blow, Fighting } from '../src/character/foe-body.ts'
 import { load, opponent } from './opponent.ts'
 
 const arms = melee.filter((name) => !['broad-axe', 'javelin', 'ravenbite'].includes(name))
@@ -24,7 +27,7 @@ for (const name of arms) for (const shield of [false, true]) {
     const held = (): Held => ({ haft: [f.prop.localToWorld(f.base.clone().set(0, f.rear, 0)), f.tip.clone()], shield: shield ? boardOf(board()) : undefined })
     const eye = watch(f.actor.root, f.actor.model)
     const wrong: string[] = []
-    const all = [...new Set<FormId>([...light, ...heavy, ...Object.values(way), counter])]
+    const all = [...new Set<FormId>([...light, ...heavy, ...Object.values(way), counter, ...(shield ? ['bash'] as const : [])])]
     for (const id of all) for (const distance of [1, 1.9]) {
       f.reset()
       for (let i = 0; i < 50; i++) f.step()
@@ -41,7 +44,7 @@ for (const name of arms) for (const shield of [false, true]) {
       wrong.push(...eye.faults().map((fault) => `${id} from ${distance} m: ${fault}`))
     }
     // One stroke into the next, and the heavy ones after them.
-    for (const kinds of [[...light, 'light'].map(() => 'light' as const), ['light', 'heavy', 'light'] as const, ['heavy', 'light'] as const]) {
+    for (const kinds of [[...light, 'light'].map(() => 'light' as const), ['light', 'heavy', 'light'] as const, ['heavy', 'light'] as const, ...(shield ? [['light', 'bash', 'light'] as const] : [])]) {
       f.reset()
       for (let i = 0; i < 50; i++) f.step()
       eye.see(held(), 'rest', { jumps: false })
@@ -52,7 +55,7 @@ for (const name of arms) for (const shield of [false, true]) {
         f.step(1 / 60, 1.4)
         eye.see(held(), `${f.strike.id} ${f.strike.time.toFixed(2)}`)
       }
-      wrong.push(...eye.faults().map((fault) => `string of ${kinds.length} ${kinds[0]}: ${fault}`))
+      wrong.push(...eye.faults().map((fault) => `${kinds.join(', ')}: ${fault}`))
     }
     assert.deepEqual(wrong, [])
   })
@@ -116,6 +119,46 @@ for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
   })
 }
 
+for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
+  test(`${id ?? 'Brand'}: takes a blow and covers himself as a body can`, async () => {
+    const who = await opponent(id)
+    const eye = watch(who.root, who.scene, id ? undefined : frostfangHands, id ? {} : { elbow: [-0.02, Infinity], forearm: [-Infinity, Infinity] })
+    const wrong: string[] = []
+    let count = 0
+    /** Blows at these times, the way he is thrown by them, or his shield up. */
+    const play = (name: string, seconds: number, at: readonly (readonly [number, Blow])[], doing: (t: number) => Partial<Fighting> = () => ({})) => {
+      who.root.position.set(0, 0, 0)
+      for (let i = 0; i < 60; i++) who.step()
+      eye.see(who.held(), 'rest', { jumps: false })
+      let blow: Fighting['blow'], since = 0
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        const hit = at.find(([when]) => t >= when && t < when + 1 / 60)
+        if (hit) {
+          blow = { id: hit[1], count: ++count }
+          since = 0
+        }
+        since += 1 / 60
+        if (since > (blow?.id === 'reeled' ? 1.5 : 0.95)) blow = undefined
+        if (blow && since < 0.2) who.root.position.z += 2.2 / 60
+        const { attack, time, ...more } = doing(t)
+        who.step(blow ? undefined : attack, time, 1, { ...more, blow })
+        eye.see(who.held(), t.toFixed(2))
+      }
+      wrong.push(...eye.faults().map((fault) => `${name}: ${fault}`))
+    }
+    for (const id of ['doubled', 'rocked', 'reeled'] as const) {
+      play(id, 1.9, [[0.1, id]])
+      play(id + ' twice', 2.3, [[0.1, id], [0.45, id]])
+      // Stopped in the middle of an attack.
+      for (const when of [0.2, 0.5, 0.75]) play(`${id} in a chop at ${when}`, 2.4, [[when, id]], (t) => (t < when ? { attack: 'chop', time: t } : {}))
+    }
+    play('struck here and there', 2.4, [[0.1, 'doubled'], [0.4, 'rocked'], [0.7, 'doubled'], [1, 'rocked']])
+    play('covering', 1.6, [], (t) => ({ blocks: t > 0.1 && t < 0.9 }))
+    play('covering after a blow', 1.8, [[0.1, 'rocked']], (t) => ({ blocks: t > 0.5 && t < 1.2 }))
+    assert.deepEqual(wrong, [])
+  })
+}
+
 // A reduced mesh can have triangles from the shoulder to the wrist, which cut
 // through the arm when it bends; tools/split-long-triangles.mjs mends them.
 test('no opponent has skin that tears open when he strikes', async () => {
@@ -132,5 +175,23 @@ test('no opponent has skin that tears open when he strikes', async () => {
       }
       assert.equal(torn, 0, `${id ?? 'Brand'} ${attack}: ${torn} long edges`)
     }
+  }
+})
+
+test('every weapon has its edge where the strokes look for it', async () => {
+  await loadArms()
+  for (const id of melee) {
+    const model = itemModel(registry.get('northbound:' + id))!, head = new Box3(), at = new Vector3()
+    model.updateMatrixWorld(true)
+    const { max } = new Box3().setFromObject(model, true)
+    model.traverse((node) => {
+      const place = (node as Mesh).geometry?.getAttribute('position')
+      for (let i = 0; i < (place?.count ?? 0); i++) {
+        at.fromBufferAttribute(place!, i).applyMatrix4(node.matrixWorld)
+        if (at.y > max.y * 0.6) head.expandByPoint(at)
+      }
+    })
+    const { x, z } = head.getSize(at)
+    assert.ok(z > x, `${id}: ${x.toFixed(3)} m across the edge and ${z.toFixed(3)} m along it`)
   }
 })

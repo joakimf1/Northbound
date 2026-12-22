@@ -19,6 +19,8 @@ export class Ambush {
   private poise=0
   hits=0
   clip='Alert'
+  /** Counts the blows he has taken, so that a second one on the same spot shows. */
+  blows=0
   private attackAngle=0
   private attacks=0
   /** The way back of a double stroke is still to come. */
@@ -55,6 +57,7 @@ export class Ambush {
     this.recoil=.12+.17*force
     this.stagger=(zone==='legs' ? .88 : .55) + .18*(force-.6)
     this.clip=zone==='head' ? 'Hit_React_2' : 'Hit_React'
+    this.blows++
     return true
   }
   step(player:Spot,cart:Spot|undefined,defence:Defence,dt:number,guardYaw?:number,flank?:Spot){
@@ -104,7 +107,8 @@ export class Ambush {
         this.windup=0
         this.recoil=.26
         this.stagger=1.25
-        this.clip='Hit_React'
+        this.clip='Reeled'
+        this.blows++
         return 'parry'
       }
       if(++this.hits>=3){

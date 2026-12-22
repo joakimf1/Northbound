@@ -51,16 +51,11 @@ const models = new Models(
   ]),
 )
 
-/** Clip per bout state; `walk` replaces `guard` while he steps. */
-const clipFor: Record<Exclude<SparState, 'attack'> | 'walk' | 'flinch2', string> = {
+/** Clip per bout state; `walk` replaces `guard` while he steps. Blocks and blows are told (foe-body.ts). */
+const clipFor: Record<Exclude<SparState, 'attack' | 'block' | 'flinch' | 'stagger'> | 'walk', string> = {
   waiting: 'Idle_12',
   guard: 'Alert',
   walk: 'Walking',
-  block: 'Block',
-  flinch: 'Hit_React',
-  flinch2: 'Hit_React_2',
-  // Thrown off balance by a parry: the longer reaction, its own action.
-  stagger: 'Hit_React',
   yielded: 'Surrender',
   won: 'Shrug',
 }
@@ -73,7 +68,7 @@ const axeHead = new Vector3(0.483, 0.334, -0.18)
 const axeSpan = [0.35, 1.18] as const
 /** The outlaw's hand axe in its own frame: up the haft to the edge. */
 const haftSpan = [0.16, 0.6] as const
-const once = new Set([...Object.keys(foeAttacks), 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
+const once = new Set([...Object.keys(foeAttacks), 'yielded', 'won'])
 const fade = 0.2
 /** Slower than this share of his walk he shuffles in his guard. */
 const shuffle = 0.7
@@ -112,8 +107,7 @@ export async function loadSparringPartner(
   for (const [key, name] of [...Object.entries(clipFor), ...recorded]) {
     const clip = clips.find((c) => c.name === name)
     if (!clip) throw new Error('Sparring partner lacks clip ' + name)
-    // Attacks and reactions must not carry him off his spot.
-    const action = mixer.clipAction(key === 'stagger' ? clip.clone() : clip)
+    const action = mixer.clipAction(clip)
     if (once.has(key)) {
       action.setLoop(LoopOnce, 1)
       action.clampWhenFinished = true
@@ -131,7 +125,7 @@ export async function loadSparringPartner(
   const foot = new Vector3()
   const fall=fallRig(model,height)
   const strokes = foeBody(root, model, axe)
-  let swings = 0, swinging = Infinity
+  let swings = 0, swinging = Infinity, blows = 0, hurting = Infinity
   const drop=hand && (!outlaw || axe) && droppedAxe(model,hand,root,height,axe)
   let showing = ''
   function show(key: string) {
@@ -156,10 +150,8 @@ export async function loadSparringPartner(
       strokes.restore()
       const s = bout.state
       const key =
-        s === 'flinch'
-          ? bout.flinchVariant
-            ? 'flinch2'
-            : 'flinch'
+        s === 'flinch' || s === 'stagger' || s === 'block'
+          ? 'guard'
           : (s === 'guard' && bout.pace > shuffle) || (s === 'waiting' && bout.pace > 0.2)
             ? 'walk'
             : s === 'attack' ? (actions.has(bout.attack) ? bout.attack : 'guard') : s
@@ -191,12 +183,19 @@ export async function loadSparringPartner(
         if (bout.time < swinging) swings++
         swinging = bout.time
       } else swinging = Infinity
+      const reels = s === 'flinch' || s === 'stagger'
+      if (reels) {
+        if (bout.time < hurting) blows++
+        hurting = bout.time
+      } else hurting = Infinity
       strokes.update(dt, {
         guard: key === 'guard',
         attack: s === 'attack' ? bout.attack : undefined,
         time: bout.time,
         count: swings,
-        taken: !!bout.fallen || s === 'flinch' || s === 'stagger' || s === 'yielded',
+        blocks: s === 'block',
+        blow: reels ? { id: s === 'stagger' ? 'reeled' : bout.flinchVariant ? 'rocked' : 'doubled', count: blows } : undefined,
+        taken: !!bout.fallen || s === 'yielded',
       }, height)
       fall?.update(bout.fallen,dt,bout.yaw)
       drop?.update(bout.disarmed,dt,!!bout.fallen)

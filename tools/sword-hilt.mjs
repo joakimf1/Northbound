@@ -1,6 +1,8 @@
 // One-off: gives public/assets/items/sword.glb the measures of a sword of the
 // tenth century. As modelled its guard was 23 cm wide and 5 cm thick and its
-// pommel 10 cm, too big to hang at a hip or to lie in a hand.
+// pommel 10 cm, too big to hang at a hip or to lie in a hand. It also lay a
+// quarter turn from every other weapon, so it struck with the flat of the
+// blade: the game has the edge at −z.
 // Usage: node tools/sword-hilt.mjs   (does nothing the second time)
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
@@ -37,11 +39,11 @@ for (const node of doc.getRoot().listNodes()) {
     all.forEach((q, i) => {
       widest = Math.max(widest, Math.abs(q.x))
       const [wide, thick] = whole ?? measure(q.y)
-      p.set(q.x * wide, q.y, q.z * thick).applyMatrix4(back)
+      p.set(q.z * thick, q.y, -q.x * wide).applyMatrix4(back)
       places.push(...p.toArray())
       if (!turned) return
       n.fromArray(turned.getElement(i, [])).transformDirection(world)
-      n.set(n.x / wide, n.y, n.z / thick).normalize().transformDirection(back)
+      n.set(n.z / thick, n.y, -n.x / wide).normalize().transformDirection(back)
       normals.push(...n.toArray())
     })
     work.push(() => { at.setArray(new Float32Array(places)); turned?.setArray(new Float32Array(normals)) })

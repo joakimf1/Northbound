@@ -5,7 +5,10 @@ import {
 } from 'three'
 
 export const cloaks = { Fur: 0, Leather: 0x563324, Scout: 0x204638, Voyager: 0x233851, Herald: 0x7c2427 }
-export type Cloak = keyof typeof cloaks
+/** The one in the bag goes over whichever he has chosen. */
+export const wool = 0x4a3b2c
+export type Cloak = keyof typeof cloaks | 'Wool'
+export const cloakColour = (style: Cloak) => (style === 'Wool' ? wool : cloaks[style])
 
 // The fur and tunic share one connected surface. Relax its spiky shoulder
 // vertices across UV seams while preserving the neckline, sleeves and clasp.
@@ -72,8 +75,8 @@ export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
   const scout = style === 'Scout', herald = style === 'Herald'
   const positions: number[] = [], colours: number[] = [], indices: number[] = []
   const weights: number[] = [], joints: number[] = []
-  const base = new Color(cloaks[style])
-  const trim = new Color(scout ? 0xb59a66 : herald ? 0xe3b963 : 0xccad70)
+  const base = new Color(cloakColour(style))
+  const trim = new Color(scout ? 0xb59a66 : herald ? 0xe3b963 : style === 'Wool' ? 0xa58d66 : 0xccad70)
   const cols = 64, rows = 64
   for (let j=0;j<=rows;j++) {
     const t = j/rows

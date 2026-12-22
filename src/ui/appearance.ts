@@ -12,10 +12,13 @@ export function appearanceEditor(model: Object3D) {
   if (!apply) return
   let saved = { ...original }
   try { saved = readAppearance(localStorage.getItem(appearanceKey)) } catch { /* session only */ }
-  apply(saved)
+  // A cloak from the bag, over the shoulders he has chosen.
+  let cloaked = false
+  const wear = () => apply(cloaked ? { ...saved, cloak: 'Wool' } : saved)
+  wear()
   let preview: ReturnType<typeof createPreview> | undefined
 
-  return (panel: HTMLElement, back: () => void) => {
+  const open = (panel: HTMLElement, back: () => void) => {
     const view = preview ??= createPreview(portrait)
     const draft = { ...saved }
     let closeUp = false
@@ -34,7 +37,7 @@ export function appearanceEditor(model: Object3D) {
       return b
     }
     const groups: (() => void)[] = []
-    function row<K extends keyof Appearance>(label: string, key: K, values: Record<Appearance[K], number>) {
+    function row<K extends keyof Appearance>(label: string, key: K, values: Partial<Record<Appearance[K], number>>) {
       const field = document.createElement('fieldset')
       const legend = document.createElement('legend')
       legend.textContent = label
@@ -57,6 +60,11 @@ export function appearanceEditor(model: Object3D) {
     row('Tunic dye', 'cloth', cloth)
     row('Build', 'build', build)
     row('Shoulders and cloak', 'cloak', cloaks)
+    if (cloaked) {
+      const note = document.createElement('small')
+      note.textContent = 'You wear the wool cloak over these.'
+      controls.append(note)
+    }
     const actions = document.createElement('div')
     actions.className = 'actions'
     actions.append(button('Reset', () => {
@@ -67,7 +75,7 @@ export function appearanceEditor(model: Object3D) {
     }),
       button('Cancel', back), button('Apply', () => {
         saved = { ...draft }
-        apply(saved)
+        wear()
         try { localStorage.setItem(appearanceKey, JSON.stringify(saved)) } catch { /* session only */ }
         back()
       }))
@@ -86,6 +94,15 @@ export function appearanceEditor(model: Object3D) {
       draw()
     }
     refresh()
+  }
+  return {
+    open,
+    /** Puts the wool cloak on him or takes it off. */
+    cloak(on: boolean) {
+      if (on === cloaked) return
+      cloaked = on
+      wear()
+    },
   }
 }
 

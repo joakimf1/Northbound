@@ -55,7 +55,7 @@ const sleeve = (from: number, to: number, more = 0) => {
   if (to > .9) profile.push(...[.35, .7, .95, 1].map((t) => new Vector2((wide(to) + more) * Math.sqrt(1 - t * t), to + .022 * t)))
   else profile.push(new Vector2(wide(to) - .003, to + .0008))
   profile.unshift(new Vector2(wide(from) - .004, from - .0008))
-  return new LatheGeometry(profile, 40).scale(1, 1, flat)
+  return new LatheGeometry(profile, 40).scale(flat, 1, 1)
 }
 const scabbard = sleeve(.098, .905)
 const fittings = [sleeve(.096, .136, .0018), sleeve(.196, .216, .0022), sleeve(.838, .907, .0022)]
@@ -95,8 +95,8 @@ function weapon(family: string | undefined, twoHanded: boolean) {
   const g = new Group()
   switch (family) {
     case 'sword':
-      g.add(part(box(0.05, 0.8, 0.012), 0, 0.46, 0))
-      g.add(part(box(0.2, 0.025, 0.03, leather), 0, 0.06, 0))
+      g.add(part(box(0.012, 0.8, 0.05), 0, 0.46, 0))
+      g.add(part(box(0.03, 0.025, 0.12, leather), 0, 0.06, 0))
       g.add(part(rod(0.016, 0.14, leather), 0, 0, 0))
       break
     case 'seax':
