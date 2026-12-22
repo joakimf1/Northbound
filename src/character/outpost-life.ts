@@ -1,14 +1,14 @@
 import { Group } from 'three'
 import { Village } from '../npc/village.ts'
-import type { Point } from '../npc/agent.ts'
+import type { Obstacle, Point } from '../npc/agent.ts'
 import { regionHeight } from '../world/region.ts'
 import { locals, type Local } from '../world/outpost-roster.ts'
 import { spawnResident } from './residents.ts'
 import { dressLocal } from './village-style.ts'
 
-async function prepare(local: Local) {
+async function prepare(local: Local, index: number) {
   const npc = await spawnResident(local.model)
-  const face = dressLocal(npc.root, local.model.id, locals.indexOf(local), local.dye)
+  const face = dressLocal(npc.root, local.model.id, index, local.dye)
   npc.root.name = local.resident.id
   npc.root.traverse(node => node.layers.set(1))
   return { npc, face, local }
@@ -16,11 +16,19 @@ async function prepare(local: Local) {
 
 type Actor = Awaited<ReturnType<typeof prepare>>
 
-export function outpostLife() {
+interface Hours {
+  /** They are in the place at all (their models are not loaded before). */
+  here?: (seconds: number) => boolean
+  /** Under a roof, instead of the hours they sleep. */
+  indoors?: (seconds: number) => boolean
+}
+
+/** People who live beyond Ravnhavn, or come to it on market days (`Hours`). */
+export function outpostLife(people: readonly Local[] = locals, { here = () => true, indoors }: Hours = {}) {
   const root = new Group()
   const models = new Map<string, Group>()
   const groups = new Map<Point, Local[]>()
-  for (const local of locals) {
+  for (const local of people) {
     const crew = groups.get(local.place) ?? []
     crew.push(local)
     groups.set(local.place, crew)
@@ -33,6 +41,7 @@ export function outpostLife() {
     let loading = false
     let elapsed = 0
     let speaking = 0
+    const said = new Map<string, number>()
     group.visible = false
     root.add(group)
 
@@ -40,7 +49,7 @@ export function outpostLife() {
       loading = true
       await Promise.all(crew.map(async local => {
         try {
-          const actor = await prepare(local)
+          const actor = await prepare(local, people.indexOf(local))
           actors.set(local.resident.id, actor)
           models.set(local.resident.id, actor.npc.root)
           group.add(actor.npc.root)
@@ -49,20 +58,21 @@ export function outpostLife() {
         }
       }))
       village = new Village(crew.filter(l => actors.has(l.resident.id)).map(l => l.resident),
-        regionHeight, id => actors.get(id)!.npc.durations)
+        regionHeight, id => actors.get(id)!.npc.durations, indoors)
     }
 
-    function step(dt: number, player: Point, seconds: number) {
+    function step(dt: number, player: Point, seconds: number, crowd?: readonly Obstacle[]) {
+      const due = here(seconds)
       const distance = Math.hypot(place.x - player.x, place.z - player.z)
-      if (!loading && distance < 86) void load()
-      const active = distance < 72 && !!village
+      if (!loading && due && distance < 86) void load()
+      const active = due && distance < 72 && !!village
       if (village && active) {
         if (!group.visible) village.syncSchedule(seconds, true)
         if (speaking > 0) {
           speaking -= dt
           if (speaking <= 0) for (const agent of village.agents) agent.talkTo(undefined)
         }
-        village.step(dt, player, seconds)
+        village.step(dt, player, seconds, crowd)
         elapsed += dt
       }
       group.visible = active
@@ -98,20 +108,24 @@ export function outpostLife() {
       for (const agent of village.agents) agent.talkTo(undefined)
       found.talkTo(at, true)
       speaking = 4
-      return resident.name + ' · ' + line
+      const turn = said.get(found.id) ?? 0
+      said.set(found.id, turn + 1)
+      return resident.name + ' · ' + (typeof line === 'string' ? line : line[turn % line.length])
     }
-    return { step, update, neighbour, bodies: () => group.visible ? village!.bodies() : [] }
+    return { step, update, neighbour, bodies: () => group.visible ? village!.bodies() : [],
+      about: () => group.visible ? village!.about() : [] }
   })
   return {
     root,
-    step(dt: number, player: Point, seconds: number) {
-      for (const town of settlements) town.step(dt, player, seconds)
+    step(dt: number, player: Point, seconds: number, crowd?: readonly Obstacle[]) {
+      for (const town of settlements) town.step(dt, player, seconds, crowd)
     },
     update(alpha: number, player: Point & { y: number }, dt: number) {
       for (const town of settlements) town.update(alpha, player, dt)
     },
     actor: (id: string) => models.get(id),
     bodies: () => settlements.flatMap(town => town.bodies()),
+    about: () => settlements.flatMap(town => town.about()),
     neighbour(at: Point, greet = false) {
       for (const town of settlements) {
         const message = town.neighbour(at, greet)

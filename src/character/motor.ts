@@ -41,6 +41,7 @@ import { camp, campYaw } from '../world/hunt-camp.ts'
 import { iceInside, iceRows, iceTop } from '../seafaring/ice.ts'
 import { hole } from '../seafaring/ice-fishing.ts'
 import { sledge } from '../world/ice-places.ts'
+import { counter, fromPitch, pitches, solids as stallSolids } from '../world/fair-places.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
 import { furniture, furnitureSize } from '../world/roster.ts'
@@ -446,6 +447,30 @@ export class Motor {
     // Someone wading where it froze is lifted onto it.
     const p = this.current
     if (fresh && !this.flight && p.y < iceTop && iceInside(p.x, p.z) > 0) this.reset(p, iceTop, p.yaw)
+  }
+  private stalls: RAPIER.Collider[] = []
+  /** The market-day stalls (world/fair-places.ts) while they stand. */
+  setFair(up: boolean) {
+    if (up === !!this.stalls.length || !this.regional) return
+    for (const collider of this.stalls) this.world.removeCollider(collider, false)
+    this.stalls = []
+    if (!up) return
+    const at = this.current
+    let caught: { x: number; z: number } | undefined
+    for (const p of pitches)
+      for (const s of stallSolids(p)) {
+        const { x, z } = fromPitch(p, s.x, s.z), foot = regionHeight(x, z)
+        this.stalls.push(this.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(s.w / 2, (s.h + 0.3) / 2, s.d / 2)
+            .setTranslation(x, foot + (s.h - 0.3) / 2, z)
+            .setRotation({ x: 0, y: Math.sin(p.yaw / 2), z: 0, w: Math.cos(p.yaw / 2) }),
+        ))
+        // In the pitch's own frame: is the traveller standing in it?
+        const dx = at.x - x, dz = at.z - z, c = Math.cos(p.yaw), n = Math.sin(p.yaw)
+        if (Math.abs(dx * c - dz * n) < s.w / 2 + 0.35 && Math.abs(dx * n + dz * c) < s.d / 2 + 0.35)
+          caught = fromPitch(p, 0, counter.z + 1.4)
+      }
+    if (caught && !this.flight) this.reset(caught, regionHeight(caught.x, caught.z), at.yaw)
   }
   /** One step of flight: along the view, up and down, through anything. */
   private fly(dt: number, input: Command) {

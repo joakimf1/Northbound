@@ -7,6 +7,9 @@ import { sprayBudget } from './world/watercourse.ts'
 
 import { roadWork } from './ui/road-work.ts'
 import { outposts } from './world/fjord-outposts.ts'
+import { fairView } from './world/fair-view.ts'
+import { fairCounter } from './npc/fair.ts'
+import { fairOpen } from './npc/fair-time.ts'
 import { styleVillage } from './character/village-style.ts'
 import { animateFace } from './character/appearance.ts'
 import { moveCloth } from './character/cloth-motion.ts'
@@ -214,6 +217,7 @@ async function start() {
   const vale = addVale(scene, time, renderer)
   const frontier = outposts()
   scene.add(frontier.root)
+  const fair = fairView(scene, vale.land.height)
   const canSeeFjord = fjordVisibility(vale.land)
   addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
@@ -440,7 +444,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -760,7 +764,8 @@ async function start() {
     }, menu.say, trading.open, refreshBelongings, {
       dress: at=>watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
-    }, frontier.life.neighbour)
+    }, (at, greet) => talking?.near ? undefined : fair.folk.neighbour(at, greet) ?? frontier.life.neighbour(at, greet),
+    at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.force)
@@ -876,11 +881,14 @@ async function start() {
       }
       if (motor === outside) {
         frontier.life.step(step, motor.current, cycle.clock.state.seconds)
+        fair.step(step, motor.current, cycle.clock.state.seconds, residents?.village.about() ?? [])
+        outside.setFair(fair.up)
         residents?.step(
           step,
           ferry.aboard ? ferry.sample(1) :
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
+          fair.folk.about(),
         )
         if (!held && preview === 'Live' && !aboard() && !boarding.active) {
           const stance = defence()
@@ -960,6 +968,7 @@ async function start() {
       frontier.update(pose.x, pose.z, frame)
       frontier.life.update(alpha, pose, frame)
     }
+    fair.update(alpha, pose, frame, camera, outsideVisible)
     wakes.root.visible=outsideVisible
     wakes.update(frame)
     drawHunt(pose, outsideVisible)
@@ -1053,11 +1062,11 @@ async function start() {
     changeWeather(frame, pose, motor === training)
     tracks.update(motor === outside)
     followSkyline(backdrop, pose)
-    const hour = (cycle.clock.state.seconds % 86400) / 3600
+    const hour = (cycle.clock.state.seconds % 86400) / 3600, market = fairOpen(cycle.clock.state.seconds)
     vale.update(pose.x, pose.z, settings, hour)
     // Places caption as they come into earshot (every half second).
     if (motor === outside && access.settings.captions && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500))
-      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour))) captions.say(line)
+      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour, market))) captions.say(line)
     if (motor === outside) {
       camera.getWorldDirection(listenDir)
       places(
@@ -1065,6 +1074,7 @@ async function start() {
         hour,
         windStrength.value,
         frame,
+        market,
       )
     }
     // The shadow box follows the traveller in whole shadow-map texels, so
@@ -1261,7 +1271,7 @@ async function start() {
     if (motor === outside)
       for (const body of solidBodies()) {
         const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

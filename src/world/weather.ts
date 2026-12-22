@@ -350,6 +350,10 @@ export function exposed(
  // Snow settles on whatever faces the sky: roofs, rocks, rails and logs.
  if(cover.z>.001){
    float skyward = (vec4(normalize(vNormal),0.)*viewMatrix).y;
+   // The underside of cloth stays bare.
+   #ifdef DOUBLE_SIDED
+   if(!gl_FrontFacing) skyward = -skyward;
+   #endif
    float drift = cloudNoise(place.xz*2.3+place.y);
    float settled = cover.z*smoothstep(.42,.74,skyward+.34*(drift-.5));
    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.82,.88)*(.8+.2*drift),settled*.94);

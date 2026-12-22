@@ -518,6 +518,12 @@ const written: readonly Conversation[] = [
         ],
       },
       {
+        // src/npc/fair.ts knows the day.
+        id: 'fair',
+        prompt: 'When is the next market day?',
+        lines: ['Three times a season, if the wind allows.'],
+      },
+      {
         id: 'deliver-barley',
         prompt: 'Here is Sigrid’s barley.',
         when: { quest: { id: deliveryId, state: 'active' } },

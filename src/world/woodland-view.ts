@@ -1,22 +1,20 @@
 import * as T from 'three'
 import { flock } from './birds.ts'
 import { crafted } from './craft.ts'
-import { surface } from './grain.ts'
 import { camp, campYaw } from './hunt-camp.ts'
 import { hareSnare, rackCoals, smokeRack, tanningFrame } from './hunting-camp.ts'
 import { Joinery } from './joinery.ts'
-import { villageMaterials } from './village-materials.ts'
-import { exposed } from './weather.ts'
+import { furMaterials, villageMaterials } from './village-materials.ts'
 
 const plans = { smoke: smokeRack, tan: tanningFrame, snare: hareSnare }
 
-function station(kind: keyof typeof camp, ground: (x: number, z: number) => number, skins: T.Material) {
+function station(kind: keyof typeof camp, ground: (x: number, z: number) => number) {
   const { x, z } = camp[kind], base = ground(x, z), c = Math.cos(campYaw[kind]), s = Math.sin(campYaw[kind])
   // The slope as the station sees it, turned to face the trail.
   const local = (u: number, w: number) => ground(x + u * c + w * s, z - u * s + w * c) - base
   const mesh = crafted(1370 + kind.length, (j) => plans[kind](j, local), {
     name: 'ravnhavn:camp/' + kind, reach: 16,
-    materials: kind === 'tan' ? { ...villageMaterials(), cloth: skins } as ReturnType<typeof villageMaterials> : villageMaterials(),
+    materials: kind === 'tan' ? furMaterials() : villageMaterials(),
   })
   mesh.position.set(x, base, z)
   mesh.rotation.y = campYaw[kind]
@@ -24,10 +22,8 @@ function station(kind: keyof typeof camp, ground: (x: number, z: number) => numb
 }
 
 export function woodlandDetails(scene:T.Scene,ground:(x:number,z:number)=>number) {
-  const skins = new T.MeshStandardMaterial({ ...surface('hide'), vertexColors: true, side: T.DoubleSide, roughness: 1.1 })
-  exposed(skins, { absorption: .5, wetRoughness: .4, poolLight: 0 })
   const stands = (['smoke','tan','snare'] as const).map(kind=>{
-    const mesh=station(kind,ground,skins)
+    const mesh=station(kind,ground)
     mesh.traverse(part=>part.layers.set(1))
     scene.add(mesh)
     return mesh

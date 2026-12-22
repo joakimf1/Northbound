@@ -33,6 +33,7 @@ import { elkHunt } from './conversations.ts'
 import { feastNote } from './feast.ts'
 import { deliveryId } from './market-job.ts'
 import { thingIdea } from './thing.ts'
+import { fairIdea } from './fair.ts'
 import { iceOn } from '../seafaring/ice.ts'
 
 export interface Acquaintance {
@@ -117,6 +118,8 @@ export function journal(game: GameState): JournalView {
     ideas.push('Gunnar carries for everyone and has no trade of his own. Ask him what he would choose.')
   const thing = thingIdea(game)
   if (thing) ideas.push(thing)
+  const fair = fairIdea(game)
+  if (fair) ideas.push(fair)
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
   ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear west of the trail.')

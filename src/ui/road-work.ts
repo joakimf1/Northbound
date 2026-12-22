@@ -7,7 +7,9 @@ import type { Pose } from '../character/motor.ts'
 export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
   arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void,
   hunting: Pick<ReturnType<typeof import('../world/hunt.ts').hunt>, 'dress' | 'hint'>,
-  neighbour: (at: {x:number;z:number}, greet?: boolean) => string | undefined) {
+  neighbour: (at: {x:number;z:number}, greet?: boolean) => string | undefined,
+  /** A counter that is only there some days (src/npc/fair.ts). */
+  counter: (at: {x:number;z:number}) => ReturnType<typeof nearest> = () => undefined) {
   const heading=document.querySelector('body > header h1')!
   const hint=document.createElement('div')
   hint.id='road-work'
@@ -16,7 +18,7 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
   function current() {
     const at=pose()
     if(!enabled() || !at.grounded)return
-    return nearest(at)
+    return counter(at) ?? nearest(at)
   }
   window.addEventListener('keydown',e=>{
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || (e.code!=='KeyN' && e.code!=='KeyF') ||

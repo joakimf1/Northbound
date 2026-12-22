@@ -4,6 +4,7 @@
 // rain, shore, creek and bird calls that were already there stay in
 // storm-sound.ts.
 import { vik,iron,sites } from './hrafnfjord.ts'
+import { fairGround } from './fair-places.ts'
 import { hall, insideHall } from './hall-layout.ts'
 import { forge } from './ravnhavn-layout.ts'
 import { fallsLedge } from './routes.ts'
@@ -60,7 +61,8 @@ function during(hour: number, from: number, to: number, ease = 0.75) {
 }
 
 const fires=sites.filter(s=>s.kind==='camp'||s.kind==='kiln')
-export function soundscape(x: number, y: number, z: number, hour: number): Mix {
+/** `fair`: the market-day stalls along the trail are open. */
+export function soundscape(x: number, y: number, z: number, hour: number, fair = false): Mix {
   const at = (s: { x: number; z: number }) => Math.hypot(x - s.x, z - s.z)
   const inside = insideHall(x, z)
   // Distance to the hall's walls, 0 inside.
@@ -75,7 +77,10 @@ export function soundscape(x: number, y: number, z: number, hour: number): Mix {
   // The hall fills for the evening meal and empties at bedtime.
   const crowd = 0.1 + 0.9 * during(hour, 18, 22.5, 0.6)
   const hallTalk = hearth * crowd
-  const marketTalk = 0.85 * reach(at(sources.market), 12, 55) * during(hour, 8.5, 16.5)
+  const marketTalk = Math.max(
+    0.85 * reach(at(sources.market), 12, 55) * during(hour, 8.5, 16.5),
+    fair ? reach(at(fairGround), 17, 70) : 0,
+  )
   const work = during(hour, 8, 17)
   const daylight = during(hour, 6, 21, 1.2)
   const harbour = reach(Math.min(at(sources.harbour),at(sources.quay)), 20, 90)
