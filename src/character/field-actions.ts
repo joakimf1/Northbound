@@ -16,6 +16,9 @@ const seconds = {
   cold: 3.5,
   inspect: 2.4,
   dress: 3.65,
+  // On the winter ice (src/seafaring/ice-fishing.ts).
+  chisel: 7.2,
+  angle: Infinity,
 }
 export type Gesture = keyof typeof seconds
 export type Activity = {
@@ -24,6 +27,8 @@ export type Activity = {
   weight: number
   target?: Point
   seat?: Rest
+  /** A fish on the line: 1 while it pulls. */
+  pull?: number
 }
 export function streamAt(p: Point) {
   if (p.z < 1 || p.z > spring) return
@@ -61,6 +66,8 @@ export class FieldActions {
       wipe: 'Wipe face',
       inspect: 'Inspect tracks',
       dress: 'Dress game',
+      chisel: 'Cut ice',
+      angle: 'Fish through the ice',
     }[a.kind]
   }
   get busy() {

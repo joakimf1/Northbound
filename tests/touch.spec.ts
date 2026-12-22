@@ -11,6 +11,17 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
+  await page.addInitScript(() => {
+    const gl = WebGL2RenderingContext.prototype
+    for (const name of ['drawArrays', 'drawArraysInstanced', 'drawElements', 'drawElementsInstanced'] as const) {
+      const draw = gl[name] as (...args: unknown[]) => void
+      Object.assign(gl, {
+        [name](this: WebGL2RenderingContext, ...args: unknown[]) {
+          if (!('undrawn' in window)) draw.apply(this, args)
+        },
+      })
+    }
+  })
   const now = new Date('2026-01-01T12:00:00Z')
   await page.clock.install({ time: now })
   await page.clock.pauseAt(new Date(now.getTime() + 10000))
@@ -83,6 +94,10 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   await frames(3)
   expect(await motion()).toMatch(/Airborne|Jump|Land/)
   await frames(12)
+
+  // From here on only the panels are looked at. The world behind them runs on
+  // but is no longer drawn: on a slow runner that alone took half the time.
+  await page.evaluate(() => Object.assign(window, { undrawn: true }))
 
   // The bag: the stick and buttons step aside, Back closes it.
   await page.locator('#touch .bag').tap()

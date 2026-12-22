@@ -24,7 +24,9 @@ export function nearby(mesh: T.InstancedMesh, to: number, from = 0): Field {
     size = center.length() + radius
   const at = new T.Matrix4(),
     scales = Float32Array.from({ length: total }, (_, i) => at.fromArray(matrices, i * 16).getMaxScaleOnAxis())
-  const step = Math.max(1, Math.min(6, to / 12))
+  // Measured from the edge a finer field shares with the coarser one beyond it,
+  // so that both repack at once and nothing falls between them.
+  const step = Math.max(1, Math.min(6, (from || to) / 12))
   let lastX = Infinity,
     lastZ = Infinity,
     reach: number[] = []

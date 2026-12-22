@@ -3,6 +3,7 @@ import { settleEstate } from '../economy/estate.ts'
 import { spread } from '../npc/rumours.ts'
 import { noticeRank } from '../npc/rank-talk.ts'
 import { thingCall } from '../npc/thing.ts'
+import { fairCall } from '../npc/fair.ts'
 import { voyageHome } from '../economy/voyage.ts'
 import type { GameState } from '../save/session.ts'
 
@@ -40,6 +41,8 @@ export function playTick(game: GameState, step: number, hooks: PlayHooks) {
   said.push(...settleEstate(game))
   const thing = thingCall(game)
   if (thing) said.push(thing)
+  const fair = fairCall(game)
+  if (fair) said.push(fair)
   const home = voyageHome(game)
   if (home) {
     said.push(home)

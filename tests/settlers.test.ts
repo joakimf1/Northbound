@@ -6,13 +6,14 @@ import { figures } from '../src/character/figures.ts'
 import { groundWork, groundWorkTimes } from '../src/character/ground-work.ts'
 import { outfits, wardrobe, type Figure } from '../src/character/outfits.ts'
 import { palmOf, stances } from '../src/character/stances.ts'
+import { visitors } from '../src/world/fair-folk.ts'
 import { locals } from '../src/world/outpost-roster.ts'
 import { anvil, hammerHead, malletHead, shaft, worn } from '../src/world/workpieces.ts'
 import { bodyOf } from './support/bodies.ts'
 
-test('everyone at the outposts has a body, clothes and the clips for their day', async () => {
-  const wearing = new Set<string>()
-  for (const { resident, person, bench } of locals) {
+test('everyone at the outposts and the market has a body, clothes and the clips for their day', async () => {
+  const wearing = new Set<string>(), people = [...locals, ...visitors]
+  for (const { resident, person, bench } of people) {
     const [id, outfit] = person.split('/') as [Figure, string]
     assert.ok(outfit in outfits[id], person)
     assert.ok(id in wardrobe && figures[id].file === resident.file, person)
@@ -22,7 +23,7 @@ test('everyone at the outposts has a body, clothes and the clips for their day',
       if (step.clip === 'Hammer') assert.ok(bench, resident.name + ' has nothing to hammer at')
       else assert.ok(clips.has(step.clip === 'Talk' ? 'Talk_Argue' : step.clip), `${resident.name} ${step.clip}`)
   }
-  assert.equal(wearing.size, locals.length, 'no two are dressed alike')
+  assert.equal(wearing.size, people.length, 'no two are dressed alike')
 })
 
 test('nobody is torn: neighbouring points of a body follow neighbouring bones', async () => {

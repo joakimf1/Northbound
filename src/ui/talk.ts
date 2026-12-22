@@ -191,6 +191,10 @@ export function talk(
     get speaker() {
       return speaker
     },
+    /** Whoever F would open a conversation with. */
+    get near() {
+      return target
+    },
     /** Call each frame; `enabled` is false off the village (the course). */
     update(at: { x: number; z: number }, lookYaw: number, enabled = true) {
       player = { x: at.x, z: at.z }

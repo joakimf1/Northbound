@@ -40,7 +40,7 @@ import { footPlanter, setWorldRotation, type Floor } from './foot-ik.ts'
 import type { ResidentBody } from './motor.ts'
 import { Village } from '../npc/village.ts'
 import type { AgentSample } from '../npc/agent.ts'
-import type { Point } from '../npc/agent.ts'
+import type { Obstacle, Point } from '../npc/agent.ts'
 import { residents, type Resident } from '../world/roster.ts'
 import type { Mark } from '../npc/quest-marks.ts'
 
@@ -404,8 +404,8 @@ export async function loadResidents(
     village,
     count: loaded.length,
     /** One fixed tick of the village simulation. */
-    step(dt: number, player: Point, worldSeconds: number) {
-      village.step(dt, player, worldSeconds)
+    step(dt: number, player: Point, worldSeconds: number, crowd: readonly Obstacle[] = []) {
+      village.step(dt, player, worldSeconds, crowd)
     },
     /** Call each frame with the player's interpolated position. */
     update(alpha: number, player: Point & { y: number }, dt: number) {

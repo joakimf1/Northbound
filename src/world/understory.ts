@@ -1,3 +1,5 @@
+import { stone } from './fjord-forms.ts'
+import { exposed } from './weather.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 import * as T from 'three'
 import { leafShadow } from '../core/shadow-filter.ts'
@@ -118,11 +120,9 @@ export function understory(land: Land) {
     rng = random(702)
   const dummy = new T.Object3D()
   const ferns = new T.InstancedMesh(fern(), fernLeaves(0.25), 1200)
-  const stones = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 1),
-    new T.MeshStandardMaterial({ roughness: 0.86 }),
-    4000,
-  )
+  const cobble = new T.MeshStandardMaterial({ roughness: 0.86 })
+  exposed(cobble, { rock: true, damp: 0.1, wetRoughness: 0.3, poolLight: 0.06 })
+  const stones = new T.InstancedMesh(stone(3, false, 1), cobble, 4000)
   ferns.count = stones.count = 0
   function place(mesh: T.InstancedMesh, x: number, z: number, scale: number) {
     dummy.position.set(x, land.height(x, z) - 0.012, z)
@@ -161,8 +161,20 @@ export function understory(land: Land) {
     )
     place(stones, x, z, scale)
   }
-  ferns.receiveShadow = stones.receiveShadow = true
-  group.add(ferns, stones)
+  // The same stones rounder close to the viewer (nearby.ts): their outline
+  // stays within about a pixel of a smooth one.
+  const rounder = (round: number, from: number, to: number) => {
+    const mesh = new T.InstancedMesh(stone(3, false, round), cobble, stones.count)
+    mesh.instanceMatrix.array.set(stones.instanceMatrix.array.subarray(0, stones.count * 16))
+    mesh.instanceColor = new T.InstancedBufferAttribute(stones.instanceColor!.array.slice(0, stones.count * 3), 3)
+    mesh.userData.from = from
+    mesh.userData.to = to
+    return mesh
+  }
+  stones.userData.from = 12
+  const close = [rounder(4, 0, 4.5), rounder(2, 4.5, 12)]
+  for (const mesh of [ferns, stones, ...close]) mesh.receiveShadow = true
+  group.add(ferns, stones, ...close)
   return group
 }
 function trailEdge(z: number, rng: () => number) {

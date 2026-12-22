@@ -190,9 +190,9 @@ export function placesSound() {
   let blows = 0
   let gulls = 0
 
-  return (ears: Ears, hour: number, wind: number, dt: number) => {
+  return (ears: Ears, hour: number, wind: number, dt: number, fair = false) => {
     if (!ctx || !beds || ctx.state !== 'running' || !enabled.checked) return
-    const mix = soundscape(ears.x, ears.y, ears.z, hour)
+    const mix = soundscape(ears.x, ears.y, ears.z, hour, fair)
     const t = ctx.currentTime
     const ease = (param: AudioParam, value: number, seconds = 0.4) => param.setTargetAtTime(value, t, seconds)
     ease(beds.falls.gain, level.falls * mix.falls)

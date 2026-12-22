@@ -13,6 +13,8 @@ import { claimReply } from '../world/holding-state.ts'
 import { barleyReply } from '../world/barley-state.ts'
 import { marketReply } from './market-job.ts'
 import { fishingReply } from '../seafaring/fishing.ts'
+import { ottarOnIce } from '../seafaring/ice-fishing.ts'
+import { asmundOnFair } from './fair.ts'
 import { offersOutlaw, outlawReply } from '../combat/outlaw.ts'
 import { knarrPrompt, knarrReply, offersKnarr } from '../economy/knarr.ts'
 import { handPrompt, handReply, offersHand } from '../economy/farmhand.ts'
@@ -59,7 +61,9 @@ export function topics(game: GameState, contest?: TopicSource) {
       claimReply(game, speaker, topic) ??
       barleyReply(game, speaker, topic) ??
       marketReply(game, speaker, topic) ??
-      fishingReply(game, speaker, topic),
+      fishingReply(game, speaker, topic) ??
+      (topic === 'ice' ? ottarOnIce(game.clock.state.seconds) : undefined) ??
+      (topic === 'fair' ? asmundOnFair(game.clock.state.seconds) : undefined),
     /** The menu line, when it depends on the game. */
     prompt: (speaker: string, topic: string) =>
       contest?.prompt(speaker, topic) ??
@@ -76,6 +80,7 @@ export function topics(game: GameState, contest?: TopicSource) {
     offers: (speaker: string, topic: string) =>
       offersTopic(game, speaker, topic) &&
       offersCuring(game, speaker, topic) &&
+      (topic !== 'ice' || game.clock.date.season === 'winter') &&
       quests.offers(game, speaker, topic) &&
       offersGossip(game, speaker, topic) &&
       offersImprovement(game, speaker, topic) &&

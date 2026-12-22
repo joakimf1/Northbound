@@ -450,6 +450,11 @@ const written: readonly Conversation[] = [
         lines: ['Keep an eye on the cork buoy.'],
       },
       {
+        id: 'ice',
+        prompt: 'Does the ice bear?',
+        lines: ['Ask me again in winter.'],
+      },
+      {
         id: 'fish',
         prompt: 'How is the fishing?',
         lines: [
@@ -511,6 +516,12 @@ const written: readonly Conversation[] = [
           'Salt, dried fish, seed barley and a pot of stew. The rest is on a knarr somewhere between Saltvik and here, I hope.',
           'I buy fish landed today and good barley, until my stores are full. Fair prices, mostly.',
         ],
+      },
+      {
+        // src/npc/fair.ts knows the day.
+        id: 'fair',
+        prompt: 'When is the next market day?',
+        lines: ['Three times a season, if the wind allows.'],
       },
       {
         id: 'deliver-barley',

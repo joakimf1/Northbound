@@ -33,6 +33,8 @@ import { elkHunt } from './conversations.ts'
 import { feastNote } from './feast.ts'
 import { deliveryId } from './market-job.ts'
 import { thingIdea } from './thing.ts'
+import { fairIdea } from './fair.ts'
+import { iceOn } from '../seafaring/ice.ts'
 
 export interface Acquaintance {
   name: string
@@ -116,10 +118,15 @@ export function journal(game: GameState): JournalView {
     ideas.push('Gunnar carries for everyone and has no trade of his own. Ask him what he would choose.')
   const thing = thingIdea(game)
   if (thing) ideas.push(thing)
+  const fair = fairIdea(game)
+  if (fair) ideas.push(fair)
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
   ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear west of the trail.')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
+  const ice = iceOn(game.clock.state.seconds)
+  if (ice === 'firm') ideas.push('The bight past the creek is frozen. Walk out inside the spruce twigs, cut a hole (N) and fish for cod (F), even in a gale.')
+  else if (ice === 'breaking') ideas.push('The ice past the creek is breaking up. Stay off it.')
   if (game.bag.inventory.count('northbound:fresh-cod') && !onRacks(game))
     ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')
   ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')

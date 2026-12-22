@@ -117,6 +117,7 @@ export const outfits = {
     own: { mud: 0.25 },
     boatbuilder: { main: weld, second: woad, hair: copper, build: 0.98 },
     miller: { main: linen, second: ash, hair: grey, mud: 0.1, build: 0.97 },
+    ironmonger: { main: madder, second: soot, hair: grey, mud: 0.2, build: 1.01 },
   },
   'settler-woodsman': {
     own: { mud: 0.3 },
@@ -137,11 +138,13 @@ export const outfits = {
     own: { mud: 0.2 },
     herbalist: { main: moss, second: linen, hair: brown, mud: 0.3, build: 1.01 },
     dealer: { main: madder, second: walnut, weave: 'bands', thread: weld, hair: fair, build: 1.03 },
+    hillwife: { main: heather, second: ash, mud: 0.4, build: 0.98 },
   },
   'settler-wife': {
     own: { mud: 0.15 },
     provisioner: { main: moss, second: weld, mud: 0.2, build: 1.02 },
     spinner: { main: heather, second: ash, weave: 'stripes', thread: ash, mud: 0.2, build: 0.98 },
+    farmer: { main: weld, second: linen, mud: 0.25, build: 1.01 },
   },
   'settler-maid': {
     own: { mud: 0.3 },

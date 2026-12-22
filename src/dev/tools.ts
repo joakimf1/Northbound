@@ -14,6 +14,8 @@ import { reviewViews } from '../boot/hash-starts.ts'
 import type { GameState } from '../save/session.ts'
 import { metFlag } from '../npc/dialogue.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
+import { fairHours, fairOn, fairOpen, nextFair } from '../npc/fair-time.ts'
+import { iceOn } from '../seafaring/ice.ts'
 
 const silver = 'northbound:silver-penny'
 const missingBoat = 'ravnhavn:quest/missing-boat'
@@ -66,6 +68,26 @@ export function skipTime(game: GameState, seconds: number) {
   game.clock.skip(seconds)
   const hours = seconds / 3600
   return hours < 24 ? `${hours} hour${hours === 1 ? '' : 's'} later.` : `${hours / 24} day${hours === 24 ? '' : 's'} later.`
+}
+
+/** On to an hour after the next market opens (src/npc/fair-time.ts). */
+export function toMarketDay(game: GameState) {
+  const now = game.clock.state.seconds
+  if (fairOpen(now)) return 'The market is open: four stalls along the trail.'
+  let opens = nextFair(now)
+  while (!fairOn(opens)) opens = nextFair(opens + (fairHours.to - fairHours.from) * 3600)
+  game.clock.skip(opens + 3600 - now)
+  return 'Market day in Ravnhavn: four stalls along the trail.'
+}
+
+/** On to the first morning on which the bight past the creek bears. */
+export function toWinterIce(game: GameState) {
+  const now = game.clock.state.seconds
+  if (iceOn(now) === 'firm') return 'The ice past the creek bears already.'
+  let morning = (Math.floor(now / SECONDS_PER_DAY) + 1) * SECONDS_PER_DAY + 10 * 3600
+  while (iceOn(morning) !== 'firm') morning += SECONDS_PER_DAY
+  game.clock.skip(morning - now)
+  return 'Winter. The bight past the creek bears: look for Ottar’s sledge.'
 }
 
 /** Raises everyone in Ravnhavn to at least `level` friendship. */

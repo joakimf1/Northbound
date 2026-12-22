@@ -7,6 +7,9 @@ import { sprayBudget } from './world/watercourse.ts'
 
 import { roadWork } from './ui/road-work.ts'
 import { outposts } from './world/fjord-outposts.ts'
+import { fairView } from './world/fair-view.ts'
+import { fairCounter } from './npc/fair.ts'
+import { fairOpen } from './npc/fair-time.ts'
 import { styleVillage } from './character/village-style.ts'
 import { animateFace } from './character/appearance.ts'
 import { moveCloth } from './character/cloth-motion.ts'
@@ -23,6 +26,9 @@ import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import { fishingTrip } from './seafaring/fishing.ts'
 import { sailingTrip } from './seafaring/sailing-trip.ts'
+import { calmed, iceOn } from './seafaring/ice.ts'
+import { holesIn, iceFishing } from './seafaring/ice-fishing.ts'
+import { iceView } from './world/ice-view.ts'
 import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
@@ -211,6 +217,7 @@ async function start() {
   const vale = addVale(scene, time, renderer)
   const frontier = outposts()
   scene.add(frontier.root)
+  const fair = fairView(scene, vale.land.height)
   const canSeeFjord = fjordVisibility(vale.land)
   addProps(scene, vale.land.height)
   // The Meshy traveller is the default; #procedural keeps the original fixture.
@@ -305,6 +312,15 @@ async function start() {
       !moves.active && !panels.anyOpen('belongings') && !strike.committed && !bow.aiming,
     () => { input.clear(); arms.stow() }, refreshBelongings, text => menu.say(text), vale.land.height)
   window.addEventListener('keydown', e => { if (!panels.anyOpen()) gesture(e) })
+  // Fishing through the winter ice: N cuts a hole, F fishes in it.
+  const angling = iceFishing(game, field, {
+    bed: vale.land.height,
+    walker: () => outside.current,
+    ready() { input.clear(); arms.stow() },
+    say: text => menu.say(text),
+    refresh: () => refreshBelongings(),
+  })
+  const winterIce = iceView(scene)
   const belongings = inventoryPanel(bag, {
     portrait: meshy && packPortrait(body),
     appearance,
@@ -428,7 +444,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -702,7 +718,15 @@ async function start() {
   const compass = createCompass()
   addCrossingMapOverlay()
   const boatInteraction = boatControls(
-    [trip, sailing, ferry],
+    [trip, sailing, ferry, {
+      // The open holes in the ice use the same key and the same line of help.
+      landing: { x: 0, z: 0 },
+      aboard: false,
+      sample: () => ({ x: 0, z: 0, yaw: 0 }),
+      canApproach: (pose) => angling.prompt(pose) !== undefined,
+      interact: (pose) => angling.use(pose),
+      prompt: (pose) => angling.prompt(pose) ?? '',
+    }],
     () => outside.current,
     () => motor === outside && !boarding.active && panel.preview === 'Live' && !panels.anyOpen(),
     (boat, previous) => {
@@ -738,9 +762,10 @@ async function start() {
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
     }, menu.say, trading.open, refreshBelongings, {
-      dress: at=>watch.stone.claim(at) ?? beginHunt(at),
+      dress: at=>watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
-    }, frontier.life.neighbour)
+    }, (at, greet) => talking?.near ? undefined : fair.folk.neighbour(at, greet) ?? frontier.life.neighbour(at, greet),
+    at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.force)
@@ -828,8 +853,11 @@ async function start() {
         if (!idle && field.ambient) field.stop()
         field.weather(step, idle, snowOnGround.value, rainfall.value)
         field.step(step, outside.current, command)
+        angling.step(step)
         moves.step(step, outside.current, command, foes.resolve)
       }
+      outside.setIce(iceOn(cycle.clock.state.seconds) === 'firm', holesIn(game))
+      const before = { x: outside.current.x, z: outside.current.z }
       if (preview !== 'Live') input.clear()
       else if (boarding.active || aboard()) {
         if (!held && !boarding.active) {
@@ -843,6 +871,8 @@ async function start() {
         })
       ) {
         // Fell off the world and was put back: stand, without the fall's pose.
+        if (motor === outside && iceOn(cycle.clock.state.seconds) !== 'none' && calmed(before.x, before.z) > .5)
+          menu.say('The ice gave way. Ottar hauled you out and back to the pier.')
         input.clear()
         airborne = false
         if (meshy) meshy.reset()
@@ -851,11 +881,14 @@ async function start() {
       }
       if (motor === outside) {
         frontier.life.step(step, motor.current, cycle.clock.state.seconds)
+        fair.step(step, motor.current, cycle.clock.state.seconds, residents?.village.about() ?? [])
+        outside.setFair(fair.up)
         residents?.step(
           step,
           ferry.aboard ? ferry.sample(1) :
             sailing.aboard ? sailing.sample(1) : trip.aboard ? trip.sample(1) : motor.current,
           cycle.clock.state.seconds,
+          fair.folk.about(),
         )
         if (!held && preview === 'Live' && !aboard() && !boarding.active) {
           const stance = defence()
@@ -935,6 +968,7 @@ async function start() {
       frontier.update(pose.x, pose.z, frame)
       frontier.life.update(alpha, pose, frame)
     }
+    fair.update(alpha, pose, frame, camera, outsideVisible)
     wakes.root.visible=outsideVisible
     wakes.update(frame)
     drawHunt(pose, outsideVisible)
@@ -988,6 +1022,7 @@ async function start() {
             ? nextTip(game, {
                 hour: (seconds % daySeconds) / 3600,
                 season: dateOf(seconds).season,
+                ice: iceOn(seconds) === 'firm',
                 wet: sky.wet,
                 gale: sky.gale,
                 aboard: aboard(),
@@ -1021,15 +1056,17 @@ async function start() {
     holding.update(pose, motor === outside && preview === 'Live' && !panels.anyOpen('holding'))
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
     vale.barley.update(barleyStage(game))
+    winterIce.update(cycle.clock.state.seconds, pose, holesIn(game), field.active?.kind === 'chisel', motor === outside)
+    water.material.uniforms.iced!.value = Number(iceOn(cycle.clock.state.seconds) !== 'none')
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     tracks.update(motor === outside)
     followSkyline(backdrop, pose)
-    const hour = (cycle.clock.state.seconds % 86400) / 3600
+    const hour = (cycle.clock.state.seconds % 86400) / 3600, market = fairOpen(cycle.clock.state.seconds)
     vale.update(pose.x, pose.z, settings, hour)
     // Places caption as they come into earshot (every half second).
     if (motor === outside && access.settings.captions && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500))
-      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour))) captions.say(line)
+      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour, market))) captions.say(line)
     if (motor === outside) {
       camera.getWorldDirection(listenDir)
       places(
@@ -1037,6 +1074,7 @@ async function start() {
         hour,
         windStrength.value,
         frame,
+        market,
       )
     }
     // The shadow box follows the traveller in whole shadow-map texels, so
@@ -1158,10 +1196,10 @@ async function start() {
       const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
       const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
       const action = field.active
-      const grip = action && ['dress','horn','skin','stew','fish','meat'].includes(action.kind) ? action.weight * .8 : 0
+      const grip = action && ['dress','horn','skin','stew','fish','meat','chisel','angle'].includes(action.kind) ? action.weight * .8 : 0
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
         onBoat || handsDown || freeHands ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
-        onBoat || handsDown || freeHands ? (action?.kind === 'stew' ? grip : 0) : leftGrip)
+        onBoat || handsDown || freeHands ? (action?.kind === 'stew' || action?.kind === 'chisel' ? grip : 0) : leftGrip)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat, travelWear(meshy.model).x)
       const next = meshy ? meshy.phase : animation.phase
       if (
@@ -1233,7 +1271,7 @@ async function start() {
     if (motor === outside)
       for (const body of solidBodies()) {
         const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false

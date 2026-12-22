@@ -1,3 +1,4 @@
+import { icyBed } from './ice.ts'
 import { berth, landing, dock } from '../world/hrafnfjord.ts'
 import { regionHeight } from '../world/region.ts'
 import type { GameState } from '../save/session.ts'
@@ -103,9 +104,10 @@ export function sailingTrip(game: GameState, height: Height) {
       const targetEffort = sail ? 0 : Math.max(Math.abs(pull), 0.55 * Math.abs(steer))
       effort += (targetEffort - effort) * (1 - Math.exp(-dt * 5))
       stroke = (stroke + effort * dt * 4.8) % (2 * Math.PI)
+      const bed = icyBed(game.clock.state.seconds, height, (b) => sailingWater(b, at))
       const yaw = angle(at.yaw - steer * dt * (0.65 + 0.18 * Math.min(3, Math.abs(speed))))
       const turned = { ...at, yaw }
-      const heading = sailingWater(height, turned) ? yaw : at.yaw
+      const heading = sailingWater(bed, turned) ? yaw : at.yaw
       drive = sail ? sailDrive(heading, wind) : 0
       speed += (sail ? drive : pull * (2.2 + 0.55 * Math.sin(stroke))) * dt
       speed *= Math.exp(-dt * (sail || pull ? 0.96 : 1.65))
@@ -115,7 +117,7 @@ export function sailingTrip(game: GameState, height: Height) {
         z: at.z - Math.cos(heading) * speed * dt,
         yaw: heading,
       }
-      if (sailingWater(height, next)) at = next
+      if (sailingWater(bed, next)) at = next
       else {
         at = { ...at, yaw: heading }
         speed = 0

@@ -7,8 +7,8 @@ import { iron, sites, vik } from './hrafnfjord.ts'
 import type { Resident, RoutineStep, Stop } from './roster.ts'
 
 type Place = { x: number; z: number }
-type Post = [x: number, z: number, lookX: number, lookZ: number, clip?: Clip, seconds?: number]
-type Clip = 'Idle' | 'Talk' | 'Wipe_Brow' | 'Kneel' | 'Hammer'
+export type Post = [x: number, z: number, lookX: number, lookZ: number, clip?: Clip, seconds?: number]
+export type Clip = 'Idle' | 'Talk' | 'Wipe_Brow' | 'Kneel' | 'Hammer'
 /** What the hands do, at work and when standing about (src/character/stances.ts). */
 type Trade = 'merchant' | 'smith' | 'shipwright' | 'guard' | 'hunter' | 'labourer' | 'goodwife' | 'wise-woman'
 
@@ -25,7 +25,7 @@ function routineOf(clip: Clip, seconds: number): RoutineStep[] {
 
 // Positions are local metres. The last, optional destination is a doorway
 // reached from the first post. Night watch and trading posts remain staffed.
-function local(place: Place, name: string, role: string, trade: Trade, person: Person, line: string,
+export function local(place: Place, name: string, role: string, trade: Trade, person: Person, line: string | readonly string[],
   posts: Post[], home: [number, number][] = [], bench?: Bench) {
   const stops: Stop[] = posts.map(([x, z, dx, dz, clip = 'Idle', seconds = 5]) => ({
     x: place.x + x, z: place.z + z,

@@ -78,8 +78,9 @@ export class Joinery {
     return c.setRGB(c.r * light * warm, c.g * light, (c.b * light) / warm)
   }
 
-  /** A flat face, turned away from `inside`. The first edge follows the grain. */
-  face(finish: Finish, corners: readonly V[], inside: V, colors: Color | readonly Color[], offset = 0) {
+  /** A flat face, turned away from `inside`. The first edge follows the grain.
+   * `lit` is the way it takes the light, if not its own (hair on a pelt). */
+  face(finish: Finish, corners: readonly V[], inside: V, colors: Color | readonly Color[], offset = 0, lit?: V) {
     const list = this.list(finish)
     const [a, b, , d] = corners as [V, V, V, V]
     const e = v().subVectors(b, a), f = v().subVectors(d ?? corners[2]!, a)
@@ -90,7 +91,8 @@ export class Joinery {
     const base = list.position.length / 3
     corners.forEach((p, i) => {
       list.position.push(p.x, p.y, p.z)
-      list.normal.push(n.x, n.y, n.z)
+      const l = lit ?? n
+      list.normal.push(l.x, l.y, l.z)
       const c = colors instanceof Color ? colors : colors[i]!
       list.color.push(c.r, c.g, c.b)
       const q = v().subVectors(p, a)

@@ -18,6 +18,8 @@ export interface TipContext {
   /** Hour of the day, 0–24. */
   hour: number
   season: Season
+  /** The bight past the creek bears (src/seafaring/ice.ts). */
+  ice?: boolean
   wet: boolean
   gale: boolean
   aboard: boolean
@@ -89,6 +91,11 @@ export const tips: readonly Tip[] = [
     id: 'winter',
     text: 'Winter. Barley will not grow, and a flock eats barley from your chest.',
     when: (c) => c.season === 'winter',
+  },
+  {
+    id: 'ice',
+    text: 'The bight past the creek has frozen hard enough to walk on. Keep inside the spruce twigs. Cut a hole with N and lower your line with F.',
+    when: (c) => !!c.ice,
   },
   {
     id: 'home',
