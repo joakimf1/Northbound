@@ -7,6 +7,7 @@ import {
 } from './homestead-layout.ts'
 import { dwellings, fields, forge } from './ravnhavn-layout.ts'
 import { hall, hallBridge } from './hall-layout.ts'
+import { camp } from './hunt-camp.ts'
 // Static footprints shared by vegetation and Rapier. Positions are in metres.
 export const sites = [
   forge,
@@ -25,6 +26,11 @@ const parcels = [
   timberPile,
   bench,
   barleyPlot,
+  // The hunting camp: room to work round the rack and the frame, and a gap
+  // in the undergrowth for the snare.
+  { ...camp.smoke, w: 3.4, d: 3.4 },
+  { ...camp.tan, w: 3.4, d: 3.4 },
+  { ...camp.snare, w: 1.3, d: 1.3 },
 ]
 export function cleared(x: number, z: number, pad = 0.35) {
   return parcels.some(

@@ -62,7 +62,7 @@ function lineDistance(line: Line, x: number, z: number) {
 }
 
 /**
- * The archery range on the meadow north of the hall: a shooting mark and a
+ * The archery range on the meadow inland of the hall: a shooting mark and a
  * straw target 15 m east, its face toward the mark. A short path leads up
  * from the hall's west door.
  */
@@ -139,6 +139,9 @@ export const cairn = {
   h: 1.3,
   r: 0.55,
 }
+
+/** The old arch above the falls: its middle, half its span, and its piers. */
+export const oldArch = { x: -5, z: 242, half: 1.8, spring: 2.5, w: 0.86, d: 0.96 } as const
 
 /** The mound's height above the ground at a point (a smooth dome). */
 export function moundRise(x: number, z: number) {

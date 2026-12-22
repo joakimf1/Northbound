@@ -25,7 +25,7 @@ function shelves(z: number, span: number) {
       const edge = 1.74 + rng()*1.44
       const x = creek(along) + edge*side
       const y = regionHeight(x,along)
-      const stone = riverRock(i+side,true)
+      const stone = riverRock(i+side,6)
       const p = stone.attributes.position!
       const colours = []
       const width = (.69 + rng()*1.14) * (.68+.32*smooth(i/4))
@@ -45,10 +45,10 @@ function shelves(z: number, span: number) {
       parts.push(stone)
     }
   }
-  const geometry = project(mergeGeometries(parts)!)
+  const geometry = mergeGeometries(parts)!
   geometry.computeVertexNormals()
-  const rock = new T.MeshStandardMaterial({ ...surface('rock'), vertexColors: true })
-  exposed(rock,{damp:.54, wetRoughness:.31, poolLight:.08})
+  const rock = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })
+  exposed(rock,{rock:true, damp:.54, wetRoughness:.31, poolLight:.08})
   const outcrop = new T.Mesh(geometry,rock)
   outcrop.layers.set(1)
   outcrop.receiveShadow = true
@@ -151,11 +151,11 @@ export function wake(x: number, z: number) {
 
 function streamBoulders() {
   const mesh = new T.InstancedMesh(
-    project(riverRock(5, true)),
-    new T.MeshStandardMaterial({ ...surface('rock'), color: 0x6d675d }),
+    riverRock(5, true),
+    new T.MeshStandardMaterial({ color: 0x6d675d, roughness: 0.94 }),
     boulders.length,
   )
-  exposed(mesh.material, { damp: 0.62, wetRoughness: 0.24, poolLight: 0.06 })
+  exposed(mesh.material, { rock: true, damp: 0.62, wetRoughness: 0.24, poolLight: 0.06 })
   const dummy = new T.Object3D()
   boulders.forEach(({ x, z, size }, i) => {
     dummy.position.set(x, river(z) - size * 0.32, z)

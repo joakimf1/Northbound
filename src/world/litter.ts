@@ -1,5 +1,5 @@
 import { cleared } from './sites.ts'
-import { creek, hutDistance, pathDistance, random, type Land } from './cove.ts'
+import { creek, hutDistance, pathDistance, random, uprightness, type Land } from './cove.ts'
 import { spring } from './ecology.ts'
 import type { Tile } from './region.ts'
 
@@ -14,7 +14,6 @@ export function litter(
   heightAt: (x: number, z: number) => number,
   seed: number,
 ) {
-  const rng = random(seed)
   const stones = [],
     logs = [],
     stumps = [],
@@ -29,6 +28,9 @@ export function litter(
     )
   }
   for (const tree of trees) {
+    // Each tree draws its own, so that felling or clearing one of them does
+    // not shuffle what lies under all the others.
+    const rng = random(seed + Math.round(tree.x * 37) * 7919 + Math.round(tree.z * 37) * 104729)
     if (rng() > 0.67) continue
     const angle = rng() * Math.PI * 2
     const x = tree.x + Math.cos(angle) * (1.3 + rng() * 1.9)
@@ -39,34 +41,39 @@ export function litter(
     for (let i = 0; i < 3; i++) {
       const px = x + (rng() - 0.5) * 1.3,
         pz = z + (rng() - 0.5) * 1.3,
-        size = 0.12 + 0.26 * rng()
+        size = 0.12 + 0.26 * rng(),
+        tilt = 0.23 * rng(),
+        roll = 0.31 * rng()
+      // Nothing comes to rest on a rock face.
+      if (uprightness(heightAt, px, pz) < 0.78) continue
       stones.push({
         sheltersLeaves: false,
         x: px,
         y: heightAt(px, pz) - size * 0.06,
         z: pz,
         size,
-        tilt: 0.23 * rng(),
+        tilt,
         yaw: angle + i,
-        roll: 0.31 * rng(),
+        roll,
       })
       if (size > stones[largest]!.size) largest = stones.length - 1
     }
     // One planting site for each cluster, without changing the random sequence.
-    stones[largest]!.sheltersLeaves = true
+    if (stones[largest]) stones[largest]!.sheltersLeaves = true
+    const bare = uprightness(heightAt, x, z) < 0.78
     if (rng() > 0.49) {
-      shrubs.push({ x, y: height, z, angle })
+      if (!bare) shrubs.push({ x, y: height, z, angle })
       continue
     }
     const radius = 0.13 + 0.11 * rng()
     if (rng() < 0.45) {
       const length = 0.24 + 0.26 * rng()
-      stumps.push({ x, y: height + length * 0.38, z, angle, radius, length })
+      if (!bare) stumps.push({ x, y: height + length * 0.38, z, angle, radius, length })
     } else {
       const length = 1.45 + 1.25 * rng()
       const dx = Math.cos(angle) * length * 0.5,
         dz = Math.sin(angle) * length * 0.5
-      if (!safe(x + dx, z + dz, 0.4) || !safe(x - dx, z - dz, 0.4)) continue
+      if (bare || !safe(x + dx, z + dz, 0.4) || !safe(x - dx, z - dz, 0.4)) continue
       const low = heightAt(x - dx, z - dz),
         high = heightAt(x + dx, z + dz)
       if (

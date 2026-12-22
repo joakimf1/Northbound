@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import type { Season } from '../simulation/calendar.ts'
-import { bankReach, cragFrom, type Soil } from './soil.ts'
+import { cragSteep, cragTile } from './crag-map.ts'
+import { bankReach, type Soil } from './soil.ts'
 
 // Summer, autumn and snow coverage. Spring is the unmodified palette.
 // Shared uniforms also reach tiles streamed in during a transition.
@@ -36,28 +37,43 @@ export const cobbleShader = `
 `
 
 const cragShader = `
- // Steep ground is bare rock: tilted beds, cracks, lichen, and turf that
- // hangs on where a ledge gives it room.
- float crag = 1.-smoothstep(.66,${cragFrom},up);
+ // Steep ground is bare rock (crag-map.ts), seen from two sides at once so
+ // that nothing smears and no triangle shows. Turf ends in a ragged edge.
+ float brow = .75+.14*(hollows-.5);
+ float crag = 1.-smoothstep(brow-.05,brow+.04,up);
  if(crag>.01){
-   // Seen from the side the triangle faces most, so nothing smears.
-   vec2 wall = vec2(abs(facet.x)>abs(facet.z) ? place.z : place.x,place.y);
-   float span = length(fwidth(place));
-   float broad = cloudNoise(wall*vec2(.07,.11)+7.), beds = place.y*.62+place.x*.10+3.2*broad;
-   float band = cloudNoise(vec2(beds,wall.x*.05)), crack = cloudNoise(wall*vec2(.62,.17)+vec2(2.*band));
-   float grit = cloudNoise(wall*vec2(1.9,2.6));
-   vec3 stone = mix(vec3(.072,.070,.066),vec3(.205,.190,.168),.6*band+.4*grit);
-   stone *= (.62+.55*smoothstep(.16,.46,crack))*(.8+.45*broad);
-   stone = mix(stone,vec3(.155,.160,.095),.45*smoothstep(.62,.84,grit*.5+broad*.6));
-   float ledge = smoothstep(.50,.66,cloudNoise(wall*vec2(.11,.42)+3.)+.55*(up-.55))*smoothstep(.36,.6,up);
-   stone = mix(stone,vec3(.060,.082,.030)*(.7+.7*grit),ledge);
-   // Close up, the grain of the rock; it stands out with the cracks.
-   float near = 1.-smoothstep(.03,.16,span);
-   float grain = near>0. ? .62*cloudNoise(wall*vec2(7.3,9.7))+.38*cloudNoise(wall*vec2(31.,37.)+4.) : .5;
-   stone *= 1.+.62*near*(grain-.5);
+   vec2 side = pow(abs(skyward.xz),vec2(4.));
+   side /= side.x+side.y+1.e-5;
+   // The beds dip a little toward the fjord.
+   vec2 east = vec2(place.z,place.y+.13*place.z)/${cragTile}., south = vec2(place.x+2.9,place.y+.09*place.x+3.3)/${cragTile}.;
+   vec4 a = texture2D(crags,east), b = texture2D(crags,south);
+   vec4 rock = a*side.x+b*side.y;
+   vec4 c = texture2D(crags,east*4.7+.31), d = texture2D(crags,south*4.7+.17);
+   vec4 chips = c*side.x+d*side.y;
+   float broad = cloudNoise(vec2(place.x+place.z,place.y*1.7)*.11+7.);
+   float tone = rock.r*(.62+.76*chips.r);
+   vec3 stone = mix(vec3(.034,.032,.031),vec3(.262,.246,.222),tone*(.62+.76*broad));
+   stone = mix(stone,stone*vec3(1.28,.98,.74),.55*smoothstep(.5,.8,broad+.5*(chips.g-.5)));
+   // Pale lichen on the worn faces, moss and grit where a block makes a shelf.
+   float crust = smoothstep(.70,.86,.55*chips.r+.45*rock.r+.5*(hollows-.5));
+   stone = mix(stone,vec3(.235,.245,.180),.5*crust);
+   float ledge = clamp(rock.a*1.5*smoothstep(.32,.62,broad+.35*(up-.4)),0.,1.);
+   stone = mix(stone,vec3(.050,.068,.024)*(.6+.9*chips.r),ledge);
    soil = mix(soil,stone,crag);
-   stoneRise = crag*(1.-.7*ledge)*(.17*smoothstep(.12,.5,crack)+.07*grit+.03*near*grain)*(1.-smoothstep(.25,.9,span));
+   vec2 r = (a.gb-.5)+.4*(c.gb-.5), s = (b.gb-.5)+.4*(d.gb-.5);
+   rockSlope = ${(2 * cragSteep).toFixed(2)}*crag*(1.-.6*ledge)*vec3(s.x*side.y,r.y*side.x+s.y*side.y,r.x*side.x);
  }
+`
+/** Loose stone: the same broken faces, seen from three sides and finer. */
+export const boulderShader = `
+ vec3 outward = inverseTransformDirection(normalize(vNormal),viewMatrix);
+ vec3 side = pow(abs(outward),vec3(5.));
+ side /= side.x+side.y+side.z;
+ vec4 a = texture2D(crags,place.zy*.36), b = texture2D(crags,place.xy*.36+.37), c = texture2D(crags,place.xz*.36+.61);
+ vec4 broken = a*side.x+b*side.z+c*side.y;
+ diffuseColor.rgb *= .34+1.13*broken.r;
+ vec2 r = a.gb-.5, s = b.gb-.5, t = c.gb-.5;
+ vec3 rockSlope = ${(1.5 * cragSteep).toFixed(2)}*vec3(s.x*side.z+t.x*side.y,r.y*side.x+s.y*side.z,r.x*side.x+t.y*side.y);
 `
 const streamShader = `
  // The stream runs over washed stones; the banks grade into the soil.
@@ -83,11 +99,11 @@ const streamShader = `
  }
 `
 
-// The ground and route share world coordinates. Derivatives of height alone
-// depend on camera distance, so use the actual facet slope to place pools.
+// The ground and route share world coordinates.
 export const soilShader = (kind: Soil) => `
- vec3 facet = cross(dFdx(place),dFdy(place));
- float up = abs(facet.y)/max(length(facet),1.e-10);
+ // The slope of the ground itself: the triangles it is made of never show.
+ vec3 skyward = inverseTransformDirection(normalize(vNormal),viewMatrix);
+ float up = abs(skyward.y);
  float hollows = .71*cloudNoise(place.xz*.87)+.29*cloudNoise(place.xz*3.9);
  float frost = cover.z * smoothstep(.57,.91,up) * smoothstep(.03,.56,place.y);
  float shore = 1.-smoothstep(.05,.39,place.y);
@@ -101,6 +117,7 @@ export const soilShader = (kind: Soil) => `
  float trough = rut * smoothstep(.31,.63,hollows) * smoothstep(.975,.999,up);
  pools = max(pools*.72,trough*smoothstep(.18,.68,wet)*(1.-frost));
  float moisture = max(wet,shore), stoneRise = 0.;
+ vec3 rockSlope = vec3(0.);
  vec3 soil = diffuseColor.rgb;
  soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*wet));
  soil *= 1.+.23*ridge-.33*rut;

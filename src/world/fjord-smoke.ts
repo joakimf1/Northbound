@@ -5,6 +5,7 @@ import { regionHeight } from './region.ts'
 import { camp,lines,along } from '../economy/caravans.ts'
 import { windTime, windStrength } from './weather.ts'
 import { day } from './daylight.ts'
+import { camp as huntingCamp } from './hunt-camp.ts'
 
 export function fires(){
   const hearths=houses.map(h=>{
@@ -29,7 +30,9 @@ export function fires(){
 // Local billboard puffs in one draw. Only rebuild the instance list when
 // the traveller moves. The wind clock is shared with vegetation.
 export function fjordSmoke(){
-  const sources=fires()
+  // The hunting camp's rack stands over a low, damp fire: thin smoke.
+  const rack=huntingCamp.smoke
+  const sources=[...fires().map(p=>({...p,size:1})),{...rack,y:regionHeight(rack.x,rack.z)+.35,size:.34}]
   const geometry=new T.PlaneGeometry()
   const time={value:0}
   const mat=new T.ShaderMaterial({
@@ -45,11 +48,12 @@ export function fjordSmoke(){
         vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
         float eddy = sin(wind+seed-5.*age);
         float downwind = age*age*(1.15+1.14*breeze);
-        vec3 drift=vec3(.89*downwind+.37*age*eddy,age*(4.65-.44*breeze),
+        vec3 drift=(.4+.6*length(instanceMatrix[0].xyz))*vec3(.89*downwind+.37*age*eddy,age*(4.65-.44*breeze),
                         .46*downwind+.45*age*cos(seed+wind-6.*age));
         p.xyz+=mat3(viewMatrix)*drift;
-        p.xy+=position.xy*(.55+age*2.7);
-        opacity=.22*smoothstep(0.,.12,age)*(1.-age)*(1.-smoothstep(53.,86.,-p.z));
+        float size=length(instanceMatrix[0].xyz);
+        p.xy+=position.xy*(.55+age*2.7)*(.3+.7*size);
+        opacity=.22*(.45+.55*size)*smoothstep(0.,.12,age)*(1.-age)*(1.-smoothstep(53.,86.,-p.z));
         v=uv*2.-1.;
         gl_Position=projectionMatrix*p;
       }`,
@@ -79,7 +83,7 @@ export function fjordSmoke(){
     mesh.count=0
     for(const p of sources){
       if(Math.hypot(p.x-x,p.z-z)>94)continue
-      transform.makeTranslation(p.x,p.y,p.z)
+      transform.makeScale(p.size,p.size,p.size).setPosition(p.x,p.y,p.z)
       for(let i=0;i<10;i++)mesh.setMatrixAt(mesh.count++,transform)
     }
     mesh.instanceMatrix.needsUpdate=true

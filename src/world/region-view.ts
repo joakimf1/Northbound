@@ -45,12 +45,12 @@ export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>,
     return material
   })
   const stone = new T.MeshStandardMaterial({
-    ...surface('rock'),
+    roughness: 0.94,
     color: 0x756f63,
   })
-  exposed(stone)
-  const rock = project(roughStone(17,true)),
-    plainRock = project(roughStone(17))
+  exposed(stone, { rock: true })
+  const rock = roughStone(17,true),
+    plainRock = roughStone(17)
   const far = horizon(
     renderer,
     // Too far off for the stones of the stream.
@@ -108,7 +108,7 @@ export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>,
     const stones = new T.InstancedMesh(rock, stone, tile.rocks.length)
     tile.rocks.forEach(({ x, y, z, size }, i) => {
       dummy.position.set(x, y, z)
-      dummy.rotation.y = x * 27 + z
+      dummy.rotation.set(0.24 * Math.sin(z * 7), x * 27 + z, 0.2 * Math.cos(x * 5))
       dummy.scale.set(size, size * 0.79, size)
       dummy.updateMatrix()
       stones.setMatrixAt(i, dummy.matrix)

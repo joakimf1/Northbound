@@ -736,8 +736,11 @@ export class Joinery {
       }
   }
 
-  /** A strip of surface through rows of points, smooth and seen from `out`. */
-  sheet(finish: Finish, rows: readonly (readonly V[])[], color: (row: number, i: number) => Color, flip = false) {
+  /**
+   * A strip of surface through rows of points, smooth. `lay` places the
+   * weave or grain by the point, for rows that run in rings.
+   */
+  sheet(finish: Finish, rows: readonly (readonly V[])[], color: (row: number, i: number) => Color, flip = false, lay?: (p: V) => readonly [number, number]) {
     const list = this.list(finish), base = list.position.length / 3, from = list.index.length, row = rows[0]!.length
     rows.forEach((points, j) => points.forEach((p, i) => {
       list.position.push(p.x, p.y, p.z)
@@ -745,7 +748,8 @@ export class Joinery {
       const c = color(j, i)
       list.color.push(c.r, c.g, c.b)
       const a = rows[j]![0]!, b = rows[0]![i]!
-      list.uv.push(p.distanceTo(a) * along, p.distanceTo(b) * across)
+      if (lay) list.uv.push(...lay(p))
+      else list.uv.push(p.distanceTo(a) * along, p.distanceTo(b) * across)
     }))
     for (let j = 0; j + 1 < rows.length; j++)
       for (let i = 0; i + 1 < row; i++) {

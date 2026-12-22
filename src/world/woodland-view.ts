@@ -1,58 +1,43 @@
 import * as T from 'three'
-import { batch, oval } from './game-models.ts'
 import { flock } from './birds.ts'
-import { camp } from './hunt-camp.ts'
+import { crafted } from './craft.ts'
+import { surface } from './grain.ts'
+import { camp, campYaw } from './hunt-camp.ts'
+import { hareSnare, rackCoals, smokeRack, tanningFrame } from './hunting-camp.ts'
+import { Joinery } from './joinery.ts'
+import { villageMaterials } from './village-materials.ts'
+import { exposed } from './weather.ts'
 
-const oak = 0x6e4729, rope = 0xd0aa71, char = 0x302629
+const plans = { smoke: smokeRack, tan: tanningFrame, snare: hareSnare }
 
-function station(kind: keyof typeof camp) {
-  const b = batch()
-  if (kind==='snare') {
-    b.limb([0,-.25,0],[.125,.74,0],.056,.037,oak)
-    b.limb([.094,.62,0],[.48,.39,0],.012,.012,rope)
-    b.add(new T.TorusGeometry(.174,.012,6,20),rope,.48,.218,0)
-    b.add(new T.BoxGeometry(.23,.12,.023).rotateZ(.17),0xba5734,.12,.66,0)
-  } else {
-    for (const side of [-1,1]) {
-      const x = side*.78
-      b.limb([x,-.46,0],[x,1.84,0],.078,.052,oak)
-      for (let i=0;i<4;i++) b.add(new T.CylinderGeometry(.072,.072,.021,8),rope,x,1.57+i*.031,0)
-    }
-    b.limb([-.96,1.64,0],[.96,1.64,0],.055,.05,oak)
-    if (kind==='tan') {
-      b.limb([-.89,.47,0],[.89,.47,0],.05,.05,oak)
-      b.add(oval(.57,.51,.024),0xae7241,0,1.08,0)
-      for (const s of [-1,1]) for (const t of [-1,1]) {
-        b.add(oval(.24,.13,.022).rotateZ(s*t*.71),0xa5693c,s*.397,1.08+t*.332,0)
-        b.limb([s*.46,1.08+t*.41,0],[s*.77,1.08+t*.56,0],.013,.012,rope)
-      }
-    } else {
-      for (let i=-2;i<=2;i++) {
-        b.limb([i*.26,1.64,0],[i*.26,1.39,0],.013,.013,rope)
-        b.add(oval(.088,.242,.065).rotateZ(.14*i),0x753b26,i*.26,1.207,0)
-        b.limb([-.47,.21,i*.12],[.47,.19,i*.12],.07,.065,char)
-      }
-      for (let i=0;i<12;i++){
-        const a=i*Math.PI/6
-        b.add(oval(.17,.184,.161),0x696052,.6*Math.sin(a),.094,.45*Math.cos(a))
-        b.add(oval(.09,.046,.065),0xe87122,.33*Math.sin(a),.268,.176*Math.cos(a))
-      }
-    }
-  }
-  return b.finish()
+function station(kind: keyof typeof camp, ground: (x: number, z: number) => number, skins: T.Material) {
+  const { x, z } = camp[kind], base = ground(x, z), c = Math.cos(campYaw[kind]), s = Math.sin(campYaw[kind])
+  // The slope as the station sees it, turned to face the trail.
+  const local = (u: number, w: number) => ground(x + u * c + w * s, z - u * s + w * c) - base
+  const mesh = crafted(1370 + kind.length, (j) => plans[kind](j, local), {
+    name: 'ravnhavn:camp/' + kind, reach: 16,
+    materials: kind === 'tan' ? { ...villageMaterials(), cloth: skins } as ReturnType<typeof villageMaterials> : villageMaterials(),
+  })
+  mesh.position.set(x, base, z)
+  mesh.rotation.y = campYaw[kind]
+  return mesh
 }
 
 export function woodlandDetails(scene:T.Scene,ground:(x:number,z:number)=>number) {
+  const skins = new T.MeshStandardMaterial({ ...surface('hide'), vertexColors: true, side: T.DoubleSide, roughness: 1.1 })
+  exposed(skins, { absorption: .5, wetRoughness: .4, poolLight: 0 })
   const stands = (['smoke','tan','snare'] as const).map(kind=>{
-    const {x,z}=camp[kind]
-    const mesh=station(kind)
-    mesh.position.set(x,ground(x,z),z)
-    mesh.rotation.y=.78
-    mesh.castShadow=true
-    mesh.layers.set(1)
+    const mesh=station(kind,ground,skins)
+    mesh.traverse(part=>part.layers.set(1))
     scene.add(mesh)
     return mesh
   })
+  const bed = new Joinery(1381)
+  rackCoals(bed)
+  const embers = new T.MeshBasicMaterial({ vertexColors: true })
+  const coals = new T.Mesh(bed.build().get('plain')!, embers)
+  coals.layers.set(1)
+  stands[0]!.add(coals)
   // Black grouse feed at the verge, flush in a staggered pair and settle
   // farther uphill. Flight is decorative and follows the paused woodland clock.
   const covey=flock('grouse',2), body=new T.Object3D()
@@ -61,6 +46,8 @@ export function woodlandDetails(scene:T.Scene,ground:(x:number,z:number)=>number
   return (p:{x:number;z:number},outside:boolean,time:number)=>{
     for(const mesh of stands)
       mesh.visible=outside && Math.hypot(p.x-mesh.position.x,p.z-mesh.position.z)<52
+    const draught=1+.16*Math.sin(time*2.1)+.09*Math.sin(time*5.3+1)
+    embers.color.setRGB(2*draught,1.45*draught,1.1*draught)
     covey.begin()
     for(const b of birds) {
       const distance=Math.hypot(p.x-b.x,p.z-b.z)

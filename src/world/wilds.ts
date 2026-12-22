@@ -5,20 +5,12 @@ import { routeDistance } from './routes.ts'
 import { forestFloor } from './forest-floor.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random, creek, trail } from './cove.ts'
+import { random, creek, trail, uprightness } from './cove.ts'
+import { fireweed, mushrooms } from './forest-plants.ts'
 import { regionHeight, type Tile } from './region.ts'
 import { habitat, spring } from './ecology.ts'
 import { fern, fernLeaves } from './understory.ts'
 
-function paint(g: T.BufferGeometry, c: number) {
-  const tone = new T.Color(c),
-    rgb = []
-  for (let i = 0; i < g.attributes.position!.count; i++)
-    rgb.push(...tone.toArray())
-  g.setAttribute('color', new T.Float32BufferAttribute(rgb, 3))
-  return g
-}
 export function wilds() {
   const foliage = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -28,33 +20,8 @@ export function wilds() {
     fronds = fernLeaves(0.25)
   const floorPlants = foliage.clone()
   vegetationWind(floorPlants, 0.25)
-  const fungus = mergeGeometries([
-    paint(
-      new T.CylinderGeometry(0.014, 0.021, 0.1, 6).translate(0, 0.05, 0),
-      0xe9d8af,
-    ),
-    paint(
-      new T.SphereGeometry(0.064, 8, 5)
-        .scale(1, 0.55, 1)
-        .translate(0, 0.105, 0),
-      0xb64a24,
-    ),
-  ])
+  const fungus = mushrooms(), bloom = fireweed()
   const dressFloor = forestFloor()
-  const bloom = mergeGeometries(
-    Array.from({ length: 15 }, (_, i) =>
-      paint(
-        new T.SphereGeometry(0.04, 4, 3)
-          .scale(1, 2, 1)
-          .translate(
-            Math.cos(i * 2.4) * 0.16,
-            0.12 + i * 0.009,
-            Math.sin(i * 2.4) * 0.16,
-          ),
-        i % 2 ? 0x974b73 : 0xc783a1,
-      ),
-    ),
-  )
   return (tile: Tile, group: T.Group) => {
     const rng = random(123 + tile.positions[0]! * 17 + tile.positions[2]! * 53)
     const matrices = new Map<T.BufferGeometry, T.Matrix4[]>()
@@ -96,6 +63,7 @@ export function wilds() {
         if (y < 0.32 || y > 110) continue
         const kind = habitat(x, z, y)
         const size = 0.55 + rng() * 0.7
+        const steep = (i % 14 === 0 || i % 38 === 0) && uprightness(regionHeight, x, z) < 0.76
         if (i % 14 === 0) {
           if (kind === 'grove' || kind === 'marsh') {
             for (let j = 0; j < 3; j++) {
@@ -111,12 +79,17 @@ export function wilds() {
               place(frond, px, regionHeight(px, pz), pz, size * (1 - j * 0.18))
             }
           } else {
-            place(bloom, x, y, z, size)
+            if (!steep) place(bloom, x, y, z, size)
           }
         }
         if (i % 38 === 0)
-          for (let j = 0; j < 4; j++)
-            place(fungus, x + 0.09 * j, y, z + 0.1 * rng(), size)
+          for (let j = 0; j < 4; j++) {
+            // Two clusters, a step apart; the other draws keep the sequence.
+            const side = 0.1 * rng()
+            if (j % 3 || steep) continue
+            const px = x + 0.16 * j, pz = z + 4 * side
+            place(fungus, px, regionHeight(px, pz), pz, size * (1.2 - 0.12 * j))
+          }
       }
     }
     let built = false
@@ -154,57 +127,4 @@ export function wilds() {
       },
     }
   }
-}
-
-// Stone waymarkers and a broken arch above the falls.
-export function markers() {
-  const rng = random(81),
-    parts: T.BufferGeometry[] = []
-  for (const z of [173, 218, 249, 316, 408, 525]) {
-    const x = trail(z) + 3.2,
-      y = regionHeight(x, z)
-    for (let i = 0; i < 6; i++) {
-      const r = 0.58 - 0.07 * i
-      parts.push(
-        paint(
-          new T.IcosahedronGeometry(r, 1)
-            .scale(1, 0.45, 0.9)
-            .rotateY(rng() * 6)
-            .translate(x + 0.1 * rng(), y + i * (0.42 - 0.028 * i), z),
-          i === 5 ? 0xe2c38c : 0x79766b,
-        ),
-      )
-    }
-  }
-  const x = -5,
-    z = 242,
-    y = regionHeight(x, z)
-  for (const s of [-1, 1])
-    for (let i = 0; i < 8; i++) {
-      parts.push(
-        paint(
-          new T.BoxGeometry(0.92, 0.49, 0.94)
-            .rotateY(rng() * 0.11)
-            .translate(x + s * 1.8, y + i * 0.5 - 0.65, z),
-          0x817463,
-        ),
-      )
-    }
-  for (let i = 0; i < 15; i++) {
-    const a = ((i + 0.5) * Math.PI) / 15
-    parts.push(
-      paint(
-        new T.BoxGeometry(0.78, 0.37, 0.92)
-          .rotateZ(a)
-          .translate(x + 1.8 * Math.cos(a), y + 3.1 + 1.8 * Math.sin(a), z),
-        0x91846e,
-      ),
-    )
-  }
-  const mesh = new T.Mesh(
-    mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g))),
-    new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }),
-  )
-  mesh.castShadow = mesh.receiveShadow = true
-  return mesh
 }

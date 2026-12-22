@@ -10,9 +10,8 @@ import { waterfront } from './waterfront.ts'
 import { windStrength } from './weather.ts'
 import { nightLights } from './night-lights.ts'
 import { lamps } from './daylight.ts'
-import { markers } from './wilds.ts'
 import { regionView } from './region-view.ts'
-import { landmarks } from './landmarks.ts'
+import { oldStones } from './old-stones.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
 import { nearby } from './nearby.ts'
@@ -64,8 +63,7 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
     holding.root,
     barley.root,
     holdingVerge(land),
-    landmarks(land),
-    markers(),
+    oldStones(land),
     region.root,
     air.root,
     fauna.root,
