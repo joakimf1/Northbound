@@ -4,6 +4,7 @@
 // the foam it leaves.
 import * as T from 'three'
 import { Water } from 'three/addons/objects/Water.js'
+import { calmed } from '../seafaring/ice.ts'
 import { day } from './daylight.ts'
 import { vik } from './hrafnfjord.ts'
 import { sample } from './region.ts'
@@ -16,7 +17,8 @@ import { windStrength } from './weather.ts'
 const clear = 2.4
 
 const vertexShader = `
-  attribute float bedHeight;
+  attribute float bedHeight, calm;
+  uniform float iced;
   uniform mat4 textureMatrix;
   varying vec4 mirrorCoord;
   varying vec3 worldPosition;
@@ -33,7 +35,7 @@ const vertexShader = `
     vec2 edge = abs(position.xy - vec2(0.,71.));
     float port = min(edge.x,abs(position.x-${vik.x.toFixed(1)})*1.125);
     float mask = (1.-smoothstep(80.,107.,port))*(1.-smoothstep(99.,127.,edge.y));
-    displaced.z += swell(world.xz) * mask;
+    displaced.z += swell(world.xz) * mask * (1.-iced*calm);
     shoreDepth = displaced.z - bedHeight;
     vec4 mvPosition = modelViewMatrix * vec4(displaced,1.);
     gl_Position = projectionMatrix * mvPosition;
@@ -243,6 +245,10 @@ export function sea(sun: T.Vector3) {
     if (i%stride!==145 && i%stride!==146 && a.getY(i)<60)
       bed[i] = sample(a.getX(i), -a.getY(i))
   water.geometry.setAttribute('bedHeight', new T.BufferAttribute(bed, 1))
+  // Where winter ice lies, the swell dies away toward it (seafaring/ice.ts).
+  const calm = new Float32Array(bed.length)
+  for (let i = 0; i < a.count; i++) calm[i] = calmed(a.getX(i), -a.getY(i))
+  water.geometry.setAttribute('calm', new T.BufferAttribute(calm, 1))
   near.dispose()
   far.dispose()
   const { material } = water
@@ -253,6 +259,7 @@ export function sea(sun: T.Vector3) {
     day,
     rainfall,
     inland: { value: 0 },
+    iced: { value: 0 },
   })
   material.vertexShader = vertexShader
   material.fragmentShader = fragmentShader

@@ -23,6 +23,9 @@ import { boatControls } from './ui/boat-controls.ts'
 import { rowingPose } from './character/rowing.ts'
 import { fishingTrip } from './seafaring/fishing.ts'
 import { sailingTrip } from './seafaring/sailing-trip.ts'
+import { calmed, iceOn } from './seafaring/ice.ts'
+import { holesIn, iceFishing } from './seafaring/ice-fishing.ts'
+import { iceView } from './world/ice-view.ts'
 import { sailingBoatView } from './seafaring/sailing-boat-view.ts'
 import { skiffView } from './seafaring/skiff-view.ts'
 import { fjordVisibility } from './world/fjord-visibility.ts'
@@ -305,6 +308,15 @@ async function start() {
       !moves.active && !panels.anyOpen('belongings') && !strike.committed && !bow.aiming,
     () => { input.clear(); arms.stow() }, refreshBelongings, text => menu.say(text), vale.land.height)
   window.addEventListener('keydown', e => { if (!panels.anyOpen()) gesture(e) })
+  // Fishing through the winter ice: N cuts a hole, F fishes in it.
+  const angling = iceFishing(game, field, {
+    bed: vale.land.height,
+    walker: () => outside.current,
+    ready() { input.clear(); arms.stow() },
+    say: text => menu.say(text),
+    refresh: () => refreshBelongings(),
+  })
+  const winterIce = iceView(scene)
   const belongings = inventoryPanel(bag, {
     portrait: meshy && packPortrait(body),
     appearance,
@@ -702,7 +714,15 @@ async function start() {
   const compass = createCompass()
   addCrossingMapOverlay()
   const boatInteraction = boatControls(
-    [trip, sailing, ferry],
+    [trip, sailing, ferry, {
+      // The open holes in the ice use the same key and the same line of help.
+      landing: { x: 0, z: 0 },
+      aboard: false,
+      sample: () => ({ x: 0, z: 0, yaw: 0 }),
+      canApproach: (pose) => angling.prompt(pose) !== undefined,
+      interact: (pose) => angling.use(pose),
+      prompt: (pose) => angling.prompt(pose) ?? '',
+    }],
     () => outside.current,
     () => motor === outside && !boarding.active && panel.preview === 'Live' && !panels.anyOpen(),
     (boat, previous) => {
@@ -738,7 +758,7 @@ async function start() {
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
     }, menu.say, trading.open, refreshBelongings, {
-      dress: at=>watch.stone.claim(at) ?? beginHunt(at),
+      dress: at=>watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
     }, frontier.life.neighbour)
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
@@ -828,8 +848,11 @@ async function start() {
         if (!idle && field.ambient) field.stop()
         field.weather(step, idle, snowOnGround.value, rainfall.value)
         field.step(step, outside.current, command)
+        angling.step(step)
         moves.step(step, outside.current, command, foes.resolve)
       }
+      outside.setIce(iceOn(cycle.clock.state.seconds) === 'firm', holesIn(game))
+      const before = { x: outside.current.x, z: outside.current.z }
       if (preview !== 'Live') input.clear()
       else if (boarding.active || aboard()) {
         if (!held && !boarding.active) {
@@ -843,6 +866,8 @@ async function start() {
         })
       ) {
         // Fell off the world and was put back: stand, without the fall's pose.
+        if (motor === outside && iceOn(cycle.clock.state.seconds) !== 'none' && calmed(before.x, before.z) > .5)
+          menu.say('The ice gave way. Ottar hauled you out and back to the pier.')
         input.clear()
         airborne = false
         if (meshy) meshy.reset()
@@ -988,6 +1013,7 @@ async function start() {
             ? nextTip(game, {
                 hour: (seconds % daySeconds) / 3600,
                 season: dateOf(seconds).season,
+                ice: iceOn(seconds) === 'firm',
                 wet: sky.wet,
                 gale: sky.gale,
                 aboard: aboard(),
@@ -1021,6 +1047,8 @@ async function start() {
     holding.update(pose, motor === outside && preview === 'Live' && !panels.anyOpen('holding'))
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
     vale.barley.update(barleyStage(game))
+    winterIce.update(cycle.clock.state.seconds, pose, holesIn(game), field.active?.kind === 'chisel', motor === outside)
+    water.material.uniforms.iced!.value = Number(iceOn(cycle.clock.state.seconds) !== 'none')
     cycle.sync()
     changeWeather(frame, pose, motor === training)
     tracks.update(motor === outside)
@@ -1158,10 +1186,10 @@ async function start() {
       const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
       const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
       const action = field.active
-      const grip = action && ['dress','horn','skin','stew','fish','meat'].includes(action.kind) ? action.weight * .8 : 0
+      const grip = action && ['dress','horn','skin','stew','fish','meat','chisel','angle'].includes(action.kind) ? action.weight * .8 : 0
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
         onBoat || handsDown || freeHands ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
-        onBoat || handsDown || freeHands ? (action?.kind === 'stew' ? grip : 0) : leftGrip)
+        onBoat || handsDown || freeHands ? (action?.kind === 'stew' || action?.kind === 'chisel' ? grip : 0) : leftGrip)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat, travelWear(meshy.model).x)
       const next = meshy ? meshy.phase : animation.phase
       if (

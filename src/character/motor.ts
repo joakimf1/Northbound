@@ -38,6 +38,9 @@ import {
 import { hut, type Land } from '../world/cove.ts'
 import { solids } from '../world/hrafnfjord.ts'
 import { camp, campYaw } from '../world/hunt-camp.ts'
+import { iceInside, iceRows, iceTop } from '../seafaring/ice.ts'
+import { hole } from '../seafaring/ice-fishing.ts'
+import { sledge } from '../world/ice-places.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
 import { furniture, furnitureSize } from '../world/roster.ts'
@@ -413,6 +416,36 @@ export class Motor {
     const top = 2000
     const ground = down(top, top + 100)
     if (ground) this.reset(p, top - ground.timeOfImpact, p.yaw)
+  }
+  private ice: RAPIER.Collider[] = []
+  private icy = ''
+  /**
+   * The winter ice while it bears (seafaring/ice.ts), Ottar's sledge on it,
+   * and a stub over each open hole to keep feet out.
+   */
+  setIce(firm: boolean, holes: readonly { x: number; z: number }[]) {
+    const key = firm ? 'ice' + holes.map((h) => `|${h.x},${h.z}`).join('') : ''
+    if (key === this.icy || !this.regional) return
+    const fresh = !this.icy
+    this.icy = key
+    for (const collider of this.ice) this.world.removeCollider(collider, false)
+    this.ice = []
+    if (!firm) return
+    const shape = RAPIER.ColliderDesc
+    for (const { x, z, w, d } of iceRows())
+      this.ice.push(this.world.createCollider(shape.cuboid(w / 2, 0.15, d / 2).setTranslation(x, iceTop - 0.15, z)))
+    this.ice.push(this.world.createCollider(
+      shape.cuboid(sledge.w / 2, sledge.h / 2, sledge.d / 2)
+        .setTranslation(sledge.x, iceTop + sledge.h / 2, sledge.z)
+        .setRotation({ x: 0, y: Math.sin(sledge.yaw / 2), z: 0, w: Math.cos(sledge.yaw / 2) }),
+    ))
+    for (const h of holes)
+      this.ice.push(this.world.createCollider(
+        shape.cylinder(0.4, hole.radius * 0.8).setTranslation(h.x, iceTop + 0.4, h.z).setCollisionGroups(residentGroups),
+      ))
+    // Someone wading where it froze is lifted onto it.
+    const p = this.current
+    if (fresh && !this.flight && p.y < iceTop && iceInside(p.x, p.z) > 0) this.reset(p, iceTop, p.yaw)
   }
   /** One step of flight: along the view, up and down, through anything. */
   private fly(dt: number, input: Command) {

@@ -1,7 +1,7 @@
 import { Object3D, Vector3, Quaternion } from 'three'
 import { limbReach, palmReach } from './limb-reach.ts'
 import { setWorldRotation, type Leg, type Floor } from './foot-ik.ts'
-import { fieldProps } from './field-props.ts'
+import { chiselLength, fieldProps, rodTip } from './field-props.ts'
 import { smoothStep } from './traversal.ts'
 import type { Activity } from './field-actions.ts'
 
@@ -30,7 +30,8 @@ export function fieldPose(
     mouth = new Vector3()
   const along = new Vector3(),
     tip = new Vector3(),
-    temp = new Vector3()
+    temp = new Vector3(),
+    grip = new Vector3()
   const feet = legs.map((l) => l.foot.getWorldQuaternion(new Quaternion()))
   const limbs = [
     ...legs.flatMap((l) => [l.upper, l.lower, l.foot]),
@@ -53,7 +54,8 @@ export function fieldPose(
     show()
     if (!a || !floor || a.weight < 0.001) return
     const { kind, time: t, seat, weight: w } = a
-    const kneel = kind === 'inspect' || kind === 'dress' || kind === 'water'
+    const angling = kind === 'angle', chopping = kind === 'chisel'
+    const kneel = kind === 'inspect' || kind === 'dress' || kind === 'water' || angling
     const low = seat?.kind === 'ground' || seat?.kind === 'fire'
     const drink = kind === 'skin' || kind === 'horn'
     const meal = kind === 'stew' || kind === 'fish' || kind === 'meat'
@@ -66,8 +68,14 @@ export function fieldPose(
           (1 - smoothStep((t - (kind === 'stew' ? 2.14 : 1.53)) / 0.5))
     const cutting =
       smoothStep((t - 0.65) / 0.48) * (1 - smoothStep((t - 2.7) / 0.46))
+    // A stroke with the chisel: up slowly, down hard, and a short rest in the ice.
+    const beat = (t / 0.86) % 1
+    const raised = chopping ? smoothStep(beat / 0.56) * (1 - smoothStep((beat - 0.58) / 0.16)) : 0
+    // A cod on the line takes the rod down in jerks; until then it is jigged.
+    const pull = a.pull ?? 0
+    const jig = angling ? (pull ? -0.055 + 0.035 * Math.sin(t * 23) * Math.sin(t * 5.3) : 0.03 * Math.max(0, Math.sin(t * 2.1)) ** 3) : 0
     const prop =
-      meal || drink || (kind === 'dress' && t > 0.51 && t < 3.08)
+      meal || drink || (chopping && t > 0.2) || (angling && w > 0.3) || (kind === 'dress' && t > 0.51 && t < 3.08)
         ? show(kind)
         : undefined
     limbs.forEach((b, i) => before[i]!.copy(b.quaternion))
@@ -87,7 +95,11 @@ export function fieldPose(
         .applyQuaternion(rot.copy(root.quaternion).invert()),
     )
     model.updateMatrixWorld(true)
-    const lean = kneel
+    const lean = angling
+      ? 0.5 + 0.02 * wave + 0.05 * pull
+      : chopping
+      ? 0.42 - 0.2 * raised
+      : kneel
       ? 1.16 - (kind === 'water' ? 0.92 * lift : 0) + 0.05 * wave
       : low
         ? 0.31
@@ -102,7 +114,11 @@ export function fieldPose(
     tilt(
       head,
       right,
-      kneel
+      angling
+        ? 0.1
+        : chopping
+        ? 0.12
+        : kneel
         ? -0.14 + (kind === 'water' ? 0.24 * lift : 0)
         : meal
           ? -0.19
@@ -207,6 +223,20 @@ export function fieldPose(
           if (a.target)
             target.lerp(temp.copy(a.target).addScaledVector(up, 0.06), 0.54)
         }
+      } else if (chopping) {
+        // Both hands on the pole: the right high, the left a forearm below.
+        local(0.13, 0.3 + 0.27 * raised, 0.36)
+        if (i === 0 && a.target) {
+          tip.set(a.target.x, a.target.y - 0.05 + 0.27 * raised, a.target.z).sub(target)
+          target.addScaledVector(tip.normalize(), 0.38)
+        }
+      } else if (angling) {
+        // The left hand rests on the raised knee, the right holds the rod.
+        if (i === 0) local(-0.17, 0.1, 0.3)
+        else {
+          local(0.13, 0.14 + jig, 0.36)
+          pitch = -1.02 - 2.4 * jig - 0.16 * pull
+        }
       } else {
         if (i === 0) local(-0.16, -0.15, 0.53)
         else {
@@ -244,6 +274,33 @@ export function fieldPose(
       hand.getWorldPosition(temp).addScaledVector(along, 0.087)
       if (kind === 'stew') temp.addScaledVector(right, -0.112)
       prop.position.copy(root.worldToLocal(temp))
+      root.getWorldQuaternion(q)
+      if (chopping && a.target) {
+        // The pole runs through the right palm, its edge over the cut.
+        arms[1]!.hand.getWorldQuaternion(r)
+        along.copy(up).applyQuaternion(r)
+        arms[1]!.hand.getWorldPosition(grip).addScaledVector(along, 0.087)
+        tip.set(a.target.x, a.target.y - 0.05, a.target.z)
+        // The cut widens as the edge walks round it.
+        const round = Math.floor(t / 0.86) * 2.4
+        tip.x += 0.13 * Math.cos(round)
+        tip.z += 0.13 * Math.sin(round)
+        temp.subVectors(grip, tip).normalize()
+        prop.position.copy(root.worldToLocal(grip.addScaledVector(temp, -(chiselLength - 0.2))))
+        prop.quaternion.copy(q.invert()).multiply(r.setFromUnitVectors(up, temp))
+      } else if (angling) {
+        const drop = prop.getObjectByName('line')
+        if (drop && a.target) {
+          prop.updateMatrixWorld(true)
+          tip.set(a.target.x, a.target.y - 0.04, a.target.z)
+          prop.worldToLocal(tip)
+          along.set(0, rodTip, 0)
+          tip.sub(along)
+          drop.position.copy(along)
+          drop.scale.set(1, tip.length(), 1)
+          drop.quaternion.setFromUnitVectors(up, tip.normalize())
+        }
+      }
     }
   }
 }

@@ -450,6 +450,11 @@ const written: readonly Conversation[] = [
         lines: ['Keep an eye on the cork buoy.'],
       },
       {
+        id: 'ice',
+        prompt: 'Does the ice bear?',
+        lines: ['Ask me again in winter.'],
+      },
+      {
         id: 'fish',
         prompt: 'How is the fishing?',
         lines: [

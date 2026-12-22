@@ -7,6 +7,7 @@ import { nextNightOut } from '../combat/outlaw.ts'
 import { lines } from '../economy/caravans.ts'
 import type { GameState } from '../save/session.ts'
 import { ferryStops } from '../seafaring/crossing-layout.ts'
+import { iceTop } from '../seafaring/ice.ts'
 import { sailingLanding } from '../seafaring/sailing-trip.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { deck } from '../world/course.ts'
@@ -108,6 +109,12 @@ export const starts: Record<string, (host: StartHost) => void> = {
   },
   uplands: ({ place }) => place({ x: 0, z: 260 }, regionHeight(0, 260)),
   market: ({ place, height }) => place({ x: 3.8, z: 18.9 }, height(3.8, 18.9)),
+  // Out on the winter ice by Ottar's sledge, late morning.
+  ice: ({ game, place, aim }) => {
+    game.clock.state.seconds = (3 * 30 + 11) * SECONDS_PER_DAY + 11 * 3600
+    place({ x: 12.6, z: -4.6 }, iceTop, 0.35)
+    aim(0.35, 0.24)
+  },
   yard: ({ place, height }) =>
     place({ x: yard.x, z: yard.z - 3.2 }, height(yard.x, yard.z - 3.2), Math.PI),
   forge: ({ place, height }) => place({ x: -11.4, z: 25 }, height(-11.4, 25)),
