@@ -122,7 +122,7 @@ export function understory(land: Land) {
   const ferns = new T.InstancedMesh(fern(), fernLeaves(0.25), 1200)
   const cobble = new T.MeshStandardMaterial({ roughness: 0.86 })
   exposed(cobble, { rock: true, damp: 0.1, wetRoughness: 0.3, poolLight: 0.06 })
-  const stones = new T.InstancedMesh(stone(3), cobble, 4000)
+  const stones = new T.InstancedMesh(stone(3, false, 1), cobble, 4000)
   ferns.count = stones.count = 0
   function place(mesh: T.InstancedMesh, x: number, z: number, scale: number) {
     dummy.position.set(x, land.height(x, z) - 0.012, z)

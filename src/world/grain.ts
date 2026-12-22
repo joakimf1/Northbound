@@ -106,3 +106,26 @@ export function project(geometry: T.BufferGeometry, wood = false) {
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return geometry
 }
+
+/**
+ * The grain laid on each side of a stone by itself, whichever way it faces, so
+ * that upright faces are not streaked. Takes separate triangles.
+ */
+export function projectSides(geometry: T.BufferGeometry, perMetre = 0.8) {
+  const p = geometry.attributes.position!, uv = new Float32Array(p.count * 2)
+  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i)
+    b.fromBufferAttribute(p, i + 1).sub(a)
+    c.fromBufferAttribute(p, i + 2).sub(a)
+    b.cross(c)
+    const x = Math.abs(b.x), y = Math.abs(b.y), z = Math.abs(b.z)
+    const [u, v] = x > y && x > z ? [2, 1] as const : y > z ? [0, 2] as const : [0, 1] as const
+    for (let k = i; k < i + 3; k++) {
+      uv[k * 2] = p.getComponent(k, u) * perMetre + v * 0.37
+      uv[k * 2 + 1] = p.getComponent(k, v) * perMetre + u * 0.21
+    }
+  }
+  geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  return geometry
+}

@@ -1,7 +1,8 @@
 // Brand, the sparring partner in Ravnhavn's yard: the Frostfang raider model
 // (axe and shield, docs/ASSET_INTAKE.md) driven by src/combat/sparring.ts.
-// This module loads him, picks and blends his clips from the bout state and
-// keeps him on the ground. The bout logic decides everything else.
+// The outlaw fights the same bout with his own body and arms (brigands.ts).
+// This module loads them, picks and blends his clips from the bout state and
+// keeps them on the ground. The bout logic decides everything else.
 import {
   AnimationMixer,
   Group,
@@ -13,7 +14,9 @@ import {
 import {fallRig} from './fall.ts'
 import {droppedAxe} from './dropped-axe.ts'
 import { Models } from '../assets/models.ts'
-import { characterUrl } from './residents.ts'
+import { characterUrl } from './character-files.ts'
+import { withChop } from './axe-chop.ts'
+import { brigand, brigands } from './brigands.ts'
 import type { Capsule } from '../combat/sweep.ts'
 import { Sparring, type SparState } from '../combat/sparring.ts'
 import { sites } from '../world/sites.ts'
@@ -67,12 +70,14 @@ const clipFor: Record<SparState | 'walk' | 'flinch2', string> = {
  */
 const axeHead = new Vector3(0.483, 0.334, -0.18)
 const axeSpan = [0.35, 1.18] as const
+/** The outlaw's hand axe in its own frame: up the haft to the edge. */
+const haftSpan = [0.16, 0.6] as const
 const once = new Set(['attack', 'flinch', 'flinch2', 'stagger', 'yielded', 'won'])
 const fade = 0.2
 
 /**
- * `home` and `name` let the same raider stand elsewhere as someone else
- * (the outlaw on the holding lane, src/combat/outlaw.ts).
+ * `home` and `name` let someone else fight the same bout elsewhere: 'outlaw'
+ * is the outlaw on the holding lane (src/combat/outlaw.ts).
  */
 export async function loadSparringPartner(
   parent: Object3D,
@@ -80,7 +85,10 @@ export async function loadSparringPartner(
   home: { x: number; z: number; yaw: number } = yard,
   name = 'sparring-partner',
 ) {
-  const { root: model, clips } = await models.instantiate('sparring-partner')
+  const outlaw = name === 'outlaw' ? await brigand('outlaw/own') : undefined
+  const { root: model, clips } = outlaw ?? (await frostfang())
+  const axe = outlaw?.weapon
+  const stature = outlaw ? brigands.outlaw.stature : 1.9
   const root = new Group()
   root.name = name
   // Meshy characters face +Z; the game's forward is -Z.
@@ -110,12 +118,12 @@ export async function loadSparringPartner(
   model.traverse((node) => {
     if (!hand && /RightHand$/.test(node.name)) hand = node
   })
-  // With the hand found, his touches are judged by sweeping the axe.
-  bout.swept = !!hand
+  // With his axe found, his touches are judged by sweeping it.
+  bout.swept = outlaw ? !!axe : !!hand
   const feet = ['LeftFoot', 'RightFoot'].map(key => model.getObjectByName('mixamorig' + key))
   const foot = new Vector3()
   const fall=fallRig(model,height)
-  const drop=hand && droppedAxe(model,hand,root,height)
+  const drop=hand && (!outlaw || axe) && droppedAxe(model,hand,root,height,axe)
   let showing = ''
   function show(key: string) {
     if (key === showing) return
@@ -162,7 +170,8 @@ export async function loadSparringPartner(
       root.updateMatrixWorld(true)
       // Reaction clips on this rig lift both soles. Ground the lower boot
       // before launching the fall, keeping the loose axe in the root frame.
-      if (feet[0] && feet[1]) {
+      // The outlaw's clips already keep a boot on the ground.
+      if (!outlaw && feet[0] && feet[1]) {
         model.position.y += ground + .13 - Math.min(
           feet[0].getWorldPosition(foot).y, feet[1].getWorldPosition(foot).y,
         )
@@ -177,6 +186,13 @@ export async function loadSparringPartner(
      */
     axe(base: Vector3, tip: Vector3) {
       if (!hand || bout.disarmed || bout.fallen) return false
+      if (outlaw) {
+        if (!axe) return false
+        axe.updateWorldMatrix(true, false)
+        base.set(0, haftSpan[0], 0).applyMatrix4(axe.matrixWorld)
+        tip.set(0, haftSpan[1], 0).applyMatrix4(axe.matrixWorld)
+        return true
+      }
       hand.updateWorldMatrix(true, false)
       base.copy(axeHead).multiplyScalar(axeSpan[0]).applyMatrix4(hand.matrixWorld)
       tip.copy(axeHead).multiplyScalar(axeSpan[1]).applyMatrix4(hand.matrixWorld)
@@ -189,9 +205,14 @@ export async function loadSparringPartner(
         x: bout.x,
         y: height(bout.x, bout.z),
         z: bout.z,
-        stature: 1.9,
+        stature,
       }
     },
   }
 }
-export const roadRaider = () => models.instantiate("sparring-partner")
+
+/** Brand's body and arms, which the draug at the barrow has too. */
+export async function frostfang() {
+  const { root, clips } = await models.instantiate('sparring-partner')
+  return { root, clips: withChop(clips) }
+}

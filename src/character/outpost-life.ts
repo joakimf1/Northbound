@@ -4,14 +4,11 @@ import type { Obstacle, Point } from '../npc/agent.ts'
 import { regionHeight } from '../world/region.ts'
 import { locals, type Local } from '../world/outpost-roster.ts'
 import { spawnResident } from './residents.ts'
-import { dressLocal } from './village-style.ts'
 
-async function prepare(local: Local, index: number) {
-  const npc = await spawnResident(local.model)
-  const face = dressLocal(npc.root, local.model.id, index, local.dye)
-  npc.root.name = local.resident.id
+async function prepare(local: Local) {
+  const npc = await spawnResident(local.resident, local)
   npc.root.traverse(node => node.layers.set(1))
-  return { npc, face, local }
+  return { npc, local }
 }
 
 type Actor = Awaited<ReturnType<typeof prepare>>
@@ -49,7 +46,7 @@ export function outpostLife(people: readonly Local[] = locals, { here = () => tr
       loading = true
       await Promise.all(crew.map(async local => {
         try {
-          const actor = await prepare(local, people.indexOf(local))
+          const actor = await prepare(local)
           actors.set(local.resident.id, actor)
           models.set(local.resident.id, actor.npc.root)
           group.add(actor.npc.root)
@@ -80,13 +77,13 @@ export function outpostLife(people: readonly Local[] = locals, { here = () => tr
     function update(alpha: number, player: Point & { y: number }, dt: number) {
       if (!group.visible || !village) return
       for (const sample of village.sample(alpha)) {
-        const { npc, face } = actors.get(sample.id)!
+        const { npc } = actors.get(sample.id)!
         npc.root.visible = !sample.hidden
         if (sample.hidden) continue
         const talking = village.get(sample.id)!.talking
         if (Math.hypot(sample.x - player.x, sample.z - player.z) < 44) {
           npc.update(sample, dt, player, talking, (x, _y, z) => regionHeight(x, z))
-          face?.update(elapsed, talking)
+          npc.face?.update(elapsed, talking)
         } else npc.place(sample)
       }
     }

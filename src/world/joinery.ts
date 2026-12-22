@@ -592,7 +592,7 @@ export class Joinery {
       return
     }
     const list = this.list('stone'), base = list.position.length / 3
-    const g = roughStone(this.rng() * 40).scale(w / 2, h / 2, d / 2)
+    const g = roughStone(this.rng() * 40, false, 1).scale(w / 2, h / 2, d / 2)
     g.rotateX((this.rng() - 0.5) * 0.16).rotateY(yaw + (this.rng() - 0.5) * 0.14)
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = this.tone(color, 0.2)
     const u = this.rng() * 5
@@ -760,6 +760,20 @@ export class Joinery {
         else list.index.push(a, a + 1, b, b, a + 1, b + 1)
       }
     this.smooth(list, from, base)
+  }
+
+  /** A piece that was shaped elsewhere (workpieces.ts), already in its place. */
+  form(finish: Finish, g: BufferGeometry, color: Color) {
+    const list = this.list(finish), base = list.position.length / 3
+    const p = g.getAttribute('position'), n = g.getAttribute('normal')
+    for (let i = 0; i < p.count; i++) {
+      list.position.push(p.getX(i), p.getY(i), p.getZ(i))
+      list.normal.push(n.getX(i), n.getY(i), n.getZ(i))
+      list.color.push(color.r, color.g, color.b)
+      list.uv.push((p.getX(i) + p.getZ(i) * 0.6) * along, p.getY(i) * across + p.getZ(i) * 0.3)
+    }
+    for (const i of g.index?.array ?? Array.from({ length: p.count }, (_, i) => i)) list.index.push(base + i)
+    g.dispose()
   }
 
   /** What has been built, one geometry per surface, moved into `frame`. */

@@ -14,6 +14,7 @@ import { adit, lanterns } from './mine.ts'
 import { outpostHouse, panes } from './outpost-houses.ts'
 import { regionHeight } from './region.ts'
 import { random } from './cove.ts'
+import { cartWheel, lantern, tent } from './workpieces.ts'
 
 function stall(b:Yard,x:number,z:number,cloth:number) {
   for(const side of [-1,1]) for(const end of [-1,1])
@@ -32,11 +33,7 @@ function stall(b:Yard,x:number,z:number,cloth:number) {
   // A horn lantern suspended just under the front eave.
   const lampX = x - 1.42
   b.beam([lampX,2.43,z-1.05],[lampX,2.12,z-1.05],.015)
-  b.part(new T.CylinderGeometry(.124,.124,.32,8).translate(lampX,1.96,z-1.05),0xffb34b,'pane')
-  for (const y of [1.79,2.13])
-    b.part(new T.CylinderGeometry(.137,.16,.064,8).translate(lampX,y,z-1.05),tar)
-  for (const side of [-1,1])
-    b.beam([lampX+.106*side,1.78,z-1.11],[lampX+.106*side,2.13,z-1.11],.012)
+  lantern(b,lampX,1.95,z-1.05,.115,.3,0x35302d)
   // Pegged planks, a woven runner and each trader's actual wares.
   for (let i=-5;i<=5;i++) {
     b.box(x+i*.31,.48,z-1.21,.294,.86,.05,i%2 ? oak : 0x845438)
@@ -79,13 +76,6 @@ function harbour(b:Yard) {
   stall(b,5,-5,0xa33928)
   stall(b,-4,4,0x295766)
   for(let j=0;j<3;j++) b.barrel(3+j*.74,2)
-  // A clinker hull turned up on the shingle for repairs.
-  b.origin(1174,1.45,7,.22)
-  for(let i=0;i<17;i++){
-    const u=(i-8)/8,r=1-u*u
-    b.box(0,.58-.29*r,u*3,.22+1.8*r,.17,.38,tar)
-    for(const s of [-1,1]) b.box((.08+.86*r)*s,.72-.24*r,u*3,.14,.47,.37,oak)
-  }
 }
 function works(b:Yard) {
   b.origin(iron.x,iron.y,iron.z)
@@ -96,9 +86,11 @@ function works(b:Yard) {
   b.pile(7.4,-12)
   b.pile(-8,-11)
   for(const z of [-11,-9]){
-    for(const s of [-1,1])b.beam([-5+s*.6,0,z],[-5,.93,z],.09)
+    // Low trestles, with the timber as high as a man works with a chisel.
+    b.beam([-5-.5,0,z],[-5+.13,.58,z],.07)
+    b.beam([-5+.5,0,z],[-5-.13,.58,z],.07)
   }
-  b.beam([-5,1,-12],[-5,1,-7],.22,oak)
+  b.beam([-5,.74,-12],[-5,.74,-7],.21,oak)
   // Rock behind the adit's walls (mine.ts), and the shoulders of the fell.
   const rng=random(183)
   for(const s of [-1,1]){
@@ -127,7 +119,7 @@ function works(b:Yard) {
   b.box(0,4.4,23.4,4.6,2,9.6,slate,'rock')
   b.box(0,2,29.4,11,6,1.6,tar,'rock')
   for(const {x,y,z} of lanterns)
-    b.part(new T.CylinderGeometry(.075,.085,.3,8).translate(x,y-.01,z),0xffad43,'glow')
+    b.part(new T.CylinderGeometry(.075,.085,.3,28).translate(x,y-.01,z),0xffad43,'glow')
   for(let j=0;j<8;j++)
     b.part(stone(j,true).scale(2.1,1.5,2.5)
       .translate(Math.sin(j*3)*1.5,5+Math.sin(j*.5)*.7,20.2+j*1.15),0x5b5751,'rock')
@@ -139,7 +131,7 @@ function roadside(b:Yard,s:Site) {
     case 'kiln': b.forge(0,0); b.pile(2,0); break
     case 'rack': b.rack(0,0); break
     case 'camp':
-      for(const side of [-1,1]) b.box(.75*side,.92,.3,2.55,.08,3.2,0x917647,'cloth',-side*.87)
+      tent(b,1.57,1.89,-1.3,1.9,0x917647,-1)
       b.beam([0,1.84,-1.6],[0,1.84,2.3],.072)
       b.barrel(1.9,-1)
       for(let j=0;j<13;j++)
@@ -149,8 +141,18 @@ function roadside(b:Yard,s:Site) {
       break
     case 'sign': return signBoards(b,s.id,regionHeight(s.x,s.z))
     case 'stone':
-      for(let i=0;i<6;i++)b.part(new T.DodecahedronGeometry(1-i*.12,1).scale(1,.38,1).rotateY(i*.8).translate(0,.22+i*.39-i*i*.024,0),slate,'rock')
-      b.box(0,2,0,.48,1.4,.32,0x747069,'rock')
+      // A cairn laid course by course round a standing stone.
+      for(let row=0;row<6;row++) {
+        const count=9-row, round=.82-.115*row
+        for(let j=0;j<count;j++) {
+          const n=row*11+j, a=(j+.5*(row%2)+.16*Math.sin(n*2.3))*Math.PI*2/count
+          b.part(stone(n+60,true).scale(round*3.3/count,.17+.025*Math.sin(n*1.7),.27+.03*Math.cos(n))
+            .rotateZ(.07*Math.sin(n*3.1)).rotateY(a).translate(round*Math.sin(a),.1+row*.265,round*Math.cos(a)),
+            [0x7a766d,0x68665f,0x85806f,0x5f5f5c][n%4]!,'rock')
+        }
+      }
+      b.part(new T.CylinderGeometry(.2,.66,1.5,24).translate(0,.72,0),0x2c2b29,'rock')
+      b.part(stone(71,4).scale(.27,.95,.15).translate(0,2,0),0x8a867c,'rock')
       break
     case 'cache':
       b.box(0,.44,0,1.47,.86,.81,oak)
@@ -158,12 +160,14 @@ function roadside(b:Yard,s:Site) {
       b.box(0,.55,-.43,.18,.22,.1,edge)
       break
     case 'cart':
-      b.box(0,.65,0,1.45,.16,2,oak)
+      for(let j=-3;j<=3;j++) b.box(.207*j,.68,0,.2,.05,2,j%2?oak:0x845438)
+      for(const z of [-.7,.7]) b.box(0,.62,z,1.4,.08,.1,tar)
+      b.box(0,.6,0,1.7,.1,.1,tar)
       for(const side of [-1,1]) {
-        b.box(side*.68,.99,0,.1,.61,2,oak)
-        b.beam([side*.6,.6,0],[side*.6,.1,-3],.068)
-        b.part(new T.TorusGeometry(.56,.07,6,18).rotateY(Math.PI/2).translate(.86*side,.6,0),tar)
-        for(let i=0;i<4;i++)b.beam([.86*side,.6+.56*Math.cos(i*.785),.56*Math.sin(i*.785)],[.86*side,.6-.56*Math.cos(i*.785),-.56*Math.sin(i*.785)],.035,oak)
+        for(const y of [.8,1.02]) b.box(side*.7,y,0,.04,.205,2,y<1?oak:0x845438)
+        for(const z of [-.88,0,.88]) b.box(side*.745,.9,z,.05,.56,.07,tar)
+        b.beam([side*.6,.6,0],[side*.6,.1,-3],.05)
+        cartWheel(b,.86*side,.6,0,.62)
       }
       b.barrel(-1.42,-1)
   }

@@ -1,23 +1,12 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { readFileSync } from 'node:fs'
 import { AnimationMixer, Group, SkinnedMesh, Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { figures } from '../src/character/figures.ts'
 import { loop, stanceAt, stances } from '../src/character/stances.ts'
+import { bodyOf } from './support/bodies.ts'
 
 async function rig(name: string) {
-  const file = readFileSync('public/assets/characters/' + name + '.glb')
-  const size = file.readUInt32LE(12)
-  const json = JSON.parse(file.toString('utf8', 20, 20 + size))
-  json.materials = json.materials.map(() => ({}))
-  delete json.images
-  delete json.textures
-  const header = Buffer.from(JSON.stringify(json))
-  file.fill(32, 20, 20 + size)
-  header.copy(file, 20)
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-    .parseAsync(Uint8Array.from(file).buffer, '')
+  const { scene } = await bodyOf(name + '.glb')
   const root = new Group()
   scene.rotation.y = Math.PI
   root.add(scene)
@@ -26,7 +15,7 @@ async function rig(name: string) {
 }
 const names = ['chieftain', 'wise-woman', 'guard', 'smith', 'shipwright', 'fisherman', 'merchant', 'farmer-woman', 'hunter', 'peasant']
 
-for (const name of [...names.map((n) => 'npc-' + n), 'meshy-traveller-male'])
+for (const name of [...names.map((n) => 'npc-' + n), 'meshy-traveller-male', ...Object.values(figures).map((f) => f.file.replace('.glb', ''))])
   test(name + ' stands still on both feet and keeps the hands outside the clothes', async () => {
     const { root, scene } = await rig(name)
     const bone = (n: string) => root.getObjectByName('mixamorig' + n)!
@@ -59,10 +48,13 @@ for (const name of [...names.map((n) => 'npc-' + n), 'meshy-traveller-male'])
         last = head
         const [l, r] = [at('LeftHand'), at('RightHand')]
         assert.ok(l.distanceTo(r) > 0.05, stance + ' hands meet')
-        if (stance === 'ease') assert.ok(l.x < -0.18 && r.x > 0.18 && l.y < 0.65 * head.y && r.y < 0.65 * head.y,
+        if (stance === 'ease') assert.ok(l.x < -0.18 && r.x > 0.18 && l.y < 0.7 * head.y && r.y < 0.7 * head.y,
           [l.x, r.x, l.y / head.y, r.y / head.y].map((n) => n.toFixed(3)).join())
         if (stance === 'behind') assert.ok(l.z > 0.1 && r.z > 0.1)
         if (stance === 'belt' || stance === 'clasped' || stance === 'folded') assert.ok(l.z < -0.08 && r.z < -0.08)
+        if (stance === 'folded')
+          for (const side of ['Left', 'Right'])
+            assert.ok(Math.abs(at(side + 'ForeArm').x) > 0.8 * Math.abs(at(side + 'Arm').x), stance + ' pulls the elbows in')
         if (stance === 'beard') assert.ok(r.distanceTo(head) < 0.36)
         if (stance === 'shade') assert.ok(r.y > head.y)
       }

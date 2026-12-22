@@ -3,7 +3,7 @@ import { clinkerHull } from './clinker-hull.ts'
 import { swellAt } from '../world/waves.ts'
 import { surface } from '../world/grain.ts'
 import { Models } from '../assets/models.ts'
-import { characterUrl } from '../character/residents.ts'
+import { characterUrl } from '../character/character-files.ts'
 import type { BoatPose } from './sailing-trip.ts'
 
 export function ferryView(scene: T.Scene) {

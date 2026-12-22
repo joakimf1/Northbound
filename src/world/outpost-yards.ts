@@ -3,6 +3,7 @@ import { stone } from './fjord-forms.ts'
 import * as T from 'three'
 import { edge, oak, slate, tar, type Yard } from './fjord-carpentry.ts'
 import { iron, vik } from './hrafnfjord.ts'
+import { anvil, boatOnStocks, oreBin } from './workpieces.ts'
 import { windTime, windStrength } from './weather.ts'
 
 function rope(b: Yard, x: number, z: number, base = 0) {
@@ -13,9 +14,9 @@ function rope(b: Yard, x: number, z: number, base = 0) {
 }
 
 function tub(b: Yard, x: number, z: number, coal: boolean) {
-  b.part(new T.CylinderGeometry(.4,.32,.49,24).translate(x,.245,z), oak)
+  b.staves(x,z,[[0,.012],[.31,.012],[.32,0],[.36,.245],[.4,.482],[.392,.49],[.37,.49],[.362,.43],[.36,.4],[0,.4]])
   for (const y of [.1,.38]) {
-    b.part(new T.CylinderGeometry(.33+y*.18,.33+y*.18,.045,24).translate(x,y,z), tar)
+    b.part(new T.CylinderGeometry(.331+y*.163,.323+y*.163,.045,40,1,true).translate(x,y,z), 0x443931, 'rock')
   }
   for (let i = 0; i < 9; i++) {
     const lump = stone(i).scale(.113,.107,.121)
@@ -43,7 +44,7 @@ function landing(b: Yard) {
     b.beam([x,.42,0],[x+.25,2,0],.009)
     b.beam([x,2,0],[x+.25,.42,0],.009)
     if (i%2 === 0) {
-      b.part(new T.SphereGeometry(.082,8,5).translate(x,2,0),edge)
+      b.part(new T.SphereGeometry(.082,18,12).translate(x,2,0),edge)
       b.part(stone(i).scale(.066,.076,.07).translate(x,.42,0),slate,'rock')
     }
   }
@@ -64,6 +65,13 @@ function landing(b: Yard) {
     b.beam([x,0,-4.05],[x+.25,2.86,-3.49],.036,edge)
     b.box(x+.03,.39,-4,.17,.72,.069,0xa34931,'wood',-.08)
   }
+  // A boat drawn up on the shingle for repairs, on chocks along the slope.
+  b.origin(1174,1.6,7,.22)
+  b.frame.multiply(new T.Matrix4().makeRotationX(-.155))
+  boatOnStocks(b)
+  for (const z of [-1.7,0,1.7]) b.beam([-.75,-.12,z],[.75,-.1,z],.115,0x6b4e34)
+  for (const z of [-1.35,1.35]) for (const s of [-1,1]) b.beam([s*1.24,-.24,z],[s*.8,.44,z],.042,0x7d5d3e)
+  b.origin(vik.x, vik.y, vik.z)
   for (const [x,z,dx,dz,bays] of harbourRails) fence(b,x,z,dx,dz,bays)
 }
 
@@ -84,26 +92,15 @@ function pit(b: Yard) {
     b.beam([-4.725,3.62,-13.21],[-4.725+side*2,2.84,-13.21],.1,edge)
   }
   b.beam([-4.725,3.6,-13.24],[-4.725,3.6,-6.95],.13)
-  // A waist-high working face under the smith's hammer.
-  b.part(new T.CylinderGeometry(.31,.4,.74,24).translate(-4.3,.37,-.75),oak)
-  b.box(-4.3,.8,-.75,.42,.14,.38,tar,'rock')
-  b.box(-4.3,.96,-.75,.25,.26,.3,slate,'rock')
-  b.box(-4.3,1.1,-.75,.8,.11,.33,0x383535,'rock')
-  b.box(-4.16,1.18,-.75,.1,.045,.42,0xff9132,'glow')
+  // The anvil's face is as high as the smith's knuckles (src/character/benches.ts).
+  b.part(new T.LatheGeometry([[.4,0],[.36,.05],[.335,.13],[.32,.29],[.315,.415],[.302,.436],[.29,.44],[0,.44]]
+    .map(([r,y])=>new T.Vector2(r,y)),40).translate(-4.3,0,-.75),0x7a5a3c)
+  for (const y of [.11,.36]) b.part(new T.TorusGeometry(y<.2?.341:.319,.011,8,40).rotateX(Math.PI/2).scale(1,2.2,1).translate(-4.3,y,-.75),0x35302d,'rock')
+  for (const g of anvil()) b.part(g.translate(-4.3,.815,-.75),0x4a4745,'rock')
   tub(b,-6.8,-1.7,true)
   tub(b,-7.25,-2.35,true)
   // Split ore and a stack of short billets under the mine approach.
-  for (let i = 0; i < 3; i++) {
-    for (const side of [-1,1]) {
-      b.box(-3,.17+.25*i,10.3+side*.56,2.18,.23,.08,oak)
-      b.box(-3+side*1.06,.17+.25*i,10.3,.08,.23,1.19,oak)
-    }
-  }
-  for (let i = 0; i < 32; i++) {
-    const lump = stone(i).scale(.15,.13+.03*Math.cos(i),.153)
-    b.part(lump.translate(-3.85+i%8*.243,.8+.09*Math.sin(i),9.91+.24*Math.floor(i/8)),
-      i%3 ? 0x70422b : slate,'rock')
-  }
+  oreBin(b,-3,10.3)
   for (let i = 0; i < 4; i++) tub(b, -7.3+i*.76, 5.6, true)
   b.pile(-9.6,6.5)
   for (const [x,z,dx,dz,bays] of mineRails) fence(b,x,z,dx,dz,bays)

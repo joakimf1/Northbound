@@ -20,9 +20,9 @@ function ball(level: number) {
  * A stone about 1 in every direction from its middle. Small ones are rounded
  * cobbles. A `large` one is broken off: flat faces at odd angles with worn
  * edges between them; a number asks for so many splits of each side, for
- * stones that are taller than a man. `round` does the same for a cobble.
+ * stones that are taller than a man. `round` does the same for the cobbles.
  */
-export function stone(seed: number, large: boolean | number = false, round = 1) {
+export function stone(seed: number, large: boolean | number = false, round = 2) {
   const g = ball(large === true ? 3 : large || round)
   const p = g.attributes.position!
   if (large) {
@@ -60,10 +60,10 @@ export function stone(seed: number, large: boolean | number = false, round = 1) 
 // Cross sections run from the cut end of the dried cod to the fork of its tail.
 export function stockfish(seed: number) {
   const profile = [
-    [.008, 0], [.067, .01], [.09, .19], [.079, .4], [.052, .61],
-    [.022, .82], [.026, .87], [.092, 1],
+    [.008, 0], [.045, .003], [.067, .012], [.084, .09], [.09, .19], [.087, .3], [.079, .4], [.066, .51], [.052, .61],
+    [.035, .72], [.022, .82], [.026, .87], [.055, .93], [.092, 1],
   ].map(([r,y]) => new T.Vector2(r,y))
-  const g = new T.LatheGeometry(profile, 10)
+  const g = new T.LatheGeometry(profile, 14)
   const p = g.attributes.position!
   const tones = []
   for (let i = 0; i < p.count; i++) {

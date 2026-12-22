@@ -14,7 +14,7 @@ import { ravenbite } from '../items/armoury.ts'
 export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:number,z:number)=>number,
   say:(line:string)=>void, feedback:(s:'swing'|'hurt'|'block'|'hit'|'parry')=>void) {
   const stone=barrow(game)
-  const draug=roadActor('raider')
+  const draug=roadActor('draug')
   const axe=forged(ravenbite)
   const x=bautaStone.x-1,z=bautaStone.z+.35
   axe.position.set(x,ground(x,z)+.28,z)

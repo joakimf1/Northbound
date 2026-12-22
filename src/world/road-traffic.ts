@@ -1,5 +1,6 @@
 import { type Scene, type Group } from 'three'
 import { roadActor } from '../character/road-actor.ts'
+import { roadBands } from '../character/brigands.ts'
 import { RoadBand } from '../combat/road-band.ts'
 import { hitZone } from '../combat/contact.ts'
 import type { Contact } from '../combat/sweep.ts'
@@ -56,7 +57,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
     let yieldTime=0
     let band=resetBand(), memory=g.deltas, chasing:Spot|undefined
     const raiders=band.members.map((_,index)=>{
-      const actor=roadActor('raider')
+      const actor=roadActor(roadBands[l.id][index]!)
       scene.add(actor.root)
       const capsule={x:home.x,z:home.z,y0:0,y1:0,radius:.34}
       const active=()=>actor.root.visible && actor.ready && enabled() && !safe(g,l) && !!band.members[index]!.health

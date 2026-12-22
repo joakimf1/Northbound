@@ -35,6 +35,7 @@ const habits: Record<string, readonly Stance[]> = {
   'farmer-woman': ['clasped', 'shade', 'folded'],
   hunter: ['folded', 'shade', 'belt'],
   labourer: ['belt', 'folded'],
+  goodwife: ['clasped', 'shade', 'folded'],
 }
 
 /** The stance to hold `seconds` into standing about; `seed` sets people apart. */
@@ -54,16 +55,19 @@ interface Body {
   front(x: number, y: number): number
   back(x: number, y: number): number
   side(y: number): number
+  /** The tip of the nose. */
+  nose: Vector3
 }
 
 /** Measures the clothed trunk in the model's rest pose, in actor space. */
-function measure(skin: SkinnedMesh, actor: Matrix4): Body {
+function measure(skin: SkinnedMesh, actor: Matrix4, head: Vector3): Body {
   const count = skin.geometry.getAttribute('position').count
   const points: number[] = []
-  const p = new Vector3()
-  for (let i = 0; i < count; i += 3) {
+  const p = new Vector3(), nose = head.clone()
+  for (let i = 0; i < count; i++) {
     skin.getVertexPosition(i, p).applyMatrix4(skin.matrixWorld).applyMatrix4(actor)
-    if (Math.abs(p.x) < 0.34) points.push(p.x, p.y, p.z)
+    if (i % 3 === 0 && Math.abs(p.x) < 0.34) points.push(p.x, p.y, p.z)
+    if (Math.abs(p.x - head.x) < 0.025 && p.y > head.y + 0.02 && p.y < head.y + 0.15 && p.z < nose.z) nose.copy(p)
   }
   const extent = (x: number, y: number, way: 1 | -1) => {
     let best = 0.09
@@ -73,6 +77,7 @@ function measure(skin: SkinnedMesh, actor: Matrix4): Body {
     return best * way
   }
   return {
+    nose,
     front: (x, y) => extent(x, y, -1),
     back: (x, y) => extent(x, y, 1),
     side(y) {
@@ -90,7 +95,7 @@ function measure(skin: SkinnedMesh, actor: Matrix4): Body {
  * fingers and z out of the palm. The rigs were fitted automatically, so the
  * bone's own axes say little about where the thumb is.
  */
-function palmOf(skin: SkinnedMesh, hand: Object3D, side: number, right: Vector3) {
+export function palmOf(skin: SkinnedMesh, hand: Object3D, side: number, right: Vector3) {
   const index = skin.geometry.getAttribute('skinIndex'), weight = skin.geometry.getAttribute('skinWeight')
   const bone = skin.skeleton.bones.indexOf(hand as (typeof skin.skeleton.bones)[number])
   const inside = hand.matrixWorld.clone().invert()
@@ -135,15 +140,10 @@ interface Hold {
 }
 const v = (x: number, y: number, z: number) => new Vector3(x, y, z)
 
-/**
- * Poses `model` from its rest pose and returns the clips by stance, or
- * nothing for a skeleton it does not know. The model is left as it was found.
- * Points below are in the actor's axes: right is +x, up +y and ahead -z.
- */
-export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined {
+/** The joints these poses turn, or nothing for a skeleton without them. */
+export function humanoid(model: Object3D) {
   const find = (name: string) => model.getObjectByName('mixamorig' + name)
-  const names = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'] as const
-  const trunk = names.map(find)
+  const trunk = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].map(find)
   const limbs = (['Left', 'Right'] as const).map((side) => ({
     side: side === 'Left' ? -1 : 1,
     hip: find(side + 'UpLeg'),
@@ -157,11 +157,23 @@ export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined
   const skin = model.getObjectByProperty('isSkinnedMesh', true)
   if (!(skin instanceof SkinnedMesh) || trunk.some((b) => !b)) return
   if (limbs.some((l) => Object.values(l).some((b) => b === undefined))) return
-  const [hips, spine, spine1, chest, neck, head] = trunk as Object3D[]
   const legs = limbs as { side: number; hip: Object3D; knee: Object3D; foot: Object3D
     shoulder: Object3D; upper: Object3D; lower: Object3D; hand: Object3D }[]
   const bones = [...(trunk as Object3D[]), ...legs.flatMap((l) =>
     [l.hip, l.knee, l.foot, l.shoulder, l.upper, l.lower, l.hand])]
+  return { trunk: trunk as Object3D[], legs, bones, skin }
+}
+
+/**
+ * Poses `model` from its rest pose and returns the clips by stance, or
+ * nothing for a skeleton it does not know. The model is left as it was found.
+ * Points below are in the actor's axes: right is +x, up +y and ahead -z.
+ */
+export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined {
+  const joints = humanoid(model)
+  if (!joints) return
+  const { trunk, legs, bones, skin } = joints
+  const [hips, spine, spine1, chest, neck, head] = trunk
   const before = bones.map((b) => b.quaternion.clone())
   const hipsBefore = hips!.position.clone()
 
@@ -172,7 +184,7 @@ export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined
   const actorTurn = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(actor))
   const at = (b: Object3D) => b.getWorldPosition(new Vector3()).applyMatrix4(toActor)
   const turned = (b: Object3D) => b.getWorldQuaternion(new Quaternion()).premultiply(actorTurn.clone().invert())
-  const body = measure(skin, toActor)
+  const body = measure(skin, toActor, at(head!))
   const rest = new Map(bones.map((b) => [b, { at: at(b), turn: turned(b) }]))
   const height = rest.get(head!)!.at.y / 1.55
   const beltLine = rest.get(spine!)!.at.y + 0.42 * (rest.get(spine1!)!.at.y - rest.get(spine!)!.at.y)
@@ -204,6 +216,22 @@ export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined
       rides: 'hips',
     }
   }
+  // As far over to the other side as the wrist goes with the elbow still
+  // beside the ribs; how far that is depends on the length of the arms.
+  const across = (i: number, y: number, z: number) => {
+    const { side, upper, lower, hand } = legs[i]!, from = rest.get(upper)!.at
+    const u = from.distanceTo(rest.get(lower)!.at), w = rest.get(lower)!.at.distanceTo(rest.get(hand)!.at)
+    const wrist = v(-side * 0.1, y, z), way = v(0, 0, 0), out = v(0, 0, 0)
+    for (; side * wrist.x < 0.1; wrist.x += side * 0.005) {
+      way.subVectors(wrist, from)
+      const d = Math.min(way.length(), (u + w) * 0.995), along = (u * u - w * w + d * d) / (2 * d)
+      way.normalize()
+      out.set(side * 0.75, -1, 0.15)
+      out.addScaledVector(way, -out.dot(way)).normalize()
+      if (side * (from.x + way.x * along + out.x * Math.sqrt(Math.max(0, u * u - along * along))) > Math.abs(from.x) * 0.93) break
+    }
+    return wrist
+  }
   const holds: Record<Stance, () => [Hold, Hold]> = {
     ease: () => [hang(0), hang(1)],
     belt: () => [onBelt(0), onBelt(1)],
@@ -231,8 +259,8 @@ export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined
       const y = rest.get(chest!)!.at.y - 0.085 * height
       const front = Math.min(body.front(0, y), body.front(0.1, y), body.front(-0.1, y))
       return [
-        { at: v(0.095, y + 0.005, front - 0.075), fingers: v(0.8, 0.42, 0.42), palm: v(-0.5, 0.1, 0.9), elbow: v(-0.75, -1, 0.15), rides: 'chest' },
-        { at: v(-0.105, y - 0.03, front - 0.022), fingers: v(-0.72, 0.3, 0.62), palm: v(0.7, 0.1, 0.8), elbow: v(0.75, -1, 0.15), rides: 'chest' },
+        { at: across(0, y + 0.02, front - 0.068), fingers: v(0.9, -0.04, 0.42), palm: v(-0.42, 0.2, 0.9), elbow: v(-0.75, -1, 0.15), rides: 'chest' },
+        { at: across(1, y - 0.03, front - 0.022), fingers: v(-0.95, 0.12, 0.24), palm: v(0.24, 0.1, 0.96), elbow: v(0.75, -1, 0.15), rides: 'chest' },
       ]
     },
     beard: () => {
@@ -244,9 +272,9 @@ export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined
       ]
     },
     shade: () => {
-      const face = rest.get(head!)!.at
       return [hang(0), {
-        at: v(0.185, face.y + 0.125 * height, face.z - 0.15),
+        // The edge of the hand at the brow.
+        at: v(0.185, body.nose.y + 0.064 * height, body.nose.z - 0.01),
         fingers: v(-0.95, 0.2, -0.22), palm: v(-0.2, -0.95, 0.12), elbow: v(1, -0.55, -0.1), rides: 'head',
       }]
     },

@@ -1,6 +1,7 @@
 import { Color, Group, Mesh, MeshBasicMaterial, PointLight, Vector3 } from 'three'
 import type { Land } from './cove.ts'
 import { crafted } from './craft.ts'
+import { anvil } from './workpieces.ts'
 import { Joinery, palette } from './joinery.ts'
 import { dressQuay } from './quayside.ts'
 import { sites } from './sites.ts'
@@ -82,16 +83,13 @@ function smithy(j: Joinery) {
   j.log(v(-0.62, 0.98, -1.05), v(0.12, 1.32, -1.2), 0.022, j.tone(palette.warm), { sides: 6, joints: 1 })
   for (const [dx, dz] of [[-0.2, -0.15], [0.2, -0.15], [-0.2, 0.15], [0.2, 0.15]] as const) j.board(-0.62 + dx, 0.32, -0.98 + dz, 0.06, 0.64, 0.06, palette.dark)
 
-  // The anvil on its stump, with a horn toward the light.
-  j.log(v(1.92, 0, 0), v(1.92, 0.74, 0), 0.27, j.tone(0x7a5c3c, 0.05), { sides: 12, joints: 2, crook: 0.03, groove: 0 })
-  j.turned('plain', 1.92, 0.6, 0, [[0.282, 0], [0.282, 0.05]], new Color(iron), 14)
-  const steel = new Color(0x4d4a48), face = new Color(0x8d8a86)
-  j.piece('plain', v(1.92, 0.73, 0), v(1.92, 0.84, 0), X, Z, [0.13, 0.19], steel, { end: [0.075, 0.11] })
-  j.piece('plain', v(1.92, 0.84, 0), v(1.92, 0.95, 0), X, Z, [0.075, 0.11], steel, { end: [0.1, 0.25] })
-  j.piece('plain', v(1.92, 1.01, -0.27), v(1.92, 1.01, 0.23), X, Y, [0.1, 0.06], steel)
-  j.piece('plain', v(1.92, 1.02, 0.23), v(1.92, 1.05, 0.5), X, Y, [0.085, 0.045], steel, { end: [0.012, 0.012] })
-  j.board(1.92, 1.073, -0.02, 0.19, 0.008, 0.48, 0, 'plain', 0)
-  j.face('plain', [v(1.825, 1.079, -0.265), v(2.015, 1.079, -0.265), v(2.015, 1.079, 0.225), v(1.825, 1.079, 0.225)], v(1.92, 0, 0), face)
+  // The anvil on its stump, with a horn toward the light. Its face is as high
+  // as the smith's knuckles (src/character/benches.ts).
+  j.log(v(2.17, 0, 0), v(2.17, 0.44, 0), 0.29, j.tone(0x7a5c3c, 0.05), { sides: 20, joints: 2, crook: 0.03, groove: 0 })
+  j.turned('plain', 2.17, 0.34, 0, [[0.302, 0], [0.302, 0.045]], new Color(iron), 24)
+  const steel = new Color(0x55524f)
+  if (j.plain) j.piece('plain', v(2.17, 0.7, -0.36), v(2.17, 0.7, 0.36), X, Y, [0.09, 0.09], steel)
+  else for (const g of anvil()) j.form('plain', g.rotateY(Math.PI / 2).translate(2.17, 0.815, 0), steel)
 
   // The work bench, and tools and new axes along the walls.
   j.board(-1.76, 0.86, -0.92, 0.46, 0.07, 1.5, palette.warm)

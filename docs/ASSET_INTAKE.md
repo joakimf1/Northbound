@@ -174,3 +174,56 @@ blender -b --python tools/row-grip.py -- public/assets/characters/meshy-travelle
 ```
 
 The runtime aligns the wrists to the oars, closes the hands during the grasp and releases them when putting the oars away. The shape is specific to this traveller and this oar diameter. Recheck the hands after any model or oar change. This pass uses no new finger bones. The procedural fallback keeps its original hand shape.
+
+## Third batch: 31 unrigged Meshy models, reviewed 2026-12-22
+
+Eleven are in the game: the outlaw, the three road raiders and the seven settlers (below). The rest are not committed. The names are Meshy's file names. The buildings and ships are in the release `mostly_buildings_and_other_stuff_1.zip`; the owner holds the originals of the rest. All uses below are proposals.
+
+**License.** Meshy Community models. The owner confirmed on 2026-12-22 that they are free to use for anything.
+
+**State.** One mesh and one PBR material each, no skeleton, no clips. 4,500 to 8 million triangles, 2048² to 8192² textures. Characters face +Z and are 0.95 or 1.9 units tall, so scale each to its height.
+
+| Verdict | Models and proposed use |
+| --- | --- |
+| Use first | bandit_n (the outlaw), Bandit_L (leader of the road raiders), Patchwork_Wanderer and ninja_level_1 (road raiders), Arms_Outstretched_Artisan (Stein), The_Spearman_of_Ashwood (Haki; he carries no spear), Medieval_Peasant (Toke), The_Weathered_Matriarch (Bera), Ironclad_Matron (Liv), Full_body_character_reference (Vigdis; warm the skin), The_Weathered_Wanderer (new: a wandering storyteller), Dragonship_at_Dusk (an empty hull with an open deck, for the pier) |
+| Adapt | one of the two monks (a traveller from the south), Medieval_Blacksmith_Workshop_Tools and Rustic_Medieval_Workshop_Props (split into single props), Rustic_Butcher_s_Stall (market day; replace the white trays), Viking_Armory (already in public/assets/props; split off shields), Ragged_Mantle and Viking_Woodsman_Attire (player clothing; the outfit has no head or hands), Blacksmith_Forge_Hut, Dragonroof_Longhall, Thatched_Log_Cabin and Realistic_Vikingstyle (new places, not replacements), Long_Ship (its crew is part of the mesh: far out on the fjord only), Dire_Wolf (a rare beast of folklore; needs a four-legged rig and calmer eyes) |
+| Skip | Wasteland_Sun_Pilgrim (modern kit, hands fused in prayer), Peasant_Girl_with_Wooden_Bucket (painted light, doll-like face, bucket fused), Medieval_Armory_Stall (high medieval), Viking_Roundhouse (a version is already in public/assets/buildings, unused), Vikingstyle (near copy of Realistic_Vikingstyle) |
+
+### In the game: the outlaw and the road raiders
+
+| File | Source model | Triangles | Packed | Height | Holds |
+| --- | --- | --- | --- | --- | --- |
+| `characters/npc-outlaw.glb` | bandit_n | 19,105 | 1.93 MB | 1.80 m | hand axe, round shield |
+| `characters/npc-raider-chief.glb` | Bandit_L | 30,406 | 2.28 MB | 1.90 m | broad axe |
+| `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 0.89 MB | 1.78 m | bearded axe |
+| `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.51 MB | 1.74 m | hand axe |
+
+The 24 joints of `meshy-humanoid-v1` at the traveller's rest rotations. Colour 2048², normal 1024², roughness 512², WebP. Clips: Idle, Walking and Running (the traveller's, unarmed); Idle_12, Alert, Armed_Walk, Axe_Chop, Block, Hit_React, Hit_React_2, Surrender and Shrug (Brand's, turned over bone by bone). The weapons are the game's own item models, not part of the figures.
+
+### In the game: the settlers of the outposts
+
+The 21 residents of Vikstrand, Ironwood and the small sites (`src/world/outpost-roster.ts`), each dressed differently. Three wear raider or outlaw bodies in everyday clothes, without weapons.
+
+| File | Source model | Triangles | Packed | Height | Worn by |
+| --- | --- | --- | --- | --- | --- |
+| `characters/npc-settler-smith.glb` | Arms_Outstretched_Artisan | 33,340 | 1.33 MB | 1.80 m | Stein, Aslak |
+| `characters/npc-settler-woodsman.glb` | The_Spearman_of_Ashwood | 10,325 | 1.42 MB | 1.79 m | Haki, Sigurd, Dag |
+| `characters/npc-settler-hand.glb` | Medieval_Peasant | 10,235 | 1.45 MB | 1.76 m | Toke, Odd |
+| `characters/npc-settler-elder.glb` | The_Weathered_Wanderer | 18,994 | 1.73 MB | 1.76 m | Egil |
+| `characters/npc-settler-widow.glb` | The_Weathered_Matriarch | 9,095 | 1.07 MB | 1.63 m | Bera, Aud, Yrsa |
+| `characters/npc-settler-wife.glb` | Ironclad_Matron (4,542, rounded) | 18,168 | 1.19 MB | 1.66 m | Liv, Runa, Rannveig |
+| `characters/npc-settler-maid.glb` | Full_body_character_reference | 13,071 | 1.27 MB | 1.64 m | Vigdis, Eydis, Inga |
+
+Clips: Idle, Walking, Talk_Argue, Kneel and Wipe_Brow. Kneeling at work (`ground-work.ts`), hammering (`hammer-work.ts`) and the stances (`stances.ts`) are made in the game from the body itself, so they fit every figure.
+
+### Rigging a figure
+Add the figure to `tools/figures.json` (source file, height, where the chin is, joints read off front and side views; `fights` for the armed clips, `shield` if the figure carries one), then:
+1. `node tools/reduce-figure.mjs figure source.glb reduced.glb`. The body first with the head locked, then the head with the body locked. About 8,000 triangles in the head keeps a face; 15,000 spread evenly over the figure tore faces along the UV seams. `hands` gives the two hands their own number of triangles, for a figure whose hands are seen at work; `smooth` (degrees) is for a source shaded triangle by triangle; `rounded` cuts each triangle of a source with too few in four and lifts the new corners onto the curve; `complexion` evens out odd skin.
+2. `node tools/assemble-figure.mjs rest rest.json`, then `python3 tools/rig_figure.py figure reduced.glb rest.json out` (Blender as a module, bpy 5.3.1). `beside` in the recipe is a line of [y, x] points that keeps a skirt out of the hand and the cuff; `skirt` hangs the skirt from the hips and lets the thighs push it; `stride` shortens the steps under it. Finds the wrists and palms from the model, weighs a voxel shell when heat fails on the mesh itself, and turns limbs and palms to the traveller's rest pose so every grip and clip fits.
+3. `node tools/assemble-figure.mjs figure reduced.glb out figure.glb` puts it on the skeleton, makes the clips and sets the lowest sole on the ground in every frame. Then `tools/pack-characters.mjs`, once.
+
+Outfits (`src/character/outfits.ts`): five people per figure, dyed, woven, bearded and muddied in the shader from the one texture. A new figure needs its two garments described in `wardrobe`: share of red and green, spread, lightness and heights.
+
+Hands have no finger bones. For anyone who holds a tool `fist.ts` refines the hand and rolls the fingers round a shaft of the given radius, thumb across them. Look at the grip up close, from the front, the side and the back, before calling a clip done; tests/hammer-work.test.ts measures the wrists and where the head lands.
+
+Limits: legs can show through long skirts, idle hands are open, and the source models are not in the repository.
