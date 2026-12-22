@@ -2,7 +2,7 @@ import * as T from 'three'
 import { birch } from './birch.ts'
 import { random, type Land } from './cove.ts'
 import { broadleaf } from './ecology.ts'
-import { grove, type Tree } from './grove.ts'
+import { grove, type Outlook, type Tree } from './grove.ts'
 import { spruce } from './spruce.ts'
 
 /** The standing trees: spruce and birch, in the cove and in streamed tiles. */
@@ -37,8 +37,8 @@ export function standingTrees(land: Pick<Land, 'trees'>) {
     remove(id: string) {
       for (const g of groves) g.remove(id)
     },
-    update(x: number, z: number, range: number) {
-      for (const g of groves) g.update(x, z, range)
+    update(x: number, z: number, range: number, view: Outlook, turned: boolean) {
+      for (const g of groves) g.update(x, z, range, view, turned)
     },
   }
 }

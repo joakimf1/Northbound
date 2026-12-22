@@ -58,6 +58,39 @@ export function shoots() {
   return texture
 }
 
+/** What throws a spruce's shadow: every bough one drooping blade, without the
+ * needles' picture. The shadow map is too coarse for them, and a crown of
+ * see-through cards costs it several times as much. */
+export function canopyShade(tiers = 13, branches = 7) {
+  const rng = random(33), pos: number[] = [], uv: number[] = []
+  const foot = 0.22
+  for (let j = 0; j < tiers; j++) {
+    const t = (j + 0.35) / tiers,
+      ring = foot + (0.985 - foot) * t ** 0.92,
+      width = 0.02 + 0.176 * (1 - t) ** 0.92 * (0.62 + 0.38 * Math.min(1, t * 9))
+    for (let k = 0; k < branches; k++) {
+      const a = j * 2.4 + ((k + 0.5 * rng()) * 2 * Math.PI) / branches,
+        dx = Math.cos(a), dz = Math.sin(a),
+        l = width * (0.72 + 0.5 * rng()),
+        half = Math.min(0.5, 2.6 / branches) * l,
+        sag = l * (0.66 - 0.6 * t)
+      const corner = (v: number, u: number, y: number) => {
+        pos.push(dx * v * l - dz * u * half, ring - y, dz * v * l + dx * u * half)
+        uv.push((1 + u) / 2, 1 - v)
+      }
+      for (const side of [-1, 1]) {
+        corner(0, 0, 0)
+        corner(0.42, side, sag * 0.52 + half * 0.7)
+        corner(1.04, 0, sag * 0.92)
+      }
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  return g
+}
+
 // A spruce crown one unit high. Boughs leave the stem in a spiral of loose
 // whorls, sag under their weight and lift again at the tip. `segments` bends
 // each bough; one is enough past the near field.

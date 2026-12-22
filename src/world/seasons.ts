@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import type { Season } from '../simulation/calendar.ts'
+import { bankReach, cragFrom, type Soil } from './soil.ts'
 
 // Summer, autumn and snow coverage. Spring is the unmodified palette.
 // Shared uniforms also reach tiles streamed in during a transition.
@@ -34,30 +35,10 @@ export const cobbleShader = `
  }
 `
 
-// The ground and route share world coordinates. Derivatives of height alone
-// depend on camera distance, so use the actual facet slope to place pools.
-export const soilShader = `
- vec3 facet = cross(dFdx(place),dFdy(place));
- float up = abs(facet.y)/max(length(facet),1.e-10);
- float hollows = .71*cloudNoise(place.xz*.87)+.29*cloudNoise(place.xz*3.9);
- float frost = cover.z * smoothstep(.57,.91,up) * smoothstep(.03,.56,place.y);
- float shore = 1.-smoothstep(.05,.39,place.y);
- float pools = smoothstep(.75,.998,up) * smoothstep(.605,.76,hollows+.092*wet)
-             * smoothstep(.09,.62,wet)*(1.-frost);
- pools *= smoothstep(.95,.999,up);
- float offset = length(laneOffset.xy) + .105*(hollows-.5);
- float wheel = abs(offset-.59);
- float rut = (1.-smoothstep(.036,.134,wheel))*smoothstep(.48,.98,laneOffset.z);
- float ridge = (1.-smoothstep(.015,.059,abs(wheel-.145)))*laneOffset.z;
- float trough = rut * smoothstep(.31,.63,hollows) * smoothstep(.975,.999,up);
- pools = max(pools*.72,trough*smoothstep(.18,.68,wet)*(1.-frost));
- float moisture = max(wet,shore), stoneRise = 0.;
- vec3 soil = diffuseColor.rgb;
- soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*wet));
- soil *= 1.+.23*ridge-.33*rut;
+const cragShader = `
  // Steep ground is bare rock: tilted beds, cracks, lichen, and turf that
  // hangs on where a ledge gives it room.
- float crag = 1.-smoothstep(.66,.86,up);
+ float crag = 1.-smoothstep(.66,${cragFrom},up);
  if(crag>.01){
    // Seen from the side the triangle faces most, so nothing smears.
    vec2 wall = vec2(abs(facet.x)>abs(facet.z) ? place.z : place.x,place.y);
@@ -77,13 +58,12 @@ export const soilShader = `
    soil = mix(soil,stone,crag);
    stoneRise = crag*(1.-.7*ledge)*(.17*smoothstep(.12,.5,crack)+.07*grit+.03*near*grain)*(1.-smoothstep(.25,.9,span));
  }
- soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);
- soil = mix(soil,soil*vec3(1.17,.89,.62),cover.y);
- soil *= 1.-.34*moisture-.14*pools-(.08+.23*clouds)*shade;
+`
+const streamShader = `
  // The stream runs over washed stones; the banks grade into the soil.
  float bank = place.z>.5 && place.z<360. ?
    abs(place.x-7.-1.55*sin(place.z*.19)-.03*place.z) : 9.;
- if(bank<3.2){
+ if(bank<${bankReach}){
    vec2 big = cobbles(place.xz*vec2(5.6,4.7)), small = cobbles(place.xz*vec2(13.,11.5)+4.);
    float large = step(.45,fract(big.x*7.3))*smoothstep(.1,.5,big.y);
    vec2 stone = mix(small,big,large);
@@ -101,6 +81,34 @@ export const soilShader = `
    moisture = max(moisture,damp*.55);
    pools = 0.;
  }
+`
+
+// The ground and route share world coordinates. Derivatives of height alone
+// depend on camera distance, so use the actual facet slope to place pools.
+export const soilShader = (kind: Soil) => `
+ vec3 facet = cross(dFdx(place),dFdy(place));
+ float up = abs(facet.y)/max(length(facet),1.e-10);
+ float hollows = .71*cloudNoise(place.xz*.87)+.29*cloudNoise(place.xz*3.9);
+ float frost = cover.z * smoothstep(.57,.91,up) * smoothstep(.03,.56,place.y);
+ float shore = 1.-smoothstep(.05,.39,place.y);
+ float pools = smoothstep(.75,.998,up) * smoothstep(.605,.76,hollows+.092*wet)
+             * smoothstep(.09,.62,wet)*(1.-frost);
+ pools *= smoothstep(.95,.999,up);
+ float offset = length(laneOffset.xy) + .105*(hollows-.5);
+ float wheel = abs(offset-.59);
+ float rut = (1.-smoothstep(.036,.134,wheel))*smoothstep(.48,.98,laneOffset.z);
+ float ridge = (1.-smoothstep(.015,.059,abs(wheel-.145)))*laneOffset.z;
+ float trough = rut * smoothstep(.31,.63,hollows) * smoothstep(.975,.999,up);
+ pools = max(pools*.72,trough*smoothstep(.18,.68,wet)*(1.-frost));
+ float moisture = max(wet,shore), stoneRise = 0.;
+ vec3 soil = diffuseColor.rgb;
+ soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*wet));
+ soil *= 1.+.23*ridge-.33*rut;
+ ${kind === 'plain' ? '' : cragShader}
+ soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);
+ soil = mix(soil,soil*vec3(1.17,.89,.62),cover.y);
+ soil *= 1.-.34*moisture-.14*pools-(.08+.23*clouds)*shade;
+ ${kind === 'stream' ? streamShader : ''}
  diffuseColor.rgb = mix(soil, vec3(.75,.82,.88)*(.71+.29*hollows),frost);
  // Wet soil is dark more than shiny; only the hollows glisten.
  roughnessFactor = mix(mix(roughnessFactor,mix(.74,.52,smoothstep(.45,.75,hollows)),moisture),.085,pools);

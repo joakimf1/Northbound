@@ -141,7 +141,8 @@ function coatMaterial(kind: Kind, coat: Coat, shell: boolean, layers = { value: 
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         vRest = position; vRestNormal = normal; vCoat = coat;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        ${shell ? `vShell = shell/layers;
+        ${shell ? `// The tips are drawn first and hide much of what is under them.
+        vShell = 1.-shell/layers;
         transformed += (normal*vShell*.72 + comb*(vShell*vShell*.6+.2*vShell))*coat.x*.85;` : ''}`)
       .replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
         vec3 lying = comb;
@@ -202,7 +203,7 @@ function fur(name: BeastName, far: T.BufferGeometry) {
   g.instanceCount = most
   g.setIndex(far.index)
   for (const key of Object.keys(far.attributes)) g.setAttribute(key, far.attributes[key]!)
-  g.setAttribute('shell', new T.InstancedBufferAttribute(Float32Array.from({ length: most }, (_, i) => i + 0.6), 1))
+  g.setAttribute('shell', new T.InstancedBufferAttribute(Float32Array.from({ length: most }, (_, i) => i + 0.4), 1))
   furs.set(name, g)
   return g
 }
@@ -278,11 +279,12 @@ export function beast(name: BeastName, seed = 0): Beast {
       if (near) near.visible = fine
       far.visible = !near?.visible
       // Fewer layers of fur, thicker each, the farther away it stands.
-      layers.value = Math.round(Math.min(most, detail.fur * T.MathUtils.clamp(1.35 - distance / 10, 0.3, 1)))
+      layers.value = Math.round(Math.min(most, detail.fur * T.MathUtils.clamp(1.25 - distance / 9.5, 0.3, 1)))
       const furred = distance < shellRange && layers.value > 1
       if (furred && !shells) {
         const g = fur(name, base)
         shells = mesh(g, coatMaterial(kind, coat, true, layers), false)
+        shells.renderOrder = -0.5
         shells.onBeforeRender = () => { g.instanceCount = layers.value }
       }
       if (shells) shells.visible = furred

@@ -167,6 +167,34 @@ function birchCrown(far = false) {
   return mergeGeometries(parts)
 }
 
+/** What throws a birch's shadow: ragged clumps of leaves. In the shadow map
+ * the cards of the crown filled out to plain squares. */
+function birchShade() {
+  const rng = random(77), pos: number[] = [], uv: number[] = []
+  const clumps = 76, sides = 10
+  const at = new T.Vector3(), out = new T.Vector3(), turn = new T.Quaternion(), tilt = new T.Euler()
+  for (let i = 0; i < clumps; i++) {
+    const t = (i + 0.5) / clumps, a = i * 2.4 + rng()
+    const bulge = Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.86)) ** 0.8,
+      r = 0.235 * bulge * Math.sqrt(rng())
+    at.set(Math.cos(a) * r, 0.34 + 0.63 * t, Math.sin(a) * r)
+    turn.setFromEuler(tilt.set((rng() - 0.5) * 1.8, rng() * 6.3, (rng() - 0.5) * 1.8))
+    const size = 0.1 * (1 - 0.3 * t)
+    const rim = Array.from({ length: sides }, (_, k) => {
+      const angle = (k / sides) * Math.PI * 2, reach = size * (k % 2 ? 0.42 + 0.3 * rng() : 0.8 + 0.5 * rng())
+      return out.set(Math.cos(angle) * reach, 0, Math.sin(angle) * reach).applyQuaternion(turn).add(at).toArray()
+    })
+    for (let k = 0; k < sides; k++) {
+      pos.push(...at.toArray(), ...rim[k]!, ...rim[(k + 1) % sides]!)
+      uv.push(0, 0, 0, 0, 0, 0)
+    }
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  return g
+}
+
 export function birch(): Species {
   const stem = (sides: number) =>
     new T.CylinderGeometry(0.003, 0.02, 1, sides).translate(0, 0.48, 0)
@@ -190,11 +218,12 @@ export function birch(): Species {
   vegetationWind(leaves, 0.044)
   return {
     crown: [birchCrown(), birchCrown(true)],
-    shade: birchCrown(true),
+    shade: birchShade(),
+    shadeLook: new T.MeshBasicMaterial({ side: T.DoubleSide }),
     stem: [stem(9), stem(5)],
     leaves,
     bark,
-    leafDepth: vegetationDepth(0.044, leaves.map!),
+    leafDepth: vegetationDepth(0.044),
     barkDepth: vegetationDepth(0.044),
   }
 }

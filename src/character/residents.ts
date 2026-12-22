@@ -1,3 +1,4 @@
+import { reflection } from '../core/reflection.ts'
 import { plantedTime, workMotion, working } from './work-motion.ts'
 import { settled, stanceAt, stancesOf } from './stances.ts'
 import { deck, onPierDeck } from '../world/course.ts'
@@ -372,6 +373,7 @@ export async function loadResidents(
     }),
   )
   let markTime = 0
+  const mirrored = new Map([...byId].map(([id, npc]) => [id, reflection(npc.root)]))
   return {
     group,
     village,
@@ -385,6 +387,7 @@ export async function loadResidents(
       markTime += dt
       for (const s of village.sample(alpha)) {
         const npc = byId.get(s.id)!
+        mirrored.get(s.id)!(s.z)
         const distance = Math.hypot(s.x - player.x, s.z - player.z)
         npc.root.visible = distance < hideBeyond && !s.hidden
         const marker = markers.get(s.id)!

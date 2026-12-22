@@ -41,8 +41,9 @@ export const airShader = `
   uniform vec3 airHaze, airSun, airGlow;
   uniform vec2 airShape;
   vec3 airTint(vec3 ray){
-    float d = max(0., dot(ray, airSun));
-    return airHaze + airGlow * (.16*d*d + .34*pow(d, 6.) + .5*pow(d, 28.));
+    // d to the 2nd, 6th and 28th: every pixel pays for this, so no pow().
+    float d = max(0., dot(ray, airSun)), d2 = d*d, d4 = d2*d2, d8 = d4*d4;
+    return airHaze + airGlow * (.16*d2 + .34*d2*d4 + .5*d4*d8*d8*d8);
   }
   float airAmount(vec3 offset){
     float climb = max(-4., offset.y*airShape.x);

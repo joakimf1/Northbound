@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { leafShadow } from '../core/shadow-filter.ts'
-import { canopy, shoots } from './boughs.ts'
+import { canopy, canopyShade, shoots } from './boughs.ts'
 import { fadeLevels, type Species } from './grove.ts'
 import { pineBark, pineStem } from './tree-bark.ts'
 import { vegetationDepth, vegetationWind } from './vegetation-wind.ts'
@@ -25,11 +25,12 @@ export function spruce(): Species {
   vegetationWind(leaves, 0.034)
   return {
     crown: [canopy(), canopy(14, 6, 1)],
-    shade: canopy(12, 5, 1),
+    shade: canopyShade(),
+    shadeLook: new T.MeshBasicMaterial({ side: T.DoubleSide }),
     stem: [pineStem(), pineStem(6, 2)],
     leaves,
     bark,
-    leafDepth: vegetationDepth(0.034, leaves.map!),
+    leafDepth: vegetationDepth(0.034),
     barkDepth: vegetationDepth(0.034),
   }
 }

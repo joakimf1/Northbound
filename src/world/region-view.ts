@@ -5,6 +5,7 @@ import { coarseGrid, regionRanges } from './terrain-lod.ts'
 import { wornGround } from './outpost-ground.ts'
 import { routeDistance } from './routes.ts'
 import { exposed } from './weather.ts'
+import { soils as soilKinds, soilSet, sortSoil } from './soil.ts'
 import { wilds } from './wilds.ts'
 import { habitat } from './ecology.ts'
 import * as T from 'three'
@@ -34,22 +35,26 @@ function groundTint(x: number, z: number, y: number, up: number, into: T.Color) 
 export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>, woods: StandingTrees) {
   const populate = wilds()
   const root = new T.Group()
-  const soil = new T.MeshStandardMaterial({
-    ...surface('earth'),
-    vertexColors: true,
-    roughness: .95,
+  const soil = soilSet((kind) => {
+    const material = new T.MeshStandardMaterial({
+      ...surface('earth'),
+      vertexColors: true,
+      roughness: .95,
+    })
+    exposed(material, { terrain: kind })
+    return material
   })
   const stone = new T.MeshStandardMaterial({
     ...surface('rock'),
     color: 0x756f63,
   })
-  exposed(soil, { terrain: true })
   exposed(stone)
   const rock = project(roughStone(17,true)),
     plainRock = project(roughStone(17))
   const far = horizon(
     renderer,
-    soil,
+    // Too far off for the stones of the stream.
+    soil[soilKinds.indexOf('crag')]!,
     (x, z, y, up, into) => groundTint(x, z, y, up, into).multiplyScalar(0.85),
     woods.species,
     land.trees,
@@ -58,8 +63,6 @@ export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>,
   const dummy = new T.Object3D()
   const coarse = coarseGrid(span)
   const fullCount = span * span * 6
-  const indices = new Uint16Array(fullCount + coarse.length)
-  indices.set(coarse, fullCount)
   let ranges = regionRanges(42)
   function load(key: string) {
     const tile = regionTile(key)
@@ -91,7 +94,10 @@ export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>,
     }
     // Calculate normals only from the original topology. A single GPU
     // index buffer per tile makes LOD changes allocation-free.
-    indices.set(tile.indices)
+    // The sorting differs from tile to tile, so each has a list of its own.
+    const indices = new Uint16Array(fullCount + coarse.length)
+    sortSoil(geo, tile.indices, indices)
+    sortSoil(geo, coarse, indices, fullCount)
     geo.setIndex(new T.BufferAttribute(indices, 1))
     geo.setAttribute('color', new T.BufferAttribute(colors, 3))
     const ground = new T.Mesh(project(geo), soil)

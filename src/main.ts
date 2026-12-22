@@ -80,6 +80,8 @@ import { Motor, residentRadius } from './character/motor.ts'
 import { blocksCamera } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import './core/shadow-filter.ts'
+import { shadowRate } from './core/shadow-rate.ts'
+import { reflection } from './core/reflection.ts'
 import { loadHall } from './world/hall.ts'
 import { archeryContest } from './combat/contest-session.ts'
 import { loadArchery } from './combat/archery-view.ts'
@@ -166,6 +168,7 @@ async function start() {
   const stats = createStats(renderer)
   const places = placesSound()
   const watchdog = governor()
+  const shadowsDue = shadowRate()
   const view = createView(canvas)
   touchControls(view, canvas)
   const camera = view.camera
@@ -311,6 +314,7 @@ async function start() {
   })
   panels.register('belongings', () => belongings.active)
   scene.add(body)
+  const mirrored = reflection(body)
   const shadow = contactShadow(scene)
   rig.root.traverse((node) => {
     node.castShadow = true
@@ -1043,8 +1047,10 @@ async function start() {
       .addScaledVector(light.userData.direction, 60)
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
+    mirrored(pose.z)
     body.visible = view.follow(pose, motor, frame) > 0.48
     water.visible = pose.z < 720 && (motor === training || canSeeFjord(camera))
+    vale.look(camera, water.visible)
     water.userData.distant = pose.z > 100 && motor !== training
     water.material.uniforms.inland!.value = motor === training ? 0 : MathUtils.smoothstep(pose.z, 180, 230)
     dummy?.update(frame)
@@ -1230,6 +1236,7 @@ async function start() {
       }
     health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen())
     renderer.info.reset()
+    renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
     post.draw(scene, view.enhanced)
     stats(dt)
     if (watchdog.frame(dt) && view.lower()) watchdog.settle()

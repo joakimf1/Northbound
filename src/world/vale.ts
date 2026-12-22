@@ -16,12 +16,13 @@ import { landmarks } from './landmarks.ts'
 import { ambience } from './ambience.ts'
 import { understory } from './understory.ts'
 import { nearby } from './nearby.ts'
-import { Group, type InstancedMesh, type Object3D, type Scene, type WebGLRenderer } from 'three'
+import { Group, type InstancedMesh, type Object3D, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 import { createLand } from './cove.ts'
 import { ground, stream } from './landscape.ts'
 import { turf } from './turf.ts'
 import { boulders } from './boulders.ts'
 import { standingTrees } from './standing-trees.ts'
+import { outlook } from './grove.ts'
 import { lodge } from './lodge.ts'
 import { addCourse } from './training.ts'
 
@@ -82,6 +83,8 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
     if (part.name === 'ravnhavn:field') part.layers.set(1)
   })
   scene.add(vale, lab)
+  const view = outlook()
+  let spot = { x: 0, z: 0, trees: 42 }
   return {
     land,
     holding,
@@ -91,6 +94,15 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
     showLab(active: boolean) {
       lab.visible = active
       vale.visible = !active
+    },
+    /** After the camera has moved: draws the trees, ferns and pebbles it
+     * looks at. `mirror`: the fjord is in view and reflects the trees. */
+    look(camera: PerspectiveCamera, mirror: boolean) {
+      if (!vale.visible) return
+      const { x, z, trees } = spot, turned = view.turn(camera, mirror)
+      woods.update(x, z, trees, view, turned)
+      field.look(camera.position.x, camera.position.z)
+      for (const field of small) field.update(x, z, view, turned)
     },
     update(
       x: number,
@@ -103,9 +115,8 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
       region.update(x, z, settings.trees)
       passer.value.set(x,z)
       field.update(x, z, settings.grass)
-      woods.update(x, z, settings.trees)
+      spot = { x, z, trees: settings.trees }
       rocks.update(x, z)
-      for (const field of small) field.update(x, z)
       fauna.update(x, z)
       quay.update(time.value, windStrength.value)
       air.update(time.value, windStrength.value)

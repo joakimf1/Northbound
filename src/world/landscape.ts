@@ -2,7 +2,8 @@ import { cartTracks } from './cart-tracks.ts'
 import { house, shed } from './homestead-layout.ts'
 import { dwellings } from './ravnhavn-layout.ts'
 export { stream } from './watercourse.ts'
-import { coveSurface } from './route-surface.ts'
+import { coveSurface, trackMask } from './route-surface.ts'
+import { soilSet, sortSoil } from './soil.ts'
 import { project } from './grain.ts'
 import * as T from 'three'
 import {
@@ -65,7 +66,8 @@ export function ground(land: Land) {
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   project(geometry, false)
-  const material = coveSurface()
+  const tracks = trackMask()
+  const materials = soilSet((kind) => coveSurface(kind, tracks))
   const group = new T.Group()
   const side = Math.sqrt(p.count) - 1
   const span = 75
@@ -93,10 +95,12 @@ export function ground(land: Land) {
             ),
           )
       }
-      tile.setIndex(indices)
+      const sorted: number[] = []
+      sortSoil(tile, indices, sorted, 0, 6)
+      tile.setIndex(sorted)
       tile.boundingBox = box
       tile.boundingSphere = box.getBoundingSphere(new T.Sphere())
-      const mesh = new T.Mesh(tile, material)
+      const mesh = new T.Mesh(tile, materials)
       mesh.receiveShadow = true
       group.add(mesh)
     }

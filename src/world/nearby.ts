@@ -1,7 +1,9 @@
 import * as T from 'three'
+import type { Outlook } from './grove.ts'
 
 interface Field {
-  update(x: number, z: number): void
+  /** With a `view`, draws only what it holds; `turned` when that changed. */
+  update(x: number, z: number, view?: Outlook, turned?: boolean): void
 }
 
 /**
@@ -17,19 +19,33 @@ export function nearby(mesh: T.InstancedMesh, to: number, from = 0): Field {
   mesh.instanceColor?.setUsage(T.DynamicDrawUsage)
   // Repacked as the viewer moves, so the first bounds would go stale.
   mesh.frustumCulled = false
+  mesh.geometry.computeBoundingSphere()
+  const { center, radius } = mesh.geometry.boundingSphere!,
+    size = center.length() + radius
+  const at = new T.Matrix4(),
+    scales = Float32Array.from({ length: total }, (_, i) => at.fromArray(matrices, i * 16).getMaxScaleOnAxis())
   const step = Math.max(1, Math.min(6, to / 12))
   let lastX = Infinity,
-    lastZ = Infinity
+    lastZ = Infinity,
+    reach: number[] = []
   return {
-    update(x, z) {
-      if (Math.hypot(x - lastX, z - lastZ) < step) return
-      lastX = x
-      lastZ = z
+    update(x, z, view, turned = false) {
+      const moved = Math.hypot(x - lastX, z - lastZ) >= step
+      if (!moved && !turned) return
+      if (moved) {
+        lastX = x
+        lastZ = z
+        reach = []
+        for (let i = 0; i < total; i++) {
+          const d = Math.hypot(matrices[i * 16 + 12]! - x, matrices[i * 16 + 14]! - z)
+          if (d >= from && d < to) reach.push(i)
+        }
+      }
       let count = 0
-      for (let i = 0; i < total; i++) {
-        const d = Math.hypot(matrices[i * 16 + 12]! - x, matrices[i * 16 + 14]! - z)
-        if (d < from || d >= to) continue
-        mesh.instanceMatrix.array.set(matrices.subarray(i * 16, i * 16 + 16), count * 16)
+      for (const i of reach) {
+        const o = i * 16
+        if (view && !view.holds(matrices[o + 12]!, matrices[o + 13]!, matrices[o + 14]!, size * scales[i]!)) continue
+        mesh.instanceMatrix.array.set(matrices.subarray(o, o + 16), count * 16)
         if (colours) mesh.instanceColor!.array.set(colours.subarray(i * 3, i * 3 + 3), count * 3)
         count++
       }

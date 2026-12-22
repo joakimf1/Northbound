@@ -1,5 +1,6 @@
 import { advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
 import { setAir } from './air.ts'
+import type { Soil } from './soil.ts'
 import { mistBanks, morningMist } from './mist.ts'
 import { moon, rotation, aurora, moonAt } from './night.ts'
 import { day, lamps, rays, sunLevels, celestialDirection } from './daylight.ts'
@@ -263,7 +264,7 @@ export function weather(
 // Reuse one program for instanced stones and soil. World coordinates avoid
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
 interface SurfaceExposure {
-  terrain?: boolean
+  terrain?: Soil
   patina?: boolean
   absorption?: number
   damp?: number
@@ -273,7 +274,7 @@ interface SurfaceExposure {
 export function exposed(
   material: T.MeshStandardMaterial,
   {
-    terrain = false,
+    terrain,
     patina = false,
     absorption = 1,
     damp = 0,
@@ -307,12 +308,15 @@ export function exposed(
     s.fragmentShader =
       (terrain ? 'varying vec3 laneOffset;\n' : '') +
       `varying vec3 place;uniform vec3 cover;uniform float wet,clouds,blow,sunlight,rainfall;uniform vec4 surfaceExposure;
- float cloudHash(vec2 p){return fract(sin(dot(p,vec2(33.5,83.7)))*4768.7);}
+ float cloudHash(vec2 p){
+ vec3 q=fract(vec3(p.xyx)*.1031);
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);}
  float cloudNoise(vec2 p){
  vec2 a=floor(p),f=fract(p);
  f=f*f*(3.-2.*f);
  return mix(mix(cloudHash(a),cloudHash(a+vec2(1,0)),f.x),mix(cloudHash(a+vec2(0,1)),cloudHash(a+1.),f.x),f.y);}
- ${terrain ? cobbleShader : ''}
+ ${terrain === 'stream' ? cobbleShader : ''}
  ` +
       s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
@@ -320,7 +324,7 @@ export function exposed(
  #include <roughnessmap_fragment>
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
- ${terrain ? soilShader : `
+ ${terrain ? soilShader(terrain) : `
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float moisture=max(wet, surfaceExposure.y);
  float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
@@ -336,19 +340,23 @@ export function exposed(
  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.071,.095,.035),lichen*(.55+.21*wet));` : ''}
  diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
  // Snow settles on whatever faces the sky: roofs, rocks, rails and logs.
- float skyward = (vec4(normalize(vNormal),0.)*viewMatrix).y;
- float settled = cover.z*smoothstep(.42,.74,skyward+.34*(cloudNoise(place.xz*3.1+place.y)-.5));
- diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.82,.88)*(.8+.2*cloudNoise(place.xz*1.3)),settled*.94);
- roughnessFactor = mix(roughnessFactor,.93,settled);
+ if(cover.z>.001){
+   float skyward = (vec4(normalize(vNormal),0.)*viewMatrix).y;
+   float drift = cloudNoise(place.xz*2.3+place.y);
+   float settled = cover.z*smoothstep(.42,.74,skyward+.34*(drift-.5));
+   diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.82,.88)*(.8+.2*drift),settled*.94);
+   roughnessFactor = mix(roughnessFactor,.93,settled);
+ }
  `}
  `,
       )
     if (terrain)
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        poolShader + '\n#include <opaque_fragment>',
+      )
+    if (terrain && terrain !== 'plain')
       s.fragmentShader = s.fragmentShader
-        .replace(
-          '#include <opaque_fragment>',
-          poolShader + '\n#include <opaque_fragment>',
-        )
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>

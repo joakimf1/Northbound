@@ -103,7 +103,6 @@ function rockRelief() {
   packed.generateMipmaps = true
   packed.minFilter = T.LinearMipmapLinearFilter
   packed.magFilter = T.LinearFilter
-  packed.anisotropy = 4
   packed.needsUpdate = true
   return packed
 }
