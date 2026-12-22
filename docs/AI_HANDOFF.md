@@ -2,6 +2,10 @@
 
 ## Resume here
 
+PR #131, the whole graphics pass (parts 1 to 4 below), is merged into main as 485c547 on 2026-12-22, with every GitHub check green on its head c71da65. No other pull request is open.
+- Respawn (Claude, claude/happy-maxwell-dldu4m, 2026-12-22): a fix from 2026-12-16 that never got a pull request, taken over from claude/confident-meitner-jcs2w9 (82d9652). Falling into the sea, and travel between course, pier and trail, reset the locomotion blend (`reset()` in locomotion.ts, meshy.ts and animation.ts), so no fall pose or hard landing carries over. Checked: typecheck, 709 unit tests, build and all 42 browser tests. The carry-over lasts a fraction of a second, too short to see at software-rendering speed; tests/locomotion.test.ts shows it.
+- Owner's decisions, 2026-12-22, in this order, Claude working on them: turn the compass so that east is +x, with place names and dialogue; polish the hunting camp and the rock faces up close; then market day and ice fishing. Nothing may look low poly.
+
 Graphics pass, part 1: air, distance, stream and everything that grows (Claude, claude/happy-maxwell-dldu4m, owner request 2026-12-20: "go over all graphics ... free rein"). PR #131, merged with main e4fbed0 (#128 to #130, both sides kept).
 - Air (world/air.ts): one haze for terrain, sky and sea, thicker near the water, replacing three's fog chunk. world/horizon.ts draws the land from 165 m to 620 m on a 10 m grid with tree cards baked from the real trees (tree-cards.ts). mountains.ts has lit rock, snow and forest.
 - Stream and falls (watercourse.ts, water-maps.ts): a real bed seen through moving water, sky reflection, foam, wakes round boulders (`boulders`, `wake`), layered sheets at the falls. seasons.ts has the cobble bed and banks.
