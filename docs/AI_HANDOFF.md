@@ -23,9 +23,9 @@ Graphics pass, part 4: the chieftain's hall, and drawing less (Claude, same bran
 - Trees and grass: grove.ts and turf.ts leave out what is behind the camera and draw the rest nearest first. Shadows of trees still count all round. The shadow shapes of spruce and birch are opaque leaves (boughs.ts `canopyShade`, birch.ts `birchShade`), which also removes the square patches under birches.
 - Ground: world/soil.ts sorts triangles into plain, crag and stream, each with its own shader (seasons.ts `soilShader`), since a software renderer, and perhaps some cards, runs both sides of a branch.
 - Also: core/shadow-rate.ts redraws shadows every other frame below about 22 fps, core/reflection.ts leaves figures 10 m ashore out of the fjord's mirror, lighting.ts has a cheaper ambient occlusion that stops at 50 m, and beasts.ts draws fur from the outside in.
-- Cost, software Chromium, ms a frame at 800 x 480 with the steps of the tour test: view-market 977 on main, 977 on 3d4807e and 743 now; hunt 1060, 1100 and 746. No timing on a real GPU.
+- Cost, software Chromium, ms a frame at 800 x 480 with the steps of the tour test: main e4fbed0 and now: view-market 930 and 740, hunt 1001 and 748, view-pasture 724 and 599, view-houses 730 and 543. No timing on a real GPU.
 - Why it matters: CI draws in software. On 3d4807e the touch and tour specs ran past their limits. The limits are unchanged; the game got faster.
-- Checked: on d52f371 (everything here but the hall, firelight and lamps) typecheck, unit tests, build and all 42 browser tests in Chromium. With the hall, firelight and lamps: typecheck, all 708 unit tests, build and tools/portable.mjs; the browser suite was still running when this was committed, with 25 of 42 passed and none failed.
+- Checked: on d52f371 (everything here but the hall, firelight and lamps) typecheck, unit tests, build and all 42 browser tests in Chromium. With the hall, firelight and lamps: typecheck, all 708 unit tests, build, tools/portable.mjs and all 42 browser tests in Chromium.
 
 Graphics pass, part 3: people, buildings, sea and outposts (Claude, same branch and PR #131).
 - People: character/stances.ts, residents, garments in village-style.ts and outpost-life.ts give each resident a stance, planted feet and their own dye.
