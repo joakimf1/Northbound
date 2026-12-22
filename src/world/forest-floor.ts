@@ -1,4 +1,5 @@
-import { surface, project } from './grain.ts'
+import { surface } from './grain.ts'
+import { exposed } from './weather.ts'
 import { stone as shale } from './fjord-forms.ts'
 import * as T from 'three'
 import { n } from './cove.ts'
@@ -31,7 +32,7 @@ export function forestFloor() {
   const stone = new T.Color(0x655f53),
     bark = new T.Color(0x473423)
   const wood = new T.Color(0xa78658)
-  const rock = tinted(project(shale(5, true)), (x, y, z) => {
+  const rock = tinted(shale(5, true), (x, y, z) => {
     const mottling = n(x * 3.4, z * 3.4)
     return stone
       .clone()
@@ -54,9 +55,9 @@ export function forestFloor() {
   )
   const material = new T.MeshStandardMaterial({
     vertexColors: true,
-    ...surface('rock'),
     roughness: 0.94,
   })
+  exposed(material, { rock: true })
   const timber = new T.MeshStandardMaterial({
     ...surface('wood'),
     vertexColors: true,

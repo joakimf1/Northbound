@@ -6,6 +6,8 @@ export const camp = {
   tan: { x:-3, z:81 },
   snare: { x:-4, z:92 },
 }
+/** How the stations are turned: toward the trail, a little askew. */
+export const campYaw = { smoke: 1.85, tan: 2.3, snare: 2.36 }
 const snareKey = 'ravnhavn:hunt/snare'
 const meats = ['northbound:venison','northbound:boar-meat','northbound:game-meat']
 const hide = 'northbound:game-hide'

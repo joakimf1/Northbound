@@ -16,6 +16,7 @@ import {
   archeryRange,
   bautaStone,
   cairn,
+  oldArch,
   fallsLedge,
   shipStones,
 } from '../world/routes.ts'
@@ -36,6 +37,7 @@ import {
 } from '../world/region.ts'
 import { hut, type Land } from '../world/cove.ts'
 import { solids } from '../world/hrafnfjord.ts'
+import { camp, campYaw } from '../world/hunt-camp.ts'
 import RAPIER from '@dimforge/rapier3d-compat'
 import { course, deck, posts, spawn } from '../world/course.ts'
 import { furniture, furnitureSize } from '../world/roster.ts'
@@ -260,6 +262,12 @@ export class Motor {
       )
       // Landmarks: the ship setting and memorial stone, the falls ledge
       // (a slab the traveller can stand on) and the cairn.
+      for (const side of [-1, 1]) {
+        const x = oldArch.x + side * oldArch.half, foot = regionHeight(x, oldArch.z)
+        this.world.createCollider(
+          shape.cuboid(oldArch.w / 2, oldArch.spring / 2 + 0.3, oldArch.d / 2).setTranslation(x, foot + oldArch.spring / 2, oldArch.z),
+        )
+      }
       for (const stone of [...shipStones(), bautaStone])
         this.world.createCollider(
           shape
@@ -295,6 +303,14 @@ export class Motor {
             }),
         )
       }
+      // The smoking rack and the tanning frame of the hunting camp.
+      for (const [{ x, z }, yaw, w, d] of [[camp.smoke, campYaw.smoke, 1.05, 0.5], [camp.tan, campYaw.tan, 0.95, 0.2]] as const)
+        this.world.createCollider(
+          shape
+            .cuboid(w, 1, d)
+            .setTranslation(x, land.height(x, z) + 1, z)
+            .setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }),
+        )
       const ledgeTop = regionHeight(fallsLedge.x, fallsLedge.z) + 0.12
       this.world.createCollider(
         shape

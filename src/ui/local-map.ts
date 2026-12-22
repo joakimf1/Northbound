@@ -1,4 +1,4 @@
-import { type RoadMark, chart, chartSpot, offChart } from './fjord-chart.ts'
+import { type RoadMark, chart, chartSpot, compassRose, offChart } from './fjord-chart.ts'
 import './ledger.css'
 import { fishingGround, mooring } from '../seafaring/fishing.ts'
 import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
@@ -179,6 +179,7 @@ export function localMap(
     ink.fillStyle = '#392c20'
     ink.textBaseline = 'middle'
     ink.fillText('↑ Inland', 24, 31)
+    compassRose(ink, 62, 92)
     for (const [x, z, name, side] of places) {
       ink.fillStyle = '#694226'
       ink.fillRect(mapX(x) - 4, mapY(z) - 4, 8, 8)

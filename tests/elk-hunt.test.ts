@@ -42,7 +42,7 @@ test('Ketil wants to see you shoot first, then sends you after the bull', () => 
   assert.equal(stageOf(game, elkQuest), 'none')
   assert.ok(journal(game).ideas.some((i) => /Ketil will send you after his elk/.test(i)))
   practice(game, 'archery', readyAt)
-  assert.match(talk.respond(ketil, 'elk')!, /^Good\. He has been feeding east/)
+  assert.match(talk.respond(ketil, 'elk')!, /^Good\. He has been feeding west/)
   assert.equal(stageOf(game, elkQuest), 'tracking')
   assert.equal(game.standing.quest(elkHunt), 'active')
   assert.equal(elkAbroad(game), true)
@@ -95,7 +95,7 @@ test('the bull is wary, takes three arrows and dresses into venison and a hide',
 
 test('the #elk start and the developer button begin the hunt at once', () => {
   const game = newGame()
-  assert.match(beginElkHunt(game), /east of the inland trail/)
+  assert.match(beginElkHunt(game), /west of the inland trail/)
   assert.equal(elkAbroad(game), true)
   assert.equal(game.standing.quest(elkHunt), 'active')
   assert.equal(topics(game).offers(ketil, 'elk-where'), true)

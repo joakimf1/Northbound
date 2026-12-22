@@ -1,6 +1,9 @@
 // Directions for the compass and the map. Pure, so they can be tested.
-// North is inland (+z), the way the map's "↑ Inland" points; east is then -x
-// (the map's x axis runs right to left).
+// East is +x and north is -z, out over the fjord, as for the sun in
+// simulation/calendar.ts: it rises beyond East Landing and stands over the
+// inland hills at noon. The maps are drawn with inland, south, at the top.
+// Layout code names the ends of a wall or a pier the other way: its `north` is
+// the +z end and its `south` the -z end.
 
 export interface Spot {
   x: number
@@ -20,13 +23,13 @@ export const wrapPi = (a: number) => {
 
 /**
  * The compass heading (radians clockwise from north) of a camera yaw, where
- * yaw 0 looks along −z (south) and the camera looks along (−sin, −cos).
+ * yaw 0 looks along −z (north) and the camera looks along (−sin, −cos).
  */
-export const headingOf = (yaw: number) => wrap(Math.PI - yaw)
+export const headingOf = (yaw: number) => wrap(-yaw)
 
 /** The compass bearing from one spot to another. */
 export const bearingTo = (from: Spot, to: Spot) =>
-  wrap(Math.atan2(-(to.x - from.x), to.z - from.z))
+  wrap(Math.atan2(to.x - from.x, from.z - to.z))
 
 const names = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const
 export const cardinal = (bearing: number) =>

@@ -32,7 +32,7 @@ test('walking lets the hunter approach closer than running', () => {
   player.speed = 3.35
   h.step(1/60,player)
   assert.ok(deer.x < x)
-  assert.match(h.hint({ ...player, z: deer.z }), /East/)
+  assert.match(h.hint({ ...player, z: deer.z }), /West/)
 })
 
 test('arrows cross all seven species, a high shot misses and a downed animal cannot award XP twice', () => {

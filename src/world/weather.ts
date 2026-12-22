@@ -1,4 +1,5 @@
-import { advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
+import { cragMap } from './crag-map.ts'
+import { boulderShader, advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
 import { setAir } from './air.ts'
 import type { Soil } from './soil.ts'
 import { mistBanks, morningMist } from './mist.ts'
@@ -266,6 +267,8 @@ export function weather(
 interface SurfaceExposure {
   terrain?: Soil
   patina?: boolean
+  /** Broken stone (crag-map.ts); it needs no other texture. */
+  rock?: boolean
   absorption?: number
   damp?: number
   wetRoughness?: number
@@ -276,12 +279,14 @@ export function exposed(
   {
     terrain,
     patina = false,
+    rock = false,
     absorption = 1,
     damp = 0,
     wetRoughness = 0.085,
     poolLight = 1,
   }: SurfaceExposure = {},
 ) {
+  const craggy = rock || (terrain && terrain !== 'plain')
   material.onBeforeCompile = (s) => {
     s.uniforms.cover = cover
     s.uniforms.rainfall = rainfall
@@ -289,6 +294,7 @@ export function exposed(
     s.uniforms.wet = wetness
     s.uniforms.clouds = skyCover
     s.uniforms.blow = windTime
+    if (craggy) s.uniforms.crags = { value: cragMap() }
     s.uniforms.surfaceExposure = {
       value: new T.Vector4(absorption, damp, wetRoughness, poolLight),
     }
@@ -307,6 +313,7 @@ export function exposed(
       )
     s.fragmentShader =
       (terrain ? 'varying vec3 laneOffset;\n' : '') +
+      (craggy ? 'uniform sampler2D crags;\n' : '') +
       `varying vec3 place;uniform vec3 cover;uniform float wet,clouds,blow,sunlight,rainfall;uniform vec4 surfaceExposure;
  float cloudHash(vec2 p){
  vec3 q=fract(vec3(p.xyx)*.1031);
@@ -325,6 +332,7 @@ export function exposed(
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
  ${terrain ? soilShader(terrain) : `
+ ${rock ? boulderShader : ''}
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float moisture=max(wet, surfaceExposure.y);
  float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
@@ -355,19 +363,22 @@ export function exposed(
         '#include <opaque_fragment>',
         poolShader + '\n#include <opaque_fragment>',
       )
-    if (terrain && terrain !== 'plain')
+    if (craggy)
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
- // The cobbles of the stream bed stand up from their gaps.
+ // The blocks of a rock face, each turned its own way.
+ vec3 lean=(viewMatrix*vec4(rockSlope,0.)).xyz;
+ normal=normalize(normal-lean+normal*dot(lean,normal));
+ ${terrain ? `// The cobbles of the stream bed stand up from their gaps.
  if(stoneRise>0.){
    vec3 along=dFdx(-vViewPosition), down=dFdy(-vViewPosition);
    vec3 r1=cross(down,normal), r2=cross(normal,along);
    float area=dot(along,r1)*faceDirection;
    normal=normalize(abs(area)*normal-sign(area)*(dFdx(stoneRise)*r1+dFdy(stoneRise)*r2));
- }`,
+ }` : ''}`,
         )
   }
-  material.customProgramCacheKey = () => 'exposed:' + patina + ':' + terrain + ':' + material.onBeforeCompile.toString()
+  material.customProgramCacheKey = () => 'exposed:' + patina + ':' + rock + ':' + terrain + ':' + material.onBeforeCompile.toString()
 }

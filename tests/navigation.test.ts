@@ -13,41 +13,61 @@ import {
   wrapPi,
   writeMarkers,
 } from '../src/ui/navigation.ts'
+import { elkGround } from '../src/npc/elk-hunt.ts'
+import { mooring } from '../src/seafaring/berths.ts'
+import { ferryStops } from '../src/seafaring/crossing-layout.ts'
+import { sunAt } from '../src/simulation/calendar.ts'
+import { trail } from '../src/world/cove.ts'
 
 const near = (a: number, b: number) => assert.ok(Math.abs(wrapPi(a - b)) < 1e-9, `${a} ≈ ${b}`)
 
 test('the camera heading matches where it looks', () => {
-  // Yaw 0 looks along -z (south, out over the fjord); yaw π along +z (inland).
-  near(headingOf(0), Math.PI)
-  near(headingOf(Math.PI), 0)
-  // Yaw π/2 looks along -x, which is east on the map.
-  near(headingOf(Math.PI / 2), Math.PI / 2)
-  assert.equal(cardinal(headingOf(Math.PI)), 'N')
-  assert.equal(cardinal(headingOf(0)), 'S')
-  assert.equal(cardinal(headingOf(Math.PI / 2)), 'E')
-  assert.equal(cardinal(headingOf(-Math.PI / 2)), 'W')
+  // Yaw 0 looks along -z (north, out over the fjord); yaw π along +z (inland).
+  near(headingOf(0), 0)
+  near(headingOf(Math.PI), Math.PI)
+  // Yaw π/2 looks along -x, away from East Landing: west.
+  near(headingOf(Math.PI / 2), -Math.PI / 2)
+  assert.equal(cardinal(headingOf(0)), 'N')
+  assert.equal(cardinal(headingOf(Math.PI)), 'S')
+  assert.equal(cardinal(headingOf(-Math.PI / 2)), 'E')
+  assert.equal(cardinal(headingOf(Math.PI / 2)), 'W')
 })
 
-test('bearings follow the map: up is inland, right is -x', () => {
+test('bearings: east is +x, north is -z', () => {
   const at = { x: 0, z: 0 }
-  near(bearingTo(at, { x: 0, z: 50 }), 0)
-  near(bearingTo(at, { x: -50, z: 0 }), Math.PI / 2)
-  near(bearingTo(at, { x: 0, z: -50 }), Math.PI)
-  near(bearingTo(at, { x: 50, z: 0 }), -Math.PI / 2)
-  assert.equal(cardinal(bearingTo(at, { x: -30, z: 30 })), 'NE')
+  near(bearingTo(at, { x: 0, z: -50 }), 0)
+  near(bearingTo(at, { x: 50, z: 0 }), Math.PI / 2)
+  near(bearingTo(at, { x: 0, z: 50 }), Math.PI)
+  near(bearingTo(at, { x: -50, z: 0 }), -Math.PI / 2)
+  assert.equal(cardinal(bearingTo(at, { x: 30, z: -30 })), 'NE')
+})
+
+test('the compass agrees with the sun and the names of places', () => {
+  const at = { x: 0, z: 0 }
+  const sun = (hour: number) => cardinal(bearingTo(at, sunAt(hour * 3600).direction))
+  // An equinox day, the first of the year.
+  assert.equal(sun(6.5), 'E')
+  assert.equal(sun(12), 'S')
+  assert.equal(sun(17.5), 'W')
+  const [home, across] = ferryStops
+  assert.match(cardinal(bearingTo(home.landing, across.landing)), /E/)
+  // Ottar's skiff lies on the west side of the pier, and Ketil's elk in the
+  // western wood.
+  assert.match(cardinal(bearingTo({ x: 0, z: mooring.z }, mooring)), /W/)
+  assert.match(cardinal(bearingTo({ x: trail(elkGround.z), z: elkGround.z }, elkGround)), /W/)
 })
 
 test('a target straight ahead sits in the middle of the strip, one to the right is right of it', () => {
   const at = { x: 0, z: 0 }
-  // Looking north.
-  const heading = headingOf(Math.PI)
-  assert.equal(stripPosition(bearingTo(at, { x: 0, z: 40 }), heading, 1.2), 0)
-  const east = stripPosition(bearingTo(at, { x: -40, z: 40 }), heading, 1.2)!
+  // Looking north, over the fjord.
+  const heading = headingOf(0)
+  assert.equal(stripPosition(bearingTo(at, { x: 0, z: -40 }), heading, 1.2), 0)
+  const east = stripPosition(bearingTo(at, { x: 40, z: -40 }), heading, 1.2)!
   assert.ok(east > 0 && east < 1)
-  const west = stripPosition(bearingTo(at, { x: 40, z: 40 }), heading, 1.2)!
+  const west = stripPosition(bearingTo(at, { x: -40, z: -40 }), heading, 1.2)!
   assert.ok(west < 0 && west > -1)
   // Behind you is not on the strip.
-  assert.equal(stripPosition(bearingTo(at, { x: 0, z: -40 }), heading, 1.2), undefined)
+  assert.equal(stripPosition(bearingTo(at, { x: 0, z: 40 }), heading, 1.2), undefined)
 })
 
 test('the strip wraps around north', () => {

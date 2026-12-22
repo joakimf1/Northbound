@@ -100,7 +100,7 @@ export const henKind: Species = {
   shy: 1.7,
   wary: 3.4,
   stride: 0.16,
-  // The shed door faces the yard (south, -z).
+  // The shed door faces the yard (-z).
   roost: { x: shed.x, z: shed.z - shed.d / 2 - 0.35 },
   night: [20.75, 6],
 }

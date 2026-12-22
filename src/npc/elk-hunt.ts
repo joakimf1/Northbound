@@ -2,7 +2,7 @@
 // first village test and now real. Asking Ketil about the tracks and offering
 // to help sets the standing quest to 'offered' (conversations.ts). Once the
 // player can shoot (archery experience, from his mark or the deer), Ketil
-// sends them after a bull elk that feeds east of the inland trail between the
+// sends them after a bull elk that feeds west of the inland trail between the
 // wolves' ground and the boar. The elk exists only while the hunt is on
 // (src/world/hunt.ts asks `elkAbroad`): wary, three arrows, and five portions
 // of venison and a hide when dressed. Dressing it marks the clue 'taken';
@@ -29,7 +29,7 @@ export const elkQuest: QuestDefinition = {
     tracking: (game) =>
       knows(game, elkQuest, 'taken')
         ? 'The bull elk is down and dressed. Tell Ketil.'
-        : 'A bull elk feeds east of the inland trail, above the fox and below the boar. Walk quietly (C) once you find his prints; it takes three arrows. Dress him (N) and tell Ketil.',
+        : 'A bull elk feeds west of the inland trail, above the fox and below the boar. Walk quietly (C) once you find his prints; it takes three arrows. Dress him (N) and tell Ketil.',
     done: '',
   },
   steps: [
@@ -40,9 +40,9 @@ export const elkQuest: QuestDefinition = {
       when: (game) => game.standing.quest(elkHunt) === 'offered',
       refuse: (game) =>
         experience(game).archery < readyAt
-          ? 'Not yet. Put more arrows into my straw beyond the hall, or take a deer east of the trail. I want to see you hit what you aim at.'
+          ? 'Not yet. Put more arrows into my straw beyond the hall, or take a deer west of the trail. I want to see you hit what you aim at.'
           : undefined,
-      say: 'Good. He has been feeding east of the inland trail, past the fox, short of where the boar root. Look for prints the size of your hand. Walk quietly once you find them: he hears farther than any deer and runs sooner. One arrow only angers him; it takes three. Dress him where he falls and come and tell me.',
+      say: 'Good. He has been feeding west of the inland trail, past the fox, short of where the boar root. Look for prints the size of your hand. Walk quietly once you find them: he hears farther than any deer and runs sooner. One arrow only angers him; it takes three. Dress him where he falls and come and tell me.',
       to: 'tracking',
     },
     {
@@ -50,7 +50,7 @@ export const elkQuest: QuestDefinition = {
       topic: 'elk-where',
       from: ['tracking'],
       lacks: ['taken'],
-      say: 'Up the inland trail past the smallholding, then east of it, above the fox and below the boar. Keep clear of the wolves to the south. Quietly.',
+      say: 'Up the inland trail past the smallholding, then west of it, above the fox and below the boar. Keep clear of the wolves to the north. Quietly.',
     },
     {
       at: ketil,
@@ -74,7 +74,7 @@ export const elkQuest: QuestDefinition = {
 export function beginElkHunt(game: GameState) {
   game.deltas.set(elkQuest.state, 'tracking')
   game.standing.apply(ketil, { kind: 'quest', id: elkHunt, state: 'active' })
-  return 'Ketil’s elk feeds east of the inland trail.'
+  return 'Ketil’s elk feeds west of the inland trail.'
 }
 
 /** The bull is in the woods: the hunt is on and he is not yet dressed. */

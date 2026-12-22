@@ -191,6 +191,11 @@ export function landGrid() {
   }
   return { positions, indices, height }
 }
+/** How level the ground is: the y of its normal, 1 where it is flat. */
+export function uprightness(height: (x: number, z: number) => number, x: number, z: number) {
+  const e = 0.6
+  return 1 / Math.hypot(1, (height(x + e, z) - height(x - e, z)) / (2 * e), (height(x, z + e) - height(x, z - e)) / (2 * e))
+}
 export function createLand() {
   const grid = landGrid(),
     rng = random(7421)
@@ -247,6 +252,7 @@ export function createLand() {
     trees: trees.filter(
       (t) =>
         !cleared(t.x, t.z, 1.25) &&
+        uprightness(grid.height, t.x, t.z) > 0.64 &&
         routeDistance(t.x, t.z) >= 2.05 &&
         Math.hypot(t.x - mound.x, t.z - mound.z) > mound.radius + 2,
     ),

@@ -68,12 +68,12 @@ test('N sets the snare at the marked post', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('Ketil’s bull elk feeds east of the trail while his hunt is on', async ({ page }) => {
+test('Ketil’s bull elk feeds west of the trail while his hunt is on', async ({ page }) => {
   const { frames, errors } = await start(page, 'elk')
   await frames(4)
   await expect(page.locator('#road-work')).toContainText('Bull elk tracks')
   await page.keyboard.press('KeyL')
-  await expect(page.locator('#journal')).toContainText('Ketil’s elk · A bull elk feeds east of the inland trail')
+  await expect(page.locator('#journal')).toContainText('Ketil’s elk · A bull elk feeds west of the inland trail')
   expect(errors).toEqual([])
 })
 
@@ -85,7 +85,7 @@ test('the traveller reads a trail, rests, drinks and eats from the pack', async 
   await frames(7)
   await expect(motion).toContainText('Inspect tracks')
   await frames(19)
-  await expect(page.locator('#toast')).toContainText('toward the east')
+  await expect(page.locator('#toast')).toContainText('toward the west')
   await page.keyboard.press('6')
   await frames(8)
   await expect(motion).toContainText('Rest')

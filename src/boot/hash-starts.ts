@@ -35,7 +35,7 @@ export const reviewViews: Record<
   'view-tracks': { x:-2,z:104.63,yaw:0,pitch:.32 },
   'view-rail': { x:1171,z:30.75,yaw:0,pitch:.21 },
   'view-ford': { x:9.7,z:40,yaw:0,pitch:.23 },
-  'view-log': { x:18.797,z:6.656,yaw:-2.648,pitch:.26 },
+  'view-log': { x:12.269,z:22.864,yaw:-3.1,pitch:.26 },
   snare: { x:-3.5, z:93.8, yaw:0, pitch:.4 },
   wolves: { x:-14, z:112, yaw:Math.PI/2, pitch:.14 },
   bear: { x:-11, z:139, yaw:Math.PI/2, pitch:.14 },
@@ -69,6 +69,8 @@ export const reviewViews: Record<
   // The sheep on the slope west of the smallholding, the hens in its yard.
   'view-pasture': { x: -16.2, z: 63.2, yaw: 2.09, pitch: 0.16 },
   'view-yard': { x: -4.4, z: 62.4, yaw: 2.3, pitch: 0.34 },
+  // On the trail through the hunting camp, by the smoking rack.
+  'view-camp': { x: -0.4, z: 78.4, yaw: 1.05, pitch: 0.1 },
   // Toward the netmaker's cottage, where a raven usually sits.
   'view-raven': { x: 3.6, z: 20.5, yaw: -3.07, pitch: -0.12 },
   // The fronts of the hearth-house and the cottage at the wood's edge.

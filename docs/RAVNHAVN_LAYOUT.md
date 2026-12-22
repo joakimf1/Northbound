@@ -12,7 +12,7 @@ M3.1 extends the existing harbour uphill along the west bank of the creek. Coord
 
 Buildings and field footprints feed land clearance. New lanes reuse the terrain path shading and vegetation clearance. House pads are blended into the original terrain, so the renderer and physics sample the same height. New houses and farm buildings have solid shells. The farm plots and crops are visual fixtures. Household assignment, NPC home schedules, crop jobs and additional interiors are future work.
 
-Review the walk from the pier past the market into the smithy. The apron approaches the east opening from the south side of the anvil; the opposite side has a barrel. Follow the inland trail behind the market to the houses and take the west branch to the farms. Test daylight for landmarks and dusk for the workshop interior.
+Review the walk from the pier past the market into the smithy. The apron approaches the east opening from the harbour side of the anvil; the opposite side has a barrel. Follow the inland trail behind the market to the houses and take the west branch to the farms. Test daylight for landmarks and dusk for the workshop interior.
 
 ## Route materials and lighting
 
@@ -106,7 +106,7 @@ Draws are the main cost on the CPU side of WebGL; the extra triangles are off-sc
 
 ## The longhouse, 2026-12-13 (Claude)
 
-The hall stands on the meadow east of the creek, opposite the market, at x 24, z 15: 20 × 8 m, eaves 2.4 m, ridge 5.4 m, floor at 2.45 m, long axis east–west. The meadow there falls only about 1.7 m across the footprint, and grading eases the pad into the slope over 4 m. A footbridge (deck at 1.74 m) crosses the creek at z 14.6, and a lane runs from the market over it to the west gable door. A side door in the south wall faces the harbour. Inside: raised benches along both long walls (the south one stops at the side door), eight roof posts with tie beams, a 4.2 m long hearth, a high seat on the north bench and painted shields on the walls.
+The hall stands on the meadow east of the creek, opposite the market, at x 24, z 15: 20 × 8 m, eaves 2.4 m, ridge 5.4 m, floor at 2.45 m, long axis east–west. The meadow there falls only about 1.7 m across the footprint, and grading eases the pad into the slope over 4 m. A footbridge (deck at 1.74 m) crosses the creek at z 14.6, and a lane runs from the market over it to the west gable door. A side door in the long wall toward the harbour (north by the compass; `south` in the code). Inside: raised benches along both long walls (the harbour one stops at the side door), eight roof posts with tie beams, a 4.2 m long hearth, a high seat on the inland bench and painted shields on the walls.
 
 All numbers live in src/world/hall-layout.ts and feed terrain grading (cove.ts), vegetation clearance (sites.ts), the lane (pathDistance, the track mask, now 60 m wide) and the colliders (motor.ts: a floor at exactly floor height, walls with the two doorways, benches, hearth, posts, bridge deck). Since 2026-12-22 the outside (longhouse.ts) and the room (hall-interior.ts) are both built by joinery.ts from the same numbers; the Blender model and its baked light are gone. world/firelight.ts lights the room and whoever is in it from the hearth and damps the sky under the roof. Review starts: `#view-hall` (from the market) and `#view-hall-inside`.
 
@@ -114,7 +114,7 @@ All numbers live in src/world/hall-layout.ts and feed terrain grading (cove.ts),
 
 Two places worth the walk, both in src/world/routes.ts with their routes:
 
-- **Burial mound and ship setting** on the bluff east of the hall, about 21 m above the fjord: a 2.2 m grassy mound at (86, 2) with a 2.6 m memorial stone at its west foot, and an 18-stone ship setting (15 × 4.6 m, tall stem and stern stones) at (84, 13). The **coast path** leaves the hall's south door and climbs the slope above the fjord in five legs (17–27° on average). It is cut into the hillside as a level bench, rising steadily between waypoints, so the traveller never slides sideways on the slope.
+- **Burial mound and ship setting** on the bluff east of the hall, about 21 m above the fjord: a 2.2 m grassy mound at (86, 2) with a 2.6 m memorial stone at its west foot, and an 18-stone ship setting (15 × 4.6 m, tall stem and stern stones) at (84, 13). The **coast path** leaves the hall's side door and climbs the slope above the fjord in five legs (17–27° on average). It is cut into the hillside as a level bench, rising steadily between waypoints, so the traveller never slides sideways on the slope.
 - **Falls ledge** at the lip of the existing upland waterfall (the 4.8 m step in the river at z 224–227): a stone slab at (8.4, 228.2) that the traveller can stand on, about 3.4 m above the pool below, with a cairn beside it, reached by a short spur from the inland trail at z 231.
 
 Routes added after the first village are kept apart from the settled paths: trees and rocks on them are removed after generation, so the forest's random sequence is unchanged (this also now holds for the hall lane). The worn-path mask now covers x −24 to 100 and z −8 to 80. The map shows the coast path and arrows at its edge toward both places. Review starts: `#view-mound`, `#view-falls`.

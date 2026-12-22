@@ -1,23 +1,57 @@
 import * as T from 'three'
+import { random } from './cove.ts'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Weld before shaping so the normal field runs across the texture seam.
 // Yard projects the stone grain after placing the finished piece.
-const stones = [1, 3].map(level => {
-  const g = new T.IcosahedronGeometry(1, level)
-  g.deleteAttribute('normal')
-  g.deleteAttribute('uv')
-  return mergeVertices(g)
-})
+const balls = new Map<number, T.BufferGeometry>()
+function ball(level: number) {
+  let g = balls.get(level)
+  if (!g) {
+    const round = new T.IcosahedronGeometry(1, level)
+    round.deleteAttribute('normal')
+    round.deleteAttribute('uv')
+    balls.set(level, (g = mergeVertices(round)))
+  }
+  return g.clone()
+}
 
-export function stone(seed: number, large = false) {
-  const g = stones[large ? 1 : 0]!.clone()
+/**
+ * A stone about 1 in every direction from its middle. Small ones are rounded
+ * cobbles. A `large` one is broken off: flat faces at odd angles with worn
+ * edges between them; a number asks for so many splits of each side, for
+ * stones that are taller than a man.
+ */
+export function stone(seed: number, large: boolean | number = false) {
+  const g = ball(large === true ? 3 : large || 1)
   const p = g.attributes.position!
-  const flatten = (v: number) => v * (1.46 - .46 * v * v)
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
-    const r = 1 + .085 * Math.sin(5*x + 3*z + seed) * Math.cos(6*y - seed)
-    p.setXYZ(i, r * flatten(x) + .1*y, r * flatten(y), r * flatten(z))
+  if (large) {
+    const rng = random(Math.round(seed * 7919) + 11)
+    // The six sides of a rough block, and the corners knocked off it.
+    const faces = Array.from({ length: 13 }, (_, i) => {
+      const n = i < 6
+        ? new T.Vector3(+(i >> 1 === 0), +(i >> 1 === 1), +(i >> 1 === 2)).multiplyScalar(i % 2 ? 1 : -1)
+        : new T.Vector3(rng() - 0.5, (rng() - 0.5) * 0.9, rng() - 0.5).normalize()
+      if (i < 6) n.x += 0.36 * (rng() - 0.5), n.y += 0.3 * (rng() - 0.5), n.z += 0.36 * (rng() - 0.5)
+      n.normalize()
+      return n.divideScalar(i < 6 ? 0.86 + 0.16 * rng() : 0.9 + 0.26 * rng())
+    })
+    const at = new T.Vector3()
+    for (let i = 0; i < p.count; i++) {
+      at.fromBufferAttribute(p, i)
+      let sum = 0
+      for (const face of faces) sum += Math.max(0, at.dot(face)) ** 13
+      const { x, y, z } = at, rough = Math.sin(9 * x + 5 * z + seed) * Math.cos(8 * y - 4 * x - seed)
+      at.multiplyScalar(sum ** (-1 / 13) * (1 + 0.022 * rough + 0.012 * Math.sin(21 * z + 17 * y + seed)))
+      p.setXYZ(i, at.x, at.y, at.z)
+    }
+  } else {
+    const flatten = (v: number) => v * (1.46 - .46 * v * v)
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+      const r = 1 + .085 * Math.sin(5*x + 3*z + seed) * Math.cos(6*y - seed)
+      p.setXYZ(i, r * flatten(x) + .1*y, r * flatten(y), r * flatten(z))
+    }
   }
   g.computeVertexNormals()
   return g

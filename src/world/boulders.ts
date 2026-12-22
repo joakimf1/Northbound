@@ -1,6 +1,5 @@
 import { stone as roughStone } from './fjord-forms.ts'
 import { exposed } from './weather.ts'
-import { project, surface } from './grain.ts'
 import { nearby } from './nearby.ts'
 import * as T from 'three'
 import { random, type Land } from './cove.ts'
@@ -11,12 +10,12 @@ export function boulders(land: Land) {
   const dummy = new T.Object3D()
   // The first four of the sequence per tree went to the trees once.
   for (let i = 0; i < land.trees.length * 4; i++) rng()
-  const rock = new T.MeshStandardMaterial({ vertexColors: true, ...surface('rock') })
-  exposed(rock)
+  const rock = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 })
+  exposed(rock, { rock: true })
   const root = new T.Group()
   // Full shapes close by, plain ones for the slopes across the valley.
   const meshes = [true, false].map((close) => {
-    const basalt = project(roughStone(37, close))
+    const basalt = roughStone(37, close)
     const position = basalt.attributes.position!
     const tint = []
     for (let i=0;i<position.count;i++){
