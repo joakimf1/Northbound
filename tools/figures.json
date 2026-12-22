@@ -1,0 +1,30 @@
+{
+  "outlaw": {
+    "source": "Meshy_AI_bandit_n_model_20261128_image-to-3d-texture.glb",
+    "height": 1.8, "chin": 0.82, "shield": true,
+    "joints": { "Hips": [0,0.93,-0.02], "Spine": [0,1.04,-0.02], "Spine1": [0,1.17,-0.03], "Spine2": [0,1.31,-0.04], "Neck": [0,1.5,-0.03], "Head": [0,1.58,0], "HeadTop_End": [0,1.8,0.01],
+      "LeftShoulder": [0.05,1.45,-0.04], "LeftArm": [0.2,1.42,-0.05], "LeftForeArm": [0.355,1.18,-0.05], "LeftHand": [0.465,0.975,-0.02], "LeftHandEnd": [0.5,0.82,0],
+      "LeftUpLeg": [0.1,0.87,-0.02], "LeftLeg": [0.15,0.48,0], "LeftFoot": [0.17,0.11,-0.04], "LeftToeBase": [0.19,0.03,0.07], "LeftToeEnd": [0.2,0.02,0.2] }
+  },
+  "raider-chief": {
+    "source": "Meshy_AI_Bandit_L_Model_20261128_image-to-3d-texture.glb",
+    "height": 1.9, "chin": 0.84,
+    "joints": { "Hips": [0,1.0,-0.03], "Spine": [0,1.11,-0.04], "Spine1": [0,1.25,-0.05], "Spine2": [0,1.41,-0.06], "Neck": [0,1.62,-0.04], "Head": [0,1.69,0.02], "HeadTop_End": [0,1.9,0.02],
+      "LeftShoulder": [0.06,1.56,-0.05], "LeftArm": [0.24,1.5,-0.05], "LeftForeArm": [0.39,1.25,-0.04], "LeftHand": [0.475,1.06,0], "LeftHandEnd": [0.5,0.84,0.03],
+      "LeftUpLeg": [0.12,0.93,-0.03], "LeftLeg": [0.175,0.5,0], "LeftFoot": [0.2,0.12,-0.05], "LeftToeBase": [0.23,0.03,0.1], "LeftToeEnd": [0.25,0.02,0.22] }
+  },
+  "raider-hooded": {
+    "source": "Meshy_AI_Patchwork_Wanderer_20260730_texture.glb",
+    "height": 1.78, "chin": 0.83,
+    "joints": { "Hips": [0,0.93,0], "Spine": [0,1.04,0], "Spine1": [0,1.16,-0.01], "Spine2": [0,1.29,-0.02], "Neck": [0,1.47,-0.01], "Head": [0,1.55,0.02], "HeadTop_End": [0,1.78,0.03],
+      "LeftShoulder": [0.05,1.42,-0.02], "LeftArm": [0.18,1.39,-0.02], "LeftForeArm": [0.335,1.16,-0.03], "LeftHand": [0.445,0.965,0], "LeftHandEnd": [0.505,0.8,0.02],
+      "LeftUpLeg": [0.1,0.87,0], "LeftLeg": [0.17,0.49,-0.01], "LeftFoot": [0.2,0.11,-0.05], "LeftToeBase": [0.215,0.03,0.08], "LeftToeEnd": [0.22,0.02,0.17] }
+  },
+  "raider-masked": {
+    "source": "Meshy_AI_ninja_level_1_3d_20261125_image-to-3d-texture.glb",
+    "height": 1.74, "chin": 0.85,
+    "joints": { "Hips": [0,0.93,0], "Spine": [0,1.03,0], "Spine1": [0,1.14,0], "Spine2": [0,1.27,-0.02], "Neck": [0,1.45,-0.03], "Head": [0,1.52,0], "HeadTop_End": [0,1.74,0.02],
+      "LeftShoulder": [0.04,1.4,-0.04], "LeftArm": [0.17,1.385,-0.05], "LeftForeArm": [0.37,1.385,-0.05], "LeftHand": [0.575,1.39,-0.03], "LeftHandEnd": [0.71,1.395,-0.02],
+      "LeftUpLeg": [0.095,0.87,0], "LeftLeg": [0.145,0.47,-0.01], "LeftFoot": [0.155,0.1,-0.06], "LeftToeBase": [0.165,0.03,0.06], "LeftToeEnd": [0.17,0.02,0.16] }
+  }
+}

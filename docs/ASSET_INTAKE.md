@@ -177,9 +177,9 @@ The runtime aligns the wrists to the oars, closes the hands during the grasp and
 
 ## Third batch: 31 unrigged Meshy models, reviewed 2026-12-22
 
-Nothing here is committed or used yet. The names are Meshy's file names. The buildings and ships are in the release `mostly_buildings_and_other_stuff_1.zip`; the owner holds the originals of the rest. All uses below are proposals.
+Four are in the game: the outlaw and the three road raiders (below). The rest are not committed. The names are Meshy's file names. The buildings and ships are in the release `mostly_buildings_and_other_stuff_1.zip`; the owner holds the originals of the rest. All uses below are proposals.
 
-**License: open.** Most files were downloaded from meshy.ai, and some names suggest other people's Community models. Before any file is committed, record for each whether the owner generated it or who published it, and under which terms.
+**License.** Meshy Community models. The owner confirmed on 2026-12-22 that they are free to use for anything.
 
 **State.** One mesh and one PBR material each, no skeleton, no clips. 4,500 to 8 million triangles, 2048² to 8192² textures. Characters face +Z and are 0.95 or 1.9 units tall, so scale each to its height.
 
@@ -189,9 +189,23 @@ Nothing here is committed or used yet. The names are Meshy's file names. The bui
 | Adapt | one of the two monks (a traveller from the south), Medieval_Blacksmith_Workshop_Tools and Rustic_Medieval_Workshop_Props (split into single props), Rustic_Butcher_s_Stall (market day; replace the white trays), Viking_Armory (already in public/assets/props; split off shields), Ragged_Mantle and Viking_Woodsman_Attire (player clothing; the outfit has no head or hands), Blacksmith_Forge_Hut, Dragonroof_Longhall, Thatched_Log_Cabin and Realistic_Vikingstyle (new places, not replacements), Long_Ship (its crew is part of the mesh: far out on the fjord only), Dire_Wolf (a rare beast of folklore; needs a four-legged rig and calmer eyes) |
 | Skip | Wasteland_Sun_Pilgrim (modern kit, hands fused in prayer), Peasant_Girl_with_Wooden_Bucket (painted light, doll-like face, bucket fused), Medieval_Armory_Stall (high medieval), Viking_Roundhouse (a version is already in public/assets/buildings, unused), Vikingstyle (near copy of Realistic_Vikingstyle) |
 
-### Recipe that worked (tested on bandit_n and The_Weathered_Matriarch)
-1. Reduce in two passes with meshoptimizer `simplifyWithAttributes` (UV and normal weights): first the body with the head locked, then the head with the body locked. About 9,000 triangles for the head and 13,000 for the body kept the faces of three figures; 15,000 spread evenly tore them at the UV seams. Then `compactPrimitive`, or the unused vertices stay in the file. 1.7 to 3.3 MB with 2048² WebP, before gltfpack.
-2. Place the joints by hand from front and side views. Blender's automatic weights work on the clean low meshes; on reduced heavy meshes they fail, so weight a 12 mm voxel shell instead and copy to the nearest points.
-3. Bend the limbs to the traveller's rest directions with those weights, keep the traveller's joint rotations and move only the joints. The clips then play without retargeting; scale the hip translation by hip height.
+### In the game: the outlaw and the road raiders
 
-Still to solve: legs show through long skirts, the hands have no finger bones, small dark flecks remain at some seams, and the figures have not been seen in the game's own light.
+| File | Source model | Triangles | Packed | Height | Holds |
+| --- | --- | --- | --- | --- | --- |
+| `characters/npc-outlaw.glb` | bandit_n | 19,105 | 1.93 MB | 1.80 m | hand axe, round shield |
+| `characters/npc-raider-chief.glb` | Bandit_L | 30,406 | 2.28 MB | 1.90 m | broad axe |
+| `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 0.89 MB | 1.78 m | bearded axe |
+| `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.51 MB | 1.74 m | hand axe |
+
+The 24 joints of `meshy-humanoid-v1` at the traveller's rest rotations. Colour 2048², normal 1024², roughness 512², WebP. Clips: Idle, Walking and Running (the traveller's, unarmed); Idle_12, Alert, Armed_Walk, Axe_Chop, Block, Hit_React, Hit_React_2, Surrender and Shrug (Brand's, turned over bone by bone). The weapons are the game's own item models, not part of the figures.
+
+### Rigging a figure
+Add the figure to `tools/figures.json` (source file, height, where the chin is, joints read off front and side views; `shield` if he carries one), then:
+1. `node tools/reduce-figure.mjs figure source.glb reduced.glb`. The body first with the head locked, then the head with the body locked. About 8,000 triangles in the head keeps a face; 15,000 spread evenly over the figure tore faces along the UV seams.
+2. `node tools/assemble-figure.mjs rest rest.json`, then `python3 tools/rig_figure.py figure reduced.glb rest.json out` (Blender as a module, bpy 5.3.1). Finds the wrists and palms from the model, weighs a voxel shell when heat fails on the mesh itself, and turns limbs and palms to the traveller's rest pose so every grip and clip fits.
+3. `node tools/assemble-figure.mjs figure reduced.glb out figure.glb` puts it on the skeleton, makes the clips and sets the lowest sole on the ground in every frame. Then `tools/pack-characters.mjs`, once.
+
+Outfits (`src/character/outfits.ts`): five people per figure, dyed, woven, bearded and muddied in the shader from the one texture. A new figure needs its two garments described in `wardrobe`: share of red and green, spread, lightness and heights.
+
+Limits: legs can show through long skirts, the hands have no finger bones, and the source models are not in the repository.

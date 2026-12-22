@@ -1,6 +1,6 @@
 import {
   Float32BufferAttribute,
-  BufferGeometry,
+  Group,
   Matrix4,
   Mesh,
   Object3D,
@@ -120,11 +120,16 @@ function pickupPose(model: Object3D, root: Object3D, hand: Object3D) {
   }
 }
 
+/**
+ * `held` is a weapon of its own in the hand (brigands.ts). Without one the axe
+ * is part of the body's mesh, like Brand's, and is cut loose from it.
+ */
 export function droppedAxe(
   model: Object3D,
   hand: Object3D,
   root: Object3D,
   ground: (x: number, z: number) => number,
+  held?: Object3D,
 ) {
   let skin: SkinnedMesh | undefined
   model.traverse((n) => {
@@ -134,42 +139,67 @@ export function droppedAxe(
   const mesh = skin,
     full = mesh.geometry
   let split: ReturnType<typeof splitAxe>
-  let axe: Mesh<BufferGeometry> | undefined
+  let axe: Object3D | undefined
   const start = new Vector3(),
     landing = new Vector3(),
     spin = new Quaternion(),
     rest = new Quaternion()
   const y = new Vector3(0, 1, 0),
-    dir = new Vector3(0.483, 0.334, -0.18).normalize()
+    dir = held
+      ? new Vector3(0, 1, 0).applyQuaternion(held.quaternion)
+      : new Vector3(0.483, 0.334, -0.18).normalize()
   const pickup = pickupPose(model, root, hand)
   const grip = new Quaternion(),
     inverse = new Quaternion(),
     local = new Vector3()
   let elapsed = 0,
     unavailable = false
+  /** The weapon in the hand is gone while its twin lies on the ground. */
+  function empty(yes: boolean) {
+    if (held) held.visible = !yes
+    else mesh.geometry = yes ? split!.empty : full
+  }
+  function loosen() {
+    if (held) {
+      // The hand's frame in metres, with the weapon as it sits in it.
+      const frame = new Group()
+      const twin = held.clone()
+      const size = hand.getWorldScale(local).x || 1
+      twin.position.multiplyScalar(size)
+      twin.scale.multiplyScalar(size)
+      twin.visible = true
+      frame.add(twin)
+      return frame
+    }
+    split = splitAxe(mesh, hand)
+    return split && new Mesh(split.loose, mesh.material)
+  }
   function update(remaining: number, dt: number, down = false) {
     if (unavailable) return
     if (!remaining) {
-      if (axe) axe.visible = false
-      mesh.geometry = full
+      if (axe?.visible) {
+        axe.visible = false
+        empty(false)
+      }
       return
     }
     if (!axe) {
-      split = splitAxe(mesh, hand)
-      if (!split) {
+      axe = loosen()
+      if (!axe) {
         unavailable = true
         return
       }
-      axe = new Mesh(split.loose, mesh.material)
-      axe.castShadow = true
-      axe.frustumCulled = false
+      axe.traverse((node) => {
+        node.castShadow = true
+        node.frustumCulled = false
+      })
       axe.name = 'fallen-axe'
       axe.visible = false
       root.add(axe)
     }
     if (!axe.visible) {
       elapsed = 0
-      mesh.geometry = split!.empty
+      empty(true)
       axe.visible = true
       root.worldToLocal(hand.getWorldPosition(start))
       root.getWorldQuaternion(spin).invert().multiply(hand.getWorldQuaternion(rest))
