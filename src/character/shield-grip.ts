@@ -20,9 +20,14 @@ export const itemBoard: Board = {
 }
 
 /** The middle of the bar in the model, which faces −x with its bar along z. */
-const bar = new Vector3(-0.0235, 0.12, 0)
+const bar = new Vector3(-0.0115, 0.12, 0)
 const m = new Matrix4(), q = new Quaternion(), x = new Vector3(), z = new Vector3(1, 0, 0), y = new Vector3(), at = new Vector3()
 
+/**
+ * With the fist in the hole behind the boss, the forearm has to come out of
+ * the hole again before the board begins: it can never lie along the board.
+ */
+const least = 0.7
 const up = new Vector3(0, 1, 0), side = new Vector3(), deep = new Vector3(), own = new Quaternion()
 /**
  * The hand in line with a forearm along `fore`, turned so that the shield
@@ -30,7 +35,7 @@ const up = new Vector3(0, 1, 0), side = new Vector3(), deep = new Vector3(), own
  * then faces in the hand's frame. Returns how far off it is.
  */
 export function layShield(board: Board, fore: Vector3, faces: Vector3, hand: Quaternion, local: Vector3) {
-  const tip = board.tips ? MathUtils.clamp(Math.asin(MathUtils.clamp(fore.dot(faces), -1, 1)), -0.15, 1.2) : 0
+  const tip = board.tips ? MathUtils.clamp(Math.asin(MathUtils.clamp(fore.dot(faces), -1, 1)), least, 1.2) : 0
   local.copy(board.faces)
   if (board.tips) local.multiplyScalar(Math.cos(tip)).addScaledVector(up, Math.sin(tip))
   m.makeBasis(side.copy(board.faces).setY(0).normalize(), up, deep.crossVectors(side, up))

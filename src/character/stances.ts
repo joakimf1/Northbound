@@ -177,7 +177,10 @@ export function stances(model: Object3D): Map<Stance, AnimationClip> | undefined
   const before = bones.map((b) => b.quaternion.clone())
   const hipsBefore = hips!.position.clone()
 
-  model.updateWorldMatrix(true, true)
+  model.updateWorldMatrix(true, false)
+  // Only this call also places the skin: without it a model that has just
+  // been loaded has no hands to measure, and stands with its palms turned out.
+  model.updateMatrixWorld(true)
   // The models face +z.
   const actor = model.matrixWorld.clone().multiply(new Matrix4().makeRotationY(Math.PI))
   const toActor = actor.clone().invert()

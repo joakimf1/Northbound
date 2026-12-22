@@ -4,7 +4,7 @@
 // through its owner. See tests/natural.ts for the measures.
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { SkinnedMesh } from 'three'
+import { Vector3, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { brigands, type Brigand } from '../src/character/brigands.ts'
 import { forms, weapons, type FormId } from '../src/character/forms.ts'
@@ -58,11 +58,39 @@ for (const name of arms) for (const shield of [false, true]) {
   })
 }
 
+// Between the fights: what he carries as he stands, walks, runs and guards.
+for (const name of melee) for (const shield of [false, true]) {
+  if (shield && ['dane-axe', 'hunting-spear'].includes(name)) continue
+  test(`the ${name}${shield ? ' and a shield' : ''}: carried as a body can`, async (t) => {
+    t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+    const f = await fighter(name, shield)
+    const eye = watch(f.actor.root, f.actor.model), end = (y: number) => f.prop.localToWorld(new Vector3(0, y, 0))
+    const wrong: string[] = []
+    for (const stowed of [true, false]) for (const [gait, speed, guard] of [['standing', 0, 0], ['walking', 1.5, 0], ['running', 4.2, 0], ['on guard', 0, 1]] as const) {
+      if (stowed && guard) continue
+      f.reset()
+      if (stowed) f.blade.reset()
+      else f.blade.ready(true)
+      f.held.stow('mainHand', stowed)
+      Object.assign(f.pose, { speed, forward: speed })
+      for (let i = 0; i < 50; i++) f.step(1 / 60, undefined, [], guard)
+      for (let i = 0; i < 100; i++) {
+        f.step(1 / 60, undefined, [], guard)
+        const long = [end(f.rear), end(f.front)] as const
+        const board = f.actor.bones.leftHand.children.find((node) => node.name === 'gear:northbound:round-shield')
+        eye.see({ [stowed ? 'hung' : 'haft']: long, shield: board && boardOf(board) }, String(i), { jumps: i > 0 })
+      }
+      wrong.push(...eye.faults().map((fault) => `${stowed ? 'sheathed' : 'in hand'}, ${gait}: ${fault}`))
+    }
+    assert.deepEqual(wrong, [])
+  })
+}
+
 for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
   test(`${id ?? 'Brand'}: every attack is one a body can do`, async () => {
     const who = await opponent(id)
     // Brand's shield is strapped to his arm.
-    const eye = watch(who.root, who.scene, id ? undefined : frostfangHands, id ? {} : { elbow: [-0.02, Infinity] })
+    const eye = watch(who.root, who.scene, id ? undefined : frostfangHands, id ? {} : { elbow: [-0.02, Infinity], forearm: [-Infinity, Infinity] })
     const wrong: string[] = []
     let count = 0
     const attacks = ['chop', 'cut', 'reap', 'combo'] as const

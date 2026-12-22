@@ -85,7 +85,7 @@ const shape = (z) => {
   const deep = 0.0125 + (0.0075 - 0.0125) * out - 0.003 * end, wide = 0.0145 + (0.019 - 0.0145) * out - 0.009 * end
   // In the hand where src/character/shield-grip.ts has it.
   const lies = back(Math.abs(z)) + deep - 0.0008
-  return { deep, wide, x: -0.0235 + (lies + 0.0235) * out, square: 2 + 1.6 * out }
+  return { deep, wide, x: -0.0115 + (lies + 0.0115) * out, square: 2 + 1.6 * out }
 }
 const bars = []
 for (let i = 0; i <= steps; i++) {

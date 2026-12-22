@@ -6,9 +6,12 @@ import {
   BoxGeometry,
   CylinderGeometry,
   Group,
+  LatheGeometry,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
+  Vector2,
   Vector3,
   DoubleSide,
   Euler,
@@ -24,9 +27,10 @@ import { ironHelmet } from '../items/helmet.ts'
 import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
-const brass = new MeshStandardMaterial({ color: 0x9a7b3c, metalness: 0.3, roughness: 0.55, side: DoubleSide })
+const brass = new MeshStandardMaterial({ color: 0x8a6c3a, metalness: 0.35, roughness: 0.5, side: DoubleSide })
 const wood = new MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.9 })
 const leather = new MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 })
+const sheathed = new MeshStandardMaterial({ color: 0x3d2516, roughness: 0.62 })
 const paint = new MeshStandardMaterial({ color: 0x8c2f2a, roughness: 0.8 })
 
 function part(mesh: Mesh, x: number, y: number, z: number) {
@@ -41,18 +45,30 @@ const rod = (r: number, h: number, m = wood) =>
 
 // Reuse fittings across equipment swaps. The scabbard and sling remain
 // attached to the body as the weapon itself transfers to the hand.
-const collar = new CylinderGeometry(.037,.037,.046,20,1,true)
-const scabbard = new CylinderGeometry(.034,.053,.79,20).scale(.68,1,1)
+const collar = new CylinderGeometry(.037,.037,.046,28,1,true)
+// Two thin boards under leather, as wide and as thick as the blade needs.
+const flat = .42
+const sleeve = (from: number, to: number, more = 0) => {
+  const wide = (y: number) => .0335 - .0085 * (y - .098) / .82
+  const profile = Array.from({ length: 9 }, (_, i) => MathUtils.lerp(from, to, i / 8)).map((y) => new Vector2(wide(y) + more, y))
+  // The end is round, the mouth and the edges of the bands turn in.
+  if (to > .9) profile.push(...[.35, .7, .95, 1].map((t) => new Vector2((wide(to) + more) * Math.sqrt(1 - t * t), to + .022 * t)))
+  else profile.push(new Vector2(wide(to) - .003, to + .0008))
+  profile.unshift(new Vector2(wide(from) - .004, from - .0008))
+  return new LatheGeometry(profile, 40).scale(1, 1, flat)
+}
+const scabbard = sleeve(.098, .905)
+const fittings = [sleeve(.096, .136, .0018), sleeve(.196, .216, .0022), sleeve(.838, .907, .0022)]
 // Anchor the suspended fittings to the belt or back harness on the same
 // bone as the sheath, so they stay taut through a lunge and a torso turn.
 const strap = new CylinderGeometry(.018,.017,1,16).scale(1,1,.28)
 function suspend(sheath: Group, family:string, holster: Socket) {
-  const long = family === 'spear' || family === 'twoHandedAxe'
+  // The sling of a long haft goes in under the cloak.
+  if (family === 'spear' || family === 'twoHandedAxe') return
   const inverse = sheath.quaternion.clone().invert()
   for(const sign of [-1,1]) {
     const from = new Vector3(0,family==='sword' && sign>0 ? .19 : .13,0)
-    const to = long ? new Vector3(-.1,.12+.08*sign,-.1)
-      : new Vector3(-.12,.19,.025+.075*sign)
+    const to = new Vector3(-.12,.19,.025+.075*sign)
     to.sub(new Vector3(...holster.position)).applyQuaternion(inverse)
     const band = new Mesh(strap,leather)
     band.position.lerpVectors(from,to,.5)
@@ -64,12 +80,8 @@ function suspend(sheath: Group, family:string, holster: Socket) {
 function hanger(family:string) {
   const g = new Group()
   if (family==='sword') {
-    g.add(part(new Mesh(scabbard,leather),0,.5,0))
-    for (const y of [.126,.19,.87]) {
-      const band=part(new Mesh(collar,brass),0,y,0)
-      band.scale.set(.99,.42,y>.8 ? 1 : 1.48)
-      g.add(band)
-    }
+    g.add(part(new Mesh(scabbard,sheathed),0,0,0))
+    for (const fitting of fittings) g.add(part(new Mesh(fitting,brass),0,0,0))
   } else {
     const loop=part(new Mesh(collar,leather),0,.135,0)
     loop.scale.setScalar(.86)

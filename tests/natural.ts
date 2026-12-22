@@ -25,6 +25,8 @@ export interface Held {
   haft?: readonly [Vector3, Vector3]
   /** The board of a shield: its middle, the way it faces and its radius. */
   shield?: { at: Vector3; faces: Vector3; radius: number }
+  /** A sheathed weapon from its lower end to its tip. */
+  hung?: readonly [Vector3, Vector3]
 }
 
 /** The board of the round shield in src/items/item-models.ts. */
@@ -61,7 +63,7 @@ export function measure(root: Object3D, model: Object3D, held: Held = {}, hands 
     const palm = own(hands.palm)
     palm.addScaledVector(fore, -palm.dot(fore)).normalize()
     const twist = Math.atan2(v().crossVectors(inward, palm).dot(fore) * one, inward.dot(palm)) * degrees
-    return { bend: own(hands.fingers).angleTo(fore) * degrees, twist: elbow > 12 ? twist : 0, elbow }
+    return { bend: own(hands.fingers).angleTo(fore) * degrees, twist: elbow > 20 ? twist : 0, elbow }
   }
 
   const hips = own(at('Hips'))
@@ -89,8 +91,8 @@ export function measure(root: Object3D, model: Object3D, held: Held = {}, hands 
   const trunk = [at('Hips').lerp(at('Spine'), 0.2), at('Neck').lerp(at('Spine2'), 0.4)] as const
   const head = at('Head').add(v().set(0, 0.09 * scale, 0))
   const legs = (['Left', 'Right'] as const).flatMap((s) => [[at(s + 'UpLeg').lerp(at(s + 'Leg'), 0.25), at(s + 'Leg')], [at(s + 'Leg'), at(s + 'Foot')]] as [Vector3, Vector3][])
-  const { haft, shield } = held
-  const room = { trunk: Infinity, head: Infinity, legs: Infinity, board: Infinity, shield: Infinity, elbow: Infinity, tilt: 0 }
+  const { haft, shield, hung } = held
+  const room = { trunk: Infinity, head: Infinity, legs: Infinity, board: Infinity, shield: Infinity, elbow: Infinity, forearm: Infinity, hilt: Infinity, tilt: 0 }
   if (haft) {
     room.trunk = apart(...haft, ...trunk) / scale
     room.head = apart(...haft, head, head.clone().add(v().set(0, 0.01, 0))) / scale
@@ -111,6 +113,13 @@ export function measure(root: Object3D, model: Object3D, held: Held = {}, hands 
     room.tilt = Math.asin(Math.min(1, Math.abs(shield.faces.y))) * degrees
     // The arm that carries it is behind it.
     room.elbow = -at('LeftForeArm').sub(shield.at).dot(shield.faces) / scale
+    // It goes into the hole behind the boss, 6 cm wide, and never through
+    // the wood.
+    const from = at('LeftHand'), to = at('LeftForeArm')
+    for (let i = 0; i <= 16; i++) {
+      const p = from.clone().lerp(to, i / 16).sub(shield.at), out = p.dot(shield.faces)
+      if (p.addScaledVector(shield.faces, -out).length() > 0.05 * scale) room.forearm = Math.min(room.forearm, -out / scale - 0.04)
+    }
     if (haft) {
       const [a, b] = haft.map((p) => p.clone().sub(shield.at).dot(shield.faces)) as [number, number]
       if (a * b < 0) {
@@ -118,6 +127,12 @@ export function measure(root: Object3D, model: Object3D, held: Held = {}, hands 
         room.board = hit.distanceTo(shield.at) - shield.radius
       }
     }
+  }
+  // The arms hang and swing clear of what is at the hip or on the back.
+  if (hung) for (const side of ['Left', 'Right'] as const) {
+    const elbow = at(side + 'ForeArm'), hand = at(side + 'Hand')
+    hand.add(hand.clone().sub(elbow).normalize().multiplyScalar(0.09 * scale))
+    room.hilt = Math.min(room.hilt, apart(...hung, at(side + 'Arm'), elbow) / scale, apart(...hung, elbow, hand) / scale)
   }
   return {
     right: wrist('Right'), left: wrist('Left'), shins, thighs, balance, knee, twist, room,
@@ -191,6 +206,7 @@ export const limits = {
   trunk: [0.08, Infinity], head: [0.095, Infinity], legs: [0.03, Infinity], board: [-0.045, Infinity],
   // The shield from the body, and in front of the elbow that carries it.
   shield: [0, Infinity], elbow: [0.05, Infinity],
+  forearm: [-0.005, Infinity], hilt: [0.07, Infinity],
   // Degrees the board leans from upright.
   tilt: [0, 35],
   // Degrees any joint turns in a sixtieth of a second.

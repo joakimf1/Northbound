@@ -57,10 +57,12 @@ export async function fighter(weapon: string, shield = false) {
   alone.quaternion.identity()
   alone.scale.setScalar(1)
   alone.updateMatrixWorld(true)
+  const length = new Box3().setFromObject(alone)
   return {
     actor, held, blade, strike, strokes, base, tip, pose, prop,
     /** The lower end of the weapon, along it from the fist. */
-    rear: Math.min(0, new Box3().setFromObject(alone).min.y + 0.03),
+    rear: Math.min(0, length.min.y + 0.03),
+    front: length.max.y,
     style: styleFor(spec),
     twoHanded: !!spec?.twoHanded,
     reset() {
@@ -92,7 +94,8 @@ export async function fighter(weapon: string, shield = false) {
       strokes.update(dt, strike, () => 0, { ...actor.stance, guard: { weight: guard, angle: 0 } })
       actor.root.updateMatrixWorld(true)
       const a = base.toArray(), b = tip.toArray()
-      assert.ok(held.bladeSegment('mainHand', base, tip))
+      // A sheathed weapon has no edge to hit with.
+      assert.ok(held.bladeSegment('mainHand', base, tip) || !strike.playing)
       return strike.cutting && bodies.some((body) => !!sweepHit(a, b, base.toArray(), tip.toArray(), body))
     },
     /** How far the left palm is from the middle of the haft. */
