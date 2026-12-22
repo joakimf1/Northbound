@@ -87,3 +87,22 @@ for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
     assert.deepEqual(wrong, [])
   })
 }
+
+// A reduced mesh can have triangles from the shoulder to the wrist, which cut
+// through the arm when it bends; tools/split-long-triangles.mjs mends them.
+test('no opponent has skin that tears open when he strikes', async () => {
+  for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
+    const who = await opponent(id)
+    const skins: SkinnedMesh[] = []
+    who.scene.traverse((node) => { if ((node as SkinnedMesh).isSkinnedMesh) skins.push(node as SkinnedMesh) })
+    for (const attack of ['chop', 'cut', 'reap'] as const) {
+      for (let i = 0; i < 30; i++) who.step()
+      let torn = 0
+      for (let i = 0; i < 90; i++) {
+        who.step(attack, i / 60)
+        if (i % 15 === 0) torn = Math.max(torn, skins.reduce((sum, skin) => sum + flaps(skin, 0.18, 0.25), 0))
+      }
+      assert.equal(torn, 0, `${id ?? 'Brand'} ${attack}: ${torn} long edges`)
+    }
+  }
+})
