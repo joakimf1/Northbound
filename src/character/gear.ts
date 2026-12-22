@@ -83,6 +83,8 @@ function hanger(family:string) {
     g.add(part(new Mesh(scabbard,sheathed),0,0,0))
     for (const fitting of fittings) g.add(part(new Mesh(fitting,brass),0,0,0))
   } else {
+    // Nothing is left on the back when a long haft is in the hands.
+    if (family==='spear' || family==='twoHandedAxe') return g
     const loop=part(new Mesh(collar,leather),0,.135,0)
     loop.scale.setScalar(.86)
     g.add(loop)

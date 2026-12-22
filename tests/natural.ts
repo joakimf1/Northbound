@@ -227,7 +227,8 @@ export function watch(root: Object3D, model: Object3D, hands = travellerHands, o
       }
       for (const [name, value] of Object.entries(found) as [Fault, number][]) {
         const [least, most] = own[name] ?? limits[name]
-        const off = Math.max(least - value, value - most)
+        // A number that is none hides the whole figure.
+        const off = Number.isNaN(value) ? Infinity : Math.max(least - value, value - most)
         if (off > 0 && off > (worst.get(name)?.off ?? 0)) worst.set(name, { off, says: `${name}${name === 'jump' ? ` of ${which}` : ''} ${value.toFixed(Math.abs(value) > 3 ? 0 : 2)} at ${when}` })
       }
     },

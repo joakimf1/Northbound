@@ -1,7 +1,8 @@
 import { AnimationMixer, Group, LoopOnce, type AnimationAction } from 'three'
 import { regionalWorker } from './residents.ts'
 import { foeAttacks, type FoeAttack } from '../combat/foe-attacks.ts'
-import { foeBody, type Blow } from './foe-body.ts'
+import { foeBody } from './foe-body.ts'
+import type { Blow } from './reactions.ts'
 import { brigand, letGo, type Fighter, type Person } from './brigands.ts'
 import { frostfang } from './sparring-partner.ts'
 

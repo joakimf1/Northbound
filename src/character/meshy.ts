@@ -1,4 +1,5 @@
 import { palmReach } from './limb-reach.ts'
+import type { Blow } from './reactions.ts'
 import { settled } from './stances.ts'
 import { fieldPose } from './field-pose.ts'
 import type { Activity } from './field-actions.ts'
@@ -253,7 +254,8 @@ export async function loadMeshyTraveller() {
   let lift = 0
   let carrying = 0
   let landSeen = Infinity
-  const stance = { still: 0, struck: 0 }
+  const stance: { still: number; struck: number; blow?: { id: Blow; count: number } } = { still: 0, struck: 0 }
+  let blows = 0
 
   function update(
     pose: Pose,
@@ -363,8 +365,11 @@ export async function loadMeshyTraveller() {
     const flinchShare =
       Math.min(1, flinchTime / 0.08) *
       Math.min(1, Math.max(0, (flinchLength - flinchTime) / 0.3))
-    const flinched = over(flinchAction, flinchShare * 0.85, flinchTime)
-    stance.still = armed && floor && !climbing && !activity?.weight ? loco.weights.idle * guard : 0
+    // With a weapon out fight-body.ts tells the blow instead of the clip.
+    const fights = armed && floor && !climbing && !activity?.weight ? guard : 0
+    const flinched = over(flinchAction, flinchShare * 0.85 * (1 - fights), flinchTime)
+    stance.still = loco.weights.idle * fights
+    stance.blow = fights > 0.5 && flinchTime < 0.92 ? { id: wound === 'head' ? 'rocked' : 'doubled', count: blows } : undefined
     stance.struck = flinched
     // The airborne pose hangs its feet below the root; lift it clear.
     const inAir = loco.weights.air + loco.weights.fall + loco.weights.start
@@ -497,6 +502,7 @@ export async function loadMeshyTraveller() {
     flinch(zone:HitZone='body') {
       wound=zone
       if (flinchAction) flinchTime = 0
+      blows++
     },
     /** Stands at once after a respawn or teleport: no air pose or landing. */
     reset() {
@@ -506,7 +512,7 @@ export async function loadMeshyTraveller() {
       flinchTime = Infinity
       planter.reset()
     },
-    /** For player-strokes.ts: 0–1 standing with a weapon out, and reeling. */
+    /** For player-strokes.ts: 0–1 standing with a weapon out, reeling, and the blow he takes. */
     get stance() {
       return stance
     },

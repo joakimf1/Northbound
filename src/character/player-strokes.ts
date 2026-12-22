@@ -7,6 +7,7 @@ import { javelin, twoHands } from '../items/armoury.ts'
 import { fightBody, type Shown } from './fight-body.ts'
 import type { Floor } from './foot-ik.ts'
 import { inHand } from './prop-pose.ts'
+import { reactions, type Blow } from './reactions.ts'
 import { seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
 import { driven, inGrip, type Grip } from './stroke-poses.ts'
@@ -21,8 +22,10 @@ export interface Stance {
   still: number
   /** The guard, as in guard.ts. */
   guard?: { weight: number; angle: number }
-  /** 0–1: reeling from a blow. */
+  /** 0–1: the clip of a blow has the body. */
   struck?: number
+  /** The blow taken with a weapon out, told anew by its number. */
+  blow?: { id: Blow; count: number }
 }
 
 /** The layers of a stroke: what is left of the last one, and the new. */
@@ -42,6 +45,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
   const seat = new Quaternion()
   let seax: Object3D | undefined
   let breath = 0
+  const hurt = reactions()
   return {
     body,
     restore() {
@@ -51,7 +55,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       seax?.quaternion.copy(seat)
       seax = undefined
     },
-    update(dt: number, strike: Strike, floor: Floor, { still, guard, struck = 0 }: Stance = { still: 0 }) {
+    update(dt: number, strike: Strike, floor: Floor, { still, guard, struck = 0, blow }: Stance = { still: 0 }) {
       const held = inHand(hands[0]!)
       const id = held?.name.slice(5)
       const shield = hands[1]!.children.find((node) => node.visible && node.name === 'gear:northbound:round-shield')
@@ -63,14 +67,21 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       const shoves = strike.id === 'bash' && strike.playing ? strike.bodyWeight : 0
       const covers = Math.max(shoves, rest * (guard?.weight ?? 0))
       breath += dt
+      // A blow that got past the shield knocks it down a little.
+      const blows = hurt.update(dt, blow, grip)
+      // On the move only the upper body takes it, and the legs go on.
+      const swings = strike.bodyWeight
+      const strides = hurt.share && (1 - still) * (1 - swings) * hurt.share / (1 - (1 - rest) * (1 - swings) * (1 - hurt.share))
       const share = body.update(dt, {
         layers: [
           { id: ({ one: 'stand', haft: 'standHaft', shaft: 'standPike' } as const)[grip], time: breath, weight: rest },
           ...(guard ? [{ id: both ? 'bar' : shield ? 'wall' : 'parry', time: breath, weight: rest * guard.weight } as const] : []),
           ...strokeLayers(strike, grip),
+          ...blows,
         ],
+        dazed: hurt.dazed, strides,
         step: form.pose && strike.playing ? { id: inGrip(form.pose, grip), time: strike.time, count: strike.count, travel: strike.travel } : undefined,
-        both, freeHand: !both, cover: shield && !both ? covers : undefined, drive: shoves && shoves * driven(strike.time), dip: strike.dip, give: strike.recoil, yields: struck,
+        both, freeHand: !both, cover: shield && !both ? covers * (1 - 0.65 * hurt.share) : undefined, drive: shoves && shoves * driven(strike.time), dip: strike.dip, give: strike.recoil, yields: struck,
         aside: guard && rest * guard.weight * guard.angle,
       }, (x, z) => floor(x, root.position.y, z))
       if (shield && share && !both) seatShield(shield, body.boardFaces, share)

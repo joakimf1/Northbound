@@ -84,6 +84,43 @@ const breath = (at: Moment, [x, y, z] = at.fist!): Told['moments'] => [
   [3, at],
 ]
 
+// Struck in the body: doubled up over it.
+const doubled: Told = {
+  moments: [
+    [0, { ...ready, arm: [20, 95] }],
+    [0.12, { hips: [0, -0.11, -0.12], turn: -4, chest: -6, lean: 27, side: -3, fist: [0.26, -0.4, 0.24], arm: [15, 90], free: [-0.05, -0.4, 0.22] }],
+    [0.32, { hips: [0, -0.14, -0.12], turn: -6, chest: -10, lean: 31, fist: [0.27, -0.42, 0.22], arm: [12, 88], free: [-0.03, -0.42, 0.2] }],
+    [0.6, { hips: [0, -0.11, -0.07], turn: -9, chest: -16, lean: 19, side: 0, fist: [0.25, -0.35, 0.25], arm: [15, 92] }],
+    [0.92, ready],
+  ],
+}
+// Struck in the head: thrown round and back.
+const rocked: Told = {
+  moments: [
+    [0, { ...ready, arm: [20, 95] }],
+    [0.1, { hips: [0.03, -0.05, -0.09], turn: 6, chest: 22, lean: -7, side: 7, fist: [0.3, -0.3, 0.36], arm: [16, 96], free: [-0.3, -0.16, 0.24] }],
+    [0.28, { hips: [0.03, -0.09, -0.11], turn: 4, chest: 16, lean: -3, side: 8, fist: [0.3, -0.35, 0.3], arm: [16, 94], free: [-0.24, -0.1, 0.27] }],
+    [0.58, { hips: [0.01, -0.11, -0.05], turn: -6, chest: -10, lean: 11, side: 2, fist: [0.27, -0.33, 0.25], arm: [20, 94], free: [-0.18, -0.22, 0.3] }],
+    [0.92, ready],
+  ],
+}
+/** The same with both hands on a haft that is held like `base`. */
+const held = ({ moments }: Told, base: Moment): Told => {
+  let last: Moment = ready
+  return {
+    both: true,
+    moments: moments.map(([t, told]) => {
+      last = { ...last, ...told }
+      const { hips, turn, chest, lean, side, fist } = last
+      const [x, y, z] = base.fist!
+      return [t, t === moments.at(-1)![0] ? base : {
+        ...base, hips, turn, lean, side, chest: base.chest! + (chest! - ready.chest) * 0.5,
+        fist: [x, y + (fist![1] - ready.fist[1]) * 0.5, z - 0.04],
+      }]
+    }),
+  }
+}
+
 const told = {
   // Standing with a weapon out.
   stand: { rest: true, moments: breath(ready) },
@@ -124,26 +161,12 @@ const told = {
       [0.95, ready],
     ],
   },
-  // Struck in the body: doubled up over it.
-  doubled: {
-    moments: [
-      [0, { ...ready, arm: [20, 95] }],
-      [0.12, { hips: [0, -0.11, -0.12], turn: -4, chest: -6, lean: 27, side: -3, fist: [0.26, -0.4, 0.24], arm: [15, 90], free: [-0.05, -0.4, 0.22] }],
-      [0.32, { hips: [0, -0.14, -0.12], turn: -6, chest: -10, lean: 31, fist: [0.27, -0.42, 0.22], arm: [12, 88], free: [-0.03, -0.42, 0.2] }],
-      [0.6, { hips: [0, -0.11, -0.07], turn: -9, chest: -16, lean: 19, side: 0, fist: [0.25, -0.35, 0.25], arm: [15, 92] }],
-      [0.92, ready],
-    ],
-  },
-  // Struck in the head: thrown round and back.
-  rocked: {
-    moments: [
-      [0, { ...ready, arm: [20, 95] }],
-      [0.1, { hips: [0.03, -0.05, -0.09], turn: 6, chest: 22, lean: -7, side: 7, fist: [0.3, -0.27, 0.24], arm: [25, 100], free: [-0.3, -0.16, 0.24] }],
-      [0.28, { hips: [0.03, -0.09, -0.11], turn: 4, chest: 16, lean: -3, side: 8, fist: [0.31, -0.33, 0.22], arm: [25, 96], free: [-0.24, -0.1, 0.27] }],
-      [0.58, { hips: [0.01, -0.11, -0.05], turn: -6, chest: -10, lean: 11, side: 2, fist: [0.27, -0.33, 0.25], arm: [20, 94], free: [-0.18, -0.22, 0.3] }],
-      [0.92, ready],
-    ],
-  },
+  doubled,
+  rocked,
+  haftDoubled: held(doubled, shouldered),
+  haftRocked: held(rocked, shouldered),
+  shaftDoubled: held(doubled, levelled),
+  shaftRocked: held(rocked, levelled),
   // Beaten aside: open and off balance.
   reeled: {
     moments: [
@@ -565,8 +588,8 @@ export function strokePose(id: StrokePose, t: number, out: number[]) {
 /** How a weapon is held: in one hand, or in both by a long haft or a spear. */
 export type Grip = 'one' | 'haft' | 'shaft'
 const both: Record<Exclude<Grip, 'one'>, Partial<Record<StrokePose, StrokePose>>> = {
-  haft: { hew: 'haftHew', backhand: 'haftBack', sweep: 'haftSweep', cross: 'haftCross', smash: 'haftSmash', leap: 'haftLeap' },
-  shaft: { backhand: 'shaftBack', sweep: 'shaftSweep', smash: 'shaftSmash' },
+  haft: { hew: 'haftHew', backhand: 'haftBack', sweep: 'haftSweep', cross: 'haftCross', smash: 'haftSmash', leap: 'haftLeap', doubled: 'haftDoubled', rocked: 'haftRocked' },
+  shaft: { backhand: 'shaftBack', sweep: 'shaftSweep', smash: 'shaftSmash', doubled: 'shaftDoubled', rocked: 'shaftRocked' },
 }
 /** The same stroke as told for that grip. */
 export const inGrip = (id: StrokePose, grip: Grip): StrokePose => (grip !== 'one' && both[grip][id]) || id

@@ -3,6 +3,7 @@
 import { Quaternion, Vector3, type Object3D } from 'three'
 import { foeAttacks, strokeAt, type FoeAttack } from '../combat/foe-attacks.ts'
 import { fightBody, itemHold, type Hold, type Shown } from './fight-body.ts'
+import { reactions, smooth, type Blow } from './reactions.ts'
 import { itemBoard, seatShield, type Board } from './shield-grip.ts'
 
 /** Brand's axe is part of his hand: along the haft, and its edge. */
@@ -19,12 +20,8 @@ export const frostfangBoard: Board = {
 
 /** Seconds for one stroke to take over from another, and to let go of it. */
 const blend = 0.16, letGo = 0.2
-/** Seconds for a blow to have the body, and to raise the shield. */
-const jolt = 0.09, raise = 0.14
-/** The body, the head, or a parry that beats his weapon aside. */
-export type Blow = 'doubled' | 'rocked' | 'reeled'
-const smooth = (u: number) => u * u * (3 - 2 * u)
-const ease = (t: number, from: number, to: number) => smooth(Math.min(1, Math.max(0, (t - from) / (to - from))))
+/** Seconds to raise the shield. */
+const raise = 0.14
 
 /** What the body is doing. */
 export interface Fighting {
@@ -53,7 +50,7 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
   type Layer = Shown['layers'][number]
   /** The attack under way, kept beneath a blow that stops it. */
   let stopped: Layer[] = []
-  let blows: { id: Blow; count: number; time: number; weight: number }[] = []
+  const hurt = reactions()
   return {
     /** Before anything else moves the figure. */
     restore() {
@@ -76,27 +73,14 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
         layers.push({ id: pose, time: moment, weight: smooth(u) * all })
         step = { id: pose, time: moment, count: count * 4 + i }
       })
-      if (blow && blow.count !== blows.at(-1)?.count) blows.push({ ...blow, time: 0, weight: 0 })
-      for (const it of blows) {
-        it.time += dt
-        it.weight = blow ? Math.min(1, it.weight + dt / jolt) : it.weight - dt / blend
-      }
-      // The latest one covers those before it.
-      const latest = blows.findLastIndex((it) => it.weight >= 1)
-      blows = blows.filter((it, i) => it.weight > 0 && i >= latest)
+      const blows = hurt.update(dt, blow)
       if (strokes) stopped = layers.slice(1)
-      else if (blows.some((it) => it.weight < 1) && blow) layers.push(...stopped)
+      else if (hurt.begins) layers.push(...stopped)
       else stopped = []
       covers = Math.min(1, Math.max(0, covers + (blocks ? dt / raise : -dt / blend)))
       if (covers) layers.push({ id: shielded ? 'wall' : 'parry', time: breath, weight: smooth(covers) * all })
-      let open = 0, dazed = 0
-      for (const { id, time: t, weight } of blows) {
-        const w = smooth(Math.max(0, weight))
-        layers.push({ id, time: t, weight: w * all })
-        open += ((id === 'reeled' ? 1 - ease(t, 0.6, 1.3) : 0) - open) * w
-        dazed += ((id === 'rocked' ? 1 - ease(t, 0.2, 0.7) : id === 'reeled' ? 0.35 * (1 - ease(t, 0.3, 0.8)) : 0) - dazed) * w
-      }
-      const share = body.update(dt, { layers, step, ...carries, ...(shielded && { cover: smooth(covers) * (1 - open) - open }), dazed }, floor)
+      layers.push(...blows.map((it) => ({ ...it, weight: it.weight * all })))
+      const share = body.update(dt, { layers, step, ...carries, ...(shielded && { cover: smooth(covers) * (1 - hurt.open) - hurt.open }), dazed: hurt.dazed }, floor)
       if (seat && share) {
         weapon!.quaternion.slerp(body.lies, share)
         weapon!.updateMatrixWorld(true)

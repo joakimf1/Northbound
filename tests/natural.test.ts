@@ -13,7 +13,8 @@ import { fighter, loadArms, melee, traveller } from './fighter.ts'
 import { itemModel } from '../src/items/item-models.ts'
 import { registry } from '../src/items/kit.ts'
 import { boardOf, flaps, frostfangHands, watch, type Held } from './natural.ts'
-import type { Blow, Fighting } from '../src/character/foe-body.ts'
+import type { Fighting } from '../src/character/foe-body.ts'
+import type { Blow } from '../src/character/reactions.ts'
 import { load, opponent } from './opponent.ts'
 
 const arms = melee.filter((name) => !['broad-axe', 'javelin', 'ravenbite'].includes(name))
@@ -84,6 +85,41 @@ for (const name of melee) for (const shield of [false, true]) {
         eye.see({ [stowed ? 'hung' : 'haft']: long, shield: board && boardOf(board) }, String(i), { jumps: i > 0 })
       }
       wrong.push(...eye.faults().map((fault) => `${stowed ? 'sheathed' : 'in hand'}, ${gait}: ${fault}`))
+    }
+    assert.deepEqual(wrong, [])
+  })
+}
+
+// Struck with a weapon out: standing, twice, in the middle of a stroke, on guard and on the move.
+for (const name of melee) for (const shield of [false, true]) {
+  if (shield && ['dane-axe', 'hunting-spear'].includes(name)) continue
+  test(`the ${name}${shield ? ' and a shield' : ''}: takes a blow as a body can`, async (t) => {
+    t.mock.method(GLTFLoader.prototype, 'loadAsync', traveller)
+    const f = await fighter(name, shield)
+    const eye = watch(f.actor.root, f.actor.model), end = (y: number) => f.prop.localToWorld(new Vector3(0, y, 0))
+    const wrong: string[] = []
+    const blows = [['body', 0.1], ['head', 0.1], ['body', 0.1, 0.5], ['head', 0.1, 0.4], ['body', 0.25, 0.7], ['head', 0.3]] as const
+    for (const doing of ['standing', 'striking', 'on guard', 'walking', 'running'] as const) for (const [zone, ...at] of blows) {
+      f.reset()
+      const speed = doing === 'walking' ? 1.5 : doing === 'running' ? 4.2 : 0
+      Object.assign(f.pose, { speed, forward: speed })
+      const step = (guard = 0) => {
+        f.pose.z -= speed / 60
+        f.step(1 / 60, undefined, [], guard)
+      }
+      for (let i = 0; i < 50; i++) step()
+      const see = (when: string, more = {}) => {
+        const board = f.actor.bones.leftHand.children.find((node) => node.name === 'gear:northbound:round-shield')
+        eye.see({ haft: [end(f.rear), end(f.front)], shield: board && boardOf(board) }, when, more)
+      }
+      see('rest', { jumps: false })
+      if (doing === 'striking') f.strike.press(f.blade, 'light', 1, f.style)
+      for (let i = 0; i < 100; i++) {
+        if (at.some((when) => Math.round(when * 60) === i)) f.actor.flinch(zone)
+        step(doing === 'on guard' ? 1 : 0)
+        see((i / 60).toFixed(2))
+      }
+      wrong.push(...eye.faults().map((fault) => `${doing}, struck in the ${zone} at ${at.join(' and ')}: ${fault}`))
     }
     assert.deepEqual(wrong, [])
   })

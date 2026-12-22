@@ -76,6 +76,8 @@ export interface Shown {
   give?: number
   /** Turned to a side, in radians to the left. */
   aside?: number
+  /** 0–1: hips and legs keep to the clip, for a blow taken in full stride. */
+  strides?: number
   /** 0–1: what the clips keep, for a body that is struck. */
   yields?: number
 }
@@ -346,7 +348,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       last.set(0, 0, 0)
     }
     shown = share
-    walk(dt, s, floor)
+    // The feet are told from where the stride has them until they stand.
+    const strides = s.strides ?? 0
+    if (strides > 0.5) stand()
+    else walk(dt, s, floor)
     if (share > 0.98) first = Number(feet[1]!.at.distanceToSquared(feet[1]!.clip) > feet[0]!.at.distanceToSquared(feet[0]!.clip))
 
     const p = now
@@ -382,6 +387,9 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     p[at.fist + 1]! += 0.04 * give
     p[at.fist + 2]! -= 0.07 * give
 
+    // The chest cannot turn as far when the hips are busy walking.
+    p[at.chest]! -= p[at.turn]! * strides * 1.2
+
     // Hips and spine.
     const height = size.leg + size.drop + size.ankle - 0.01
     lean(p[at.turn]!, p[at.lean]! * 0.4 + 14 * low, p[at.side]! * 0.4, pelvisQ)
@@ -392,6 +400,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     target.applyQuaternion(rootQ).add(rootAt)
     hips.parent!.worldToLocal(target)
     hips.position.copy(target)
+    if (strides) {
+      hips.position.lerp(savedHips, strides)
+      hips.quaternion.slerp(q.copy(saved[0]!), strides)
+    }
     hips.updateMatrixWorld(true)
     spine.forEach((b, i) => {
       qb.copy(pelvisQ).slerp(chestQ, [0.35, 0.7, 1][i]!)
@@ -450,11 +462,12 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     }
 
     // The legs, from the hips to where the feet stand.
+    const stood = share * (1 - strides)
     feet.forEach((foot, i) => {
       // Back to the clip one foot after the other, with a small step.
-      const mine = !fades ? 1 : i === first ? MathUtils.smoothstep(share, 0.45, 1) : MathUtils.smoothstep(share, 0, 0.55)
+      const mine = stood >= 0.999 ? 1 : i === first ? MathUtils.smoothstep(stood, 0.45, 1) : MathUtils.smoothstep(stood, 0, 0.55)
       stands.lerpVectors(foot.clip, foot.at, mine)
-      stands.y += p[at.air]! * k * share + Math.min(0.09, foot.clip.distanceTo(foot.at) * 0.35) * Math.sin(Math.PI * mine)
+      stands.y += p[at.air]! * k * stood + Math.min(0.09, foot.clip.distanceTo(foot.at) * 0.35) * Math.sin(Math.PI * mine)
       foot.upper.getWorldPosition(from)
       // A leg at full stretch comes up on the toes.
       const reach = size.leg * 0.992, toeLong = 0.13 * k
