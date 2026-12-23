@@ -6,6 +6,8 @@ PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix)
 
 **Open:** claude/inspiring-darwin-3bi8qs (fighting, the inventory, the mist and the developer tools, below) is finished and in pull request #136. The owner wants Codex/ChatGPT to merge it (2026-12-22). It sits on top of main. Checked on the last code: typecheck, 836 unit tests, the build and all 44 browser tests. Nothing else is agreed next; ask the owner.
 
+**Research backlog (2026-12-23, owner requested a whole-game reference survey):** [OPEN_SOURCE_RESEARCH.md](OPEN_SOURCE_RESEARCH.md) maps maintained open-source games and browser tools to Northbound's existing systems, with observed licensing, maintenance, known limitations and an original prioritized feature backlog. Design references only unless compatible reuse is separately verified. No code was imported and no game scope was approved by this survey. Recommended first slice: connect one settlement shipment, shortage, contract and recovery to a deterministic remote-world tick, then evaluate NPC navigation. Ask the owner before implementing; continue to respect current branch/file ownership.
+
 Fighting and the inventory (Claude, claude/inspiring-darwin-3bi8qs, 2026-12-22, owner request in four points: developer tools gone, odd mist with sharp edges at the start, fighting is dull with one kind of stroke, rebuild the inventory after a reference picture). Balance is PROPOSED. SYSTEMS.md has "Fighting" and "Items"; the README has the keys.
 - Developer tools: `devEnabled` knows a Codespace's address again, also behind `npm run preview`.
 - Mist: world/mist.ts and air.ts. It is part of the air in every material now; the flat banks are gone.
