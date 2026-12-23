@@ -1,5 +1,11 @@
 # Northbound handoff — 2026-12-22
 
+## Standing owner instruction — research first (2026-12-23)
+
+Applies to ChatGPT, Codex and Claude on every unfamiliar feature. Research before building unfamiliar features from scratch. Search GitHub for comparable, actively maintained open-source projects with clear licenses; compare their architecture, dependencies, maintenance, known issues and fit for Northbound. Adapt proven design patterns without copying incompatible or untraceable code/assets. Record findings, source links, license checks and the build/adapt/reuse decision in the task's PR and AI handoff. If research is unavailable or inconclusive, document that limitation rather than inventing findings. See docs/DEVELOPMENT_WORKFLOW.md.
+
+This is a permanent workflow rule, not a new gameplay milestone or a change to the current task status. The implementing agent must record the research decision and any provenance/attribution requirements before handing off. Northbound remains an original game.
+
 ## Resume here
 
 PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix), PR #133 (compass, hunting camp and stone), PR #134 (market day and ice fishing, deff065) and PR #135 (bodies for outlaws, outpost residents and market visitors, 68f26e4) are merged into main, all on 2026-12-22 with every GitHub check green.
