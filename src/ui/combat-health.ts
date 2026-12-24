@@ -1,12 +1,17 @@
 import { Vector3, type Camera } from 'three'
 import type { Strike } from '../character/strike.ts'
 import type { Target } from '../combat/arms.ts'
+import { hud } from './hud.ts'
 import './combat-health.css'
+
+/** Seconds a foe's name stands over his bar; then the bar is enough. */
+const named = 4
 
 function meter(parent: HTMLElement, id: string) {
   const box = document.createElement('div')
   box.className = 'combat-meter'
   box.dataset.actor = id
+  box.hidden = true
   const label = document.createElement('span')
   const bar = document.createElement('div')
   bar.className = 'health-track'
@@ -15,18 +20,18 @@ function meter(parent: HTMLElement, id: string) {
   const lag = document.createElement('i'),
     fill = document.createElement('i')
   bar.append(lag, fill)
-  const flash = document.createElement('b')
-  box.append(label, bar, flash)
+  box.append(label, bar)
   parent.append(box)
   let previous: number | undefined,
     decay = 0,
-    from = 0
+    from = 0,
+    age = 0
   return {
     box,
     reset() {
       box.hidden = true
       previous = undefined
-      decay = 0
+      decay = age = 0
     },
     get showing() {
       return previous !== undefined
@@ -35,24 +40,23 @@ function meter(parent: HTMLElement, id: string) {
       if (previous !== undefined && previous > hp) {
         decay = 0.64
         from = previous
-        flash.textContent = '−' + (previous - hp)
       }
       if (previous === undefined || previous < hp) decay = 0
       previous = hp
-      const title = warn ? name + '  ·  !' : name
+      age += dt
+      // A blow on its way takes the place of the name.
+      const title = warn ? '!' : name
       if (label.textContent !== title) label.textContent = title
       box.classList.toggle('threat', warn)
+      box.classList.toggle('known', age > named)
       box.classList.toggle('hit', decay > 0.45)
-      bar.setAttribute('aria-label', name)
+      bar.setAttribute('aria-label', name || 'You')
       bar.setAttribute('aria-valuemax', String(max))
       bar.style.setProperty('--parts', String(max))
       bar.setAttribute('aria-valuenow', String(hp))
       fill.style.width = (100 * hp) / max + '%'
       const t = Math.min(1, decay / 0.4)
       lag.style.width = (100 * (hp + (from - hp) * t)) / max + '%'
-      flash.hidden = !decay
-      flash.style.opacity = String(t)
-      flash.style.transform = 'translateY(' + Math.round(-18 * (1 - decay / 0.64)) + 'px)'
       decay = Math.max(0, decay - dt)
       return decay > 0
     },
@@ -62,9 +66,10 @@ function meter(parent: HTMLElement, id: string) {
 /** Seconds the strokes of a string stay up after the last one. */
 const lingers = 0.95
 
-// The strokes played in a row, so that a string can be learnt and repeated.
+// The strokes played in a row: a mark for each, and the name of the one that
+// ends a string, so that it can be learnt and repeated.
 function strokes(parent: HTMLElement) {
-  const line = document.createElement('p')
+  const line = document.createElement('div')
   line.className = 'stroke-string'
   line.hidden = true
   parent.append(line)
@@ -75,10 +80,13 @@ function strokes(parent: HTMLElement) {
       seen = strike.count
       if (!strike.chain) line.replaceChildren()
       while (line.children.length > 4) line.firstChild!.remove()
-      const name = document.createElement('span')
-      name.textContent = strike.form.name
-      name.classList.toggle('mighty', strike.mighty)
-      line.append(name)
+      const mark = document.createElement('i')
+      mark.title = strike.form.name
+      if (strike.mighty) {
+        mark.className = 'mighty'
+        mark.textContent = strike.form.name
+      }
+      line.append(mark)
       left = lingers
     }
     left = strike.playing ? lingers : Math.max(0, left - dt)
@@ -90,11 +98,11 @@ function strokes(parent: HTMLElement) {
 // Read actual wound counts, including arrow hits, throws and parries. Keep
 // a defeated enemy visible just long enough to see the last damage segment.
 export function combatHealth(camera: Camera, targets: Target[]) {
-  const hud = document.createElement('div')
-  hud.id = 'combat-health'
-  document.body.append(hud)
-  const self = meter(hud, 'player')
-  const string = strokes(hud)
+  const layer = document.createElement('div')
+  layer.id = 'combat-health'
+  document.body.append(layer)
+  const string = strokes(hud('foot'))
+  const self = meter(hud('foot'), 'player')
   const meters = new Map<Target, ReturnType<typeof meter>>()
   const point = new Vector3()
   return (dt: number, at: { x: number; z: number }, visible: boolean, strike: Strike) => {
@@ -123,7 +131,7 @@ export function combatHealth(camera: Camera, targets: Target[]) {
         player = stats.player
       }
       if (!row) {
-        row = meter(hud, foe.id)
+        row = meter(layer, foe.id)
         meters.set(foe, row)
       }
       const damage = row.update(stats.name, stats.hp, stats.max, stats.warning, dt)
@@ -142,17 +150,17 @@ export function combatHealth(camera: Camera, targets: Target[]) {
       row.box.dataset.side = unseen ? (side < 0 ? 'left' : 'right') : ''
       if (row.box.hidden) continue
       const x = unseen
-        ? side < 0 ? 84 : innerWidth - 84
-        : Math.round(Math.min(innerWidth - 62, Math.max(62, ((1 + point.x) * innerWidth) / 2)))
-      let y = unseen ? Math.round(innerHeight * 0.46) : Math.round(Math.max(90, ((1 - point.y) * innerHeight) / 2))
-      while (placed.some((p) => Math.abs(p.x - x) < 118 && Math.abs(p.y - y) < 38)) y -= 39
+        ? side < 0 ? 54 : innerWidth - 54
+        : Math.round(Math.min(innerWidth - 42, Math.max(42, ((1 + point.x) * innerWidth) / 2)))
+      let y = unseen ? Math.round(innerHeight * 0.46) : Math.round(Math.max(64, ((1 - point.y) * innerHeight) / 2))
+      while (placed.some((p) => Math.abs(p.x - x) < 80 && Math.abs(p.y - y) < 22)) y -= 23
       placed.push({ x, y })
       row.box.style.left = x + 'px'
       row.box.style.top = y + 'px'
     }
     if (nearest < Infinity) {
+      self.update('', player, 3, false, dt)
       self.box.hidden = false
-      self.update('You', player, 3, false, dt)
     } else self.reset()
   }
 }

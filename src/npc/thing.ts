@@ -116,7 +116,7 @@ export function thingCall(game: GameState) {
   if (game.deltas.get(calledId) === season) return undefined
   game.deltas.set(calledId, season)
   const c = caseFor(game)
-  return `The Thing gathers in Hallvard’s hall until evening: ${nameOf(c.a)} against ${nameOf(c.b)}.`
+  return `The Thing meets: ${nameOf(c.a)} against ${nameOf(c.b)}`
 }
 
 /** The journal's line about the Thing, or undefined once this season's case is done. */

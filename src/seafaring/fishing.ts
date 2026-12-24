@@ -37,7 +37,7 @@ export function emptyWell(game: GameState) {
 const landed = (game: GameState, moved: number) => {
   if (!moved) return ''
   const left = inWell(game)
-  return ` ${moved} cod from the well into your bag` + (left ? `; ${left} still swim in it.` : '.')
+  return `${moved} cod from the well` + (left ? ` · ${left} still in it` : '')
 }
 interface BoatPose {
   x: number
@@ -131,57 +131,53 @@ export function fishingTrip(game: GameState, height: Height) {
   const sky = () => weatherAt(game.clock.state.seconds)
   function interact() {
     if (!aboard) {
-      if (sky().gale) return 'Ottar’s skiff stays tied up in a gale.' + landed(game, emptyWell(game))
+      if (sky().gale) return landed(game, emptyWell(game)) || 'Not in this gale.'
       aboard = true
-      return 'Skiff untied. W/S row forward or back. A/D steer.' + landed(game, emptyWell(game))
+      return landed(game, emptyWell(game))
     }
     if (canDock()) {
       reset()
-      return 'Skiff tied up.' + landed(game, emptyWell(game))
+      return landed(game, emptyWell(game))
     }
     if (stage === 'waiting') {
       stopFishing()
-      return 'Line reeled in.'
+      return
     }
     if (stage === 'bite' || stage === 'landed') {
       const live = inWell(game)
       const toWell = !game.bag.inventory.addAll({ item: freshCod, count: 1 })
       if (toWell && live >= wellSize(game)) {
         stage = 'landed'
-        return wellSize(game)
-          ? 'Your bag and the well are full. Make room to land the cod.'
-          : 'Your bag is full. Make room to land the cod.'
+        return wellSize(game) ? 'Your bag and the well are full.' : 'Your bag is full.'
       }
       if (toWell) setWell(game, live + 1)
       stopFishing()
       game.deltas.set(nextCastId, game.playSeconds + castRest(game) * restFactor(game))
       practice(game, 'fishing', 1)
       return toWell
-        ? `Your bag is full: the cod goes into the well (${live + 1} of ${wellSize(game)}).`
-        : 'Caught a fresh cod. Asmund buys it at the market.'
+        ? `Cod in the well · ${live + 1} of ${wellSize(game)}`
+        : 'A fresh cod'
     }
     if (!inGround() || Math.abs(speed) >= 0.28) return
-    if (sky().gale) return 'Too rough to fish. Row back to the pier.'
+    if (sky().gale) return 'Too rough to fish.'
     if (!game.bag.inventory.count(line))
-      return 'You need a fishing line. Ask Ottar on the pier.'
+      return 'No line. Ottar on the pier lends one.'
     if (wait() > 0) return
     speed = 0
     stage = 'waiting'
     remaining = (3.2 + (castCount++ % 3) * 0.7) * biteFactor(sky())
-    return 'Line cast.'
   }
   function prompt() {
-    if (!aboard) return sky().gale ? 'Skiff tied up · Gale' : 'F · Board Ottar’s skiff'
-    if (canDock()) return 'F · Tie up and step ashore'
-    if (stage === 'bite' || stage === 'landed') return 'F · Reel in the cod'
-    if (stage === 'waiting') return 'Watch the float · F to reel in early'
-    if (!inGround())
-      return 'W/S · Row forward or back    A/D · Steer    M · Map'
-    if (Math.abs(speed) >= 0.28) return 'Let the skiff slow to cast'
-    if (sky().gale) return 'Too rough to fish · Row back to the pier'
-    if (!game.bag.inventory.count(line)) return 'Fishing line required'
-    if (wait() > 0) return 'Let the fishing ground rest'
-    return 'F · Cast fishing line'
+    if (!aboard) return sky().gale ? 'Too rough to row out' : '[F] Row out'
+    if (canDock()) return '[F] Tie up'
+    if (stage === 'bite' || stage === 'landed') return '[F] Pull it in!'
+    if (stage === 'waiting') return 'Watch the float'
+    if (!inGround()) return '[W] [S] Row  [A] [D] Steer'
+    if (Math.abs(speed) >= 0.28) return 'Slow down to fish'
+    if (sky().gale) return 'Too rough to fish'
+    if (!game.bag.inventory.count(line)) return 'No fishing line'
+    if (wait() > 0) return 'Let the water rest'
+    return '[F] Fish'
   }
   return {
     landing,

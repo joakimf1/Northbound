@@ -64,11 +64,11 @@ test('saved clock drives crop stages, each sowing pays one harvest, and grain ca
   game.clock.state.seconds = planted + sproutAfter
   const green = resume(game)
   assert.equal(barleyStage(green), 'sprout')
-  assert.match(tendBarley(green), /Green shoots/)
+  assert.match(tendBarley(green), /^Ripe in 4 h/)
   assert.equal(green.bag.inventory.count(grain), 0)
   green.clock.state.seconds = planted + harvestAfter
   assert.equal(barleyStage(green), 'ripe')
-  assert.match(tendBarley(green), /Harvested/)
+  assert.match(tendBarley(green), /^Barley ×3/)
   const cut = resume(green)
   assert.equal(barleyStage(cut), 'cut')
   assert.equal(cut.bag.inventory.count(grain), 3)
@@ -85,7 +85,7 @@ test('saved clock drives crop stages, each sowing pays one harvest, and grain ca
   assert.equal(cut.bag.inventory.count(silver), 8)
   assert.equal(cut.bag.inventory.count(grain), 0)
   assert.match(tendBarley(cut), /Sown/)
-  assert.match(tendBarley(cut), /under the soil/)
+  assert.match(tendBarley(cut), /^Ripe in 6 h/)
   assert.equal(cut.bag.inventory.count(grain), 0)
 })
 
@@ -96,7 +96,7 @@ test('a full inventory cannot lose seed, a ripe crop or the silver from a sale',
   const bag = game.bag.inventory
   for (let i = 0; i < bag.capacity; i++)
     if (!bag.at(i)) bag.placeAt(i, { item: 'northbound:seax', count: 1 })
-  assert.match(tendBarley(game), /Make room/)
+  assert.match(tendBarley(game), /No room/)
   assert.equal(barleyStage(game), 'ripe')
   assert.equal(bag.count(grain), 0)
   transfer(game, 'store', 0)

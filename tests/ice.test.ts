@@ -122,24 +122,25 @@ function outing(day = 12) {
 test('a hole is cut, fished and fished out, and freezes over in the night', () => {
   const { game, field, at, said, ice, pass } = outing()
   assert.match(ice.prompt(at)!, /Cut a hole/)
-  assert.match(ice.cut(at)!, /Cutting/)
+  assert.equal(ice.cut(at), '')
+  assert.match(ice.prompt(at)!, /Cutting/)
   assert.equal(field.active?.kind, 'chisel')
   pass(8)
   assert.equal(holesIn(game).length, 1)
-  assert.match(said.join(), /dark water/)
   assert.equal(ice.cut(at), undefined, 'a hole is already here')
   game.bag.inventory.take(line, game.bag.inventory.count(line))
-  assert.match(ice.use(at)!, /Ask Ottar/)
+  assert.match(ice.use(at)!, /Ottar/)
   game.bag.inventory.addAll({ item: line, count: 1 })
   for (let n = 0; n < hole.cod; n++) {
-    assert.match(ice.use(at)!, /lowered/)
+    assert.equal(ice.use(at), undefined)
+    assert.equal(ice.stage as string, 'waiting')
     for (let i = 0; i < 20 && ice.stage !== 'bite'; i++) pass(0.5)
     assert.equal(ice.stage, 'bite')
-    assert.match(ice.use(at)!, /pull a cod/)
+    assert.match(ice.use(at)!, /fresh cod/)
     pass(12)
   }
   assert.equal(game.bag.inventory.count(freshCod), hole.cod)
-  assert.match(ice.use(at)!, /moved on/)
+  assert.match(ice.use(at)!, /No more cod/)
   // The saved form is plain numbers.
   assert.deepEqual((game.deltas.get(holesId) as number[][])[0]!.length, 4)
   game.clock.state.seconds += hole.open + 60
@@ -180,7 +181,7 @@ test('holes keep apart, in deep water and away from the edge', () => {
   Object.assign(at, { x: 12.4, z: -1.9, yaw: Math.PI })
   assert.match(ice.cut(at) ?? '', /shallow/)
   Object.assign(at, { x: 11.2, z: -7, yaw: Math.PI / 2 })
-  assert.match(ice.cut(at) ?? '', /edge/)
+  assert.match(ice.cut(at) ?? '', /thin ice/)
   // Damaged saves are ignored.
   game.deltas.set(holesId, [[1, 2], 'x', [1, 'z', 0, 0]] as never)
   assert.deepEqual(holesIn(game), [])

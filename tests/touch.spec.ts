@@ -34,8 +34,8 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   await frames(4)
   await expect(page.locator('#touch')).toBeVisible()
   await expect(page.locator('#touch .jump')).toBeVisible()
-  // On a touch screen the keyboard help gives way.
-  await expect(page.locator('#guide')).toBeHidden()
+  // Nothing but the compass is written over the world here, and no letters.
+  await expect(page.locator('.hud .part:visible')).toHaveCount(0)
 
   const cdp = await context.newCDPSession(page)
   const touch = (
@@ -140,14 +140,15 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   await frames(8)
   await expect(page.locator('#local-map')).toBeHidden()
 
-  // A phone starts on low graphics without the glow pass, and Back closes
-  // the View panel instead of opening the pause menu over it.
+  // A phone starts on low graphics without the glow pass, and the View
+  // panel's own cross closes it, without the pause menu coming back over it.
   await expect(page.locator('#quality')).toHaveValue('Low')
   await expect(page.locator('#effects')).not.toBeChecked()
-  await page.locator('#touch .settings').tap()
+  await page.getByRole('button', { name: 'Menu' }).tap()
+  await page.locator('#menu').getByRole('button', { name: 'View' }).tap()
   await frames(8)
   await expect(page.locator('#settings')).toBeVisible()
-  await page.locator('#touch .back').tap()
+  await page.locator('#view-close').tap()
   await frames(8)
   await expect(page.locator('#settings')).toBeHidden()
   await expect(page.locator('#menu')).toBeHidden()

@@ -78,7 +78,7 @@ export const manners: Readonly<Record<Manner, Fighting>> = {
   // Comes straight on. The one everybody meets first.
   axe: {
     name: 'Axe raider',
-    advice: 'An axe raider. Guard (B) as he swings, or step aside (Space) and strike once the axe has passed.',
+    advice: '[B] Guard his swing  [Space] Step aside',
     health: 5, near: 0, far: 1.45, pace: { in: 2.55, out: 0.64, round: 0.81 }, turns: 9,
     breaks: 3, covers: 0.95, evades: 0.35, answer: { attack: 'cut', ...axe, windup: 0.5 },
     // Two of three attacks are a cut and the way back.
@@ -95,7 +95,7 @@ export const manners: Readonly<Record<Manner, Fighting>> = {
   // Keeps you at the end of his spear and gives ground when you come inside.
   spear: {
     name: 'Spearman',
-    advice: 'A spearman, who keeps you at the point. Step aside (Space) as he thrusts, then get in close: there the point is past you.',
+    advice: '[Space] Step past the point and get in close',
     health: 4, near: 2, far: 2.4, pace: { in: 2.2, out: 1.5, round: 0.6 }, turns: 5,
     breaks: 2, covers: 0.95, evades: 0.6, answer: { attack: 'staff', windup: 0.54, rest: 1.2, from: 0, to: 1.65, wide: 1, lunge: 1.2, best: 1.2 },
     moves: [
@@ -109,7 +109,7 @@ export const manners: Readonly<Record<Manner, Fighting>> = {
   // Behind his shield until he strikes.
   shield: {
     name: 'Shield raider',
-    advice: 'His shield stops plain blows. Kick (5), shove or strike hard (3) to open it, or catch him as he strikes himself.',
+    advice: '[5] Kick his shield open',
     health: 4, near: 1.15, far: 1.65, pace: { in: 1.7, out: 0.9, round: 0.55 }, turns: 2.6, shield: true,
     breaks: 2, covers: 1.05, evades: 0, answer: { attack: 'cut', windup: 0.48, rest: 1.3, from: 0, to: 1.7, wide: 0.75, lunge: 1.6, best: 1.25 },
     moves: [
@@ -122,7 +122,7 @@ export const manners: Readonly<Record<Manner, Fighting>> = {
   // Light on his feet and after your back.
   knife: {
     name: 'Knife raider',
-    advice: 'He goes for your back. Turn with him, and catch him with a wide cut as he darts in.',
+    advice: 'He goes for your back. Turn with him.',
     health: 3, near: 2.3, far: 2.8, pace: { in: 2.8, out: 2.6, round: 2 }, turns: 9,
     breaks: 2, covers: 0.8, evades: 0.7, answer: { attack: 'stab', windup: 0.44, rest: 1.2, from: 0, to: 1.4, wide: 0.7, lunge: 2.6, best: 1 },
     moves: [

@@ -80,7 +80,7 @@ test('sidestep and roll use the motor, recover and stop', () => {
 test('shove opens a grip, obeys walls and does not award a touch', () => {
   for (const wall of [true, false]) {
     const { moves, bout, foe, tick, resolved } = duel(() => wall)
-    assert.match(moves.begin('strip', standing, command(), foe) ?? '', /parry/)
+    assert.match(moves.begin('strip', standing, command(), foe) ?? '', /off balance/)
     moves.begin('push', standing, command(), foe)
     tick(48)
     assert.deepEqual(resolved, ['push'])

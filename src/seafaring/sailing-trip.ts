@@ -125,27 +125,23 @@ export function sailingTrip(game: GameState, height: Height) {
     },
     interact() {
       if (!aboard) {
-        if (weatherAt(game.clock.state.seconds).gale) return 'Not in this gale. The sailboat stays tied up.'
+        if (weatherAt(game.clock.state.seconds).gale) return 'Not in this gale.'
         aboard = true
-        return 'Sailboat untied. W/S row, A/D steer, J sets the sail.'
+        return
       }
       const port = dockingPort()
       if (port === undefined) return
       reset(port)
-      return 'Sailboat tied up.'
     },
     toggleSail() {
       sail = !sail
-      return sail ? 'Sail raised.' : 'Sail lowered. W/S to row.'
     },
     prompt() {
       if (!aboard)
-        return weatherAt(game.clock.state.seconds).gale ? 'Sailboat tied up · Gale' : 'F · Board the sailboat'
-      if (dockingPort() !== undefined) return 'F · Tie up   W/S · Row   A/D · Steer   J · Raise sail'
-      if (!sail) return 'W/S · Row   A/D · Steer   J · Raise sail'
-      return drive < 0.1
-        ? 'Sail luffing · Turn away from the wind or lower sail with J'
-        : 'A/D · Steer   J · Lower sail'
+        return weatherAt(game.clock.state.seconds).gale ? 'Too much wind to sail' : '[F] Sail out'
+      if (dockingPort() !== undefined) return '[F] Tie up  [J] Raise sail'
+      if (!sail) return '[W] [S] Row  [J] Raise sail'
+      return drive < 0.1 ? 'No wind in the sail  [J] Lower it' : '[J] Lower sail'
     },
     save() {
       if (aboard) game.deltas.set(sailingBoatId, [at.x, at.z, at.yaw, sail ? 1 : 0, station])

@@ -32,7 +32,7 @@ test('walking lets the hunter approach closer than running', () => {
   player.speed = 3.35
   h.step(1/60,player)
   assert.ok(deer.x < x)
-  assert.match(h.hint({ ...player, z: deer.z }), /West/)
+  assert.match(h.hint({ ...player, z: deer.z }), /Red deer tracks/)
 })
 
 test('arrows cross all seven species, a high shot misses and a downed animal cannot award XP twice', () => {
@@ -52,7 +52,7 @@ test('arrows cross all seven species, a high shot misses and a downed animal can
       })
     }
     assert.equal(result?.id,q.site.id)
-    for(let i=0;i<q.site.health;i++) assert.ok(h.hit(q.site.id))
+    for(let i=0;i<q.site.health;i++) assert.notEqual(h.hit(q.site.id),undefined)
     assert.equal(h.hit(q.site.id),undefined)
     assert.equal(h.cast(start,{...start,z:q.z+1}),undefined)
   }
@@ -142,7 +142,7 @@ test('a bear telegraphs strikes and three unguarded hits cause defeat', () => {
   let warned=false
   for(let i=0;i<720;i++){
     const event=h.step(1/60,p)
-    if(h.hint(p).includes('Guard now')) warned=true
+    if(h.herd.some(q=>q.site.kind==='bear' && q.windup>0)) warned=true
     if(event) events.push(event)
   }
   assert.ok(warned)
@@ -153,7 +153,8 @@ test('partial hits persist, and a blade kill grants no archery experience', () =
   const game=newGame()
   const h=hunt(game,flat)
   const wolf=h.herd.find(q=>q.site.kind==='wolf')!
-  assert.match(h.hit(wolf.site.id)!,/1 hits left/)
+  assert.equal(h.hit(wolf.site.id),'')
+  assert.equal(wolf.health,1)
   load(game,snapshot(game,undefined,'manual-1','Wounded wolf'))
   h.step(.01,{x:0,z:0,speed:0})
   assert.equal(wolf.health,1)
@@ -171,12 +172,12 @@ test('a saved snare catches one hare and both processed goods can be sold', () =
   game.clock.skip(1799)
   load(game,snapshot(game,undefined,'manual-1','Snare'))
   h.step(.01,p)
-  assert.match(h.hint(p),/1 game min/)
+  assert.match(h.hint(p),/Snare set · 1 min/)
   game.clock.skip(1)
   h.step(.01,p)
   assert.match(h.hint(p),/Dress mountain hare/)
   assert.match(h.dress(p)!,/Game meat/)
-  assert.match(h.dress(p)!,/empty/)
+  assert.match(h.dress(p)!,/No hares/)
   assert.equal(experience(game).archery,0)
   assert.match(h.dress({...camp.smoke,speed:0})!,/Smoked game/)
   assert.match(h.dress({...camp.tan,speed:0})!,/Tanned leather/)
@@ -199,7 +200,7 @@ test('shooting the hare precludes a snare reward that day', () => {
   h.dress(hare)
   game.clock.skip(1800)
   h.step(.01,p)
-  assert.match(h.dress(p)!,/empty/)
+  assert.match(h.dress(p)!,/No hares/)
   assert.equal(game.bag.inventory.count('northbound:game-meat'),1)
 })
 

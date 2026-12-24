@@ -80,7 +80,9 @@ export interface Objective {
   /** 1–5. */
   number: number
   step: Step
-  /** What to do now, and how. */
+  /** What to do now, in a few words, for the line on the screen. */
+  short: string
+  /** What to do and how, for the journal. */
   text: string
   target: Target
 }
@@ -91,24 +93,24 @@ export function objective(game: GameState): Objective | undefined {
   const index = steps.findIndex((s) => !s.done(game))
   if (index < 0) return
   const step = steps[index]!
-  const at = (text: string, target: Target): Objective => ({ number: index + 1, step, text, target })
+  const at = (short: string, text: string, target: Target): Objective => ({ number: index + 1, step, short, text, target })
   switch (step.id) {
     case 'ulf':
-      return at('Ask Ulf, the guard on the shore path, where to find Hallvard. Walk up to him and press F to talk.', { resident: ulf })
+      return at('Ask Ulf where Hallvard is', 'Ask Ulf, the guard on the shore path, where to find Hallvard. Walk up to him and press F to talk.', { resident: ulf })
     case 'letter':
-      return at('Give Ragnar’s letter to Hallvard, the chieftain. By day he is at the gathering place above the pier.', { resident: chief })
+      return at('Give the letter to Hallvard', 'Give Ragnar’s letter to Hallvard, the chieftain. By day he is at the gathering place above the pier.', { resident: chief })
     case 'barley':
       return game.standing.quest(deliveryId) === 'active'
-        ? at('Carry Sigrid’s barley basket to Asmund at the market stall and ask him to pay for it.', { resident: asmund })
-        : at('Ask Sigrid at the farms whether she has work: she needs barley carried to market.', { resident: sigrid })
+        ? at('Carry the barley to Asmund', 'Carry Sigrid’s barley basket to Asmund at the market stall and ask him to pay for it.', { resident: asmund })
+        : at('Ask Sigrid for work', 'Ask Sigrid at the farms whether she has work: she needs barley carried to market.', { resident: sigrid })
     case 'fish':
       if (!fished(game))
         return game.bag.inventory.count(line)
-          ? at('Take Ottar’s skiff from the west side of the pier (F). Row to the cork buoy (W, A, S, D), press F to cast and F again when the float dips.', { x: fishingGround.x, z: fishingGround.z, label: 'Cod grounds' })
-          : at('Ask Ottar on the pier to lend you a fishing line.', { resident: ottar })
-      return at('Sell your cod to Asmund at the market: talk to him and choose trade.', { resident: asmund })
+          ? at('Row out and catch a cod', 'Take Ottar’s skiff from the west side of the pier (F). Row to the cork buoy (W, A, S, D), press F to cast and F again when the float dips.', { x: fishingGround.x, z: fishingGround.z, label: 'Cod grounds' })
+          : at('Borrow a line from Ottar', 'Ask Ottar on the pier to lend you a fishing line.', { resident: ottar })
+      return at('Sell the cod to Asmund', 'Sell your cod to Asmund at the market: talk to him and choose trade.', { resident: asmund })
     case 'home':
-      return at('Go back to Hallvard: you have earned your keep. Ask him for a place to make your home.', { resident: chief })
+      return at('Ask Hallvard for a home', 'Go back to Hallvard: you have earned your keep. Ask him for a place to make your home.', { resident: chief })
   }
 }
 

@@ -74,10 +74,9 @@ export function arrivalCard(clearInput: () => void) {
   card.append(
     make('small', 'Spring · the first day', 'eyebrow'),
     title,
-    make('p', 'You came north on a trader’s boat with a sea chest, a few belongings and a sealed letter from your kinsman Ragnar to Hallvard, the chieftain here. Ragnar writes that you are honest, stubborn and in want of land.'),
-    make('p', 'Ravnhavn is a fishing harbour of a dozen households. Nobody owes you anything yet. Find Hallvard, earn your keep, and make a home. After that, the fjord is yours to make of what you will.'),
+    make('p', 'You came north on a trader’s boat with a sealed letter from your kinsman Ragnar to Hallvard, the chieftain here. Nobody owes you anything yet. Find Hallvard, earn your keep, and make a home.'),
     past,
-    make('p', 'The line under the compass says what to do next, and the compass points the way.', 'arrival-note'),
+    make('p', 'The compass points to what comes next.', 'arrival-note'),
     keys,
     foot,
   )

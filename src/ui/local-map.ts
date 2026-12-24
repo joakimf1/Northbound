@@ -377,16 +377,16 @@ export function localMap(
     }
     const target = list.find((p) => p.id === following)
     return [
-      goal ? `Red ring · ${goal.label}: your next step.` : '',
+      goal ? `Red ring: ${goal.label}.` : '',
       list.length
-        ? 'Dark dots mark people you know. Pale dots mark people you’ve heard of. Select a name to follow.'
-        : 'Ask anyone “Who else should I know here?” and the people they name appear here.',
-      target ? `Following ${target.name}. ${distanceLabel(Math.hypot(target.x - at.x, target.z - at.z))} away.` : '',
+        ? 'Dark dots: people you know. Pale: those you have heard of.'
+        : 'The people you hear of appear here.',
+      target ? `${target.name} is ${distanceLabel(Math.hypot(target.x - at.x, target.z - at.z))} away.` : '',
     ]
   }
   function draw() {
     panel.dataset.region = String(region)
-    tab.textContent = region ? 'Ravnhavn' : 'Hrafnfjord · Routes'
+    tab.textContent = region ? 'Ravnhavn' : 'Hrafnfjord'
     title.textContent = region ? 'Regional chart' : 'Ravnhavn'
     zoom.hidden = !region
     zoom.textContent = wide ? 'Routes' : '4 × 4 km'
@@ -395,7 +395,7 @@ export function localMap(
       crowdKey = ''
       chartTime=performance.now()
       chart(ctx, at, markers?.get() ?? [],wide,traffic?.())
-      status.textContent = selection + ' Select a stop to mark it on your compass. N at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
+      status.textContent = selection || 'Click a stop to mark it on your compass.'
       lastPlotStatus=plotStatus?.()??''
       return
     }
@@ -453,14 +453,12 @@ export function localMap(
       mapX(at.x) > 10 && mapX(at.x) < 620 && mapY(at.z) > 10 && mapY(at.z) < 560
     if (inside) marker(at.x, at.z, '#234c56', 6)
     status.textContent = [
-      active
-        ? 'Barley delivery · Take the basket to Asmund at the market.'
-        : 'Blue marker · Your position.',
+      active ? 'Take the barley to Asmund at the market.' : '',
       lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
       ...(notes?.() ?? []),
       ...(about ?? []),
-      inside ? '' : 'You are outside the local map.',
-      markers ? 'Tap the map to set a marker, tap a marker to take it away.' : '',
+      inside ? '' : 'You are off this map.',
+      markers ? 'Click to set a marker, or to take one away.' : '',
     ]
       .filter(Boolean)
       .join(' ')

@@ -341,17 +341,17 @@ export function arms(host: ArmsHost) {
       if (input.takeBow() && !onBoat && !busy && liveView) {
         if (bow.state !== 'away') bow.toggle()
         else if (blade.state !== 'sheathed')
-          host.say(sheathable ? 'Stow your weapon first (X).' : 'Put down what you hold first (X).')
+          host.say('[X] Put your weapon away first')
         else if (!readyBow()) host.say('You carry no bow.')
         else bow.toggle()
       }
       const bowOut = bow.state !== 'away'
       let throwing = false
       if (castKey && liveView && !busy && !onBoat && !bowOut && !strike.committed) {
-        if (!outside) host.say('Throw spears outdoors in Hrafnfjord.')
+        if (!outside) host.say('Not in here.')
         else if (!thrown.recover(pose)) {
           if (id===javelin) throwing=true
-          else host.say('Equip a throwing spear first.')
+          else host.say('No throwing spear in hand.')
         }
       }
       if (carried && live && !bowOut && (kick || attack || heavy || throwing || input.guarding) && blade.state === 'sheathed') {
@@ -441,11 +441,11 @@ export function arms(host: ArmsHost) {
         if (shot.kind === 'target')
           host.say(
             shot.score === 10
-              ? 'Bullseye! 10 points.'
-              : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
+              ? 'Bullseye! 10'
+              : `${shot.score} point${shot.score === 1 ? '' : 's'}`,
           )
         else if (shot.kind === 'resident' && !host.roadArrow(shot.id))
-          host.say('The arrow glances off. "Watch where you shoot!"')
+          host.say('"Watch where you shoot!"')
       }
       archery?.near(pose.x, pose.z)
       contest.update(frame, pose)

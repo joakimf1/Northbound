@@ -68,9 +68,9 @@ import { contact, footsteps, footing } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
 import './ui/style.css'
-// Kept out of the pure settings and captions modules, which tests import.
+// Kept out of the pure settings and screen modules, which tests import.
 import './ui/ui-scale.css'
-import './ui/captions.css'
+import './ui/hud.css'
 import { MathUtils, WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
@@ -84,7 +84,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { mantle } from './character/mantle.ts'
 import { Animator } from './character/animation.ts'
 import { Motor, residentRadius } from './character/motor.ts'
-import { blocksCamera } from './character/camera-clearance.ts'
+import { blocksCamera, coversTraveller } from './character/camera-clearance.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import './core/shadow-filter.ts'
 import { shadowRate } from './core/shadow-rate.ts'
@@ -130,7 +130,9 @@ import { manoeuvrePose } from './character/manoeuvre-pose.ts'
 import { foes as foesOf } from './combat/foes.ts'
 import { loadSparringPartner } from './character/sparring-partner.ts'
 import { encounterHint } from './ui/encounter-hint.ts'
-import { installKeymap } from './ui/keymap.ts'
+import { actions as keyActions, installKeymap, keyOf } from './ui/keymap.ts'
+import { movedKeys } from './ui/keys.ts'
+import { line } from './ui/hud.ts'
 import { applyScale, loadSettings } from './ui/settings.ts'
 import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
 import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
@@ -142,7 +144,7 @@ import './ui/fieldbook.css'
 import './ui/inventory.css'
 import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
-import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
+import { arrive, finishGuide, objective, skipGuide } from './npc/first-day.ts'
 import { known } from './npc/whereabouts.ts'
 import { chooseBackground } from './npc/backgrounds.ts'
 import { questMarks } from './npc/quest-marks.ts'
@@ -166,7 +168,21 @@ const access: SettingsHost = {
   settings: loadSettings(),
   keymap: { capture() {}, cancel() {}, refresh() {} },
 }
-access.keymap = installKeymap(() => access.settings.keys)
+const layer = installKeymap(() => access.settings.keys)
+/** The key an action's usual code is on now, for the keys drawn on screen. */
+const tellKeys = () =>
+  movedKeys((code) => {
+    const action = keyActions.find((a) => a.code === code)
+    return action ? keyOf(access.settings.keys, action) : code
+  })
+access.keymap = {
+  ...layer,
+  refresh() {
+    layer.refresh()
+    tellKeys()
+  },
+}
+tellKeys()
 applyScale(access.settings.scale)
 
 async function start() {
@@ -354,7 +370,7 @@ async function start() {
     if (!n) return
     bag.inventory.add({ item: arrowItem, count: n })
     belongings.refresh()
-    menu.say(`You pull ${n} arrow${n === 1 ? '' : 's'} from the straw.`)
+    menu.say(`${n} arrow${n === 1 ? '' : 's'} back`)
   })
     .then((loaded) => (archery = loaded))
     .catch((error) => console.warn('Archery unavailable', error))
@@ -378,11 +394,7 @@ async function start() {
   let talking: ReturnType<typeof talk> | undefined
   panels.register('talking', () => !!talking?.active)
   // Ketil's challenge at the archery range.
-  const contestBoard = document.createElement('div')
-  contestBoard.id = 'contest'
-  contestBoard.hidden = true
-  contestBoard.setAttribute('aria-live', 'polite')
-  document.body.append(contestBoard)
+  const contestBoard = line('contest', 'top')
   const contest = archeryContest({
     game,
     village: () => residents?.village,
@@ -392,10 +404,7 @@ async function start() {
     arrows: () => arrowsLeft(bag),
     hour: () => (cycle.clock.state.seconds % 86400) / 3600,
     twang: () => playCombat('swing', 0.3),
-    display: (text) => {
-      contestBoard.hidden = text === undefined
-      contestBoard.textContent = text ?? ''
-    },
+    display: contestBoard.show,
   })
   if (location.hash !== '#procedural')
     loadResidents(scene, vale.land.height)
@@ -503,17 +512,16 @@ async function start() {
   }
   function travel(place: 'course' | 'pier' | 'trail') {
     if (aboard() || boarding.active) {
-      menu.say('Tie up at the pier before going ashore.')
+      menu.say('Tie up at the pier first.')
       return
     }
     reset(place, true)
   }
   const input = keyboard(travel)
   // The first day (src/npc/first-day.ts): the arrival card of a plain new
-  // game, the objective line under the compass and a toast for each step.
+  // game and the goal under the compass.
   const arrival = arrivalCard(input.clear)
   const goalLine = objectiveLine()
-  let goalStep = 0
   // Where people are (src/npc/whereabouts.ts): live on the map, and the one
   // the player chose to follow points the compass until they reach them.
   let following: string | undefined
@@ -569,13 +577,13 @@ async function start() {
         contest.reset()
         refreshBelongings()
         tip.hide()
+        work.begin()
         following = undefined
         // A plain start (no test or review hash) comes ashore at the pier with Ragnar's letter.
         const plain = !isStart(location.hash)
         reset(plain ? 'pier' : 'trail')
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
         hashStart()
-        goalStep = 0
         if (plain) {
           // Off the boat, looking up at the village.
           startFrom('#view-pier')
@@ -590,8 +598,8 @@ async function start() {
       },
       async continueGame(file) {
         setFlying(false)
-        goalStep = 0
         tip.hide()
+        work.begin()
         following = undefined
         try {
           const at = restoreGame(game, file, {
@@ -646,11 +654,11 @@ async function start() {
             input.clear()
             airborne = false
             menu.close()
-            menu.say(`Travelled to ${to.name}.`)
             return undefined
           },
           meetRaiders: (band) => traffic.meet(band),
         }) : undefined),
+      view: () => panel.open(),
       economy: {
         label: () => levelNames[economyLevel(game)],
         cycle: () => levelNames[cycleEconomyLevel(game)],
@@ -664,7 +672,7 @@ async function start() {
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyO' || e.repeat || panels.anyOpen() || aboard() || boarding.active) return
       setFlying(!flight)
-      menu.say(flight ? 'Flying: Space rises, C sinks, Shift is fast. O lands.' : 'Landed.')
+      menu.say(flight ? '[Space] Up  [C] Down  [O] Land' : '')
     })
   const holding = holdingPanel(game, input.clear, refreshBelongings)
   panels.register('holding', () => holding.active)
@@ -672,7 +680,7 @@ async function start() {
   const trading = tradePanel(game, input.clear, refreshBelongings)
   panels.register('trading', () => trading.active)
   onImprove((skill, title) =>
-    menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
+    menu.say(`${skillNames[skill]} · ${title}`),
   )
   const notebook = journalPanel(game, () => !panels.anyOpen('notebook'), input.clear)
   panels.register('notebook', () => notebook.active)
@@ -805,7 +813,7 @@ async function start() {
       },
       struck: () => {
         const result = hunting.hit(q.site.id, 'blade')
-        if (result) {
+        if (result !== undefined) {
           playCombat('hit', .8)
           impact.hit(strike.force)
           if (q.state === 'down') menu.say(result)
@@ -890,7 +898,7 @@ async function start() {
       ) {
         // Fell off the world and was put back: stand, without the fall's pose.
         if (motor === outside && iceOn(cycle.clock.state.seconds) !== 'none' && calmed(before.x, before.z) > .5)
-          menu.say('The ice gave way. Ottar hauled you out and back to the pier.')
+          menu.say('The ice gave way. Ottar hauled you out.')
         input.clear()
         airborne = false
         if (meshy) meshy.reset()
@@ -927,7 +935,7 @@ async function start() {
             game.clock.skip(1800)
             outside.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
             view.reset()
-            menu.say('Hunters brought you back to Ravnhavn. Half an hour has passed.')
+            menu.say('Hunters brought you back to Ravnhavn.')
           }
         }
         outside.setResidents([...solidBodies(), ...hunting.bodies(outside.current)])
@@ -992,7 +1000,7 @@ async function start() {
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence(),immortal ? undefined : pose.yaw+guard.angle)
-    work(pose,outsideVisible)
+    work.update(pose,outsideVisible,game.playSeconds)
     if(!menu.active)traffic.update(trading.active?0:frame,{x:pose.x,z:pose.z,yaw:pose.yaw,swings:strike.committed,
       mighty:strike.committed && strike.mighty},outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
     {
@@ -1003,15 +1011,12 @@ async function start() {
       if (standing.quest(deliveryId) === 'active')
         targets.push({ x: 3.6, z: 14, kind: 'quest', label: 'Delivery' })
       if (standing.has(ownHolding))
-        targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Your smallholding' })
+        targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Home' })
       const goal = objective(game)
-      if (goal) {
-        if (goalStep && goal.number > goalStep)
-          menu.say(`Done: ${guideSteps[goalStep - 1]!.title}. Next: ${goal.step.title}.`)
-        goalStep = goal.number
-        const at = goalSpot()
-        if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: at.label })
-      }
+      const told = goal && access.settings.objectives && !panels.anyOpen() && motor === outside
+      const goalAt = goal && goalSpot()
+      // The goal line names it and tells how far; the compass shows the way.
+      if (goalAt) targets.push({ x: goalAt.x, z: goalAt.z, kind: 'quest', label: told ? '' : goalAt.label })
       // Ketil's elk: the bull's ground while he is abroad, then Ketil.
       if (elkAbroad(game)) targets.push({ ...elkGround, kind: 'quest', label: 'Elk' })
       else if (stageOf(game, elkQuest) === 'tracking') {
@@ -1024,12 +1029,10 @@ async function start() {
         if (!at) following = undefined
         else if (Math.hypot(at.x - pose.x, at.z - pose.z) < 3) {
           following = undefined
-          menu.say(`You have found ${name}.`)
         } else targets.push({ x: at.x, z: at.z, kind: 'marker', label: name })
       }
       if (finishGuide(game)) {
-        goalStep = 0
-        menu.say('Ravnhavn is your home now. The journal (L) has ideas for what to do next.')
+        menu.say('Ravnhavn is your home now  [L] Ideas')
       }
       if (game.playSeconds - tipChecked >= 1 || game.playSeconds < tipChecked) {
         tipChecked = game.playSeconds
@@ -1061,11 +1064,7 @@ async function start() {
           tip.show(shown.text, tipShown)
         }
       }
-      goalLine.show(
-        goal?.number,
-        guideSteps.length,
-        goal && access.settings.objectives && !panels.anyOpen() && motor === outside ? goal.text : undefined,
-      )
+      goalLine.show(told ? goal.short : undefined, goalAt && Math.hypot(goalAt.x - pose.x, goalAt.z - pose.z))
       compass.update(
         headingOf(Math.atan2(-listenDir.x, -listenDir.z)),
         pose,
@@ -1298,7 +1297,8 @@ async function start() {
         const root =
           foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
-        const hidden = blocksCamera(camera.position, body, residentRadius)
+        const hidden =
+          blocksCamera(camera.position, body, residentRadius) || coversTraveller(camera.position, pose, body, residentRadius)
         if (hidden) root.visible = false
         // Brand, like the residents, is not drawn far away (90 m).
         else if (body.id === 'sparring-partner')

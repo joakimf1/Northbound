@@ -137,8 +137,8 @@ test('the outlaw steps out within hail, names his toll, and F pays it unless a p
   them.update(at(ambush.x, ambush.z + 30), 1 / 60, false, false, true)
   assert.equal(said.length, 0)
   them.update(at(ambush.x, ambush.z + 5), 1 / 60, false, false, true)
-  assert.match(said.at(-1)!, /10 silver, and you walk on/)
-  assert.equal(shown.at(-1), 'F Pay 10 silver · X Draw and fight · Run')
+  assert.match(said.at(-1)!, /“10 silver, or we dance\.”/)
+  assert.equal(shown.at(-1), '[F] Pay 10 silver  [X] Fight')
   assert.equal(them.root('outlaw')?.visible, true)
   assert.equal(them.bodies().outlaw.length, 1)
   // A panel is open: F is left for it.
@@ -150,7 +150,7 @@ test('the outlaw steps out within hail, names his toll, and F pays it unless a p
   assert.equal(press('KeyF'), false)
   state.outside = true
   assert.equal(press('KeyF'), true)
-  assert.match(said.at(-1)!, /You hand over 10 silver/)
+  assert.match(said.at(-1)!, /He takes 10 silver/)
   assert.ok(log.includes('refresh'))
   assert.equal(game.bag.inventory.count(silver), 40)
   assert.equal(lurks(game), false)
@@ -182,7 +182,7 @@ test('a drawn blade answers him: he fights, holds the view, and robs a loser aft
     yaw = them.update(where, 1 / 30, true, false, true) ?? yaw
     if (log.includes('refresh')) won = i
   }
-  assert.ok(said.includes('The outlaw: "Have it your way!"'))
+  assert.ok(said.includes('"Have it your way!"'))
   assert.equal(typeof yaw, 'number')
   assert.ok(log.includes('score Outlaw 0-0'))
   assert.ok(log.includes('flinch'))
@@ -200,11 +200,11 @@ test("Brand's bout: a drawn blade near him starts it, and a struck blow counts",
   const { them, said, log, targets } = await night()
   const near = at(yard.x - 3, yard.z, -Math.PI / 2)
   them.update(near, 1 / 60, true, false, true)
-  assert.equal(said.at(-1), 'Brand: "Three touches wins. Guard yourself!"')
+  assert.equal(said.at(-1), 'Brand: "First to three!"')
   const partner = targets.find((t) => t.id === 'partner')!
   assert.ok(partner.active())
   partner.struck({ point: [0, 0, 0], travel: 0.1 } as never, 0, 0)
-  assert.match(said.at(-1)!, /^Touch! 1–0\./)
+  assert.match(said.at(-1)!, /^"/, 'he says something of it')
   assert.ok(log.includes('play hit'))
   const yaw = them.update(near, 1 / 60, true, false, true)
   assert.equal(typeof yaw, 'number')

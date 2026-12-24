@@ -43,7 +43,7 @@ export const reviewViews: Record<
   hunt: { x: -8, z: 115, yaw: 0, pitch: .272 },
   // On the trail by Ketil's bull, with the hunt under way (`starts.elk`).
   elk: { x: -9, z: elkGround.z - 2.5, yaw: Math.PI / 2 - .3, pitch: .12 },
-  waypost: { x:202, z:506, yaw:Math.PI-.16, pitch:.1 },
+  waypost: { x:203.6, z:515.4, yaw:.65, pitch:.1 },
   'harbour-dusk': { x:1160,z:10,yaw:Math.PI+.25,pitch:.08 },
   caravan: { x:1.3, z:31.5, yaw: Math.PI, pitch: .16 },
   ambush: { x:-1.6, z:282, yaw: Math.PI+.35, pitch: .14 },

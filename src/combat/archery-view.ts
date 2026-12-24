@@ -18,6 +18,7 @@ import {
   type Vec,
 } from './archery.ts'
 import { archeryRange } from '../world/routes.ts'
+import { prompt } from '../ui/hud.ts'
 
 const models = new Models(
   new Map([
@@ -135,14 +136,11 @@ export async function loadArchery(
   mark.id = 'aim-mark'
   mark.hidden = true
   document.body.append(mark)
-  const hint = document.createElement('div')
-  hint.id = 'range-hint'
-  hint.hidden = true
-  document.body.append(hint)
+  const hint = prompt('range-hint')
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.code !== 'KeyF' || event.repeat || hint.hidden) return
+      if (event.code !== 'KeyF' || event.repeat || !hint.shown) return
       event.preventDefault()
       event.stopImmediatePropagation()
       onCollect()
@@ -322,12 +320,7 @@ export async function loadArchery(
     near(px: number, pz: number) {
       const any = stuck.some((s) => s.inTarget)
       const close = Math.hypot(px - x, pz - z) < 2.4 && any
-      hint.hidden = !close
-      if (close)
-        hint.textContent =
-          this.inTarget > 0
-            ? `F · Collect arrows (${this.inTarget})`
-            : 'F · Clear the target'
+      hint.show(close ? (this.inTarget > 0 ? `[F] Arrows (${this.inTarget})` : '[F] Clear') : '')
       return close
     },
     showMark(visible: boolean) {

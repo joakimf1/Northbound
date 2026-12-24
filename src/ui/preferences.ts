@@ -108,12 +108,8 @@ export function preferences() {
   })
   const hide = document.querySelector<HTMLButtonElement>('#hide')!
   function toggle() {
-    if (!document.body.classList.contains('clean')) {
-      if (!document.querySelector<HTMLElement>('#help')!.hidden)
-        document.querySelector<HTMLButtonElement>('#guide')!.click()
-      if (!document.querySelector<HTMLElement>('#settings')!.hidden)
-        document.querySelector<HTMLButtonElement>('#view')!.click()
-    }
+    if (!document.body.classList.contains('clean') && !document.querySelector<HTMLElement>('#settings')!.hidden)
+      document.querySelector<HTMLButtonElement>('#view-close')!.click()
     document.body.classList.toggle('clean')
   }
   hide.onclick = toggle

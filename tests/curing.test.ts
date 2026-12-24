@@ -79,7 +79,7 @@ test('fresh cod spoils after three days on normal, two on hard and never on easy
     assert.equal(spoil(game), undefined)
     assert.deepEqual(curingNotes(game), ['5 fresh cod will spoil by tomorrow. Sell it or hang it to dry.'])
     at(game, days, 1)
-    assert.equal(spoil(game), '5 fresh cod have spoiled. Dried or sold, it keeps.')
+    assert.equal(spoil(game), '5 fresh cod spoiled')
     assert.equal(game.bag.inventory.count(goods.cod), 0)
     assert.equal(game.deltas.get(catchId), undefined)
   }

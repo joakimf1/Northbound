@@ -131,36 +131,35 @@ export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
         if (stop.port === undefined || stop.waiting < departureBuffer) return
         // Leave at either port, including an early exit if plans change.
         from = undefined
-        return 'You stepped ashore at ' + ferryStops[stop.port].name + '.'
+        return
       }
       const port = terminal(at)
       if (port !== undefined && gale())
-        return 'No crossings in a gale. The ferryman waits for the wind to drop.'
+        return 'No ferry in a gale.'
       if (port === undefined || port !== stop.port || stop.waiting < departureBuffer) return
-      if (!game.bag.inventory.take(silver, fare)) return 'The crossing costs one silver penny.'
+      if (!game.bag.inventory.take(silver, fare)) return 'The ferry costs 1 silver.'
       from = port
-      return 'Fare paid. The ferry leaves for ' + ferryStops[port === 0 ? 1 : 0].name + '.'
     },
     prompt(at: ShorePose) {
       const stop = schedule()
       if (from !== undefined) {
-        if (stop.port !== undefined && stop.waiting >= departureBuffer) return 'F · Step ashore'
-        return 'Ferry · To ' + ferryStops[from === 0 ? 1 : 0].name
+        if (stop.port !== undefined && stop.waiting >= departureBuffer) return '[F] Step ashore'
+        return 'To ' + ferryStops[from === 0 ? 1 : 0].name
       }
       const port = terminal(at)
       const service = gale()
-        ? 'Ferry · No crossings in the gale'
+        ? 'No ferry in a gale'
         : port === stop.port && stop.waiting >= departureBuffer
-        ? 'F · Board ferry (1 silver)'
-        : 'Wait for the ferry'
+        ? '[F] Ferry · 1 silver'
+        : 'The ferry is out'
       if (port === undefined) return service
       const next = freightNext(port)
-      if (next === 'deliver') return service + '   K · Deliver freight'
+      if (next === 'deliver') return service + '  [K] Deliver freight'
       // A story step at the harbour comes before the daily freight.
       const quest = port === 1 ? quests.placePrompt(game, reeve) : undefined
-      if (quest) return service + '   ' + quest
-      if (next === 'accept') return service + '   K · Accept freight job'
-      if (port === 1 && openTrade) return service + '   K · Trade at the harbour'
+      if (quest) return service + '  ' + quest
+      if (next === 'accept') return service + '  [K] Freight job'
+      if (port === 1 && openTrade) return service + '  [K] Trade'
       return service
     },
     work(at: ShorePose) {
@@ -172,21 +171,18 @@ export function fjordCrossing(game: GameState, openTrade?: () => boolean) {
       if (story) return story
       if (next === 'accept') {
         if (!game.bag.inventory.addAll({ item: silver, count: 2 }))
-          return 'Make room for the fare advance.'
+          return 'No room for the 2 silver fare.'
         game.deltas.set(freightJobId, [freightDay(game), port])
         game.standing.apply(captain, { kind: 'quest', id: freightId, state: 'active' })
-        return port === 0
-          ? 'Take the sealed freight to East Landing. Two silver for the ferry, or sail yourself.'
-          : 'Take this crate of Ironwood iron to Ravnhavn’s pier. Two silver for the ferry, or sail yourself.' +
-            (openTrade ? ' K again to trade at the harbour.' : '')
+        return `Freight for ${ferryStops[port === 0 ? 1 : 0].name} · 2 silver for the fare`
       }
       if (next === 'deliver') {
         if (!game.bag.inventory.addAll({ item: silver, count: 6 }))
-          return 'Make room for your payment.'
+          return 'No room for the 6 silver.'
         game.standing.apply(captain, { kind: 'quest', id: freightId, state: 'done' })
-        return `Freight accepted at ${ferryStops[port].name}. Earned six silver pennies.`
+        return 'Freight delivered · 6 silver'
       }
-      if (port === 1 && openTrade?.()) return 'East Landing harbour: fish and grain wanted, salt and iron for sale.'
+      if (port === 1 && openTrade?.()) return ''
     },
   }
 }

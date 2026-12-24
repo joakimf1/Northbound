@@ -80,7 +80,7 @@ test.describe('on a phone', () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390)
     await panel.getByRole('button', { name: 'Leave' }).tap()
     await expect(panel).toBeHidden()
-    await page.locator('#touch button', { hasText: 'Journal' }).tap()
+    await page.locator('#touch').getByRole('button', { name: 'Journal', exact: true }).tap()
     await expect(page.locator('#journal')).toBeVisible()
     const journal = (await page.locator('#journal').boundingBox())!
     expect(journal.x + journal.width).toBeLessThanOrEqual(390)

@@ -201,7 +201,7 @@ export function advance(g:GameState,l:Line,player?:Spot) {
       // or have cleared this camp before the wagon leaves the danger zone.
       if(!watched && !plan.guarded){
         loss(g,l,s,when,false)
-        message=l.name+' raided. A nine-silver bounty is posted.'
+        message=l.name+' raided · 9 silver bounty'
         return
       }
       s.passed=true
@@ -217,7 +217,7 @@ export function advance(g:GameState,l:Line,player?:Spot) {
       s.status=n?'delivered':'empty'
       if(n && s.escort && s.walked>=120 && player && distance(player,along(l,l.total))<16){
         credit(g,12)
-        message=l.name+' delivered. Escort pay: 12 silver.'
+        message='Load delivered · 12 silver'
       }
     }
     if(changed)save(g,l,s)

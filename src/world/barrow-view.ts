@@ -49,7 +49,7 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
       stone.defeat()
       collapse = fallRig(draug.root, ground)
       linger = 1.65
-      say('The draug fades. Return to the stone and press N.')
+      say('The draug fades.')
     }
   }
   function update(dt:number,at:{x:number;z:number},outside:boolean,defence:Defence,guardYaw?:number){
@@ -114,11 +114,10 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
         feedback('hurt')
         if(result==='defeat'){
           game.clock.skip(8*3600)
-          say('The draug drives you away. Eight hours pass before you recover.')
+          say('The draug drives you off. Eight hours lost.')
           draug.root.visible=false
           return
         }
-        say('Draug · '+(3-fight.hits)+' hits before defeat')
       }
     }
     const p=fight.at

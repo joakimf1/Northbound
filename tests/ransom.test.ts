@@ -39,7 +39,7 @@ test('with too little to rob, the player is held overnight and Hallvard pays', (
     const before = game.standing.friendshipWith(hallvard)
     const said = robbed(game)
     const amount = ransoms[level]
-    assert.equal(said, `You come to at the foot of the village trail at first light, wrists raw. The outlaw kept you bound in the woods all night, until Hallvard paid him ${amount} silver to let you go. You owe Hallvard ${amount} silver.`)
+    assert.equal(said, `Hallvard paid the outlaw ${amount} silver to free you. You owe him.`)
     assert.equal(game.clock.state.seconds, (n + 1) * SECONDS_PER_DAY + releasedAt * 3600, level)
     assert.equal(owed(game), amount)
     assert.equal(game.standing.friendshipWith(hallvard), before - shame)

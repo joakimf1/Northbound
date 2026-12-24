@@ -34,7 +34,7 @@ test('renders the fjord and handles desktop controls', async ({
   await expect(page.locator('output')).toContainText(/[1-9]\d* draws/, {
     timeout: 30000,
   })
-  await page.getByRole('button', { name: 'Stats' }).click()
+  await page.keyboard.press('F3')
   await expect(page.locator('output')).toBeHidden()
   const initial = PNG.sync.read(
     await page.screenshot({ path: info.outputPath('fjord.png') }),
@@ -87,7 +87,13 @@ test('renders the fjord and handles desktop controls', async ({
   await expect(
     page.getByRole('region', { name: 'Map of Ravnhavn' }),
   ).toBeHidden()
-  await page.locator('#view').click()
+  // The View panel stands beside the world, behind the menu button.
+  const viewPanel = async () => {
+    await page.getByRole('button', { name: 'Menu', exact: true }).click()
+    await page.locator('#menu').getByRole('button', { name: 'View', exact: true }).click()
+    await expect(page.locator('#settings')).toBeVisible()
+  }
+  await viewPanel()
   await page.locator('#rate').selectOption('0')
   await page.locator('#hour').press('Home')
   await page.locator('#season').selectOption('winter')
@@ -146,9 +152,8 @@ test('renders the fjord and handles desktop controls', async ({
   await expect(page.locator('header')).toBeHidden()
   await page.keyboard.press('u')
   await expect(page.locator('header')).toBeVisible()
-  await page.locator('#view').click()
-  await page.locator('#view').click()
   await page.mouse.wheel(0, -150)
+  await viewPanel()
   await page.getByRole('button', { name: 'Reset view' }).click()
   await expect(page.locator('#fov')).toHaveValue('58')
   await page.setViewportSize({ width: 880, height: 550 })
@@ -175,7 +180,7 @@ test('renders the fjord and handles desktop controls', async ({
   await page.keyboard.press('r')
   await frames(1)
   await expect(state).toHaveText('Idle · 0.0 m/s')
-  await page.getByRole('button', { name: 'Controls & poses' }).click()
+  if (await page.locator('#settings').isHidden()) await viewPanel()
   await page.locator('#pose').selectOption('Walk')
   await frames(2)
   await expect(state).toHaveText('Inspect · Walk')

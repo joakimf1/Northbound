@@ -1,16 +1,12 @@
+// The View panel (graphics, camera, time and weather, and a pose to look at),
+// opened from the pause menu while the world runs on behind it, and the
+// traveller's gait beside the figures of F3.
 import { previews, type Preview } from '../character/animation.ts'
 
 export function labPanel(teleport: () => void, clear: () => void) {
   const settings = document.querySelector<HTMLElement>('#settings')!
-  const view = document.querySelector<HTMLButtonElement>('#view')!
-  view.onclick = () => {
-    settings.hidden = !settings.hidden
-    view.setAttribute('aria-expanded', String(!settings.hidden))
-  }
   const select = document.querySelector<HTMLSelectElement>('#pose')!
   const freeze = document.querySelector<HTMLButtonElement>('#freeze')!
-  const guide = document.querySelector<HTMLButtonElement>('#guide')!
-  const help = document.querySelector<HTMLElement>('#help')!
   const motion = document.querySelector<HTMLElement>('#motion')!
   for (const name of previews) select.add(new Option(name, name))
   let paused = false
@@ -30,17 +26,32 @@ export function labPanel(teleport: () => void, clear: () => void) {
     select.blur()
   }
   freeze.onclick = () => pause(!paused)
-  guide.onclick = () => {
-    help.hidden = !help.hidden
-    guide.setAttribute('aria-expanded', String(!help.hidden))
-    if (help.hidden) live()
+  function close() {
+    settings.hidden = true
+    live()
   }
+  document.querySelector<HTMLButtonElement>('#view-close')!.onclick = close
+  // Escape closes the panel first and opens the pause menu next time.
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.code !== 'Escape' || settings.hidden) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      close()
+    },
+    { capture: true },
+  )
   document.querySelector('#lab')!.addEventListener('click', teleport)
   document
     .querySelectorAll('button')
     .forEach((button) => button.addEventListener('click', () => button.blur()))
   return {
     live,
+    open() {
+      settings.hidden = false
+    },
+    close,
     get preview() {
       return select.value as Preview
     },

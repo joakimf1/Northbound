@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { manners } from '../src/combat/manners.ts'
 import { nextTip, seenTips, tipGap, tips, type TipContext } from '../src/npc/tips.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
+import { plain } from '../src/ui/keys.ts'
 
 const quiet: TipContext = {
   hour: 10,
@@ -71,7 +72,7 @@ test('tips seen are kept in a save, and a damaged list reads as none', () => {
   assert.deepEqual(seenTips(copy), [])
 })
 
-test('every tip has its own id and reads as a sentence', () => {
+test('every tip has its own id and is short enough to read while playing', () => {
   assert.equal(new Set(tips.map((t) => t.id)).size, tips.length)
-  for (const t of tips) assert.match(t.text, /^[A-Z].*\.$/, t.id)
+  for (const t of tips) assert.ok(plain(t.text).length <= 66, t.id + ': ' + plain(t.text))
 })

@@ -1,7 +1,7 @@
 // Residents never move the follow camera: a passer-by crossing the boom
 // would yank it in to the traveller's back. Instead a resident the camera is
-// inside, or almost inside, is hidden for that frame, as most third-person
-// games do.
+// inside, or almost inside, or who stands right before it and covers the
+// traveller, is hidden for that frame, as most third-person games do.
 
 export interface Pillar {
   x: number
@@ -35,6 +35,20 @@ export function blocksCamera(
   margin = 0.3,
 ) {
   return pillarGap(eye, pillar, radius) < margin
+}
+
+/**
+ * True when someone stands close before the camera and covers the traveller,
+ * as a foe who has come round behind them does: he fills half the view. They
+ * are hidden too, but only when in the line of sight, so somebody to the side
+ * stays.
+ */
+export function coversTraveller(eye: Vec, traveller: Vec, pillar: Pillar, radius: number, near = 1.1) {
+  if (pillarGap(eye, pillar, radius) > near) return false
+  const dx = traveller.x - eye.x, dz = traveller.z - eye.z
+  const along = ((pillar.x - eye.x) * dx + (pillar.z - eye.z) * dz) / Math.max(1e-6, dx * dx + dz * dz)
+  if (along <= 0 || along > 0.75) return false
+  return Math.hypot(eye.x + dx * along - pillar.x, eye.z + dz * along - pillar.z) < radius + 0.12
 }
 
 /** Contract immediately to a safe distance. Wait for a stable opening. */

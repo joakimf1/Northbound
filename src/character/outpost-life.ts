@@ -101,7 +101,7 @@ export function outpostLife(people: readonly Local[] = locals, { here = () => tr
       }
       if (!found) return
       const { resident, line } = actors.get(found.id)!.local
-      if (!greet) return 'F · ' + resident.name + ' · ' + resident.role
+      if (!greet) return '[F] ' + resident.name
       for (const agent of village.agents) agent.talkTo(undefined)
       found.talkTo(at, true)
       speaking = 4

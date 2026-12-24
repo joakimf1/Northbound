@@ -96,11 +96,11 @@ test('in a gale the ferry stays at its berth and nobody may board', () => {
   assert.equal(later.port, held.port)
   const ferry = fjordCrossing(game)
   const pier = { ...ferryStops[held.port!].landing, grounded: true }
-  assert.match(ferry.interact(pier)!, /No crossings in a gale/)
-  assert.match(ferry.prompt(pier)!, /No crossings in the gale/)
+  assert.match(ferry.interact(pier)!, /No ferry in a gale/)
+  assert.match(ferry.prompt(pier)!, /No ferry in a gale/)
   // Outside the gale the timetable is the ordinary one.
   game.clock.state.seconds = 12 * HOUR
-  assert.notEqual(ferry.prompt(pier), 'Ferry · No crossings in the gale')
+  assert.notEqual(ferry.prompt(pier), 'No ferry in a gale')
 })
 
 test('a crossing under way when the gale rises finishes its leg', () => {
@@ -122,10 +122,10 @@ test('the skiff and the sailboat stay tied in a gale', () => {
   const game = newGame()
   game.clock.state.seconds = firstStorm * SECONDS_PER_DAY + stormHour(firstStorm) * HOUR + 60
   const trip = fishingTrip(game, landGrid().height)
-  assert.match(trip.interact()!, /stays tied up in a gale/)
+  assert.match(trip.interact()!, /Not in this gale/)
   assert.equal(trip.aboard, false)
-  assert.equal(trip.prompt(), 'Skiff tied up · Gale')
+  assert.equal(trip.prompt(), 'Too rough to row out')
   const sail = sailingTrip(game, landGrid().height)
-  assert.match(sail.interact()!, /stays tied up/)
+  assert.match(sail.interact()!, /Not in this gale/)
   assert.equal(sail.aboard, false)
 })

@@ -8,6 +8,8 @@ import { reach, talkTarget } from '../npc/interaction.ts'
 import type { Standing } from '../npc/standing.ts'
 import type { Village } from '../npc/village.ts'
 import { residents } from '../world/roster.ts'
+import { prompt } from './hud.ts'
+import { write } from './keys.ts'
 
 /** Leave the conversation if the player ends up this far away. */
 const leaveBeyond = reach + 1.5
@@ -32,8 +34,7 @@ export function talk(
   /** A line in place of the greeting, read as the conversation opens. */
   hail?: (speaker: string) => string | undefined,
 ) {
-  const hint = element('div', 'talk-hint')
-  hint.hidden = true
+  const hint = prompt('talk-hint')
   const panel = element('section', 'dialogue')
   panel.hidden = true
   panel.setAttribute('aria-live', 'polite')
@@ -83,22 +84,20 @@ export function talk(
     if (view.kind === 'line') {
       text.textContent = view.text
       text.hidden = false
-      keys.textContent =
-        (view.more ? 'F  Continue' : 'F  Leave') + '   ·   Esc  Leave'
+      write(keys, view.more ? '[F]' : '[F] Leave')
     } else if (view.kind === 'menu') {
       text.hidden = true
-      view.options.forEach((o, i) => {
+      for (const o of view.options) {
         const item = document.createElement('li')
         const button = document.createElement('button')
         button.type = 'button'
-        button.textContent = `${i + 1}. ${o.prompt}`
+        button.textContent = o.prompt
         if (o.asked) button.className = 'asked'
         button.addEventListener('click', () => choose(o.id))
         item.append(button)
         options.append(item)
-      })
-      keys.textContent =
-        '1–' + view.options.length + '  Choose   ·   Esc  Leave'
+      }
+      write(keys, '[Esc] Leave')
     }
     panel.hidden = false
   }
@@ -108,7 +107,7 @@ export function talk(
     if (!conversation) return
     dialogue = new Dialogue(conversation, standing, respond, promptFor, offers, hail?.(id))
     speaker = id
-    hint.hidden = true
+    hint.show()
     sync()
     render()
   }
@@ -215,19 +214,9 @@ export function talk(
       if (next !== target) {
         target = next
         const who = target ? person(target) : undefined
-        hint.hidden = !who
-        if (who) {
-          hint.innerHTML = ''
-          const key = document.createElement('kbd')
-          key.textContent = 'F'
-          const name = document.createElement('b')
-          name.textContent = who.name
-          const role = document.createElement('span')
-          role.textContent = who.role
-          hint.append(key, ' Talk to ', name, ' ', role)
-        }
+        hint.show(who && `[F] ${who.name}`)
       }
-      if (dialogue) hint.hidden = true
+      if (dialogue) hint.show()
     },
     close,
   }

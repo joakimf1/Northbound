@@ -113,9 +113,9 @@ export class Manoeuvres {
         !inFront(p, q, 2.05) ||
         Math.abs(p.y - (foe.target.y0 - 0.55)) > 0.5
       )
-        return 'Face your opponent within two metres.'
+        return 'Too far away.'
       if (q.fallen || q.disarmed || (kind !== 'push' && !q.opening))
-        return 'Shove or parry first, then throw or disarm.'
+        return '[9] Shove him off balance first'
       yaw = Math.atan2(p.x - q.x, p.z - q.z)
     }
     this.active = { kind, time: 0, u: 0, x, z, yaw, foe, latched: false, done: false }

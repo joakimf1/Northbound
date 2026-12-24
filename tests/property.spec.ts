@@ -54,9 +54,7 @@ test('an imported estate settles, says so once and fills the journal', async ({ 
     if (text && text !== seen.at(-1)) seen.push(text)
   }
   const news = seen.find((t) => /Raven is home/.test(t)) ?? seen.join(' | ')
-  expect(news).toMatch(
-    /^The Raven is home\. Hallvard holds \d+ silver for you\. Your smallholding: 3 wool and \d+ dried fish into the chest\.$/,
-  )
+  expect(news).toMatch(/^The Raven is home\. Hallvard holds \d+ silver\. · Home · 3 wool and \d+ dried fish$/)
 
   await page.keyboard.press('KeyL')
   // The estate is on the journal's third page.

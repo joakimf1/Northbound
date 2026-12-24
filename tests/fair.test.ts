@@ -67,7 +67,7 @@ test('the market is called once, and the journal and Asmund know of it', () => {
   assert.equal(fairIdea(at(on(3))), undefined)
   assert.equal(fairCall(at(on(5, 8))), undefined)
   assert.match(fairIdea(at(on(5, 8)))!, /from 9:00/)
-  assert.match(fairCall(at(on(5, 9)))!, /^Market day\. .* until 16:00\.$/)
+  assert.match(fairCall(at(on(5, 9)))!, /^Market day, until 16:00$/)
   assert.equal(fairCall(at(on(5, 10))), undefined)
   assert.equal(game.deltas.get(fairCalledId), dateOf(on(5)).dayNumber)
   assert.match(fairIdea(at(on(5, 10)))!, /until 16:00/)
@@ -77,7 +77,7 @@ test('the market is called once, and the journal and Asmund know of it', () => {
   assert.match(asmundOnFair(on(6)), /^Day 15 of Spring, /)
   assert.match(asmundOnFair(on(26)), /^Day 5 of Summer, /)
   const gale = Array.from({ length: 40 }, (_, k) => [5, 15, 25].map((d) => k * 30 + d)).flat().find((d) => !fairOn(on(d)))!
-  assert.match(fairCall(at(on(gale)))!, /gale has kept the traders away/)
+  assert.match(fairCall(at(on(gale)))!, /^No market today/)
   assert.equal(fairIdea(game), undefined)
   assert.match(asmundOnFair(on(gale)), /should have been today/)
 })

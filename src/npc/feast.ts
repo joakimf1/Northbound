@@ -40,7 +40,7 @@ export function joinFeast(game: GameState, at: { x: number; z: number }) {
   if (game.deltas.get(honouredId) === today) return
   game.deltas.set(honouredId, today)
   for (const r of residents) game.standing.apply(r.id, { kind: 'friendship', delta: toast })
-  return 'Hallvard raises his horn: “To the one who filled our table!” Ravnhavn drinks to you.'
+  return 'Hallvard: “To the one who filled our table!”'
 }
 
 /** For the journal: what the feast asks of the player, if anything. */

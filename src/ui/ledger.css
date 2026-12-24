@@ -32,17 +32,6 @@
 }
 .ledger[hidden] { display: none; }
 .ledger:focus { outline: none; }
-/* style.css gives header, footer, p and small fixed HUD positions; undo
-   that inside a ledger. */
-.ledger :is(header, footer, p, small) {
-  position: static;
-  inset: auto;
-  width: auto;
-  padding: 0;
-  background: none;
-  text-align: left;
-  pointer-events: auto;
-}
 .ledger p { margin: 0; }
 .ledger h2 {
   margin: 2px 0 0;

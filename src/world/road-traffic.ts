@@ -13,6 +13,7 @@ import { advance, along, bounty, camp, cargo, collect, distance, due, enlist, fi
 import { silver } from '../economy/trade.ts'
 import type { GameState } from '../save/session.ts'
 import type { Spot } from '../ui/navigation.ts'
+import { prompt } from '../ui/hud.ts'
 import type { RoadMark } from '../ui/fjord-chart.ts'
 import { materials } from './fjord-carpentry.ts'
 import { hitch, horseCart, hideout } from './road-props.ts'
@@ -52,11 +53,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
     }
     return actor
   }
-  const hint=document.createElement('div')
-  hint.setAttribute('role','status')
-  hint.id='road-traffic'
-  hint.hidden=true
-  document.body.append(hint)
+  const hint=prompt('road-traffic')
   function report(text:string){say(text);refresh()}
   const routes=lines.map((l,i)=>{
     const origin=camp(l),centre=along(l,l.attack)
@@ -104,14 +101,14 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         }
         feedback('hit')
         if(told==='opened'){
-          say(one()!.fighting.shield ? 'His shield is out of the way. Strike now.' : 'His guard is open. Strike now.')
+          say('Open! Strike.')
           return
         }
         if(band.cleared && bounty(g,l)){
           chosen=undefined
           yieldTime=5
-          report(l.name+' clear for one day. Bounty: 9 silver.'+(due(g)?' Make room and press Y.':''))
-        } else if (!one()!.health) say('One raider yields. Watch the other.')
+          report(due(g) ? 'No room for the 9 silver  [Y] Take it' : 'Road clear · 9 silver')
+        } else if (!one()!.health) say('He yields. One left.')
       }
       const health=()=>({name:one()?.fighting.name ?? '',hp:one()?.health ?? 0,max:one()?.max ?? 1,
         player:3-band.hits,warning:!!one()?.attacking,engaged:active()})
@@ -180,7 +177,7 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
           approach(chasing,at,3.45,dt)
           if(distance(at,chasing)<1.55){
             const paid=fine(g)
-            report('Robbery fine: '+paid+' silver. The watch lets you go.')
+            report('Fined '+paid+' silver for robbery.')
           }
         }else if(!wanted(g))chasing=undefined
         const patrol=chasing??post
@@ -196,19 +193,19 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
         if(event==='swing')feedback('swing')
         if(event==='block'||event==='parry'){
           feedback(event)
-          if(event==='parry')say('Parried! Strike now.')
+          if(event==='parry')say('Parried! Strike.')
         }
         if(event==='opened'){
           feedback('opened',band.leader.at)
-          say(defence==='none' ? 'He drives you back.' : 'He knocks your guard aside.')
+          if(defence!=='none')say('Your guard is open.')
         }
         if(event==='hit'||event==='defeat'){
           feedback('hurt')
           if(event==='defeat'){
             const lost=Math.min(6,g.bag.inventory.count(silver))
             if(lost)g.bag.inventory.take(silver,lost)
-            report('The raider takes '+lost+' silver. You have a moment to escape.')
-          }else say('Ambush! '+(3-band.hits)+' hits before defeat. B to guard.')
+            report(lost ? 'He takes '+lost+' silver. Get away!' : 'Get away!')
+          }
         }
       }
       actors.forEach((actor,index)=>{
@@ -245,13 +242,13 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
   window.addEventListener('keydown',e=>{
     if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||!['KeyY','KeyP'].includes(e.code)||
       e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||!enabled())return
-    if(e.code==='KeyY' && due(g))return report(collect(g)?'Road pay collected.':'Make room for the silver.')
+    if(e.code==='KeyY' && due(g))return report(collect(g)?'Paid.':'No room for the silver.')
     const l=nearest()
     if(!l)return
     e.preventDefault()
     if(e.code==='KeyY')return trade(l.cart)
-    if(e.shiftKey)return report(rob(g,l,player())?'Cargo stolen. Wanted for a day.':'No cargo or no room in your pack.')
-    say(enlist(g,l,player())?'Stay within 13 m for at least 120 m and see the load home. Clear unguarded camps.':'Already escorting or too near the end.')
+    if(e.shiftKey)return report(rob(g,l,player())?'Cargo stolen. Wanted for a day.':'Nothing you can take.')
+    say(enlist(g,l,player())?'Stay by the wagon all the way: 12 silver.':'Too near the end.')
   })
   let last=-Infinity,world=g.deltas
   return {targets,
@@ -286,14 +283,9 @@ export function roadTraffic(scene:Scene,g:GameState,enabled:()=>boolean,player:(
       if(l){
         const state=run(g,l)!
         const metres=progress(g,l,state)
-        const escort=state.escort?(state.walked>=120?'Escorted · Stay until arrival':'Escorted '+Math.floor(state.walked)+'/120 m'):
-          metres<=l.total-120?'P · Escort for 12 silver':''
-        text=l.route+'\n'+['Y · Trade',escort,'Shift+P · Rob'].filter(Boolean).join('     ')
-      }else if(enabled()){
-        const who=targets.filter(t=>t.active() && distance(at,t.capsule)<16).map(t=>t.health().name)
-        if(who.length)text=[who[0],...who.slice(1).map(n=>n.toLowerCase())].join(' and ')+'   ·   9 silver bounty   ·   B to guard'
+        text=state.escort ? 'Escort · '+Math.min(120,Math.floor(state.walked))+' of 120 m' :
+          '[Y] Trade'+(metres<=l.total-120?'  [P] Escort':'')+'  [Shift+P] Rob'
       }
-      if(hint.textContent!==text)hint.textContent=text
-      hint.hidden=!text
+      hint.show(text)
     }}
 }

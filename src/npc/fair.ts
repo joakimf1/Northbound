@@ -18,8 +18,8 @@ export function fairCall(game: GameState): string | undefined {
   if (game.deltas.get(fairCalledId) === dayNumber) return undefined
   game.deltas.set(fairCalledId, dayNumber)
   return fairOn(now)
-    ? `Market day. Traders from Vikstrand, Ironwood and the hills have set up along the trail until ${until}.`
-    : 'It should be market day, but the gale has kept the traders away.'
+    ? `Market day, until ${until}`
+    : 'No market today: too much wind.'
 }
 
 const seasonOf = (seconds: number) => {
@@ -52,7 +52,6 @@ const counters: readonly Job[] = pitches.map((p) => ({
   ...fromPitch(p, 0, counter.z + 1.1),
   label: 'Trade with ' + p.id[0]!.toUpperCase() + p.id.slice(1),
   market: fairTraders[p.id],
-  reply: '',
 }))
 /** The open counter one stands at. */
 export function fairCounter(seconds: number, at: { x: number; z: number }): Job | undefined {
