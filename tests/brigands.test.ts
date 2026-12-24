@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { AnimationMixer, Color, type Bone, Group, MeshStandardMaterial, Object3D, Quaternion, SkinnedMesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { brigands, equip, letGo, roadBands, type Brigand } from '../src/character/brigands.ts'
+import { brigands, equip, letGo, type Brigand } from '../src/character/brigands.ts'
+import { bandOn, meetings, roadBands } from '../src/npc/raiders.ts'
 import { dress, dyed } from '../src/character/dress.ts'
 import { outfits, wardrobe, type Figure, type Outfit } from '../src/character/outfits.ts'
 import { droppedAxe } from '../src/character/dropped-axe.ts'
@@ -12,6 +13,7 @@ import { foeBody } from '../src/character/foe-body.ts'
 import { withKick } from '../src/character/foe-kick.ts'
 import { fallRig } from '../src/character/fall.ts'
 import { foeAttacks, type FoeAttack } from '../src/combat/foe-attacks.ts'
+import { manners } from '../src/combat/manners.ts'
 import { sweepHit } from '../src/combat/sweep.ts'
 import { lines } from '../src/economy/caravans.ts'
 import { load, opponent } from './opponent.ts'
@@ -199,13 +201,42 @@ test('every brigand falls onto the ground', async () => {
   }
 })
 
-test('each camp has the raiders it needs, and no two of them look alike', () => {
-  const everyone = lines.flatMap((l) => roadBands[l.id])
-  assert.equal(new Set(everyone).size, everyone.length)
-  assert.equal(roadBands.fish.length, 2)
-  for (const person of everyone) {
-    const [figure, name] = person.split('/') as [Figure, string]
-    assert.ok(name in outfits[figure], person)
+test('each camp has a band for every day, and no two raiders look alike', () => {
+  for (const { id } of lines) {
+    assert.equal(roadBands[id].length, 4)
+    assert.equal(new Set(roadBands[id].map((band) => band[0]!.manner)).size, id === 'fish' ? 2 : 4, id + ' has the same fight every day')
+    for (const band of roadBands[id]) {
+      assert.equal(band.length, id === 'fish' ? 2 : 1)
+      for (const { person, manner } of band) {
+        const [figure, name] = person.split('/') as [Figure, string]
+        assert.ok(name in outfits[figure], person)
+        // Whoever knows a face knows how he fights.
+        const all = lines.flatMap((l) => roadBands[l.id].flat()).filter((r) => r.person === person)
+        assert.ok(all.every((r) => r.manner === manner), person + ' fights in two ways')
+      }
+    }
+  }
+  const homes = lines.flatMap(({ id }) => [...new Set(roadBands[id].flat().map((r) => r.person))])
+  assert.equal(new Set(homes).size, homes.length, 'the same person at two camps')
+  assert.deepEqual([0, 1, 4, -1].map((day) => bandOn('salt', day)[0]!.manner), ['axe', 'spear', 'axe', 'knife'])
+})
+
+test('the developer panel can call up every mix of raiders once', () => {
+  const kinds = (band: readonly { manner: string }[]) => band.map((r) => r.manner).join()
+  const all = new Set(Object.values(roadBands).flat().map(kinds))
+  assert.deepEqual(new Set(meetings.map((m) => kinds(m.band))), all)
+  assert.equal(new Set(meetings.map((m) => m.name)).size, meetings.length)
+  assert.ok(Object.keys(manners).every((manner) => meetings.some((m) => kinds(m.band) === manner)), 'each of them alone')
+})
+
+test('each manner has its own weapon in the hands, and no shield beside a long one', async () => {
+  for (const { person, manner } of Object.values(roadBands).flat(2)) {
+    const id = person.split('/')[0] as Brigand
+    const { scene } = await load(brigands[id].file)
+    const { weapon, shield, grip } = equip(scene, id, manner)
+    assert.ok(weapon, person)
+    assert.equal(!!shield, manner === 'shield', person)
+    assert.equal(grip, manner === 'spear' ? 'shaft' : 'one', person)
   }
 })
 

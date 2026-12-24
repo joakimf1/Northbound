@@ -34,10 +34,14 @@ export function inFront(p: Pose, q: Sparring, range: number) {
   return d <= range && -x * Math.sin(p.yaw) - z * Math.cos(p.yaw) > 0.36 * d
 }
 
+/** Seconds and metres a second at first that a shield drives the traveller back. */
+const drive = { lasts: 0.3, speed: 3.6 }
+
 export class Manoeuvres {
   active?: Motion
   private wake?: () => void
   private cooldown = 0
+  private driven = { x: 0, z: 0, left: 0 }
   get label() {
     if (this.active) return names[this.active.kind]
   }
@@ -49,7 +53,14 @@ export class Manoeuvres {
   clear() {
     this.wake = undefined
     this.active = undefined
-    this.cooldown = 0
+    this.cooldown = this.driven.left = 0
+  }
+  /** Someone at `from` drives him back half a metre. He keeps his feet, and gives up what he was doing. */
+  driveBack(from: { x: number; z: number }, p: Pose) {
+    this.interrupt()
+    if (this.active) return
+    const x = p.x - from.x, z = p.z - from.z, d = Math.hypot(x, z) || 1
+    this.driven = { x: x / d, z: z / d, left: drive.lasts }
   }
   interrupt() {
     if (this.active?.kind !== 'fall') this.active = undefined
@@ -113,7 +124,16 @@ export class Manoeuvres {
     c.burst = undefined
     this.cooldown = Math.max(0, this.cooldown - dt)
     const a = this.active
-    if (!a) return
+    if (!a) {
+      const { driven } = this
+      if (driven.left <= 0) return
+      const speed = (drive.speed * driven.left) / drive.lasts
+      driven.left -= dt
+      c.x = c.z = 0
+      c.jump = false
+      if (p.grounded) c.burst = { x: driven.x * speed, z: driven.z * speed }
+      return
+    }
     a.time += dt
     a.u = Math.min(1, a.time / duration[a.kind])
     c.jump = false

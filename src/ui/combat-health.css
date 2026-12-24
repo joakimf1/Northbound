@@ -31,6 +31,26 @@ body.clean #combat-health,
   transform: scale(var(--s, 1));
   transform-origin: bottom left;
 }
+/* Strikes from outside the picture: an arrow toward him. */
+.combat-meter[data-side='left']::before,
+.combat-meter[data-side='right']::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border: solid #f2b27a;
+  border-width: 3px 0 0 3px;
+  filter: drop-shadow(0 1px 3px #000);
+}
+.combat-meter[data-side='left']::before {
+  left: -17px;
+  transform: translateY(-50%) rotate(-45deg);
+}
+.combat-meter[data-side='right']::before {
+  right: -17px;
+  transform: translateY(-50%) rotate(135deg);
+}
 .health-track {
   height: 7px;
   position: relative;

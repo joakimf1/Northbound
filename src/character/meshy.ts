@@ -28,6 +28,7 @@ import {
 } from './foot-ik.ts'
 import type { Sheath } from './draw.ts'
 import type { Strike } from './strike.ts'
+import { carried } from './foe-legs.ts'
 import { forms, stepped, type Form, type FormId } from './forms.ts'
 import type { HitZone } from '../combat/contact.ts'
 import type { Guard } from './guard.ts'
@@ -108,6 +109,12 @@ const up = new Vector3(0, 1, 0),
   ahead = new Vector3(),
   spineWorld = new Quaternion(),
   bend = new Quaternion()
+
+/** His strides for others on the same skeleton (foe-legs.ts), from the file he is loaded from. */
+export async function travellerStrides(own: Object3D) {
+  const { asset } = await models.source(id)
+  return carried(asset.animations, asset.scene, own)
+}
 
 export async function loadMeshyTraveller() {
   const { root: model, clips: supplied, rigId } = await models.instantiate(id)

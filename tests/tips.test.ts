@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { manners } from '../src/combat/manners.ts'
 import { nextTip, seenTips, tipGap, tips, type TipContext } from '../src/npc/tips.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
 
@@ -30,6 +31,16 @@ test('each tip once, never within the gap of the last', () => {
   assert.equal(nextTip(game, night, tipGap)?.id, 'night')
   assert.deepEqual(seenTips(game), ['night'])
   assert.equal(nextTip(game, night, Infinity), undefined, 'once only')
+})
+
+test('how a raider fights is told as he is met, whatever was said before', () => {
+  const game = newGame()
+  assert.equal(nextTip(game, { ...quiet, hour: 22 }, Infinity)?.id, 'night')
+  const met = nextTip(game, { ...quiet, hour: 22, facing: 'spear' }, 1)
+  assert.equal(met?.id, 'raider-spear', 'it is of no use after the fight')
+  assert.equal(met?.text, manners.spear.advice)
+  assert.equal(nextTip(game, { ...quiet, facing: 'spear' }, Infinity), undefined, 'once only')
+  assert.equal(nextTip(game, { ...quiet, facing: 'shield' }, 1)?.id, 'raider-shield')
 })
 
 test('danger comes first, then the rest in turn', () => {

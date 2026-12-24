@@ -4,12 +4,15 @@
 // weapons are the game's own item models. Brand keeps his own model with the
 // axe and shield built in (sparring-partner.ts).
 import { Group, MathUtils, Matrix4, Quaternion, Vector3, type AnimationClip, type Object3D } from 'three'
+import type { Manner } from '../combat/manners.ts'
+import { twoHands } from '../items/armoury.ts'
 import { itemModel } from '../items/item-models.ts'
 import { registry } from '../items/kit.ts'
 import { figure } from './figure-models.ts'
 import { cast, figures, type Person as Anyone } from './figures.ts'
 import { residentGrip } from './resident-grip.ts'
 import { findBone, haftGrip, type Socket } from './sockets.ts'
+import type { Grip } from './stroke-poses.ts'
 
 export const brigands = {
   outlaw: { ...figures.outlaw, weapon: 'northbound:hand-axe', shield: true },
@@ -21,12 +24,17 @@ export type Brigand = keyof typeof brigands
 /** A brigand in one of their outfits (outfits.ts), such as `raider-hooded/exile`. */
 export type Person = Extract<Anyone, `${Brigand}/${string}`>
 
-/** Who waits at each road's camp (src/economy/caravans.ts `lines`), leader first. */
-export const roadBands: Readonly<Record<'salt' | 'fish' | 'iron', readonly Person[]>> = {
-  salt: ['raider-masked/own'],
-  fish: ['raider-chief/own', 'raider-hooded/exile'],
-  iron: ['raider-hooded/forester'],
+/**
+ * What someone carries who fights in another way (src/combat/manners.ts). An
+ * axe raider has the axe of his figure. A shield is for whoever has a hand
+ * free, so nobody carries one beside a weapon for two hands.
+ */
+const kits: Readonly<Record<Exclude<Manner, 'axe'>, { weapon: string; shield: boolean }>> = {
+  spear: { weapon: 'northbound:hunting-spear', shield: false },
+  shield: { weapon: 'northbound:sword', shield: true },
+  knife: { weapon: 'northbound:seax', shield: false },
 }
+export const kitOf = (id: Brigand, manner: Manner = 'axe') => (manner === 'axe' ? brigands[id] : kits[manner])
 
 // The bar in the closed fist, the board clear of the knuckles and sleeve. The
 // clips set the wrist for this (tools/assemble-figure.mjs).
@@ -56,29 +64,32 @@ export interface Fighter {
   clips: AnimationClip[]
   weapon?: Object3D
   shield?: Object3D
+  grip?: Grip
 }
 
-/** Their own clips for what the fights call by the names of Brand's. */
-const armedClips: Readonly<Record<string, string>> = { Walking: 'Armed_Walk' }
+/** Their own clips for what the fights call by the names of Brand's, and their walk without a weapon in it (foe-legs.ts). */
+const armedClips: Readonly<Record<string, string>> = { Walking: 'Armed_Walk', Stride: 'Walking' }
 
 /** One person, armed, with the fingers closed round what they carry. */
-export async function brigand(person: Person): Promise<Fighter> {
+export async function brigand(person: Person, manner?: Manner): Promise<Fighter> {
   const { root, clips } = await figure(person)
   const own = Object.entries(armedClips).flatMap(([name, own]) => {
     const clip = clips.find((c) => c.name === own)?.clone()
     if (clip) clip.name = name
     return clip ? [clip] : []
   })
-  return { ...equip(root, cast(person).id as Brigand), root, clips: [...clips.filter((c) => !(c.name in armedClips)), ...own] }
+  return { ...equip(root, cast(person).id as Brigand, manner), root, clips: [...clips.filter((c) => !(c.name in armedClips)), ...own] }
 }
 
-export function equip(root: Object3D, id: Brigand): { weapon?: Object3D; shield?: Object3D } {
-  const { weapon, shield } = brigands[id]
+export function equip(root: Object3D, id: Brigand, manner?: Manner): Omit<Fighter, 'root' | 'clips'> {
+  const { weapon, shield } = kitOf(id, manner)
+  const both = twoHands(weapon)
   root.updateWorldMatrix(true, true)
-  residentGrip(root, shield)
+  residentGrip(root, shield || both)
   return {
     weapon: hold(root, weapon, haftGrip),
     shield: shield ? hold(root, 'northbound:round-shield', shieldGrip) : undefined,
+    grip: !both ? 'one' : weapon === 'northbound:hunting-spear' ? 'shaft' : 'haft',
   }
 }
 

@@ -131,14 +131,20 @@ export function combatHealth(camera: Camera, targets: Target[]) {
         row.reset()
         continue
       }
-      point.set(c.x, c.y1 + c.radius + 0.26, c.z).project(camera)
-      row.box.hidden =
+      point.set(c.x, c.y1 + c.radius + 0.26, c.z).applyMatrix4(camera.matrixWorldInverse)
+      const side = Math.sign(point.x) || 1
+      point.applyMatrix4(camera.projectionMatrix)
+      const unseen =
         point.z > 1 || point.z < -1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1.2
+      // One who strikes from outside the picture is told of at its edge, on
+      // the side he comes from.
+      row.box.hidden = unseen && !(live && stats.warning)
+      row.box.dataset.side = unseen ? (side < 0 ? 'left' : 'right') : ''
       if (row.box.hidden) continue
-      const x = Math.round(
-        Math.min(innerWidth - 62, Math.max(62, ((1 + point.x) * innerWidth) / 2)),
-      )
-      let y = Math.round(Math.max(90, ((1 - point.y) * innerHeight) / 2))
+      const x = unseen
+        ? side < 0 ? 84 : innerWidth - 84
+        : Math.round(Math.min(innerWidth - 62, Math.max(62, ((1 + point.x) * innerWidth) / 2)))
+      let y = unseen ? Math.round(innerHeight * 0.46) : Math.round(Math.max(90, ((1 - point.y) * innerHeight) / 2))
       while (placed.some((p) => Math.abs(p.x - x) < 118 && Math.abs(p.y - y) < 38)) y -= 39
       placed.push({ x, y })
       row.box.style.left = x + 'px'

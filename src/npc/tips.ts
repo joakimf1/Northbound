@@ -1,9 +1,11 @@
 // First-time tips (the owner's night list, item 2): a short note the first
 // time something happens that a newcomer may not understand: the first night,
 // rain, a gale, a full bag, a boat, a drawn blade, the bow, wolves, winter,
-// silver to spend, the smallholding. Each is shown once per game and kept in
-// the world deltas, so a new game shows them again and a save remembers.
+// silver to spend, the smallholding, and each kind of raider. Each is shown
+// once per game and kept in the world deltas, so a new game shows them again
+// and a save remembers.
 // Pure: main.ts builds the context each second and shows what this returns.
+import { manners, type Manner } from '../combat/manners.ts'
 import type { GameState } from '../save/session.ts'
 import type { Season } from '../simulation/calendar.ts'
 
@@ -31,6 +33,8 @@ export interface TipContext {
   aiming: boolean
   /** Wolves or the bear are after the player. */
   hunted: boolean
+  /** How the raider fights who is after the player. */
+  facing?: Manner
   /** Real seconds played this game. */
   played: number
 }
@@ -38,10 +42,18 @@ export interface TipContext {
 export interface Tip {
   id: string
   text: string
+  /** Of no use a while later, so it does not wait for the last one to be read. */
+  now?: boolean
   when(c: TipContext): boolean
 }
 
 export const tips: readonly Tip[] = [
+  ...Object.entries(manners).map(([manner, { advice }]) => ({
+    id: 'raider-' + manner,
+    text: advice,
+    now: true,
+    when: (c: TipContext) => c.facing === manner,
+  })),
   {
     id: 'hunted',
     text: 'Wolves hunt in pairs and the bear hits hard. With a blade drawn (X), hold B to guard and strike between their attacks, or get back onto the trail.',
@@ -126,12 +138,11 @@ export function seenTips(game: GameState): string[] {
 
 /**
  * The tip to show now, marked seen, or undefined. `since` is the real
- * seconds since the last tip; nothing within `tipGap` of it.
+ * seconds since the last tip; within `tipGap` of it only what cannot wait.
  */
 export function nextTip(game: GameState, c: TipContext, since: number) {
-  if (since < tipGap) return
   const seen = new Set(seenTips(game))
-  const tip = tips.find((t) => !seen.has(t.id) && t.when(c))
+  const tip = tips.find((t) => (t.now || since >= tipGap) && !seen.has(t.id) && t.when(c))
   if (!tip) return
   game.deltas.set(seenId, [...seen, tip.id])
   return tip

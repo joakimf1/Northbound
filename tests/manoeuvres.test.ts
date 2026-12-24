@@ -152,3 +152,26 @@ test('a queued takedown steps back into reach and turns to face the opponent', (
   assert.ok(bout.fallen > 0)
   assert.ok(Math.abs(motor.current.yaw) < 0.1)
 })
+
+test('a shield driven into the traveller sends them back half a metre on their feet', () => {
+  const { moves } = duel()
+  const pose = { ...standing } as Pose
+  moves.driveBack({ x: 0, z: -1 }, pose)
+  let gone = 0
+  for (let i = 0; i < 60; i++) {
+    const c = { ...command(), z: -1 }
+    moves.step(STEP, pose, c, () => {})
+    if (c.burst) {
+      assert.equal(c.z, 0, 'no walking on meanwhile')
+      assert.ok(Math.abs(c.burst.x) < 1e-9 && c.burst.z > 0, 'straight away from it')
+      gone += c.burst.z * STEP
+    }
+  }
+  assert.ok(gone > 0.4 && gone < 0.7, gone.toFixed(2))
+  assert.equal(moves.active, undefined, 'and they do not fall')
+  // Off the ground there is nothing to push against.
+  moves.driveBack({ x: 0, z: -1 }, pose)
+  const c = command()
+  moves.step(STEP, { ...pose, grounded: false }, c, () => {})
+  assert.equal(c.burst, undefined)
+})

@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises'
 import { AnimationMixer, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 // Node has no image decoder; skip textures, the skeleton is all we need.
 globalThis.self ??= globalThis
@@ -11,6 +12,7 @@ const file = process.argv[2]
 const clipsWanted = process.argv.slice(3)
 const data = await readFile(file)
 const loader = new GLTFLoader()
+loader.setMeshoptDecoder(MeshoptDecoder)
 loader.register((parser) => ({
   name: 'skip-textures',
   loadTexture: () => Promise.resolve(null),

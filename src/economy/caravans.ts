@@ -67,7 +67,7 @@ export function run(game:GameState,line:Line):Run|undefined {
 const save=(game:GameState,l:Line,r:Run)=>game.deltas.set(l.key,{...r})
 const clock=(g:GameState)=>g.clock.state.seconds
 const date=(g:GameState)=>Math.floor(clock(g)/day)
-const safeId=(l:Line)=>'hrafnfjord:watch/'+l.id
+export const safeId=(l:Line)=>'hrafnfjord:watch/'+l.id
 export const safe=(game:GameState,l:Line)=>
   Number(game.deltas.get(safeId(l))??-1)>clock(game)
 export function bounty(game:GameState,l:Line){

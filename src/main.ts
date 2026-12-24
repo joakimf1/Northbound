@@ -48,7 +48,7 @@ import { requestNotes } from './economy/requests.ts'
 import { topics } from './npc/topics.ts'
 import { playTick } from './simulation/play-tick.ts'
 import { roofFixed, timberLeft } from './world/holding-state.ts'
-import { roadTraffic, roadMarks } from './world/road-traffic.ts'
+import { roadTraffic, roadMarks, type Feedback } from './world/road-traffic.ts'
 import { localMap } from './ui/local-map.ts'
 import { fieldController } from './character/field-controller.ts'
 import { rainfall } from './world/seasons.ts'
@@ -649,6 +649,7 @@ async function start() {
             menu.say(`Travelled to ${to.name}.`)
             return undefined
           },
+          meetRaiders: (band) => traffic.meet(band),
         }) : undefined),
       economy: {
         label: () => levelNames[economyLevel(game)],
@@ -744,10 +745,17 @@ async function start() {
     },
     menu.say,
   )
-  const combatFeedback = (sound:'hurt'|'hit'|'swing'|'block'|'parry')=>{
+  const combatFeedback:Feedback = (sound,from)=>{
     if (sound==='parry') guard.parried()
-    playCombat(sound==='hurt'?'hit':sound==='parry'?'block':sound)
-    if(sound!=='swing')impact.hit(sound==='hit'?strike.force:.35)
+    playCombat(sound==='hurt'?'hit':sound==='parry'||sound==='opened'?'block':sound)
+    if(sound!=='swing')impact.hit(sound==='hit'?strike.force:sound==='opened'?.6:.35)
+    if(sound==='opened'){
+      guard.broken()
+      if (strike.playing && !strike.committed) strike.reset()
+      field.stop()
+      if (from && !immortal) moves.driveBack(from,outside.current)
+      meshy?.flinch()
+    }
     if(sound==='hurt') {
       if (meshy) stainCloth(meshy.model, .58)
       motor.injure('body')
@@ -773,7 +781,7 @@ async function start() {
     at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.blow)
+    menu.say,()=>belongings.refresh(),combatFeedback,strike)
   arms.targets.push(...traffic.targets)
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
@@ -985,7 +993,8 @@ async function start() {
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence(),immortal ? undefined : pose.yaw+guard.angle)
     work(pose,outsideVisible)
-    if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
+    if(!menu.active)traffic.update(trading.active?0:frame,{x:pose.x,z:pose.z,yaw:pose.yaw,swings:strike.committed,
+      mighty:strike.committed && strike.mighty},outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
     {
       camera.getWorldDirection(listenDir)
       const targets: Target[] = markers
@@ -1043,6 +1052,7 @@ async function start() {
                 drawn: blade.state === 'drawn',
                 aiming: bow.aiming,
                 hunted: hunting.herd.some((q) => q.chasing),
+                facing: traffic.facing,
                 played: game.playSeconds,
               }, game.playSeconds - tipAt)
             : undefined

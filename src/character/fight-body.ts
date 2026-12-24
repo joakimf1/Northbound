@@ -6,7 +6,7 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
 import { setWorldRotation, solveTwoBone } from './foot-ik.ts'
 import { itemBoard, layShield, type Board } from './shield-grip.ts'
-import { channel as at, channels, footing, strokePose, type StrokePose } from './stroke-poses.ts'
+import { channel as at, channels, footing, rests, strokePose, type StrokePose } from './stroke-poses.ts'
 
 /** How a weapon lies in the right hand, in the hand bone's own frame. */
 export interface Hold {
@@ -83,6 +83,8 @@ export interface Shown {
 }
 
 const deg = MathUtils.DEG2RAD
+/** The same angle within half a turn. */
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0)
 const m = new Matrix4(), side = new Vector3(), deep = new Vector3()
 
@@ -96,8 +98,12 @@ function frame(x: Vector3, y: Vector3, out: Quaternion) {
 /** Metres ahead the fist goes on its way between two strokes, and by how far they are apart. */
 const roundAbout = { most: 0.3, share: 0.55 } as const
 const spineParts = ['Spine', 'Spine1', 'Spine2'] as const
+/** Degrees the chest turns from the hips in a stride. */
+const waist = 46
+/** Seconds the body goes on over a foot it has stepped onto. */
+const landsAhead = 0.12
 /** Behind the front foot and across, in metres for the traveller. */
-const stance = { lead: [0.12, 0.34], rear: [0.15, -0.3] } as const
+export const stance = { lead: [0.12, 0.34], rear: [0.15, -0.3] } as const
 
 export type FightBody = ReturnType<typeof fightBody>
 
@@ -242,15 +248,21 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   const wasAt = new Vector3(), going = new Vector3()
   let speed = 0
   let front = 0, plan: { foot: number; from: number; to: number } | undefined
+  /** The moment the stroke had reached, and how much of it goes by in a second. */
+  let reached = 0, tempo = 1
   function walk(dt: number, s: Shown, floor: (x: number, z: number) => number) {
     if (s.step && s.step.count !== count) {
       count = s.step.count
       const told = footing(s.step.id)
       plan = told && { foot: told.foot === 'right' ? 1 : 0, from: told.from, to: told.to }
-    }
-    if (!s.step) plan = undefined
+      tempo = 1
+    } else if (s.step && dt > 0) tempo = Math.max(0.05, (s.step.time - reached) / dt)
+    if (s.step) reached = s.step.time
+    else plan = undefined
+    /** Seconds until the stroke's own step. */
+    const until = plan ? (plan.from - reached) / tempo : Infinity
     going.copy(rootAt).sub(wasAt).setY(0).divideScalar(Math.max(dt, 1e-4)).clampLength(0, 6)
-    const pushed = !s.step && going.length() > 0.8
+    const pushed = !s.step && going.length() > 0.35
     speed += (going.length() - speed) * Math.min(1, dt * 12)
     wasAt.copy(rootAt)
     if (plan && s.step!.time >= plan.from) {
@@ -262,7 +274,9 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       foot.start.copy(foot.at)
       foot.startYaw = foot.yaw
       foot.step = 0
-      foot.lasts = plan.to - plan.from
+      // It lands with the blow, however slowly that is wound up, unless the
+      // body is already on its way.
+      foot.lasts = (plan.to - plan.from) / MathUtils.clamp(tempo + speed * 0.5, 0.3, 1)
       plan = undefined
     }
     // Pushed or walking, the foot on that side goes first, and lands ahead
@@ -271,12 +285,14 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     for (const i of pushed ? [leads, 1 - leads] : [0, 1]) {
       const foot = feet[i]!
       home(i, front, target)
+      if (pushed) target.addScaledVector(going, landsAhead)
       const other = feet[1 - i]!
-      if (foot.step >= 1 && !plan && other.step >= 0.75) {
-        // Left behind by the body: a short step after it.
+      if (foot.step >= 1 && until > 0.2 && other.step >= 0.75) {
+        // Left behind by the body, or still where the last stride had it: a
+        // short step to where it belongs, unless the stroke's own is next.
         const off = Math.hypot(foot.at.x - target.x, foot.at.z - target.z)
-        const twist = Math.abs(Math.atan2(Math.sin(toes(i, front) - foot.yaw), Math.cos(toes(i, front) - foot.yaw)))
-        const far = pushed ? (i === leads ? 0.05 : 0.3) : 0.17
+        const twist = Math.abs(wrap(toes(i, front) - foot.yaw))
+        const far = pushed ? (i === leads ? 0.05 : 0.24) : 0.17
         if (off > far * size.scale || twist > 0.6) {
           foot.start.copy(foot.at)
           foot.startYaw = foot.yaw
@@ -288,7 +304,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         foot.step = Math.min(1, foot.step + dt / foot.lasts)
         const u = MathUtils.smootherstep(foot.step, 0, 1)
         foot.at.lerpVectors(foot.start, target, u)
-        foot.yaw = foot.startYaw + Math.atan2(Math.sin(toes(i, front) - foot.startYaw), Math.cos(toes(i, front) - foot.startYaw)) * u
+        foot.yaw = foot.startYaw + wrap(toes(i, front) - foot.startYaw) * u
       }
     }
     feet.forEach((foot) => {
@@ -300,9 +316,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   /** Stands the feet where the clip has them, as a fight begins. */
   function stand() {
     feet.forEach((foot) => {
-      foot.end.getWorldPosition(foot.at)
-      foot.toe.getWorldPosition(a1).sub(foot.at)
-      foot.yaw = Math.atan2(-a1.x, -a1.z)
+      foot.at.copy(foot.clip)
+      // From side to side, since a foot that pushes off points straight down.
+      a1.set(1, 0, 0).applyQuaternion(q.copy(foot.own).invert().premultiply(foot.clipTurn))
+      foot.yaw = Math.atan2(-a1.z, a1.x)
       foot.step = 1
       foot.heel = 0
     })
@@ -339,7 +356,14 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       foot.upper.getWorldPosition(from)
       foot.end.getWorldPosition(foot.clip)
       foot.end.getWorldQuaternion(foot.clipTurn)
-      foot.lower.getWorldPosition(foot.clipKnee).sub(a1.copy(from).lerp(foot.clip, 0.5)).normalize()
+      // Where the knee goes: from its hinge while the leg is all but straight.
+      along.copy(foot.clip).sub(from).normalize()
+      hingeAt.copy(hinge.legs[foot.side < 0 ? 0 : 1]![0]).applyQuaternion(foot.upper.getWorldQuaternion(qa))
+      foot.clipKnee.crossVectors(along, hingeAt).normalize()
+      foot.lower.getWorldPosition(joint).sub(from)
+      joint.addScaledVector(along, -joint.dot(along))
+      const bent = joint.length()
+      if (bent > 0.02) foot.clipKnee.lerp(joint.divideScalar(bent), MathUtils.smoothstep(bent, 0.02, 0.07))
     }
     if (!shown) {
       stand()
@@ -350,15 +374,20 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     shown = share
     // The feet are told from where the stride has them until they stand.
     const strides = s.strides ?? 0
-    if (strides > 0.5) stand()
+    if (strides >= 1) stand()
     else walk(dt, s, floor)
-    if (share > 0.98) first = Number(feet[1]!.at.distanceToSquared(feet[1]!.clip) > feet[0]!.at.distanceToSquared(feet[0]!.clip))
+    // Into a stride the one goes first that is farther from its place in it,
+    // and out of it the one that is on the ground stays there.
+    if (strides >= 1) first = Number(feet[1]!.clip.y > feet[0]!.clip.y)
+    else if (share > 0.98 && !strides) first = Number(feet[1]!.at.distanceToSquared(feet[1]!.clip) > feet[0]!.at.distanceToSquared(feet[0]!.clip))
 
     const p = now
-    let over = 1
+    /** 0–1: how much of it is a movement of the arms. */
+    let over = 1, busy = 0
     for (const { id, time, weight } of s.layers) {
       if (!weight) continue
       over *= 1 - weight
+      busy = rests(id) ? busy * (1 - weight) : busy + (1 - busy) * weight
       const u = weight / (1 - over)
       strokePose(id, time, before)
       const far = Math.hypot(before[at.fist]! - p[at.fist]!, before[at.fist + 1]! - p[at.fist + 1]!, before[at.fist + 2]! - p[at.fist + 2]!)
@@ -367,14 +396,28 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       // straight past the face.
       p[at.fist + 2]! += 4 * u * (1 - u) * Math.min(roundAbout.most, far * roundAbout.share)
     }
-    if (s.aside) {
-      p[at.chest]! += 24 * s.aside
-      const cos = Math.cos(s.aside * 0.6), sin = Math.sin(s.aside * 0.6)
+    /** The weapon goes round to the left with the chest, in radians. */
+    const swing = (by: number) => {
+      const cos = Math.cos(by), sin = Math.sin(by)
       for (const c of [at.fist, at.point, at.edge]) {
         const [x, z] = [p[c]!, p[c + 2]!]
         p[c] = x * cos - z * sin
         p[c + 2] = x * sin + z * cos
       }
+    }
+    if (s.aside) {
+      p[at.chest]! += 24 * s.aside
+      swing(s.aside * 0.6)
+    }
+    if (strides) {
+      // The hips are busy walking: at ease the chest follows them, and in a
+      // stroke it turns as far from them as a waist does, and the arms too.
+      const told = p[at.chest]!
+      hips.getWorldQuaternion(qa).premultiply(q.copy(rootQ).invert()).multiply(q.copy(straight.Hips).invert())
+      const legs = MathUtils.lerp(p[at.turn]!, wrap(2 * Math.atan2(qa.y, qa.w)) / deg, strides)
+      const eased = told - p[at.turn]! * strides * 1.2 * (1 - busy)
+      p[at.chest] = legs + MathUtils.clamp(eased - legs, -waist, waist)
+      swing((p[at.chest]! - told) * busy * deg)
     }
     if (s.cover !== undefined) {
       // A shield on that side: the weapon does not go as far across.
@@ -386,9 +429,6 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     p[at.lean]! -= 5 * give
     p[at.fist + 1]! += 0.04 * give
     p[at.fist + 2]! -= 0.07 * give
-
-    // The chest cannot turn as far when the hips are busy walking.
-    p[at.chest]! -= p[at.turn]! * strides * 1.2
 
     // Hips and spine.
     const height = size.leg + size.drop + size.ankle - 0.01
@@ -500,7 +540,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         raised(heel)
       }
       foot.heel = heel
-      pole.set(foot.side * 0.22, 0, -1).applyQuaternion(qb.setFromAxisAngle(Y, foot.yaw * 0.7 + facing.y * 0.3))
+      pole.set(foot.side * 0.22, 0, -1).applyQuaternion(qb.setFromAxisAngle(Y, facing.y + 0.7 * wrap(foot.yaw - facing.y)))
       pole.lerp(foot.clipKnee, 1 - mine)
       bendTo(foot.upper, foot.lower, foot.end, target, pole, hinge.legs[i]!)
       qa.setFromAxisAngle(Y, foot.yaw).multiply(qb.setFromAxisAngle(X, -heel)).multiply(foot.own)
