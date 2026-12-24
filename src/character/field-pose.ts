@@ -3,11 +3,30 @@ import { fistReach, limbReach, palmReach } from './limb-reach.ts'
 import { fistOf, grasp, handleOf } from './grasp.ts'
 import { setWorldRotation, type Leg, type Floor } from './foot-ik.ts'
 import { fieldProps, rodTip } from './field-props.ts'
+import { bite, bowlRim, hornMouth, spout } from './field-shapes.ts'
+import { lipsOf } from './face.ts'
 import { smoothStep } from './traversal.ts'
 import type { Activity } from './field-actions.ts'
 
 type Arm = { upper: Object3D; lower: Object3D; hand: Object3D }
 const up = new Vector3(0, 1, 0)
+/** An arm slows down over so many metres before it is straight. */
+const eased = 0.07
+/** Hands that make a cup: how round they lie, and how far each is from the middle. */
+const cupped = 0.036, scoop = 0.036
+/** How round a face is, for the hand that wipes it, and how a hand bends that lies on a leg. */
+const face = 0.085, flat = 0.13
+/**
+ * What goes to the mouth: how high its end is over its middle, how wide that
+ * is where the lips take the edge of it, and how far it is tipped.
+ */
+const toMouth = {
+  horn: { ...hornMouth, tips: 1.3 },
+  skin: { up: spout, radius: 0, tips: 1.85 },
+  stew: { ...bowlRim, tips: 0.72 },
+  fish: { up: bite.fish, radius: 0, tips: 1.05 },
+  meat: { up: bite.meat, radius: 0, tips: 1.1 },
+}
 
 export function fieldPose(
   root: Object3D,
@@ -19,9 +38,10 @@ export function fieldPose(
   arms: Arm[],
 ) {
   const reach = limbReach(),
-    hold = palmReach(),
-    holds = (['Left', 'Right'] as const).map((side) => fistReach(model, side)),
-    show = fieldProps(root)
+    hold = palmReach(eased),
+    holds = (['Left', 'Right'] as const).map((side) => fistReach(model, side, eased)),
+    show = fieldProps(root),
+    lips = lipsOf(model, head)
   const q = new Quaternion(),
     r = new Quaternion(),
     rot = new Quaternion()
@@ -37,6 +57,10 @@ export function fieldPose(
     stands = new Vector3(),
     cut = new Vector3(),
     place = new Vector3()
+  /** What each empty hand lies round: water, or the top of a leg. The axis runs the way of the thumb. */
+  const rounds = [0, 1].map(() => ({ at: new Vector3(), along: new Vector3(), radius: 0 }))
+  /** The joints of an arm before its hand has closed in on a tool. */
+  const loose = [new Quaternion(), new Quaternion(), new Quaternion()]
   /** How the prop lies in the right hand. */
   const inHand = new Vector3(), turned = new Quaternion()
   const feet = legs.map((l) => l.foot.getWorldQuaternion(new Quaternion()))
@@ -85,6 +109,10 @@ export function fieldPose(
       meal || drink || (chopping && t > 0.2) || (angling && w > 0.3) || (kind === 'dress' && t > 0.51 && t < 3.08)
         ? show(kind)
         : undefined
+    const sure =
+      kind === 'dress'
+        ? smoothStep((t - 0.51) / 0.3) * (1 - smoothStep((t - 2.78) / 0.3))
+        : chopping ? smoothStep((t - 0.2) / 0.35) : 1
     limbs.forEach((b, i) => before[i]!.copy(b.quaternion))
     position.copy(model.position)
     hips.getWorldPosition(hip)
@@ -142,8 +170,8 @@ export function fieldPose(
                 ? -0.08
                 : 0,
     )
-    head.getWorldPosition(mouth)
-    mouth.addScaledVector(forward, 0.104).addScaledVector(up, -0.034)
+    head.updateWorldMatrix(true, false)
+    head.localToWorld(mouth.copy(lips))
     for (const [i, l] of legs.entries()) {
       const standing = !seat && !kneel
       const s = i === 0 ? -1 : 1
@@ -175,6 +203,7 @@ export function fieldPose(
     }
     for (const [i, arm] of arms.entries()) {
       const s = i === 0 ? -1 : 1
+      rounds[i]!.radius = 0
       const local = (x: number, y: number, z: number) =>
         target
           .copy(desired)
@@ -182,6 +211,8 @@ export function fieldPose(
           .addScaledVector(up, y)
           .addScaledVector(forward, z)
       let pitch = 0
+      /** On his own thigh, so far from the hip to the knee. */
+      let thigh = 0
       if (kind === 'sit') {
         if (seat?.kind === 'fire')
           local(
@@ -189,7 +220,7 @@ export function fieldPose(
             0.43 + 0.033 * Math.sin(t * 3 + i),
             0.55 + 0.05 * s * wave,
           )
-        else local(s * 0.23, 0.15 + (low ? 0.18 : 0), 0.32)
+        else thigh = low ? 0.78 : 0.66
       } else if (kind === 'cold') {
         local(
           -s * 0.12,
@@ -198,38 +229,32 @@ export function fieldPose(
         )
       } else if (kind === 'wipe') {
         if (i === 0) continue
+        // The palm goes round the face from the one cheek to the other.
         target
           .copy(mouth)
-          .addScaledVector(up, 0.072)
-          .addScaledVector(right, 0.21 - 0.39 * smoothStep((t - 0.36) / 0.81))
-      } else if (drink || meal) {
+          .addScaledVector(up, 0.03)
+          .addScaledVector(forward, 0.012 - face)
+          .addScaledVector(right, 0.055 - 0.15 * smoothStep((t - 0.36) / 0.81))
+      } else if (kind === 'horn' || kind === 'skin' || kind === 'stew' || kind === 'fish' || kind === 'meat') {
         if (i === 0 && kind !== 'stew') continue
-        const bowl = kind === 'stew'
-        pitch = drink ? 1.65 * lift : bowl ? 0.44 * lift : 0.48 * lift
+        const end = toMouth[kind], bowl = kind === 'stew'
+        pitch = end.tips * lift
         local(bowl ? 0 : 0.24, 0.16, 0.28)
+        // The edge that is nearest lies on the lower lip.
         tip
           .copy(mouth)
-          .addScaledVector(right, bowl ? 0 : 0.046)
-          .addScaledVector(forward, 0.02)
-        const rim = drink
-          ? kind === 'horn'
-            ? 0.11
-            : 0.136
-          : kind === 'fish'
-            ? 0.112
-            : kind === 'meat'
-              ? 0.067
-              : 0.051
-        tip
-          .addScaledVector(up, -rim * Math.cos(pitch))
-          .addScaledVector(forward, rim * Math.sin(pitch) + (bowl ? 0.116 : 0))
+          .addScaledVector(up, end.radius * Math.sin(end.tips) - 0.006)
+          .addScaledVector(forward, end.radius * Math.cos(end.tips) + 0.008)
+          .addScaledVector(up, -end.up * Math.cos(end.tips))
+          .addScaledVector(forward, end.up * Math.sin(end.tips))
         target.lerp(tip, lift)
       } else if (kind === 'water') {
-        local(s * 0.057, -0.4, 0.55)
+        // The hands make a cup: palms up in the stream and to the face when he drinks.
+        local(s * scoop, -0.4, 0.55)
         target.y = (a.target?.y ?? root.position.y) + 0.04
-        target.lerp(tip.copy(mouth).addScaledVector(right, s * 0.052), lift)
+        target.lerp(tip.copy(mouth).addScaledVector(right, s * scoop).addScaledVector(up, -0.052).addScaledVector(forward, 0.05), lift)
       } else if (kind === 'inspect') {
-        if (i === 0) local(-0.18, 0.12, 0.2)
+        if (i === 0) thigh = 0.95
         else {
           local(0.056 + 0.11 * wave, -0.41, 0.55)
           if (a.target)
@@ -243,7 +268,7 @@ export function fieldPose(
         if (i === 0) target.addScaledVector(stands, -0.38)
       } else if (angling) {
         // The left hand rests on the raised knee, the right holds the rod.
-        if (i === 0) local(-0.17, 0.1, 0.3)
+        if (i === 0) thigh = 0.95
         else {
           local(0.13, 0.14 + jig, 0.36)
           pitch = -1.02 - 2.4 * jig - 0.16 * pull
@@ -268,10 +293,64 @@ export function fieldPose(
         .multiplyScalar(0.64 * s)
         .sub(up)
         .addScaledVector(forward, -0.36)
-      if (kind === 'wipe') pole.addScaledVector(right, 0.94)
+      if (kind === 'wipe') pole.addScaledVector(forward, 0.7)
+      // Elbows out, so that the hands come round the bowl from the sides.
+      if (kind === 'stew') pole.addScaledVector(right, 0.5 * s).addScaledVector(up, 0.55).addScaledVector(forward, 0.3)
+      if (kind === 'wipe') {
+        holds[i]!(target, up, fistOf(arm.hand, face, place), pole)
+        continue
+      }
+      /** Lays the hand on `target` with its palm to `faces`, whichever way the forearm comes. */
+      const lay = (faces: Vector3, seated: () => Vector3) => {
+        hold(arm, target, pole)
+        for (let n = 0; n < 2; n++) {
+          arm.hand.getWorldPosition(along).sub(arm.lower.getWorldPosition(grip))
+          stands.crossVectors(along, faces).multiplyScalar(s).normalize()
+          holds[i]!(target, stands, seated(), pole)
+        }
+      }
+      if (kind === 'water') {
+        // Palms up, and to the face as they come there.
+        lay(temp.copy(up).multiplyScalar(1 - 0.7 * lift).addScaledVector(forward, -lift), () => fistOf(arm.hand, cupped, place))
+        rounds[i]!.at.copy(target)
+        rounds[i]!.along.copy(stands)
+        rounds[i]!.radius = cupped
+        continue
+      }
+      if (thigh || kind === 'sit') {
+        const { upper, lower } = legs[i]!
+        if (thigh) {
+          // On top of the leg and a little to the outside, square to the bone; on a raised knee it comes from the side.
+          upper.getWorldPosition(temp)
+          lower.getWorldPosition(along)
+          target.lerpVectors(temp, along, thigh)
+          along.sub(temp).normalize()
+          temp.copy(up).addScaledVector(right, (kneel ? 1 : 0.36) * s)
+          temp.addScaledVector(along, -temp.dot(along)).normalize()
+          target.addScaledVector(temp, 0.1 - 0.025 * thigh)
+        } else temp.copy(up)
+        lay(temp.negate(), () => place.set(0, 0.075, -0.018))
+        if (thigh) {
+          rounds[i]!.at.copy(target).addScaledVector(temp, flat)
+          rounds[i]!.along.copy(stands)
+          rounds[i]!.radius = flat
+        }
+        continue
+      }
       if (!prop || (i === 0 && !chopping && kind !== 'stew')) {
         hold(arm, target, pole)
         continue
+      }
+      // Tools are taken up and put down in the middle of it: the hand closes in on them.
+      const joints = [arm.upper, arm.lower, arm.hand]
+      if (sure < 1) {
+        hold(arm, target, pole)
+        joints.forEach((joint, k) => loose[k]!.copy(joint.quaternion))
+      }
+      const settle = () => {
+        if (sure === 1) return
+        joints.forEach((joint, k) => joint.quaternion.slerp(loose[k]!, 1 - sure))
+        arm.upper.updateMatrixWorld(true)
       }
       // `target` is the middle of what is held, and the hands go round its handle.
       const { at, radius } = handleOf(prop)
@@ -281,7 +360,10 @@ export function fieldPose(
       }
       fistOf(arm.hand, radius, place)
       holds[i]!(target, stands, place, pole)
-      if (i === 0) continue
+      if (i === 0) {
+        settle()
+        continue
+      }
       const { hand } = arm
       root.getWorldQuaternion(q)
       if (chopping) q.setFromUnitVectors(up, stands)
@@ -289,11 +371,16 @@ export function fieldPose(
       hand.getWorldQuaternion(r).invert()
       turned.copy(r).multiply(q)
       inHand.copy(place).sub(along.copy(at).applyQuaternion(turned))
+      settle()
     }
     if (w < 1) {
       model.position.lerp(position, 1 - w)
       limbs.forEach((b, i) => b.quaternion.slerp(before[i]!, 1 - w))
       model.updateMatrixWorld(true)
+    }
+    for (const [i, side] of (['Left', 'Right'] as const).entries()) {
+      const { at, along, radius } = rounds[i]!
+      if (radius) grasp(model).take(side, at, along, radius, w)
     }
     if (prop) {
       // It stays in the hand also while the arms come from and go back to the gait.

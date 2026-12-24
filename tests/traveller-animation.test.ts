@@ -137,11 +137,11 @@ test('rest pins the pelvis to its seat and the horn follows the hand only while 
   }
   actor.update(pose,1/60,floor,undefined,undefined,undefined,{kind:'horn',time:1.2,weight:1})
   const horn=actor.root.getObjectByName('traveller:horn')!
-  const hand=actor.bones.rightHand, {at,radius}=handleOf(horn)
+  const hand=actor.bones.rightHand, {at,along,radius}=handleOf(horn)
   assert.ok(horn.visible)
   actor.root.updateMatrixWorld(true)
-  const fist=hand.localToWorld(fistOf(hand,radius).divideScalar(hand.getWorldScale(new Vector3()).x))
-  assert.ok(horn.localToWorld(at.clone()).distanceTo(fist)<.002)
+  const fist=heldAt(hand,radius,new Vector3(...along).transformDirection(horn.matrixWorld))
+  assert.ok(horn.localToWorld(new Vector3().copy(at)).distanceTo(fist)<.002)
   actor.update(pose,1/60,floor)
   assert.ok(!horn.visible)
   const recovered=hips.getWorldPosition(new Vector3())

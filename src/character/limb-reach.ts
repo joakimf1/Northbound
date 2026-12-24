@@ -4,8 +4,12 @@ import type { Side } from './fingers.ts'
 import { sink } from './fingers.ts'
 import { asideOf, round, tips } from './grasp.ts'
 
-// Shared analytic joint solver for oars, seated poses and hand targets.
-export function limbReach() {
+/**
+ * Shared analytic joint solver for oars, seated poses and hand targets. A limb
+ * that reaches for something too far away snaps straight at the last moment;
+ * with `soft` it slows down over so many metres instead.
+ */
+export function limbReach(soft = 0) {
   const up = new Vector3(0, 1, 0),
     forward = new Vector3(0, 0, -1)
   const tipRotation = new Quaternion()
@@ -37,10 +41,10 @@ export function limbReach() {
     const upper = base.distanceTo(middle)
     const lower = middle.distanceTo(tip)
     axis.subVectors(target, base)
-    const distance = Math.min(
-      upper + lower - 0.002,
-      Math.max(Math.abs(upper - lower) + 0.002, axis.length()),
-    )
+    const long = upper + lower - 0.002, far = axis.length()
+    const distance = soft && far > long - soft
+      ? long - soft * Math.exp((long - soft - far) / soft)
+      : Math.min(long, Math.max(Math.abs(upper - lower) + 0.002, far))
     axis.normalize()
     const along =
       (upper * upper - lower * lower + distance * distance) / (2 * distance)
@@ -79,8 +83,8 @@ const palm = new Vector3(0, 0.087, 0)
  * An arm that brings its palm, or another `place` in the hand, to a goal. The
  * hand goes on straight from the forearm, also when it is at the face.
  */
-export function palmReach() {
-  const reach = limbReach()
+export function palmReach(soft = 0) {
+  const reach = limbReach(soft)
   const wrist = new Vector3(),
     along = new Vector3(),
     from = new Vector3(),
@@ -126,10 +130,10 @@ export function boundTurn(root: Object3D, name: string) {
  * The hand lies round it as the forearm comes in, and the forearm takes its
  * share of the turn, so that the wrist is neither bent nor wrung.
  */
-export function fistReach(root: Object3D, which: Side) {
+export function fistReach(root: Object3D, which: Side, soft = 0) {
   const [upper, lower, hand] = ['Arm', 'ForeArm', 'Hand'].map((part) => root.getObjectByName('mixamorig' + which + part)) as [Object3D, Object3D, Object3D]
   const straight = boundTurn(root, lower.name)!.invert().multiply(boundTurn(root, hand.name)!)
-  const reach = limbReach()
+  const reach = limbReach(soft)
   const joints = [upper, lower, hand], were = joints.map(() => new Quaternion())
   const wrist = new Vector3(), fore = new Vector3(), from = new Vector3()
   const turn = new Quaternion(), own = new Quaternion(), roll = new Quaternion()
