@@ -34,6 +34,8 @@ export interface DeveloperHost {
   setImmortal(on: boolean): void
   /** Closes the menu and puts the traveller there; a reason when it cannot. */
   travel(to: Destination): string | undefined
+  /** The same for Westreach (src/westreach/), without the days at sea. */
+  overseas(): string | undefined
   /** Redraws the bag and anything showing silver. */
   refresh(): void
 }
@@ -153,6 +155,7 @@ export function developerSection(host: DeveloperHost) {
       'Travel',
       places,
       button('Go', () => host.travel(destinations.find((d) => d.id === places.value)!)),
+      button('Westreach', () => host.overseas()),
     ),
     line(
       'Standing',

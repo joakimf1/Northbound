@@ -55,7 +55,7 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     toast.textContent = text
     toast.hidden = false
     clearTimeout(toastTimer)
-    toastTimer = window.setTimeout(() => (toast.hidden = true), 2500)
+    toastTimer = window.setTimeout(() => (toast.hidden = true), Math.max(2500, text.length * 52))
   }
 
   function button(label: string, run: () => void | Promise<void>, disabled = false) {

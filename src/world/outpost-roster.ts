@@ -26,7 +26,7 @@ function routineOf(clip: Clip, seconds: number): RoutineStep[] {
 // Positions are local metres. The last, optional destination is a doorway
 // reached from the first post. Night watch and trading posts remain staffed.
 export function local(place: Place, name: string, role: string, trade: Trade, person: Person, line: string | readonly string[],
-  posts: Post[], home: [number, number][] = [], bench?: Bench) {
+  posts: Post[], home: [number, number][] = [], bench?: Bench, land = 'hrafnfjord') {
   const stops: Stop[] = posts.map(([x, z, dx, dz, clip = 'Idle', seconds = 5]) => ({
     x: place.x + x, z: place.z + z,
     facing: { x: place.x + x + dx, z: place.z + z + dz },
@@ -41,7 +41,7 @@ export function local(place: Place, name: string, role: string, trade: Trade, pe
   stops.push(...approach, ...approach.slice(0, -1).reverse())
   const { file, stature, walkCycle } = cast(person)
   const resident: Resident = {
-    id: 'hrafnfjord:npc/' + name.toLowerCase(), name, role, file, rig: figureRig, stature, walkCycle, stops, day,
+    id: land + ':npc/' + name.toLowerCase(), name, role, file, rig: figureRig, stature, walkCycle, stops, day,
     ...(home.length ? {
       bed: day + home.length - 1,
       routes: [{ from: 0, start: day, end: stops.length - 1 }],

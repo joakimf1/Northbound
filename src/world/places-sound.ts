@@ -5,7 +5,7 @@
 // and replayed with variation. Levels come from soundscape.ts. Nothing is
 // downloaded. Follows "Nature and weather"; the wind, rain, shore and creek
 // beds are in storm-sound.ts.
-import { placeWave, soundscape, sources, type PlaceSound } from './soundscape.ts'
+import { placeWave, soundscape, sources, type Mix, type PlaceSound } from './soundscape.ts'
 
 export interface Ears {
   x: number
@@ -190,18 +190,19 @@ export function placesSound() {
   let blows = 0
   let gulls = 0
 
-  return (ears: Ears, hour: number, wind: number, dt: number, fair = false) => {
+  /** `away`: the sounds of another land, and where they come from there. */
+  return (ears: Ears, hour: number, wind: number, dt: number, fair = false, away?: { mix: Mix; from: Record<keyof typeof sources, { x: number; z: number }> }) => {
     if (!ctx || !beds || ctx.state !== 'running' || !enabled.checked) return
-    const mix = soundscape(ears.x, ears.y, ears.z, hour, fair)
+    const mix = away?.mix ?? soundscape(ears.x, ears.y, ears.z, hour, fair), from = away?.from ?? sources
     const t = ctx.currentTime
     const ease = (param: AudioParam, value: number, seconds = 0.4) => param.setTargetAtTime(value, t, seconds)
     ease(beds.falls.gain, level.falls * mix.falls)
-    beds.fallsPan.pan.setTargetAtTime(side(ears, sources.falls.x, sources.falls.z) * 0.7, t, 0.3)
+    beds.fallsPan.pan.setTargetAtTime(side(ears, from.falls.x, from.falls.z) * 0.7, t, 0.3)
     ease(beds.rumble.gain, level.rumble * mix.fire)
     ease(beds.murmur.gain, level.murmur * mix.murmur)
     // Heard through the walls from one side; all around once inside.
     beds.murmurPan.pan.setTargetAtTime(
-      side(ears, sources.hearth.x, sources.hearth.z) * (1 - mix.inside) * 0.6,
+      side(ears, from.hearth.x, from.hearth.z) * (1 - mix.inside) * 0.6,
       t,
       0.5,
     )
@@ -233,7 +234,7 @@ export function placesSound() {
     if (mix.forge > 0.03) {
       forge -= dt
       if (forge < 0) {
-        const smith=ears.z>600?sources.furnace:sources.forge
+        const smith=ears.z>600?from.furnace:from.forge
         const where = side(ears, smith.x, smith.z) * 0.8
         // Hammer on the hot iron is dull; the blows that ring land on the anvil.
         const ring = blows % 2 === 1 || blows === 0
@@ -266,7 +267,7 @@ export function placesSound() {
     if (mix.harbour > 0.05) {
       creak -= dt
       if (creak < 0) {
-        const dock=ears.x>600?sources.quay:sources.harbour
+        const dock=ears.x>600?from.quay:from.harbour
         shot('creak', level.creak * mix.harbour, side(ears, dock.x, dock.z) * 0.7)
         creak = 5 + Math.random() * 8
       }

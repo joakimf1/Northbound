@@ -89,6 +89,12 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
     barley,
     /** Fish splashes since the last update (for sounds). */
     splashes: fauna.splashes,
+    /** Spruce and birch, for woods elsewhere too. */
+    species: woods.species,
+    /** Nothing of home is drawn while the traveller is in another land. */
+    leave() {
+      lab.visible = vale.visible = false
+    },
     showLab(active: boolean) {
       lab.visible = active
       vale.visible = !active

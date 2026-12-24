@@ -93,9 +93,16 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   }
 }
 
+/** The land the grass grows on, and what grows where. */
+export interface Lawn {
+  height(x: number, z: number): number
+  tuft: typeof tuftAt
+}
+const fjordLawn: Lawn = { height: sample, tuft: tuftAt }
+
 /** Matrices, tones and kinds of one patch; missing tufts have no size. The
  * tufts that thin out at a distance have 4 added to their kind. */
-export function turfPatch(i: number, j: number) {
+export function turfPatch(i: number, j: number, lawn = fjordLawn) {
   const matrix = new Float32Array(perPatch * 16),
     tone = new Float32Array(perPatch * 3),
     kind = new Float32Array(perPatch)
@@ -103,7 +110,7 @@ export function turfPatch(i: number, j: number) {
     z0 = j * patch,
     row = patch + 1
   const heights = Float32Array.from({ length: row * row }, (_, k) =>
-    sample(x0 + (k % row), z0 + Math.floor(k / row)),
+    lawn.height(x0 + (k % row), z0 + Math.floor(k / row)),
   )
   const rng = random(i * 9173 + j * 283 + 77)
   for (let k = 0; k < perPatch; k++) {
@@ -124,7 +131,7 @@ export function turfPatch(i: number, j: number) {
     const sx = lower ? hx - h : hxz - hz,
       sz = lower ? hz - h : hxz - hx
     const y = lower ? h + f * sx + g * sz : hxz - (1 - f) * sx - (1 - g) * sz
-    const tuft = tuftAt(x0 + u, z0 + v, y, 1 / Math.hypot(1, sx, sz), r)
+    const tuft = lawn.tuft(x0 + u, z0 + v, y, 1 / Math.hypot(1, sx, sz), r)
     if (!tuft) continue
     const { size } = tuft,
       c = Math.cos(turn) * size,
@@ -376,7 +383,7 @@ export function roofTurf(spots: readonly { at: T.Vector3; up: T.Vector3; tone: T
   return mesh
 }
 
-export function turf() {
+export function turf(lawn = fjordLawn) {
   const material = sward()
   const group = new T.Group()
   group.name = 'turf'
@@ -509,7 +516,7 @@ export function turf() {
       while (waiting.length && performance.now() - start < 2.5) {
         const { key, i, j } = waiting.pop()!
         const d = Math.hypot(lastX - (i + 0.5) * patch, lastZ - (j + 0.5) * patch)
-        live.set(key, show(i, j, turfPatch(i, j), d > dense ? 1 : 0))
+        live.set(key, show(i, j, turfPatch(i, j, lawn), d > dense ? 1 : 0))
       }
     },
   }

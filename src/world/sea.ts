@@ -17,7 +17,7 @@ import { windStrength } from './weather.ts'
 const clear = 2.4
 
 const vertexShader = `
-  attribute float bedHeight, calm;
+  attribute float bedHeight, calm, swellHere;
   uniform float iced;
   uniform mat4 textureMatrix;
   varying vec4 mirrorCoord;
@@ -32,10 +32,7 @@ const vertexShader = `
     worldPosition = world.xyz;
     mirrorCoord = textureMatrix * world;
     vec3 displaced = position;
-    vec2 edge = abs(position.xy - vec2(0.,71.));
-    float port = min(edge.x,abs(position.x-${vik.x.toFixed(1)})*1.125);
-    float mask = (1.-smoothstep(80.,107.,port))*(1.-smoothstep(99.,127.,edge.y));
-    displaced.z += swell(world.xz) * mask * (1.-iced*calm);
+    displaced.z += swell(world.xz) * swellHere * (1.-iced*calm);
     shoreDepth = displaced.z - bedHeight;
     vec4 mvPosition = modelViewMatrix * vec4(displaced,1.);
     gl_Position = projectionMatrix * mvPosition;
@@ -182,6 +179,94 @@ const fragmentShader = `
     #include <fog_fragment>
   }`
 
+/** A coast the sea washes: where its fine grid lies, and what is under it. */
+export interface Coast {
+  /** Lines of the fine grid: eastings, and northings from the far side of the
+   * water (south is +z). The surface runs on, flat, to `beyond`. */
+  xs: readonly number[]
+  zs: readonly number[]
+  beyond(x: number, z: number): readonly [x: number, z: number]
+  bed(x: number, z: number, column: number): number
+  /** How much of the swell reaches a spot, and where winter ice stills it. */
+  swell(x: number, z: number): number
+  calm?(x: number, z: number): number
+}
+
+const between = (a: number, b: number, v: number) => T.MathUtils.smoothstep(v, a, b)
+// Subdivide the playable shore only. The reflection camera stays planar.
+// Keep the dense grid at both harbours. A pair of deep columns spans
+// the crossing so it does not interpolate shoals over open water.
+const fjordCoast: Coast = {
+  xs: Array.from({ length: 144 + 3 + 96 + 1 }, (_, col) => (col <= 145 ? -108 + 1.5 * col : vik.x - 96 + 2 * (col - 147))),
+  zs: Array.from({ length: 177 }, (_, row) => (row * 256) / 176 - 199),
+  beyond: (x, z) => [x * 3 - 1700, -71 + (z + 71) * 15],
+  bed: (x, z, col) => (col !== 145 && col !== 146 && z > -60 ? sample(x, z) : -8),
+  swell(x, z) {
+    const port = Math.min(Math.abs(x), Math.abs(x - vik.x) * 1.125)
+    return (1 - between(80, 107, port)) * (1 - between(99, 127, Math.abs(z + 71)))
+  },
+  calm: calmed,
+}
+
+/** The surface off a coast: the deep, and the sheet over its shoals. */
+export function seaSurface({ xs, zs, beyond, bed: bedAt, swell, calm: calmAt }: Coast) {
+  // Planar water rotates by -90 degrees around X: negative local Y is world Z.
+  const columns = xs.length - 1, rows = zs.length - 1, stride = columns + 1
+  const positions: number[] = [], beds: number[] = [], swells: number[] = [], calms: number[] = [], indices: number[] = []
+  zs.forEach((z, row) => xs.forEach((x, col) => {
+    positions.push(x, -z, 0)
+    beds.push(bedAt(x, z, col))
+    swells.push(swell(x, z))
+    calms.push(calmAt?.(x, z) ?? 0)
+    if (!row || !col) return
+    const d = row * stride + col, c = d - 1, b = d - stride, a = b - 1
+    indices.push(a, c, b, c, d, b)
+  }))
+  // Join the edge of the detailed surface to a distant, flat perimeter.
+  const perimeter = [
+    Array.from({ length: stride }, (_, i) => i),
+    Array.from({ length: rows + 1 }, (_, i) => i * stride + columns),
+    Array.from({ length: stride }, (_, i) => rows * stride + columns - i),
+    Array.from({ length: rows + 1 }, (_, i) => (rows - i) * stride),
+  ]
+  for (const edge of perimeter) {
+    const first = positions.length / 3
+    for (const index of edge) {
+      const [x, z] = beyond(positions[index * 3]!, -positions[index * 3 + 1]!)
+      positions.push(x, -z, 0)
+      // The distant skirt stays deep and flat.
+      beds.push(-8)
+      swells.push(0)
+      calms.push(0)
+    }
+    for (let i = 0; i < edge.length - 1; i++)
+      indices.push(edge[i]!, edge[i + 1]!, first + i, edge[i + 1]!, first + i + 1, first + i)
+  }
+  // Triangles over the shoals go into a sheet of their own. It is drawn after
+  // everything solid, so the bed is there to be seen.
+  const deepIndex: number[] = [], shoalIndex: number[] = []
+  for (let i = 0; i < indices.length; i += 3) {
+    const corner = indices.slice(i, i + 3), top = Math.max(...corner.map((k) => beds[k]!))
+    ;(top > -clear ? shoalIndex : deepIndex).push(...corner)
+  }
+  const deep = new T.BufferGeometry(), shoal = new T.BufferGeometry()
+  for (const [name, values, size] of [
+    ['position', positions, 3],
+    ['normal', positions.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3],
+    ['bedHeight', beds, 1],
+    ['swellHere', swells, 1],
+    ['calm', calms, 1],
+  ] as const) {
+    const attribute = new T.Float32BufferAttribute(values, size)
+    deep.setAttribute(name, attribute)
+    shoal.setAttribute(name, attribute)
+  }
+  deep.setIndex(deepIndex)
+  shoal.setIndex(shoalIndex)
+  return { deep, shoal }
+}
+export type SeaSurface = ReturnType<typeof seaSurface>
+
 export function sea(sun: T.Vector3) {
   const water = new Water(new T.PlaneGeometry(4000, 4000), {
     textureWidth: 512,
@@ -192,65 +277,9 @@ export function sea(sun: T.Vector3) {
     waterColor: 0x0e3846,
     fog: true,
   })
-  // Subdivide the playable shore only. The reflection camera stays planar.
-  // Keep the dense grid at both harbours. A pair of deep columns spans
-  // the crossing so it does not interpolate shoals over open water.
-  const columns=144+3+96, stride=columns+1
-  const near = new T.PlaneGeometry(columns,256,columns,176).translate(0,71,0)
-  const far = water.geometry
-  water.geometry = new T.BufferGeometry()
-  const a = near.attributes.position!
-  for (let i=0;i<a.count;i++) {
-    const col=i%stride
-    a.setX(i,col<=145 ? -108+1.5*col : vik.x-96+2*(col-147))
-  }
-  const positions = Array.from(a.array)
-  const indices = Array.from(near.index!.array)
-  // Join the edge of the detailed surface to a distant, flat perimeter.
-  const perimeter = [
-    Array.from({ length: stride }, (_, i) => i),
-    Array.from({ length: 177 }, (_, i) => i * stride + columns),
-    Array.from({ length: stride }, (_, i) => 176 * stride + columns - i),
-    Array.from({ length: 177 }, (_, i) => (176 - i) * stride),
-  ]
-  for (const edge of perimeter) {
-    const first = positions.length / 3
-    for (const index of edge)
-      positions.push(a.getX(index) * 3 - 1700, 71 + (a.getY(index) - 71) * 15, 0)
-    for (let i = 0; i < edge.length - 1; i++)
-      indices.push(
-        edge[i]!,
-        edge[i + 1]!,
-        first + i,
-        edge[i + 1]!,
-        first + i + 1,
-        first + i,
-      )
-  }
-  water.geometry.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(positions, 3),
-  )
-  water.geometry.setAttribute(
-    'normal',
-    new T.Float32BufferAttribute(
-      Array.from({ length: positions.length }, (_, i) => (i % 3 === 2 ? 1 : 0)),
-      3,
-    ),
-  )
-  // Planar water rotates by -90 degrees around X. Sample the bed once,
-  // using negative local Y for world Z. The distant skirt stays deep.
-  const bed = new Float32Array(positions.length / 3).fill(-8)
-  for (let i = 0; i < a.count; i++)
-    if (i%stride!==145 && i%stride!==146 && a.getY(i)<60)
-      bed[i] = sample(a.getX(i), -a.getY(i))
-  water.geometry.setAttribute('bedHeight', new T.BufferAttribute(bed, 1))
-  // Where winter ice lies, the swell dies away toward it (seafaring/ice.ts).
-  const calm = new Float32Array(bed.length)
-  for (let i = 0; i < a.count; i++) calm[i] = calmed(a.getX(i), -a.getY(i))
-  water.geometry.setAttribute('calm', new T.BufferAttribute(calm, 1))
-  near.dispose()
-  far.dispose()
+  const home = seaSurface(fjordCoast)
+  water.geometry.dispose()
+  water.geometry = home.deep
   const { material } = water
   Object.assign(material.uniforms, {
     foamSampler: { value: waterMap() },
@@ -265,17 +294,6 @@ export function sea(sun: T.Vector3) {
   material.fragmentShader = fragmentShader
   water.rotation.x = -Math.PI / 2
 
-  // Triangles over the shoals go into a sheet of their own. It is drawn after
-  // everything solid, so the bed is there to be seen.
-  const deep: number[] = [], shoal: number[] = []
-  for (let i = 0; i < indices.length; i += 3) {
-    const corner = indices.slice(i, i + 3), top = Math.max(...corner.map((k) => bed[k]!))
-    ;(top > -clear ? shoal : deep).push(...corner)
-  }
-  water.geometry.setIndex(deep)
-  const sheet = new T.BufferGeometry()
-  for (const [name, attribute] of Object.entries(water.geometry.attributes)) sheet.setAttribute(name, attribute)
-  sheet.setIndex(shoal)
   const clearWater = new T.ShaderMaterial({
     name: 'Shoal',
     vertexShader,
@@ -286,13 +304,18 @@ export function sea(sun: T.Vector3) {
     fog: true,
     transparent: true,
   })
-  const shallows = new T.Mesh(sheet, clearWater)
+  const shallows = new T.Mesh(home.shoal, clearWater)
   shallows.name = 'sea:shoal'
   // Before the spray, the wakes and the mist.
   shallows.renderOrder = -1
   shallows.layers.set(1)
   shallows.receiveShadow = water.receiveShadow
   water.add(shallows)
+  // The same sea off another coast (src/westreach/), and back home.
+  water.userData.coast = (surface: SeaSurface = home) => {
+    water.geometry = surface.deep
+    shallows.geometry = surface.shoal
+  }
   // Reuse the mirror between refreshes only while its projection is fixed.
   // Animated water normals still advance every frame.
   const reflect = water.onBeforeRender

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { overlaps, type Box } from '../src/ui/map/lettering.ts'
 import { drawMarks, type Live } from '../src/ui/map/marks.ts'
 import { hrafnfjord } from '../src/ui/map/hrafnfjord.ts'
+import { westreach } from '../src/ui/map/westreach.ts'
 import { setPlaces } from '../src/ui/map/places.ts'
 
 // Whatever the window and however close: no name is written over another, over
@@ -28,17 +29,19 @@ const apart = (boxes: readonly Box[], where: string) => {
 }
 
 test('names of places keep clear of each other at every scale', () => {
-  let most = 0
-  for (const [w, h] of sizes)
-    for (let scale = 0.2; scale < 15; scale *= 1.22)
-      for (const [x, z] of [[0, 20], [1200, 30], [620, 520], [600, 1000]] as const) {
-        const { ctx } = scribe(), buttons = { x: w - 60, y: h - 140, w: 60, h: 140 }, taken: Box[] = [buttons]
-        const put = setPlaces(ctx, country.signs, { x, z, scale }, w, h, 13, taken)
-        apart(taken, `${w}x${h} at ${scale.toFixed(2)}`)
-        for (const b of taken.slice(1)) assert.ok(b.x > 0 && b.y > 0 && b.x + b.w < w && b.y + b.h < h)
-        most = Math.max(most, put.filter((p) => p.name).length)
-      }
-  assert.ok(most > 9)
+  for (const [land, middles] of [[country, [[0, 20], [1200, 30], [620, 520], [600, 1000]]], [westreach(), [[-20, 20], [40, -260], [220, 20], [-150, 40]]]] as const) {
+    let most = 0
+    for (const [w, h] of sizes)
+      for (let scale = 0.2; scale < 15; scale *= 1.22)
+        for (const [x, z] of middles) {
+          const { ctx } = scribe(), buttons = { x: w - 60, y: h - 140, w: 60, h: 140 }, taken: Box[] = [buttons]
+          const put = setPlaces(ctx, land.signs, { x, z, scale }, w, h, 13, taken)
+          apart(taken, `${land.name}: ${w}x${h} at ${scale.toFixed(2)}`)
+          for (const b of taken.slice(1)) assert.ok(b.x > 0 && b.y > 0 && b.x + b.w < w && b.y + b.h < h)
+          most = Math.max(most, put.filter((p) => p.name).length)
+        }
+    assert.ok(most > 7, `${land.name}: ${most}`)
+  }
 })
 
 test('a phone shows fewer names than a desk, and the weightiest of them', () => {

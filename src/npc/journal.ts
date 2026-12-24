@@ -35,6 +35,7 @@ import { deliveryId } from './market-job.ts'
 import { thingIdea } from './thing.ts'
 import { fairIdea } from './fair.ts'
 import { iceOn } from '../seafaring/ice.ts'
+import { landIdeas, shipIdea } from '../westreach/ideas.ts'
 
 export interface Acquaintance {
   name: string
@@ -130,6 +131,7 @@ export function journal(game: GameState): JournalView {
   if (game.bag.inventory.count('northbound:fresh-cod') && !onRacks(game))
     ideas.push('Fresh cod keeps only a few days. Ottar lets you dry it on his racks; salt halves the time.')
   ideas.push('East Landing’s harbour pays more for fish and grain and sells salt and iron cheaper (K at the end of its pier).')
+  ideas.push(shipIdea(game))
   if (standing.quest(elkHunt) === 'offered')
     ideas.push('Ketil will send you after his elk once you can shoot: try his archery mark beyond the hall, or a deer west of the inland trail.')
   // Improvements the player could afford now.
@@ -181,7 +183,8 @@ export function journal(game: GameState): JournalView {
     rank: rankNames[rank(game)],
     silver: game.bag.inventory.count('northbound:silver-penny'),
     jobs,
-    ideas,
+    // Nothing of home can be done from over the sea.
+    ideas: landIdeas(game) ?? ideas,
     people,
     skills: skillViews(game),
   }

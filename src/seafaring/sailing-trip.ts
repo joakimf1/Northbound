@@ -4,7 +4,7 @@ import { regionHeight } from '../world/region.ts'
 import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
 import { weatherAt } from '../simulation/weather.ts'
-import { mooring as skiffBerth, sailingBerth, sailingLanding } from './berths.ts'
+import { hitsFulmar, mooring as skiffBerth, sailingBerth, sailingLanding } from './berths.ts'
 import { deck } from '../world/course.ts'
 import { beside, eastSailingBerth, eastSailingLanding, hitsEastPier, type Landing } from './crossing-layout.ts'
 export { sailingBerth, sailingLanding } from './berths.ts'
@@ -37,6 +37,7 @@ export function sailingWater(height: Height, { x, z, yaw }: BoatPose) {
         (Math.max(Math.abs(px),Math.abs(pz)) < 150 ? height(px,pz) : regionHeight(px,pz)) > -0.42 ||
         (Math.abs(px-dock.x)<dock.w/2+.15 && Math.abs(pz-dock.z)<dock.d/2+.15) ||
         hitsEastPier(px, pz) ||
+        hitsFulmar(px, pz) ||
         (Math.abs(px) < 1.47 && pz > -6.42 && pz < 4.3) ||
         (Math.abs(px - skiffBerth.x) < 0.79 && Math.abs(pz - skiffBerth.z) < 1.88)
       ) return false

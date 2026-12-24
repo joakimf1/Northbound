@@ -238,7 +238,7 @@ One-off changes to the item models. Each tool writes over its file and says how 
 - `npc-frostfang-raider.glb`: `tools/split-long-triangles.mjs` splits triangles that stretched across his skin in the strokes.
 - `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
 
-`items/pictures.webp` (2048 × 1536, 48 pictures, 0.4 MB) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark` and `rough_wood`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.
+`items/pictures.webp` (2048 × 1792, 52 pictures, 0.4 MB) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark`, `rough_wood` and, for the homespun of Westreach, `poly_wool_herringbone`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.
 
 ## Lettering of the maps — 2026-12-24
 

@@ -12,6 +12,7 @@
 // Across the fjord, East Landing pays more for fish and grain and sells salt
 // and iron cheaper, which pays for the crossing.
 import type { TraderDefinition } from './market.ts'
+import { westGoods, westTraders } from './west-trade.ts'
 
 export const eastLandingHarbour = 'eastlanding:trader/harbour'
 
@@ -28,6 +29,7 @@ export const goods = {
   line: 'northbound:fishing-line',
   arrow: 'northbound:arrow',
   wool: 'northbound:wool',
+  ...westGoods,
 } as const
 
 export const fishMarket = 'vikstrand:trader/quay'
@@ -90,6 +92,9 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.stew, value: 1.5, target: 3, start: 3, restock: 3, sells: true },
       { item: goods.seed, value: 1, target: 6, start: 6, restock: 3, sells: true },
       { item: goods.wool, value: 3, target: 8, start: 2, restock: 4, buys: true, cap: 20 },
+      // From Westreach (west-trade.ts), a voyage away.
+      { item: goods.cloth, value: 9, target: 8, start: 2, restock: 1, buys: true, cap: 20 },
+      { item: goods.down, value: 27, target: 4, start: 0, restock: 0.5, buys: true, cap: 10 },
     ],
   },
   {
@@ -219,8 +224,10 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.salt, value: 6, target: 10, start: 10, restock: 3, sells: true },
       { item: goods.iron, value: 5, target: 10, start: 10, restock: 3, sells: true },
       { item: goods.wool, value: 5, target: 10, start: 2, restock: 4, buys: true },
+      { item: goods.down, value: 32, target: 5, start: 0, restock: 0.5, buys: true, cap: 10 },
+      { item: goods.ivory, value: 46, target: 5, start: 0, restock: 0.5, buys: true, cap: 10 },
     ],
   },
 ]
 
-export const traderFor = (id: string) => traders.find((t) => t.id === id)
+export const traderFor = (id: string) => traders.find((t) => t.id === id) ?? westTraders.find((t) => t.id === id)

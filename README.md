@@ -82,6 +82,14 @@ Hares and foxes bolt into cover. Black grouse take flight near the trail and are
 
 **Ketil's elk.** Ask Ketil about the tracks he found and offer to help. He wants to see you shoot first: a few rounds at his archery mark or a couple of deer. Then ask “Shall we go after the elk?” and a bull elk comes to feed west of the inland trail, above the fox and below the boar; the compass marks his ground. He is warier than a deer, so walk quietly, and it takes three arrows. Dress him for five portions of venison and a hide, then tell Ketil: 12 silver, his friendship and more archery (proposed balance). The elk is a temporary procedural model, like the other woodland animals.
 
+## Over the sea to Westreach
+
+A broad ship, the Fulmar, rides at anchor off Ravnhavn’s pier, and Hjalti, her skipper, waits by her boat on the beach west of it. Press N there to sail to Westreach, a land of its own three days out: twelve silver there and back, or an oar to pull if your purse is short (proposed balance). He does not sail in a gale. Enter, Space or a tap hurries the voyage along.
+
+Fossavik lies on a coast of black sand, under a scarp with a waterfall. Beyond it are warm springs, a lake, basalt cliffs, a lava field and a mountain that smokes. Timber, boards, barley and iron sell dear there: press N by Thorhalla at the hall. Her homespun, eiderdown and walrus ivory sell dear at home, to Asmund and at East Landing. She has an errand for you as well, and whoever completes it sails faster and for nothing. Press M for maps of the new land, and N by Hjalti on the jetty to go home.
+
+The fjord and Westreach are never loaded together, so the one costs nothing while you are in the other. Saves work in both. For review, start a new game at `#hjalti` (beside the skipper) or `#westreach` (on the jetty in Fossavik).
+
 ## Development status
 Borrow Ottar’s skiff from the west side of the pier with F. M marks the cod grounds and the skiff’s mooring. Row with W/S and steer with A/D. Stop near the cork buoy, press F to cast the starter fishing line, then press F as the float dips. Ease back to the mooring and press F to tie up. Sell fresh cod to Asmund at the market. A save made aboard resumes aboard.
 
@@ -151,7 +159,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
 | F3 | Frame and renderer counters |
 | Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls). The browser keeps these across saves. Camera shake follows View → Camera motion. |
-| Esc → Settings → Developer | Developer tools, only in `npm run dev`, in a Codespace or with `?dev` in the address, and only from the pause menu: flight, speed ×1 to ×10 for walking and flying, immortality (wolves, the bear, the draug, road raiders and the outlaw cannot wound you; Brand's bouts stay fair), silver, any item, time skips, a jump to the next market day or to the winter ice, travel to 18 places, befriend everyone, own every improvement, a finished longhouse and the hersir oath. Changes are real game state; a save keeps them. |
+| Esc → Settings → Developer | Developer tools, only in `npm run dev`, in a Codespace or with `?dev` in the address, and only from the pause menu: flight, speed ×1 to ×10 for walking and flying, immortality (wolves, the bear, the draug, road raiders and the outlaw cannot wound you; Brand's bouts stay fair), silver, any item, time skips, a jump to the next market day or to the winter ice, travel to the places of Hrafnfjord and to Westreach, befriend everyone, own every improvement, a finished longhouse and the hersir oath. Changes are real game state; a save keeps them. |
 | O (developer) | Fly or land. In flight Space rises, C sinks and Shift is fast; you pass through anything. Landing drops you onto the ground below. |
 
 From T, the left lane is a 22° incline, the center lane has eight steps, and the right lane is a 50° slope that should block ascent. Walk off the deck to test automatic recovery. Swimming comes later.

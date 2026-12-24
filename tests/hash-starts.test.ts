@@ -4,6 +4,8 @@ import { hashStart, reviewViews, starts, type StartHost } from '../src/boot/hash
 import { lurks } from '../src/combat/outlaw.ts'
 import { lines } from '../src/economy/caravans.ts'
 import { newGame } from '../src/save/session.ts'
+import { landing } from '../src/westreach/fossavik.ts'
+import { chartKnown, stayOf } from '../src/westreach/passage.ts'
 
 function host() {
   const log: { placed?: [number, number, number, number | undefined]; aimed?: [number, number] } = {}
@@ -20,7 +22,7 @@ function host() {
 const used = [
   'market', 'fair', 'ice', 'yard', 'forge', 'outlaw', 'ambush', 'caravan', 'waypost', 'harbour-dusk', 'ironwood',
   'view-pier', 'view-cascade', 'view-market', 'view-hall-inside', 'view-houses', 'view-falls',
-  'view-pasture',
+  'view-pasture', 'hjalti',
 ]
 
 test('every hash the browser tests use still starts somewhere', () => {
@@ -54,6 +56,14 @@ test('#ambush sets the clock before the first raid and then takes its view', () 
   hashStart('#ambush', h)
   assert.equal(h.game.clock.state.seconds, lines[0]!.raid - 58)
   assert.equal(log.placed![2], reviewViews.ambush!.z)
+})
+
+test('#westreach starts ashore in Westreach, with its chart', () => {
+  const { h, log } = host()
+  hashStart('#westreach', h)
+  assert.equal(stayOf(h.game)?.z, landing.z)
+  assert.ok(chartKnown(h.game))
+  assert.equal(log.placed, undefined, 'the traveller at home stays where they were')
 })
 
 test('an unknown hash changes nothing', () => {

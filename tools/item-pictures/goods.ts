@@ -4,11 +4,12 @@
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute,
   Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, Quaternion,
-  RepeatWrapping, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  RepeatWrapping, ShaderMaterial, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, TubeGeometry, Vector2, Vector3, Vector4,
   type MeshStandardMaterialParameters, type SkinnedMesh, type Texture,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { fillQuiver } from '/src/character/quiver.ts'
 import { ironHelmet } from '/src/items/helmet.ts'
@@ -375,7 +376,7 @@ function furred(g: BufferGeometry, { count, long, thin, colours, comb, curl = 0 
   return new Mesh(hair, new MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: DoubleSide }))
 }
 /** A skin rolled up: a spiral seen from its end, and tied. */
-function rolled(outside: MeshStandardMaterial, inside: MeshStandardMaterial, radius: number, long: number, turns = 3.2) {
+function rolled(outside: MeshStandardMaterial, inside: MeshStandardMaterial, radius: number, long: number, turns = 3.2, cut = 0xb98a58) {
   const spiral = (t: number, off: number) => {
     const a = t * turns * Math.PI * 2, r = radius * (0.16 + 0.84 * t) + off
     return [r * Math.cos(a), r * Math.sin(a) * 0.9] as const
@@ -407,7 +408,7 @@ function rolled(outside: MeshStandardMaterial, inside: MeshStandardMaterial, rad
     g.setAttribute('position', new Float32BufferAttribute(position, 3))
     g.setIndex(index)
     g.computeVertexNormals()
-    ends.push(new Mesh(g, new MeshStandardMaterial({ color: 0xb98a58, roughness: 0.9, side: DoubleSide })))
+    ends.push(new Mesh(g, new MeshStandardMaterial({ color: cut, roughness: 0.9, side: DoubleSide })))
   }
   const cords = [-0.27, 0.27].map((x) => {
     const cord = new Mesh(new TorusGeometry(radius * 1.03, 0.0042, 14, 100).scale(1, 0.92, 1), twine())
@@ -590,6 +591,116 @@ const ear = () => {
     parts.push(placed(beard, [x * 1.3, y + 0.005, z], [0.1, 0, -s * 0.2]))
   }
   return group(...parts)
+}
+
+// --- From Westreach ---------------------------------------------------------
+
+/** A tusk: a long bow, oval, with the cracks of age along it and a stained root. */
+function tusk(long: number, thick: number) {
+  const line = new CatmullRomCurve3([v(0, 0, 0), v(0.012, long * 0.3, 0.012), v(0.045, long * 0.64, 0.02), v(0.115, long * 0.98, 0.012)])
+  const frames = line.computeFrenetFrames(200), round = 120
+  const radius = (t: number) => thick * (0.86 + 0.2 * step(0, 0.3, t) - 0.2 * t) * Math.pow(Math.max(0, 1 - t ** 5), 0.5)
+  const crack = (t: number, a: number) => {
+    let deep = 0
+    for (const [at, from, to, width] of [[0.7, 0.02, 0.62, 0.05], [2.3, 0, 0.4, 0.04], [3.9, 0.1, 0.8, 0.035], [5.2, 0, 0.55, 0.05]] as const) {
+      const bend = at + 0.22 * (noise(t * 7, at, 2) - 0.5), off = Math.abs(Math.atan2(Math.sin(a - bend), Math.cos(a - bend)))
+      deep = Math.max(deep, Math.max(0, 1 - off / width) * step(from, from + 0.06, t) * (1 - step(to - 0.15, to, t)))
+    }
+    return deep
+  }
+  const g = loft((t, a) => {
+    const i = Math.round(t * 200), r = radius(t) * (1 + 0.035 * (cloud(Math.cos(a) * 2, t * 5, Math.sin(a) * 2) - 0.5) + 0.012 * Math.sin(a * 13 + t * 3) - 0.05 * crack(t, a))
+    return line.getPointAt(t).addScaledVector(frames.normals[i]!, r * Math.cos(a)).addScaledVector(frames.binormals[i]!, r * 0.76 * Math.sin(a))
+  }, 200, round)
+  const at = g.attributes.position as BufferAttribute, colours = new Float32Array(at.count * 3)
+  for (let i = 0; i < at.count; i++) {
+    const t = Math.floor(i / (round + 1)) / 200, a = ((i % (round + 1)) / round) * Math.PI * 2, k = cloud(Math.cos(a) * 3, t * 11, Math.sin(a) * 3), grain = noise(Math.cos(a) * 22, t * 9, Math.sin(a) * 22)
+    tone(0xd9c190).lerp(tone(0xf1e7cf), Math.min(1, 0.2 + 0.7 * k + 0.35 * step(0.3, 1, t))).lerp(tone(0x7c5a35), (1 - step(0, 0.17, t)) * (0.35 + 0.5 * k)).multiplyScalar((0.93 + 0.12 * grain) * (1 - 0.62 * crack(t, a))).toArray(colours, i * 3)
+  }
+  g.setAttribute('color', new BufferAttribute(colours, 3))
+  // The root is hollow: a rim of ivory round a dark pit.
+  const pit = new Mesh(new SphereGeometry(thick * 0.62, 40, 20).scale(1, 0.5, 0.74), new MeshStandardMaterial({ color: 0x2b1c10, roughness: 1 }))
+  const rim = new Mesh(new TorusGeometry(thick * 0.72, thick * 0.15, 20, 80).scale(1, 0.77, 1), new MeshStandardMaterial({ color: 0xb79566, roughness: 0.7 }))
+  return group(new Mesh(g, new MeshPhysicalMaterial({ vertexColors: true, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.4 })), pit, placed(rim, [0, 0, 0], [Math.PI / 2, 0, 0]))
+}
+/**
+ * A cleaved piece of clear spar. Light is followed through it as through the
+ * real thing: bent on the way in, thrown about between the slanting faces and
+ * let out again, with the veils of old cracks on its way.
+ */
+function spar() {
+  const a = v(1, 0, 0), b = v(-0.21, 0.978, 0), c = v(-0.21, -0.255, 0.944)
+  const slant = (p: Vector3, q: Vector3) => p.clone().cross(q).normalize()
+  // Three pairs of faces, and the places where a corner came away in steps.
+  const planes: [Vector3, number][] = [[slant(b, c), 0.056], [slant(b, c).negate(), 0.056], [slant(c, a), 0.034], [slant(c, a).negate(), 0.036], [slant(a, b), 0.042], [slant(a, b).negate(), 0.042],
+    [v(0.72, 0.6, 0.35).normalize(), 0.073], [v(-0.6, -0.42, 0.68).normalize(), 0.077], [v(-0.75, 0.62, -0.2).normalize(), 0.071]]
+  const corners: Vector3[] = []
+  for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) for (let k = j + 1; k < planes.length; k++) {
+    const [[l, d], [m, e], [n, f]] = [planes[i]!, planes[j]!, planes[k]!], det = l.dot(m.clone().cross(n))
+    if (Math.abs(det) < 1e-4) continue
+    const p = m.clone().cross(n).multiplyScalar(d).add(n.clone().cross(l).multiplyScalar(e)).add(l.clone().cross(m).multiplyScalar(f)).divideScalar(det)
+    if (planes.every(([q, r]) => q.dot(p) < r + 1e-6)) corners.push(p)
+  }
+  const mesh = new Mesh(new ConvexGeometry(corners), new ShaderMaterial({
+    uniforms: { faces: { value: planes.map(([n, d]) => new Vector4(n.x, n.y, n.z, d)) }, within: { value: new Matrix4() }, veils: { value: [planes[0]![0], planes[2]![0], planes[4]![0]] } },
+    vertexShader: 'varying vec3 at; varying vec3 facing; void main() { at = position; facing = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `
+      uniform vec4 faces[${planes.length}]; uniform mat4 within; uniform vec3 veils[3];
+      varying vec3 at, facing;
+      float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float noise(vec3 p) { vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float cloud(vec3 p) { return .5 * noise(p) + .3 * noise(p * 2.1 + 4.) + .2 * noise(p * 4.3 + 9.); }
+      // The room it lies in: warm below, a window and a pale wall.
+      vec3 room(vec3 d) {
+        vec3 c = mix(vec3(.30, .22, .14), vec3(.62, .69, .72), smoothstep(-.7, .8, d.y));
+        c += vec3(2.6, 2.7, 2.7) * smoothstep(.83, .9, dot(d, normalize(vec3(-.45, .75, .5))));
+        c += vec3(1.1, 1.05, .95) * smoothstep(.9, .95, dot(d, normalize(vec3(.85, .3, .45))));
+        return c * (.45 + .55 * smoothstep(-.1, .25, abs(d.x + .35 * d.y)));
+      }
+      float edge(vec3 p) { float one = 9., two = 9.; for (int i = 0; i < ${planes.length}; i++) { float s = faces[i].w - dot(faces[i].xyz, p); if (s < one) { two = one; one = s; } else if (s < two) two = s; } return two; }
+      float veil(vec3 p, int k) { float fold = k == 0 ? 21. : k == 1 ? 34. : 27.; return smoothstep(.56, .8, cloud(p * fold + float(k) * 7.)); }
+      vec3 through(vec3 p, vec3 dir, vec3 n, float bend) {
+        vec3 ray = refract(dir, n, 1. / bend), seen = vec3(0.), left = vec3(1.);
+        for (int hop = 0; hop < 9; hop++) {
+          float far = 9.; vec3 wall = vec3(0., 1., 0.);
+          for (int i = 0; i < ${planes.length}; i++) { float on = dot(faces[i].xyz, ray); if (on > 1e-4) { float t = (faces[i].w - dot(faces[i].xyz, p)) / on; if (t < far) { far = max(t, 0.); wall = faces[i].xyz; } } }
+          // Old cracks lie along the faces and are seen where the light meets them.
+          for (int k = 0; k < 3; k++) for (int j = 0; j < 2; j++) {
+            float deep = (k == 0 ? -.018 : k == 1 ? .012 : -.012) + float(j) * .027, on = dot(veils[k], ray), t = (deep - dot(veils[k], p)) / on;
+            if (t > 0. && t < far) { vec3 q = p + ray * t; float w = veil(q, k) * (j == 0 ? .5 : .32);
+              vec3 oil = .5 + .5 * cos(6.283 * (vec3(0., .33, .67) + cloud(q * 60.) * 2.4));
+              seen += left * w * mix(vec3(.9, .95, .96), oil, .3); left *= 1. - w; }
+          }
+          left *= exp(-far * vec3(2.6, 1.5, 1.7));
+          p += ray * far;
+          float rim = 1. - smoothstep(.0003, .0016, edge(p));
+          seen += left * rim * .55; left *= 1. - rim * .55;
+          vec3 out_ = refract(ray, -wall, bend);
+          if (dot(out_, out_) > 0.) { float f = .06 + .94 * pow(1. - abs(dot(ray, wall)), 5.); seen += left * (1. - f) * room(out_); left *= f; }
+          ray = reflect(ray, -wall);
+        }
+        return seen + left * .3;
+      }
+      void main() {
+        vec3 eye = (within * vec4(cameraPosition, 1.)).xyz, dir = normalize(at - eye), n = normalize(facing);
+        // Never quite flat: low steps and ripples where it parted.
+        float step_ = floor(cloud(at * 26.) * 7.) / 7.;
+        vec3 wave = vec3(cloud(at * 90.), cloud(at * 90. + 5.), cloud(at * 90. + 11.)) - .5;
+        vec3 m = normalize(n + .035 * wave + .05 * (vec3(noise(vec3(step_ * 40.)), noise(vec3(step_ * 40. + 3.)), noise(vec3(step_ * 40. + 8.))) - .5));
+        vec3 c = vec3(through(at, dir, m, 1.63).r, through(at, dir, m, 1.645).g, through(at, dir, m, 1.665).b);
+        float f = .06 + .94 * pow(1. - abs(dot(dir, m)), 5.);
+        c = mix(c, room(reflect(dir, m)), f);
+        float rim = 1. - smoothstep(.0002, .0013 * (.5 + noise(at * 300.)), edge(at));
+        c = mix(c, vec3(.95, .98, .98), rim * .7);
+        gl_FragColor = vec4(c, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  }))
+  mesh.onBeforeRender = () => { (mesh.material as ShaderMaterial).uniforms.within!.value.copy(mesh.matrixWorld).invert() }
+  return mesh
 }
 
 type Good = () => Promise<Lay & { item: Object3D }>
@@ -825,5 +936,27 @@ export const goods: Record<string, Good> = {
     parts.push(tube([v(-0.125, 0.08, 0), v(-0.13, 0.12, -0.01), v(-0.07, 0.165, -0.02), v(0, 0.176, -0.022), v(0.07, 0.165, -0.02), v(0.13, 0.12, -0.01), v(0.125, 0.08, 0)], 0.0065, hide, 120, 16))
     return { item: group(...parts), turn: [10, -24, 0] }
   },
+  homespun: async () => {
+    const cloth = (color: number) => stuff('poly_wool_herringbone', [2.4, 2.4], { color }, 1.4)
+    return { item: group(
+      placed(rolled(await cloth(0xc9a37c), await cloth(0xd8bc98), 0.062, 0.34, 4.6, 0x8a6a4a).item, [0, 0, 0]),
+      placed(rolled(await cloth(0xf2e6cf), await cloth(0xf2e6cf), 0.052, 0.32, 4.2, 0xbfb092).item, [0.02, 0.012, -0.118], [0.4, 0.05, 0]),
+    ), turn: [26, -42, 0], tilt: 8 }
+  },
+  eiderdown: async () => {
+    const { item, mouth } = await sack({ cloth: 'hessian_230', wide: 0.13, high: 0.18, tied: false, tint: 0xf4efe2 })
+    const puffs = (wide: number, high: number, deep: number) => {
+      const g = lump((p) => {
+        const puff = 1 + 0.34 * (cloud(p.x * 2.2 + 4, p.y * 2.2, p.z * 2.2) - 0.5) + 0.2 * (cloud(p.x * 6, p.y * 6, p.z * 6) - 0.5)
+        p.multiply(v(wide, high, deep)).multiplyScalar(puff)
+      }, (p) => tone(0x75624e).lerp(tone(0xa8957d), cloud(p.x * 34, p.y * 34, p.z * 34)))
+      // Down has no lie: every strand curls its own way.
+      return group(new Mesh(g, new MeshStandardMaterial({ vertexColors: true, roughness: 1 })),
+        furred(g, { count: Math.round(5200000 * wide * deep), long: 0.0085, thin: 0.00013, colours: (p) => tone(0x9a866e).lerp(tone(0xeadcc6), step(0.3, 0.75, cloud(p.x * 26 + 2, p.y * 26, p.z * 26))), comb: v(), curl: 2.4 }))
+    }
+    return { item: group(item, placed(puffs(mouth * 0.93, 0.09, mouth * 0.84), [0, 0.168, 0])), turn: [26, 18, 0] }
+  },
+  'walrus-ivory': async () => ({ item: group(tusk(0.42, 0.03), placed(tusk(0.37, 0.027), [0.045, 0.012, -0.05], [0.05, 2.7, -0.24])), turn: [10, 14, 0], tilt: -34 }),
+  sunstone: async () => ({ item: spar(), turn: [30, -32, 0], tilt: 4, zoom: 0.9 }),
   rations: async () => ({ item: (await sack({ cloth: 'brown_leather', wide: 0.1, high: 0.2, tied: true, tint: 0xa8ae84 })).item, turn: [12, 10, 0] }),
 }

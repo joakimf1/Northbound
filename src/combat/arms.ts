@@ -93,6 +93,8 @@ export interface ArmsFrame {
   live: boolean
   /** On the trail, not the course. */
   outside: boolean
+  /** In another land than Hrafnfjord (src/westreach/). */
+  abroad?: boolean
   input: ReturnType<typeof keyboard>
 }
 
@@ -312,7 +314,7 @@ export function arms(host: ArmsHost) {
      * (`fight`), and whether the main hand holds a carried prop or a
      * sheathable blade, for the grips.
      */
-    update({ pose, frame, onBoat, busy, evading, live: liveView, outside, input }: ArmsFrame) {
+    update({ pose, frame, onBoat, busy, evading, live: liveView, outside, abroad = false, input }: ArmsFrame) {
       const { meshy, worn } = host
       const archery = host.archery()
       const contest = host.contest()
@@ -427,7 +429,7 @@ export function arms(host: ArmsHost) {
       view.zoom(bow.aiming ? Math.min(1, bow.draw * 3) : 0)
       archery?.showMark(bow.aiming)
       // Arrows in flight, and what they strike.
-      for (const shot of archery?.update(fight, (a, b) => outside ? cast(a, b) : undefined) ?? []) {
+      for (const shot of archery?.update(fight, (a, b) => outside || abroad ? cast(a, b) : undefined, !abroad) ?? []) {
         if (shot.kind === 'animal') {
           const result = host.hunting?.hit(shot.id)
           if (result) host.say(result)
@@ -447,7 +449,7 @@ export function arms(host: ArmsHost) {
         else if (shot.kind === 'resident' && !host.roadArrow(shot.id))
           host.say('The arrow glances off. "Watch where you shoot!"')
       }
-      archery?.near(pose.x, pose.z)
+      archery?.near(abroad ? Infinity : pose.x, pose.z)
       contest.update(frame, pose)
       if (strike.count !== strikeCount) {
         // A new stroke aims where the camera looks, or at a target close

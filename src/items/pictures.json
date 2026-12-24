@@ -1,6 +1,6 @@
 {
  "columns": 8,
- "rows": 6,
+ "rows": 7,
  "names": [
   "game-meat",
   "smoked-game",
@@ -38,6 +38,10 @@
   "fresh-cod",
   "dried-fish",
   "wool",
+  "homespun",
+  "eiderdown",
+  "walrus-ivory",
+  "sunstone",
   "iron-ore",
   "iron-bar",
   "salt",

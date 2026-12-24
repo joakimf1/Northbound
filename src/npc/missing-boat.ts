@@ -11,6 +11,7 @@ import { knows, questBook, type QuestDefinition } from './quests.ts'
 import { elkQuest } from './elk-hunt.ts'
 import { villageQuests } from './village-quests.ts'
 import { tell } from './rumours.ts'
+import { sunstone } from '../westreach/sunstone.ts'
 
 const eirik = 'ravnhavn:npc/shipwright'
 const ottar = 'ravnhavn:npc/fisherman'
@@ -132,4 +133,4 @@ export const missingBoat: QuestDefinition = {
  * place: at the East Landing reeve, Asmund's one-step tally comes before the
  * new boat, whose buy-back can wait on silver or a name.
  */
-export const quests = questBook([...villageQuests, missingBoat, elkQuest])
+export const quests = questBook([...villageQuests, missingBoat, elkQuest, sunstone])

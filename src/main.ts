@@ -42,6 +42,10 @@ import { journalPanel } from './ui/journal.ts'
 import { joinFeast } from './npc/feast.ts'
 import { cycleEconomyLevel, economyLevel, levelNames } from './economy/difficulty.ts'
 import { eastLandingHarbour } from './economy/traders.ts'
+import { westreach } from './westreach/stay.ts'
+import { ashore as beach } from './westreach/spots.ts'
+import { chartKnown, goAshore, stayId } from './westreach/passage.ts'
+import { westreachPage } from './ui/map/westreach.ts'
 import { onImprove, skillNames } from './simulation/skills.ts'
 import { requestNotes } from './economy/requests.ts'
 import { topics } from './npc/topics.ts'
@@ -56,7 +60,7 @@ import { fieldController } from './character/field-controller.ts'
 import { rainfall } from './world/seasons.ts'
 import { wellFed } from './npc/market-job.ts'
 import { dayControls } from './world/daylight.ts'
-import { weather, windStrength, windTime, wetness, snowOnGround } from './world/weather.ts'
+import { onCourse, weather, windStrength, windTime, wetness, snowOnGround } from './world/weather.ts'
 import { applyDetail, quality } from './core/quality.ts'
 import { createCompass, type Target } from './ui/compass.ts'
 import { headingOf, readMarkers, writeMarkers, type Spot } from './ui/navigation.ts'
@@ -73,7 +77,7 @@ import './ui/style.css'
 // Kept out of the pure settings and captions modules, which tests import.
 import './ui/ui-scale.css'
 import './ui/captions.css'
-import { MathUtils, WebGLRenderer, PCFShadowMap } from 'three'
+import { MathUtils, WebGLRenderer, PCFShadowMap, type Object3D } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
 import { createFjord } from './world/fjord.ts'
@@ -189,6 +193,8 @@ async function start() {
   const cycle = dayControls()
   const changeWeather = weather(scene, light, cycle.clock, sun, water)
   const post = lighting(renderer, camera, sun)
+  // The sky, the sea and the lights go wherever the traveller goes.
+  const everywhere = new Set<Object3D>(scene.children.filter((thing) => thing !== backdrop))
   const marker = addPier(scene, regionHeight)
   const physics: PhysicsWorld = new FloatTest()
   const clock = new FixedClock()
@@ -312,9 +318,9 @@ async function start() {
   const outside = new Motor(withEastDeck(vale.land)),
     training = new Motor()
   const moves = new Manoeuvres()
-  const poseMove = meshy && manoeuvrePose(body, meshy.model, (x,z) => outside.floor(x,outside.current.y,z))
-  const { field, eat, gesture, beginHunt } = fieldController(game, outside, hunting,
-    () => motor === outside && !aboard() && !boarding.active && panel.preview === 'Live' &&
+  const poseMove = meshy && manoeuvrePose(body, meshy.model, (x,z) => motor.floor(x,motor.current.y,z))
+  const { field, eat, gesture, beginHunt } = fieldController(game, () => motor, hunting,
+    () => motor !== training && !aboard() && !boarding.active && panel.preview === 'Live' &&
       !moves.active && !panels.anyOpen('belongings') && !strike.committed && !bow.aiming,
     () => { input.clear(); arms.stow() }, refreshBelongings, text => menu.say(text), vale.land.height)
   window.addEventListener('keydown', e => { if (!panels.anyOpen()) gesture(e) })
@@ -451,7 +457,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...west.bodies(), ...fair.folk.bodies(), ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -472,7 +478,41 @@ async function start() {
   let descent = 0
   const animation = new Animator()
   const cloth = mantle(rig)
+  // The far country (src/westreach/): sailed to from the beach by the pier.
+  const west = westreach({
+    scene, renderer, camera, time, water, game,
+    species: vale.species,
+    lamps: () => lamps,
+    travels: (thing) => everywhere.has(thing) || thing === body || thing === shadow ||
+      ['blade-trail', 'straw-puff', 'hunting-bow', 'arrow'].includes(thing.name),
+    clearInput: () => input.clear(),
+    land(there) {
+      settle()
+      motor = there ?? outside
+      // Rowed ashore, looking up at the village.
+      if (!there) outside.reset(beach, regionHeight(beach.x, beach.z), Math.PI)
+      residents?.setVisible(!there)
+      foes.show(!there)
+      archery?.setVisible(!there)
+      archery?.leaveLoose()
+      view.aim(motor.current.yaw, there ? .04 : .1)
+      if (!there) residents?.village.syncSchedule(cycle.clock.state.seconds, true)
+      following = undefined
+    },
+  })
+  /** Puts the traveller's hands and feet at rest. */
+  function settle() {
+    moves.clear()
+    field.reset()
+    arms.settle()
+    airborne = false
+    if (meshy) meshy.reset()
+    else animation.reset()
+    view.reset()
+    input.clear()
+  }
   function reset(place: 'course' | 'pier' | 'trail', preserveBerth = false) {
+    west.leave()
     trip.reset()
     if (!preserveBerth) sailing.reset()
     ferry.reset()
@@ -490,17 +530,10 @@ async function start() {
     foes.show(!course)
     hallView.root.visible = !course
     archery?.setVisible(!course)
-    moves.clear()
-    field.reset()
-    arms.settle()
     if (place === 'trail')
       motor.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
     else motor.reset(course ? lab : spawn)
-    airborne = false
-    if (meshy) meshy.reset()
-    else animation.reset()
-    view.reset()
-    input.clear()
+    settle()
     panel.live()
   }
   function travel(place: 'course' | 'pier' | 'trail') {
@@ -508,6 +541,7 @@ async function start() {
       menu.say('Tie up at the pier before going ashore.')
       return
     }
+    if (west.motor) return menu.say('That is a sea away. Hjalti at the jetty sails for home.')
     reset(place, true)
   }
   const input = keyboard(travel)
@@ -520,6 +554,7 @@ async function start() {
   // the player chose to follow points the compass until they reach them.
   let following: string | undefined
   const whereNow = (id: string) => {
+    if (id.startsWith('westreach:')) return west.people().find((p) => p.id === id)
     const agent = residents?.village.agents.find((a) => a.id === id)
     const at = agent?.current ?? roster.find((r) => r.id === id)?.stops[0]
     return at && { x: at.x, z: at.z, indoors: agent?.hidden ?? false }
@@ -543,6 +578,7 @@ async function start() {
     flight = on
     outside.setFlying(on)
     training.setFlying(on)
+    west.motor?.setFlying(on)
     input.flying = on
     airborne = false
   }
@@ -553,10 +589,11 @@ async function start() {
   // Saving (src/boot/saving.ts): IndexedDB where available, autosave every
   // minute of play and when the page is hidden, a manual slot in the pause menu.
   const boats = { trip, sailing, ferry }
-  const saver = new Saver(saveStore(), (slot, label) =>
+  const saver = new Saver(saveStore(), (slot, label) => {
+    west.save()
     // A stroke or a draw in progress saves as drawn.
-    captureGame(game, boats, outside.current, blade.state === 'drawn' || blade.state === 'drawing', slot, label),
-  )
+    return captureGame(game, boats, outside.current, blade.state === 'drawn' || blade.state === 'drawing', slot, label)
+  })
   function refreshBelongings() {
     arms.rearm()
     syncGear()
@@ -577,6 +614,7 @@ async function start() {
         reset(plain ? 'pier' : 'trail')
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
         hashStart()
+        west.resume()
         goalStep = 0
         if (plain) {
           // Off the boat, looking up at the village.
@@ -610,6 +648,7 @@ async function start() {
             draw: () => blade.setDrawn(),
           })
           if (at) outside.reset({ x: at.x, z: at.z }, at.y, at.facing)
+          west.resume()
           residents?.village.syncSchedule(cycle.clock.state.seconds, true)
           return true
         } catch (error) {
@@ -641,6 +680,7 @@ async function start() {
           travel(to) {
             if (aboard() || boarding.active) return 'Tie up at the pier before travelling.'
             if (motor !== outside) reset('trail', true)
+            game.deltas.revert(stayId)
             field.stop()
             moves.clear()
             outside.reset(to, groundFor(to, vale.land.height), to.yaw)
@@ -649,6 +689,15 @@ async function start() {
             airborne = false
             menu.close()
             menu.say(`Travelled to ${to.name}.`)
+            return undefined
+          },
+          overseas() {
+            if (aboard() || boarding.active) return 'Tie up at the pier before travelling.'
+            if (west.motor) return 'You are there already.'
+            if (motor !== outside) reset('trail', true)
+            goAshore(game)
+            menu.close()
+            west.resume()
             return undefined
           },
         }) : undefined),
@@ -686,18 +735,20 @@ async function start() {
   })
   // Markers the player sets on the map are kept with the game's other
   // changes to the world, so a save carries them.
-  const markersId = 'ravnhavn:map/markers'
-  let kept: { from: WorldDeltas; list: Spot[] } | undefined
+  const markersId = () => (west.motor ? 'westreach' : 'ravnhavn') + ':map/markers'
+  let kept: { from: WorldDeltas; id: string; list: Spot[] } | undefined
   const markers = {
     get(): Spot[] {
-      if (kept?.from !== game.deltas)
-        kept = { from: game.deltas, list: readMarkers(game.deltas.get(markersId)) }
+      const id = markersId()
+      if (kept?.from !== game.deltas || kept.id !== id)
+        kept = { from: game.deltas, id, list: readMarkers(game.deltas.get(id)) }
       return kept.list
     },
     set(list: Spot[]) {
-      if (list.length) game.deltas.set(markersId, writeMarkers(list))
-      else game.deltas.revert(markersId)
-      kept = { from: game.deltas, list }
+      const id = markersId()
+      if (list.length) game.deltas.set(id, writeMarkers(list))
+      else game.deltas.revert(id)
+      kept = { from: game.deltas, id, list }
     },
   }
   const map = localMap({
@@ -707,27 +758,29 @@ async function start() {
         home: { name: 'Ravnhavn', area: { x0: -34, z0: -16, x1: 44, z1: 66 } },
         lived: { x0: -140, z0: -260, x1: 1340, z1: 1240 },
       },
+      westreach: westreachPage,
     }),
-    where: () => 'hrafnfjord',
-    charted: () => [],
-    canOpen: () => !panels.anyOpen('map') && motor === outside,
+    where: () => (west.motor ? 'westreach' : 'hrafnfjord'),
+    charted: () => ['hrafnfjord', ...(chartKnown(game) ? ['westreach' as const] : [])],
+    canOpen: () => !panels.anyOpen('map') && motor !== training,
     clearInput: input.clear,
     markers,
-    spots: () => fjordSpots(standing),
-    notes: () => [...fjordNotes(standing, barleyStatus(game)), ...requestNotes(game)],
-    traffic: () => roadMarks(game),
+    spots: () => (west.motor ? { errands: west.targets().filter((t) => t.kind === 'quest'), own: [] } : fjordSpots(standing)),
+    notes: () => (west.motor ? [] : [...fjordNotes(standing, barleyStatus(game)), ...requestNotes(game)]),
+    traffic: () => (west.motor ? [] : roadMarks(game)),
     people: {
-      list: () =>
+      list: () => west.motor ? west.people() :
         known(game).flatMap((p) => {
           const at = whereNow(p.id)
           return at ? [{ id: p.id, name: p.name, met: p.met, ...at }] : []
         }),
-      goal: goalSpot,
+      goal: () => (west.motor ? undefined : goalSpot()),
       following: () => following,
       follow: (id) => (following = id),
     },
   })
   panels.register('map', () => map.active)
+  panels.register('voyage', () => west.voyaging)
   if (panels.missing().length) console.error('Panels never registered:', panels.missing().join(', '))
   const compass = createCompass()
   const boatInteraction = boatControls(
@@ -766,9 +819,9 @@ async function start() {
   }
   const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
   arms.targets.push(watch.target)
-  const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
+  const work = roadWork(game, () => motor!==training && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen() && !strike.committed && !bow.aiming && !field.busy && !moves.active,
-    () => outside.current, destination => {
+    () => motor.current, destination => {
       input.clear()
       outside.reset(destination,destination.y,Math.PI)
       view.aim(Math.PI,.15)
@@ -777,8 +830,9 @@ async function start() {
     }, menu.say, trading.open, refreshBelongings, {
       dress: at=>watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
       hint: at=>watch.stone.hint(at) || hunting.hint(at),
-    }, (at, greet) => talking?.near ? undefined : fair.folk.neighbour(at, greet) ?? frontier.life.neighbour(at, greet),
-    at => fairCounter(cycle.clock.state.seconds, at))
+    }, (at, greet) => west.motor ? west.neighbour(at, greet)
+      : talking?.near ? undefined : west.neighbour(at, greet) ?? fair.folk.neighbour(at, greet) ?? frontier.life.neighbour(at, greet),
+    at => west.job(at) ?? fairCounter(cycle.clock.state.seconds, at), () => (west.motor ? west : undefined))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
     menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.blow)
@@ -831,6 +885,7 @@ async function start() {
     const dt = Math.max(0, (now - last) / 1000)
     last = now
     const preview = panel.preview
+    west.advance(Math.min(dt, 0.1))
     const alpha = clock.advance(dt, (step) => {
       if(!trading.active)cycle.clock.step(step)
       physics.step(step)
@@ -848,7 +903,7 @@ async function start() {
         request = command.pace === 'sprint' ? 'roll' : 'step'
         command.jump = false
       }
-      if (preview !== 'Live' || boarding.active || aboard() || motor !== outside || outside.flying) {
+      if (preview !== 'Live' || boarding.active || aboard() || motor === training || motor.flying) {
         field.stop()
         moves.clear()
       } else if (!held) {
@@ -857,7 +912,7 @@ async function start() {
         const recovered = !strike.playing || strike.release >= 1 || (evasive && !strike.committed)
         if (request && !field.busy && recovered && !strike.queued && bow.state === 'away' &&
             (blade.state === 'drawn' || blade.state === 'sheathed')) {
-          const message = moves.begin(request, outside.current, command, foes.nearest(outside.current))
+          const message = moves.begin(request, motor.current, command, motor === outside ? foes.nearest(motor.current) : undefined)
           if (message) menu.say(message)
           if (moves.active) {
             if (strike.playing) strike.reset()
@@ -866,13 +921,13 @@ async function start() {
           }
         }
         const idle = !moves.active && blade.state === 'sheathed' && bow.state === 'away' && !input.guarding &&
-          !strike.playing && outside.current.speed < .1 && outside.current.grounded &&
+          !strike.playing && motor.current.speed < .1 && motor.current.grounded &&
           !command.x && !command.z && !command.jump && command.stance === 'stand'
         if (!idle && field.ambient) field.stop()
         field.weather(step, idle, snowOnGround.value, rainfall.value)
-        field.step(step, outside.current, command)
+        field.step(step, motor.current, command)
         angling.step(step)
-        moves.step(step, outside.current, command, foes.resolve)
+        moves.step(step, motor.current, command, foes.resolve)
       }
       outside.setIce(iceOn(cycle.clock.state.seconds) === 'firm', holesIn(game))
       const before = { x: outside.current.x, z: outside.current.z }
@@ -885,18 +940,20 @@ async function start() {
       } else if (
         motor.step(step, {
           ...command,
-          speedScale: (motor === outside && wellFed(game) ? 1.08 : 1) * pace,
+          speedScale: (motor !== training && wellFed(game) ? 1.08 : 1) * pace,
         })
       ) {
         // Fell off the world and was put back: stand, without the fall's pose.
         if (motor === outside && iceOn(cycle.clock.state.seconds) !== 'none' && calmed(before.x, before.z) > .5)
           menu.say('The ice gave way. Ottar hauled you out and back to the pier.')
+        if (west.motor) menu.say('The water was stronger than you. Finn pulled you out by the collar, back at the jetty.')
         input.clear()
         airborne = false
         if (meshy) meshy.reset()
         else animation.reset()
         view.reset()
       }
+      if (motor !== training) west.step(step, motor.current, cycle.clock.state.seconds)
       if (motor === outside) {
         frontier.life.step(step, motor.current, cycle.clock.state.seconds)
         fair.step(step, motor.current, cycle.clock.state.seconds, residents?.village.about() ?? [])
@@ -973,7 +1030,7 @@ async function start() {
       atSailboat ? hands : 0,
       !atSailboat,
     )
-    const outsideVisible = motor === outside
+    const outsideVisible = motor === outside, abroad = !!west.motor
     landingPier.visible = outsideVisible
     ferryBoat.update(ferry.sample(alpha), time.value, windStrength.value, outsideVisible, frame)
     const boatView = atSailboat ? sailingBoat : skiff
@@ -981,6 +1038,7 @@ async function start() {
     const onBoat = aboard() || boarding.active
     const boatPrompt = boatInteraction.update(ashore)
     map.update(pose)
+    west.update(frame, alpha, pose, windStrength.value, settings)
     frontier.root.visible=outsideVisible
     if (outsideVisible) {
       frontier.update(pose.x, pose.z, frame)
@@ -999,27 +1057,28 @@ async function start() {
       const targets: Target[] = markers
         .get()
         .map((m, i) => ({ ...m, kind: 'marker' as const, label: 'Marker ' + (i + 1) }))
-      if (standing.quest(deliveryId) === 'active')
+      if (abroad) targets.push(...west.targets())
+      if (!abroad && standing.quest(deliveryId) === 'active')
         targets.push({ x: 3.6, z: 14, kind: 'quest', label: 'Delivery' })
-      if (standing.has(ownHolding))
+      if (!abroad && standing.has(ownHolding))
         targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Your smallholding' })
       const goal = objective(game)
       if (goal) {
         if (goalStep && goal.number > goalStep)
           menu.say(`Done: ${guideSteps[goalStep - 1]!.title}. Next: ${goal.step.title}.`)
         goalStep = goal.number
-        const at = goalSpot()
+        const at = !abroad && goalSpot()
         if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: at.label })
       }
       // Ketil's elk: the bull's ground while he is abroad, then Ketil.
-      if (elkAbroad(game)) targets.push({ ...elkGround, kind: 'quest', label: 'Elk' })
-      else if (stageOf(game, elkQuest) === 'tracking') {
+      if (!abroad && elkAbroad(game)) targets.push({ ...elkGround, kind: 'quest', label: 'Elk' })
+      else if (!abroad && stageOf(game, elkQuest) === 'tracking') {
         const at = whereNow(ketil)
         if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: 'Ketil' })
       }
       if (following) {
         const at = whereNow(following)
-        const name = roster.find((r) => r.id === following)?.name ?? 'them'
+        const name = (abroad ? west.people() : roster).find((r) => r.id === following)?.name ?? 'them'
         if (!at) following = undefined
         else if (Math.hypot(at.x - pose.x, at.z - pose.z) < 3) {
           following = undefined
@@ -1068,32 +1127,29 @@ async function start() {
         headingOf(Math.atan2(-listenDir.x, -listenDir.z)),
         pose,
         targets,
-        motor === outside && !menu.active,
+        motor !== training && !menu.active,
       )
     }
     holding.update(pose, motor === outside && preview === 'Live' && !panels.anyOpen('holding'))
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
     vale.barley.update(barleyStage(game))
     winterIce.update(cycle.clock.state.seconds, pose, holesIn(game), field.active?.kind === 'chisel', motor === outside)
-    water.material.uniforms.iced!.value = Number(iceOn(cycle.clock.state.seconds) !== 'none')
+    water.material.uniforms.iced!.value = Number(!abroad && iceOn(cycle.clock.state.seconds) !== 'none')
     cycle.sync()
-    changeWeather(frame, pose, motor === training)
+    changeWeather(frame, pose, abroad ? west.elsewhere : motor === training ? onCourse : undefined)
     tracks.update(motor === outside)
     followSkyline(backdrop, pose)
     const hour = (cycle.clock.state.seconds % 86400) / 3600, market = fairOpen(cycle.clock.state.seconds)
-    vale.update(pose.x, pose.z, settings, hour)
+    if (!abroad) vale.update(pose.x, pose.z, settings, hour)
+    const away = abroad ? west.sounds(pose.x, pose.y, pose.z, hour) : undefined
     // Places caption as they come into earshot (every half second).
-    if (motor === outside && access.settings.captions && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500))
-      for (const line of earshot.update(soundscape(pose.x, pose.y, pose.z, hour, market))) captions.say(line)
-    if (motor === outside) {
+    if (motor !== training && access.settings.captions && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500))
+      for (const line of earshot.update(away?.mix ?? soundscape(pose.x, pose.y, pose.z, hour, market))) captions.say(line)
+    if (motor !== training) {
       camera.getWorldDirection(listenDir)
-      places(
-        { x: pose.x, y: pose.y, z: pose.z, yaw: Math.atan2(-listenDir.x, -listenDir.z) },
-        hour,
-        windStrength.value,
-        frame,
-        market,
-      )
+      const ears = { x: pose.x, y: pose.y, z: pose.z, yaw: Math.atan2(-listenDir.x, -listenDir.z) }
+      places(ears, hour, windStrength.value, frame, market, away)
+      west.listen(frame, cycle.clock.state.seconds, pose, ears)
     }
     // The shadow box follows the traveller in whole shadow-map texels, so
     // the shadows of houses and trees stay still while walking.
@@ -1110,22 +1166,30 @@ async function start() {
       .addScaledVector(light.userData.direction, 60)
     body.position.set(pose.x, pose.y - 0.015, pose.z)
     body.rotation.y = pose.yaw
-    mirrored(pose.z)
+    mirrored(abroad ? west.inland(pose.x, pose.z) : pose.z)
     body.visible = view.follow(pose, motor, frame) > 0.48
-    water.visible = pose.z < 720 && (motor === training || canSeeFjord(camera))
-    vale.look(camera, water.visible)
-    water.userData.distant = pose.z > 100 && motor !== training
-    water.material.uniforms.inland!.value = motor === training ? 0 : MathUtils.smoothstep(pose.z, 180, 230)
+    if (abroad) {
+      const inland = west.inland(pose.x, pose.z)
+      water.visible = inland < 330
+      west.look(camera, water.visible)
+      water.userData.distant = inland > 100
+      water.material.uniforms.inland!.value = 0
+    } else {
+      water.visible = pose.z < 720 && (motor === training || canSeeFjord(camera))
+      vale.look(camera, water.visible)
+      water.userData.distant = pose.z > 100 && motor !== training
+      water.material.uniforms.inland!.value = motor === training ? 0 : MathUtils.smoothstep(pose.z, 180, 230)
+    }
     dummy?.update(frame)
     hallView.update(frame, pose.x, pose.z)
     arms.straw.update(frame, () => dummyPlace.y)
     if (!panel.paused) {
       expressionTime += frame
       if (meshy) {
-        const exposed = outsideVisible && !onBoat && preview === 'Live' &&
-          !onHallFloor(pose.x,pose.z) && hutDistance(pose.x,pose.z) > 0
+        const exposed = (abroad || outsideVisible && !onHallFloor(pose.x,pose.z) && hutDistance(pose.x,pose.z) > 0) &&
+          !onBoat && preview === 'Live'
         const dirty = exposed && pose.grounded && wetness.value > .21 &&
-          footing(pose.x,pose.z,false,wetness.value,snowOnGround.value) === 'mud'
+          (abroad ? west.underfoot(pose.x,pose.z,wetness.value) : footing(pose.x,pose.z,false,wetness.value,snowOnGround.value)) === 'mud'
         exposure(travelWear(meshy.model),frame,exposed ? rainfall.value : 0,
           exposed ? pose.travel?.water ?? 0 : 0,dirty,pose.speed,strike.playing || guard.held)
         animateFace(meshy.model, expressionTime)
@@ -1180,6 +1244,7 @@ async function start() {
         evading: moves.active?.kind === 'step' || moves.active?.kind === 'roll',
         live: preview === 'Live',
         outside: motor === outside,
+        abroad,
         input,
       })
       const bladeOut = blade.state === 'drawn' || blade.state === 'drawing'
@@ -1230,7 +1295,8 @@ async function start() {
         !onBoat && pose.grounded &&
         ((airborne && descent > 1.7) || (pose.speed > 0.12 && contact(phase, next)))
       ) {
-        playStep(pose, motor === training, airborne ? descent : 0, wetness.value, snowOnGround.value)
+        playStep(pose, motor === training, airborne ? descent : 0, wetness.value, snowOnGround.value,
+          abroad ? west.underfoot(pose.x, pose.z, wetness.value) : undefined)
         if (motor === outside) {
           if((pose.travel?.water ?? 0)>.03) wakes.step(pose,next,airborne ? descent : 0)
           else if(!handsDown) tracks.step(pose, next)
@@ -1291,10 +1357,10 @@ async function start() {
 
     // The camera keeps its distance from residents; one it is inside is
     // hidden for this frame instead (camera-clearance.ts).
-    if (motor === outside)
-      for (const body of solidBodies()) {
+    if (motor !== training)
+      for (const body of abroad ? west.bodies() : solidBodies()) {
         const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? west.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
         if (hidden) root.visible = false
@@ -1307,7 +1373,7 @@ async function start() {
     lamps.update(camera)
     renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
     // The inventory covers the world and has a picture of its own to draw.
-    if (!belongings.active) {
+    if (!belongings.active && !west.hidden) {
       post.draw(scene, view.enhanced)
       if (watchdog.frame(dt) && view.lower()) watchdog.settle()
     }
