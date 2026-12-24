@@ -3,6 +3,7 @@ import * as T from 'three'
 import { creek, random, smooth } from './cove.ts'
 import { river, spring } from './ecology.ts'
 import { regionHeight } from './region.ts'
+import { tame } from '../core/brightest.ts'
 import { day } from './daylight.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { project, surface } from './grain.ts'
@@ -262,6 +263,7 @@ function streamWater(time: T.IUniform<number>) {
           float net = pow(max(0.,1.-abs(fine.b-.52)*2.6),3.)*riffle;
           vec3 bedLight = light*vec3(.050,.046,.030)*net*clear*(1.-foam)*smoothstep(.03,.2,depth);
           outgoingLight = seenLight+totalSpecular*(1.-foam)+sky*mirror+bedLight;
+          ${tame}
           float opacity0 = 1.-(1.-foam)*(1.-mirror)*clear;
           gl_FragColor = vec4(outgoingLight*seen,opacity0*seen);
           `,

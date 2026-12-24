@@ -1,3 +1,4 @@
+import './brightest.ts'
 import { rays } from '../world/daylight.ts'
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'
 import * as T from 'three'
