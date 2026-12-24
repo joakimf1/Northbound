@@ -241,13 +241,15 @@ export function arms(host: ArmsHost) {
       strike.reset()
     },
     get lowFocus() { return !!focus?.head },
+    get shielded() { return bag.equipment.at('offHand/0')?.item === 'northbound:round-shield' },
     /** A fight within a few steps, weapon in hand: Space dodges instead of jumping. */
     engaged(at: { x: number; z: number }) {
       return blade.state === 'drawn' && bow.state === 'away' && targets.some((t) =>
         t.health && t.active() && Math.hypot(t.capsule.x - at.x, t.capsule.z - at.z) < 4.2 && t.health().engaged)
     },
-    /** Stay on the same nearby threat through a swing. Manual camera turns
-     * override this in view.follow, and backing away releases the camera. */
+    /** Who the view keeps in sight: the same nearby threat through a swing.
+     * Manual camera turns override this in view.follow, and backing away
+     * releases the camera, a little later than it takes hold. */
     follow(at:{x:number;z:number}){
       if(blade.state!=='drawn' || bow.state!=='away'){focus=undefined;return}
       let next:Target|undefined,best=Infinity
@@ -255,13 +257,13 @@ export function arms(host: ArmsHost) {
         if(!target.health || !target.active())continue
         const {x,z}=target.capsule
         const d=Math.hypot(at.x-x,at.z-z)
-        if(d>3.35||!target.health().engaged)continue
-        const off=Math.atan2(at.x-x,at.z-z)-view.yaw
+        if(d>(target.head ? 3.35 : target===focus ? 5.2 : 4.4)||!target.health().engaged)continue
+        const off=Math.atan2(at.x-x,at.z-z)-view.heading
         const score=d-.58*Math.cos(off)-(target===focus ? .48 : 0)-(strike.playing&&target===mark?1.1:0)
         if(score<best){next=target;best=score}
       }
       focus=next
-      if(next)return Math.atan2(at.x-next.capsule.x,at.z-next.capsule.z)
+      return next?.capsule
     },
     /** Fixed tick: a stroke, a drawn bow or a guard decides where the traveller faces. */
     steer(command: Command, at: { x: number; z: number }) {
@@ -306,7 +308,7 @@ export function arms(host: ArmsHost) {
         // Guarding: face the opponent (or the view) and step carefully.
         command.jump = false
         // Any opponent close by, even behind the view.
-        command.face = aimAt(at, view.yaw, Math.PI + 0.1)
+        command.face = aimAt(at, view.heading, Math.PI + 0.1)
         // Standing, turn at once; moving, strafe at a walk.
         command.pace = command.x || command.z ? 'walk' : 'jog'
       }
@@ -453,10 +455,10 @@ export function arms(host: ArmsHost) {
       archery?.near(pose.x, pose.z)
       contest.update(frame, pose)
       if (strike.count !== strikeCount) {
-        // A new stroke aims where the camera looks, or at a target close
+        // A new stroke aims where the view is headed, or at a target close
         // by and roughly ahead.
         strikeCount = strike.count
-        strikeFacing = aimAt(pose, view.yaw, 1.65, true)
+        strikeFacing = aimAt(pose, view.heading, 1.65, true)
         strike.focus(
           mark ? Math.hypot(mark.capsule.x - pose.x, mark.capsule.z - pose.z) : Infinity,
           !!mark?.head, mark?.health?.().hp,

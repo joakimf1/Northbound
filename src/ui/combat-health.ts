@@ -140,7 +140,7 @@ export function combatHealth(camera: Camera, targets: Target[]) {
         row.reset()
         continue
       }
-      point.set(c.x, c.y1 + c.radius + 0.26, c.z).applyMatrix4(camera.matrixWorldInverse)
+      point.set(c.x, c.y1 + c.radius + 0.14, c.z).applyMatrix4(camera.matrixWorldInverse)
       const side = Math.sign(point.x) || 1
       point.applyMatrix4(camera.projectionMatrix)
       const unseen =

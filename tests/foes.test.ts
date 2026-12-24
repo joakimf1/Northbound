@@ -176,14 +176,14 @@ test('a drawn blade answers him: he fights, holds the view, and robs a loser aft
   const { them, said, log, targets } = await night()
   const where = at(ambush.x, ambush.z + 3, 0)
   them.update(where, 1 / 60, false, false, true)
-  let yaw: number | undefined
+  let seen: { x: number; z: number } | undefined
   let won = -1
   for (let i = 0; i < 30 * 60 && won < 0; i++) {
-    yaw = them.update(where, 1 / 30, true, false, true) ?? yaw
+    seen = them.update(where, 1 / 30, true, false, true) ?? seen
     if (log.includes('refresh')) won = i
   }
   assert.ok(said.includes('"Have it your way!"'))
-  assert.equal(typeof yaw, 'number')
+  assert.ok(seen && Math.hypot(seen.x - where.x, seen.z - where.z) < 5, 'the view keeps him in sight')
   assert.ok(log.includes('score Outlaw 0-0'))
   assert.ok(log.includes('flinch'))
   assert.ok(won >= 0, 'the outlaw wins a bout against a traveller who never moves')
@@ -206,8 +206,8 @@ test("Brand's bout: a drawn blade near him starts it, and a struck blow counts",
   partner.struck({ point: [0, 0, 0], travel: 0.1 } as never, 0, 0)
   assert.match(said.at(-1)!, /^"/, 'he says something of it')
   assert.ok(log.includes('play hit'))
-  const yaw = them.update(near, 1 / 60, true, false, true)
-  assert.equal(typeof yaw, 'number')
+  const seen = them.update(near, 1 / 60, true, false, true)
+  assert.ok(seen && Math.hypot(seen.x - yard.x, seen.z - yard.z) < 3, 'the view keeps him in sight')
   assert.equal(log.filter((l) => l.startsWith('score Brand')).at(-1), 'score Brand 1-0')
   // Off the trail nothing fights and the score is hidden.
   assert.equal(them.update(near, 1 / 60, true, false, false), undefined)

@@ -850,7 +850,7 @@ async function start() {
       const held = panels.anyOpen()
       if (held) input.clear()
       else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings })
-      const command = input.read(aboard() ? 0 : view.yaw)
+      const command = input.read(aboard() ? 0 : view.heading)
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
@@ -1217,9 +1217,9 @@ async function start() {
           motor.floor(x, y, z),
         )
       // A weapon clash can stop the stroke before either blade reaches a body.
-      const duelYaw = foes.update(pose, fight, bladeOut, onBoat, motor === outside)
-      const focus = duelYaw ?? (outsideVisible && !onBoat ? arms.follow(pose) : undefined)
-      view.lock(focus, duelYaw === undefined && focus !== undefined && arms.lowFocus)
+      const rival = foes.update(pose, fight, bladeOut, onBoat, motor === outside)
+      const focus = rival ?? (outsideVisible && !onBoat ? arms.follow(pose) : undefined)
+      view.watch(focus, bow.state !== 'away' ? 'behind' : !rival && arms.lowFocus ? 'above' : 'beside', arms.shielded)
       if (meshy) arms.sweep(pose)
       sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands)
       // Everything is where it should be: the hands close round what they hold.

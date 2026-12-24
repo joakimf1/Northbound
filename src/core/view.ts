@@ -1,4 +1,5 @@
 import { cameraReach } from '../character/camera-clearance.ts'
+import { FightView, within } from '../character/fight-view.ts'
 import { house } from '../world/homestead-layout.ts'
 import { hall } from '../world/hall-layout.ts'
 
@@ -31,18 +32,22 @@ export function createView(canvas: HTMLCanvasElement) {
     pitch = 0.122,
     distance = 3.86,
     boom = distance,
+    // How far off the camera really is, with a wall behind it perhaps.
+    seen = distance,
     offset = 0
   const boomReach = cameraReach()
   const shoulderReach = cameraReach()
   let shoulderSign = 0
-  // Combat: a shake that fades, and an optional yaw the view eases toward
-  // (an opponent) unless the player has turned the camera just now.
+  // Combat: a shake that fades, and an opponent the view keeps in sight
+  // unless the player has turned the camera just now.
   let shake = 0,
     shakeTime = 0,
-    lockYaw: number | undefined,
-    lowTarget = false,
+    opponent: { x: number; z: number } | undefined,
+    from: 'beside' | 'above' | 'behind' = 'beside',
+    shielded = false,
     lift = 0,
     sinceDrag = Infinity
+  const fight = new FightView()
   // 0–1 drawing a bow (zoom).
   let aiming = 0
   let lastY = NaN,
@@ -100,8 +105,9 @@ export function createView(canvas: HTMLCanvasElement) {
     pitch = 0.122
     boom = distance = 3.86
     phase = landing = offset = lift = 0
-    lockYaw = undefined
-    lowTarget = false
+    fight.reset()
+    opponent = undefined
+    from = 'beside'
     lastY = NaN
     air = false
   }
@@ -117,6 +123,14 @@ export function createView(canvas: HTMLCanvasElement) {
     reset,
     get yaw() {
       return yaw
+    },
+    /**
+     * Which way "forward" is for the keys and for a stroke. The view's own
+     * way, but in a fight toward the opponent, whom the view sees from the
+     * side: W goes to him, A and D go round him.
+     */
+    get heading() {
+      return yaw + fight.course
     },
     /** Shakes the view; 0–1, set each frame (Impact.shake). */
     shake(amount: number) {
@@ -142,10 +156,15 @@ export function createView(canvas: HTMLCanvasElement) {
       yaw = toYaw
       pitch = MathUtils.clamp(toPitch, -0.22, 1.24)
     },
-    /** Eases the view toward this yaw (an opponent), or stops with undefined. */
-    lock(target: number | undefined, low = false) {
-      lockYaw = target
-      lowTarget = low
+    /**
+     * Keeps this opponent in sight, or nobody: from beside the traveller, from
+     * above for a low animal, or straight from behind to aim at him. `shield`
+     * with one on the traveller's arm, which hides more.
+     */
+    watch(at?: { x: number; z: number }, where: typeof from = 'beside', shield = false) {
+      opponent = at
+      from = where
+      shielded = shield
     },
     get enhanced() {
       return effects.checked
@@ -159,15 +178,18 @@ export function createView(canvas: HTMLCanvasElement) {
       if (Math.abs(spin) < 0.001 && !wanted) spin = 0
       yaw += spin * 2 * dt
       sinceDrag += dt
-      // See a low opponent past the traveller's back. Keep the user's pitch
-      // and shoulder preference intact, and yield to manual camera input.
-      const facing = lockYaw
-      const tracking = facing !== undefined && !wanted && sinceDrag > 1.2
-      lift += (Number(tracking && lowTarget) - lift) * followWeight(dt, 6)
-      if (tracking) {
-        const off = Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw))
-        yaw += off * followWeight(dt, 3)
+      // See an opponent past the traveller's back: a low one from above, one
+      // who stands from the side (fight-view.ts). Keep the user's pitch and
+      // shoulder preference intact, and yield to manual camera input.
+      const foe = opponent && {
+        way: Math.atan2(p.x - opponent.x, p.z - opponent.z),
+        gap: Math.hypot(p.x - opponent.x, p.z - opponent.z),
       }
+      const free = !!wanted || sinceDrag <= 1.2
+      const ahead = from === 'beside' || free ? undefined : foe
+      lift += (Number(!!ahead && from === 'above') - lift) * followWeight(dt, 6)
+      if (ahead) yaw += within(ahead.way - yaw) * followWeight(dt, 3)
+      yaw += fight.step(dt, yaw, seen, from === 'beside' ? foe : undefined, { free, left: framing.value === '-1', shield: shielded })
       const first =
         Number.isNaN(lastY) || Math.hypot(p.x - pivot.x, p.z - pivot.z) > 2
       if (first) phase = landing = 0
@@ -197,7 +219,12 @@ export function createView(canvas: HTMLCanvasElement) {
       // around a corner with the camera embedded in the wall.
       // Drawing a bow pulls the view over the right shoulder.
       const shoulder = Number(framing.value)
-      const lateral = MathUtils.lerp(shoulder * 0.64, (shoulder || 1) * 0.78, lift)
+      // In a fight it moves toward the opponent, so both stand about the middle.
+      const lateral = MathUtils.lerp(
+        MathUtils.lerp(shoulder * 0.64, (shoulder || 1) * 0.78, lift),
+        fight.side * (shoulder ? 0.4 : 0.25),
+        fight.weight,
+      )
       const wantedOffset = MathUtils.lerp(lateral, 0.62, aiming)
       offset += (wantedOffset - offset) * followWeight(dt, 10)
       side
@@ -235,7 +262,11 @@ export function createView(canvas: HTMLCanvasElement) {
       boom = first
         ? roomDistance
         : MathUtils.lerp(boom, roomDistance, followWeight(dt, 8))
-      const raised = MathUtils.lerp(pitch, Math.max(pitch, 0.72), lift)
+      const raised = MathUtils.lerp(
+        MathUtils.lerp(pitch, Math.max(pitch, 0.72), lift),
+        Math.max(pitch, 0.24),
+        fight.weight,
+      )
       const angle = MathUtils.lerp(raised, Math.min(pitch, 0.26), interior)
       direction.set(
         Math.sin(yaw) * Math.cos(angle),
@@ -248,7 +279,7 @@ export function createView(canvas: HTMLCanvasElement) {
         camera.updateProjectionMatrix()
       }
       const limit = motor.cameraDistance(target, direction, boom)
-      const actual = boomReach(boom, limit, dt, first)
+      const actual = (seen = boomReach(boom, limit, dt, first))
       camera.position.copy(target).addScaledVector(direction, actual)
       camera.lookAt(target)
       if (shake > 0 && motion.checked) {

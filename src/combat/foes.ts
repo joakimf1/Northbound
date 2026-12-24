@@ -325,7 +325,7 @@ export function foes(host: FoesHost) {
     },
     /**
      * The frame's bouts: Brand's, and the outlaw's demand and fight. Shows
-     * the score and the outlaw's terms; returns the yaw to lock the view to
+     * the score and the outlaw's terms; returns the one to keep in sight
      * while a bout is fought.
      */
     update(pose: Pose, fight: number, bladeOut: boolean, onBoat: boolean, outside: boolean) {
@@ -405,7 +405,7 @@ export function foes(host: FoesHost) {
         ? undefined
         : [outlaw, partner].find((f) => f && f.bout.state !== 'waiting')
       score.show(foe?.bout.score, foe === outlaw ? 'Outlaw' : 'Brand')
-      return foe?.bout.fighting ? Math.atan2(pose.x - foe.bout.x, pose.z - foe.bout.z) : undefined
+      return foe?.bout.fighting ? foe.bout : undefined
     },
   }
 }
