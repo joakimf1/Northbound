@@ -6,6 +6,7 @@
 // downloaded. Follows "Nature and weather"; the wind, rain, shore and creek
 // beds are in storm-sound.ts.
 import { placeWave, soundscape, sources, type PlaceSound } from './soundscape.ts'
+import { onSign } from '../ui/first-sign.ts'
 
 export interface Ears {
   x: number
@@ -139,8 +140,7 @@ export function placesSound() {
     if (enabled.checked) start()
     else if (ctx) void ctx.suspend()
   })
-  window.addEventListener('pointerdown', start)
-  window.addEventListener('keydown', start)
+  onSign(start)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void ctx?.suspend()
     else if (enabled.checked) void ctx?.resume()

@@ -3,6 +3,8 @@
 // made from noise and decaying tones once, then replayed with a little
 // variation; nothing is downloaded. Off when the Sound setting is off.
 
+import { onSign } from '../ui/first-sign.ts'
+
 export type CombatSound = 'swing' | 'straw' | 'hit' | 'block'
 
 /** Seeded noise so the generated sounds are the same on every load. */
@@ -67,8 +69,7 @@ export function combatSounds() {
       audio = undefined
     }
   }
-  window.addEventListener('keydown', unlock)
-  window.addEventListener('pointerdown', unlock)
+  onSign(unlock)
   enabled?.addEventListener('change', unlock)
   /** Plays `kind`; `strength` 0–1 sets its loudness. */
   return (kind: CombatSound, strength = 1) => {

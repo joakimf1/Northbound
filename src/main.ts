@@ -138,6 +138,8 @@ import { applyScale, loadSettings } from './ui/settings.ts'
 import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
 import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
+import { music } from './music/music.ts'
+import { dangerFrom, moodAt } from './music/scene.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets } from './items/item-assets.ts'
 import { packView } from './ui/pack-view.ts'
@@ -823,6 +825,7 @@ async function start() {
     })
   }
   const health = combatHealth(camera,arms.targets)
+  const orchestra = music((line) => captions.say(line))
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -1096,6 +1099,7 @@ async function start() {
         frame,
         market,
       )
+      orchestra(dt, { mood: moodAt(pose, hour, aboard()), danger: dangerFrom(arms.targets, pose) })
     }
     // The shadow box follows the traveller in whole shadow-map texels, so
     // the shadows of houses and trees stay still while walking.

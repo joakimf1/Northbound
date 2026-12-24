@@ -125,7 +125,7 @@ body.clean :is(output, output + #motion, #settings) {
 #settings input {
   accent-color: #ddae68;
 }
-#settings :is(select, #degrees, #hour-label) {
+#settings :is(select, #degrees, #loudness, #hour-label) {
   float: right;
   margin-left: 14px;
 }
@@ -557,7 +557,7 @@ body.touch #settings label {
   gap: 6px 12px;
   margin-top: 10px;
 }
-body.touch #settings label :is(select, #degrees, #hour-label) {
+body.touch #settings label :is(select, #degrees, #loudness, #hour-label) {
   float: none;
   margin: 0;
 }
@@ -565,7 +565,7 @@ body.touch #settings label:has(> input[type='checkbox']) {
   flex-wrap: nowrap;
   justify-content: flex-start;
 }
-body.touch #settings :is(#fov, #hour) {
+body.touch #settings :is(#fov, #hour, #music) {
   flex-basis: 100%;
   margin: 0;
 }

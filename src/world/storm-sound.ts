@@ -1,3 +1,5 @@
+import { onSign } from '../ui/first-sign.ts'
+
 export function stormSound() {
   const enabled = document.querySelector<HTMLInputElement>('#ambience')!
   let ctx: AudioContext | undefined
@@ -40,8 +42,7 @@ export function stormSound() {
     if (enabled.checked) start()
     else if (ctx) void ctx.suspend()
   }
-  window.addEventListener('pointerdown', start)
-  window.addEventListener('keydown', start)
+  onSign(start)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) void ctx?.suspend()
     else if (enabled.checked) void ctx?.resume()
