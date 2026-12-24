@@ -1,10 +1,20 @@
-# Northbound handoff — 2026-12-22
+# Northbound handoff — 2026-12-24
 
 ## Resume here
 
+**Open:** claude/beautiful-hamilton-12ml74 (the map, below; the new land Westreach is being built on the same branch).
+
+The map (Claude, claude/beautiful-hamilton-12ml74, 2026-12-24, owner request: "the world map is ugly", "heights, rivers, forest, more detailed", and about the first version on a phone: "very messy"). SYSTEMS.md has "The map".
+- One map from the houses of a village out to the whole country, north up, to drag and zoom, and a chart of the known world. New: src/ui/map/. ui/fjord-chart.ts and seafaring/crossing-map.ts are gone.
+- After "very messy": nothing is written over anything else any more, the lesser places wait until you zoom in, people show only while "Follow on compass" is open, and on a phone the scale and buttons lie under the sheet, the close button is a cross in the corner, and the country is drawn without crags and contours. The arrows to the mound and the falls at the edge are gone.
+- No raiders on the map (owner, 2026-12-24). Carts and the watch are; the journal says which roads are unsafe.
+- Names of fells and waters are working names, like the settlements'.
+- Checked: typecheck clean; 845/845 unit tests; production build; the whole browser suite 44/44 in software Chromium, and whereabouts, touch and hrafnfjord again (4/4) after the raiders were taken off. New tests: map-field, map-names and one in hrafnfjord.test.ts. Village, country and world views looked at on a phone upright, a phone on its side and at 1280×800.
+- Known: timing only in software Chromium (a sheet takes 100 to 470 ms, in slices). Not tried on a real phone by us.
+
 PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix), PR #133 (compass, hunting camp and stone), PR #134 (market day and ice fishing, deff065) and PR #135 (bodies for outlaws, outpost residents and market visitors, 68f26e4) are merged into main, all on 2026-12-22 with every GitHub check green.
 
-**Open:** claude/inspiring-darwin-3bi8qs (fighting, the inventory, the mist and the developer tools, below) is finished and in pull request #136. The owner wants Codex/ChatGPT to merge it (2026-12-22). It sits on top of main. Checked on the last code: typecheck, 836 unit tests, the build and all 44 browser tests. Nothing else is agreed next; ask the owner.
+PR #136 (fighting, the inventory, the mist and the developer tools, below) is merged into main.
 
 Fighting and the inventory (Claude, claude/inspiring-darwin-3bi8qs, 2026-12-22, owner request in four points: developer tools gone, odd mist with sharp edges at the start, fighting is dull with one kind of stroke, rebuild the inventory after a reference picture). Balance is PROPOSED. SYSTEMS.md has "Fighting" and "Items"; the README has the keys.
 - Developer tools: `devEnabled` knows a Codespace's address again, also behind `npm run preview`.

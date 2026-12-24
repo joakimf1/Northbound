@@ -1,0 +1,240 @@
+/* The map panel (src/ui/local-map.ts): the sheet on the left, what it says on
+   the right. The skin of paper and ink comes from ledger.css and
+   fieldbook.css; the id outranks their panel colours. */
+#local-map {
+  position: fixed;
+  z-index: 12;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(1240px, calc(100vw - 2rem));
+  height: min(850px, calc(100vh - 2rem));
+  height: min(850px, calc(100dvh - 2rem));
+  box-sizing: border-box;
+}
+#local-map.ledger {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 15.5rem;
+  gap: 10px 20px;
+  padding: 14px 20px 18px 18px;
+}
+#local-map.ledger[hidden] { display: none; }
+
+/* The charts, as in the journal's row of pages. */
+#local-map .map-tabs {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  border-bottom: 1px solid var(--rule);
+}
+#local-map .map-tabs button {
+  padding: 5px 2px 7px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font: 17px/1.3 Georgia, serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#local-map .map-tabs button:hover { color: var(--brass); }
+#local-map .map-tabs button[aria-pressed='true'] {
+  color: var(--brass);
+  border-bottom-color: currentColor;
+}
+
+.map-sheet {
+  grid-area: 2 / 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #e6d5aa;
+  box-shadow: 0 1px 2px #3a241499, 0 5px 16px #3a241440;
+}
+#local-map .map-sheet canvas {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#local-map .map-sheet canvas.held { cursor: grabbing; }
+.map-foot {
+  grid-area: 2 / 1;
+  z-index: 1;
+  align-self: end;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 24px;
+  pointer-events: none;
+}
+#local-map .map-scale {
+  position: static;
+  margin: 0;
+  padding: 3px 8px 7px;
+  background: #f4e8c8e6;
+  color: #3b2a1c;
+  font: 12px/1.35 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.map-scale i {
+  display: block;
+  box-sizing: border-box;
+  height: 5px;
+  border: 1px solid #3b2a1c;
+  background: linear-gradient(90deg, #3b2a1c 50%, #f6e8c4 50%) 0 0 / 50% 100%;
+}
+.map-tools {
+  display: grid;
+  box-shadow: 0 1px 4px #3a24146b;
+  pointer-events: auto;
+}
+#local-map .map-tools button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #6b4f37;
+  border-radius: 0;
+  background: #f4e8c8;
+  color: #3b2a1c;
+}
+#local-map .map-tools button + button { border-top: 0; }
+#local-map .map-tools button:hover { background: #fff7de; }
+#local-map .map-readout {
+  position: absolute;
+  right: 74px;
+  bottom: 27px;
+  margin: 0;
+  padding: 4px 10px;
+  background: #f4e8c8e0;
+  color: #3b2a1c;
+  font: 13px/1.4 Georgia, serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#local-map .map-readout[hidden] { display: none; }
+
+.map-side {
+  grid-area: 2 / 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+#local-map .map-side h2 { margin: 2px 0 10px; }
+.map-text {
+  flex: 1;
+  min-height: 0;
+  margin-right: -10px;
+  padding-right: 10px;
+  overflow-y: auto;
+}
+#local-map .map-notes {
+  position: static;
+  margin: 0 0 12px;
+  font: 14.5px/1.45 Georgia, serif;
+  color: var(--quiet);
+}
+#local-map .map-notes span { display: block; margin-bottom: 0.5em; }
+#local-map .map-close { align-self: flex-start; margin-top: 12px; }
+
+/* People you know, to follow on the compass (src/npc/whereabouts.ts). */
+#local-map .map-people[hidden] { display: none; }
+#local-map :is(.map-people, .map-key) summary {
+  padding: 5px 0;
+  cursor: pointer;
+  font: 16px/1.4 Georgia, serif;
+  color: var(--brass);
+}
+.map-names { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 3px; }
+#local-map .map-names button { padding: 3px 9px; }
+#local-map .map-names button.heard { opacity: 0.7; }
+#local-map .map-names button[aria-pressed='true'] {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #fff4dc;
+}
+.map-key { border-top: 1px solid var(--rule); margin-top: 8px; }
+#local-map .map-key p {
+  position: static;
+  margin: 2px 0 8px;
+  font: 13.5px/1.4 Georgia, serif;
+  color: var(--quiet);
+}
+.map-key ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.map-key li {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 10px;
+  align-items: center;
+  min-height: 30px;
+  font: 13.5px/1.25 Georgia, serif;
+  color: var(--ink);
+}
+#local-map .map-key canvas { display: block; width: 46px; height: 26px; border: 0; }
+
+/* Upright and narrow: the sheet takes the height, with the scale and the
+   buttons in a row under it and the cross in the corner. */
+@media (max-width: 760px) and (min-aspect-ratio: 0/1) {
+  #local-map.ledger {
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
+    gap: 6px;
+    width: calc(100vw - 12px);
+    padding: 8px 8px 12px;
+  }
+  .map-foot { grid-area: 3 / 1; align-self: auto; align-items: center; padding: 0 4px; }
+  #local-map .map-scale { padding: 0; background: none; }
+  .map-tools { grid-auto-flow: column; box-shadow: none; }
+  #local-map .map-tools button + button { border-top: 1px solid #6b4f37; border-left: 0; }
+  .map-side { grid-area: 4 / 1; padding: 2px 6px 0; }
+  .map-text { max-height: 30vh; max-height: 30dvh; }
+  #local-map .map-side h2 { display: none; }
+  #local-map .map-notes { margin-bottom: 6px; }
+  #local-map .map-tabs { flex-wrap: nowrap; gap: 0 14px; padding: 0 44px 0 4px; white-space: nowrap; overflow-x: auto; }
+  #local-map .map-tabs button { font-size: 16px; }
+  #local-map .map-close {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    width: 44px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 0;
+  }
+  #local-map .map-close::before { content: '\00d7'; font: 30px/40px Georgia, serif; }
+}
+/* A phone held sideways: every pixel to the sheet, below the menu buttons. */
+@media (max-height: 520px) {
+  #local-map.ledger {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 13rem;
+    gap: 5px 12px;
+    width: calc(100vw - 12px);
+    height: calc(100vh - 12px);
+    padding: 6px 10px 8px 8px;
+  }
+  body.touch #local-map.ledger {
+    top: calc(50% + 24px);
+    height: calc(100vh - 56px);
+  }
+  #local-map .map-tabs button { padding: 2px 2px 4px; font-size: 15px; }
+  .map-foot { padding: 12px; }
+  #local-map .map-side h2 { margin: 0 0 4px; font-size: 20px; }
+  #local-map .map-notes { margin: 6px 0 8px; font-size: 13px; }
+  #local-map .map-close { margin-top: 6px; }
+}
+body.touch #local-map .map-tools button { width: 42px; height: 42px; }
+body.touch #local-map .map-readout { display: none; }
+:root.ui-scaled #local-map {
+  width: min(1240px, calc((100vw - 2rem) / var(--s)));
+  height: min(850px, calc((100vh - 2rem) / var(--s)));
+}

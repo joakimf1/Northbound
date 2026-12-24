@@ -123,7 +123,8 @@ test('touch controls move, act and give way to panels', async ({ page, context }
   const flags = async () =>
     page.locator('#local-map canvas').first().evaluate((c) => {
       // Gold diamonds are the only #e8b84c on the sheet.
-      const { data } = (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 630, 570)
+      const { width, height } = c as HTMLCanvasElement
+      const { data } = (c as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, width, height)
       let n = 0
       for (let i = 0; i < data.length; i += 4)
         if (data[i] === 0xe8 && data[i + 1] === 0xb8 && data[i + 2] === 0x4c) n++

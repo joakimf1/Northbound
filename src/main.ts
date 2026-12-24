@@ -16,7 +16,6 @@ import { moveCloth } from './character/cloth-motion.ts'
 import { eastLandingView, withEastDeck } from './seafaring/east-landing-view.ts'
 import { fjordCrossing } from './seafaring/fjord-crossing.ts'
 import { ferryView } from './seafaring/ferry-view.ts'
-import { addCrossingMapOverlay } from './seafaring/crossing-map.ts'
 import { applyFinish, finishFor } from './items/finishes.ts'
 import { propPose, residentProps } from './character/prop-pose.ts'
 import { playerStrokes } from './character/player-strokes.ts'
@@ -50,6 +49,9 @@ import { playTick } from './simulation/play-tick.ts'
 import { roofFixed, timberLeft } from './world/holding-state.ts'
 import { roadTraffic, roadMarks } from './world/road-traffic.ts'
 import { localMap } from './ui/local-map.ts'
+import { atlas } from './ui/map/atlas.ts'
+import { fjordNotes, fjordSpots } from './ui/map/day-marks.ts'
+import { hrafnfjord } from './ui/map/hrafnfjord.ts'
 import { fieldController } from './character/field-controller.ts'
 import { rainfall } from './world/seasons.ts'
 import { wellFed } from './npc/market-job.ts'
@@ -698,16 +700,23 @@ async function start() {
       kept = { from: game.deltas, list }
     },
   }
-  const map = localMap(
-    vale.land,
-    standing,
-    () => !panels.anyOpen('map') && motor === outside,
-    input.clear,
-    () => barleyStatus(game),
+  const map = localMap({
+    chart: atlas({
+      hrafnfjord: {
+        country: () => hrafnfjord(vale.land),
+        home: { name: 'Ravnhavn', area: { x0: -34, z0: -16, x1: 44, z1: 66 } },
+        lived: { x0: -140, z0: -260, x1: 1340, z1: 1240 },
+      },
+    }),
+    where: () => 'hrafnfjord',
+    charted: () => [],
+    canOpen: () => !panels.anyOpen('map') && motor === outside,
+    clearInput: input.clear,
     markers,
-    () => requestNotes(game),
-    () => roadMarks(game),
-    {
+    spots: () => fjordSpots(standing),
+    notes: () => [...fjordNotes(standing, barleyStatus(game)), ...requestNotes(game)],
+    traffic: () => roadMarks(game),
+    people: {
       list: () =>
         known(game).flatMap((p) => {
           const at = whereNow(p.id)
@@ -717,11 +726,10 @@ async function start() {
       following: () => following,
       follow: (id) => (following = id),
     },
-  )
+  })
   panels.register('map', () => map.active)
   if (panels.missing().length) console.error('Panels never registered:', panels.missing().join(', '))
   const compass = createCompass()
-  addCrossingMapOverlay()
   const boatInteraction = boatControls(
     [trip, sailing, ferry, {
       // The open holes in the ice use the same key and the same line of help.

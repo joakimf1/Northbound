@@ -1,27 +1,22 @@
-import { type RoadMark, chart, chartSpot, compassRose, offChart } from './fjord-chart.ts'
+// The map (M): a sheet you drag about and zoom, from the houses of a village
+// out to the whole country, and the chart of the known world behind it. The
+// sheet itself is painted by ui/map/; here are the panel round it, the hands
+// on it, and what it says beside it.
 import './ledger.css'
-import { fishingGround, mooring } from '../seafaring/fishing.ts'
-import { barleyPlot, house, shed } from '../world/homestead-layout.ts'
-import { ownHolding } from '../world/holding-state.ts'
-import { creek, trail, type Land } from '../world/cove.ts'
-import { dwellings, fields, lanes } from '../world/ravnhavn-layout.ts'
-import { hall, hallLane } from '../world/hall-layout.ts'
-import { archeryRange, coastPath, fallsLedge, mound } from '../world/routes.ts'
-import { farmHome } from '../world/market-day.ts'
-import { deliveryId } from '../npc/market-job.ts'
-import type { Standing } from '../npc/standing.ts'
-import { distanceLabel, toggleMarker, type Spot } from './navigation.ts'
+import './map/map.css'
+import { within, type CountryId, type Roof, type Sign, type Stream } from './map/country.ts'
+import { between, type Area } from './map/field.ts'
+import { barScale, border, compass, frame, north } from './map/frame.ts'
+import { legend } from './map/legend.ts'
+import type { Box } from './map/lettering.ts'
+import { drawMarks, type Live, type MapPerson, type RoadMark } from './map/marks.ts'
+import { Painter, type Source } from './map/painter.ts'
+import { small, type Put, type Sides } from './map/places.ts'
+import type { View } from './map/sheet.ts'
+import { loadLettering } from './map/type/load.ts'
+import { bearingTo, cardinal, distanceLabel, toggleMarker, type Spot } from './navigation.ts'
 
-/** A resident the player has met or heard of, where they are now. */
-export interface MapPerson {
-  id: string
-  name: string
-  x: number
-  z: number
-  /** Spoken to; otherwise only heard of (src/npc/whereabouts.ts). */
-  met: boolean
-  indoors?: boolean
-}
+export type { MapPerson, RoadMark }
 
 /** People on the sheet, the first day's step, and whom the compass follows. */
 export interface MapPeople {
@@ -31,246 +26,209 @@ export interface MapPeople {
   follow(id: string | undefined): void
 }
 
-/** Named places on the sheet: where, and which side of the mark the name goes. */
-export const places: readonly (readonly [x: number, z: number, name: string, side: 'left' | 'right' | 'above'])[] = [
-  [mooring.x, mooring.z, 'Skiff', 'right'],
-  [0, 2, 'Pier', 'left'],
-  [fishingGround.x, fishingGround.z, 'Cod grounds', 'right'],
-  [4.85, 5.5, 'Boatyard', 'left'],
-  [-14.2, 19.5, 'Smithy', 'right'],
-  [3.6, 14, 'Market', 'right'],
-  [-1.6, 20.2, 'Gathering place', 'left'],
-  [hall.x, hall.z - hall.d / 2 - 1.5, 'Longhouse', 'right'],
-  [archeryRange.mark.x, archeryRange.mark.z, 'Archery range', 'above'],
-  [farmHome.x, farmHome.z, 'Sigrid’s farm', 'right'],
-]
+/** One of the charts in the panel. */
+export interface Chart extends Source {
+  name: string
+  /** The country it is of; the chart of the world has none. */
+  country?: CountryId
+  signs: readonly Sign[]
+  streams: readonly Stream[]
+  roofs: readonly Roof[]
+  /** The village one arrives in, and the part of the country one gets about in. */
+  home?: { name: string; area: Area }
+  lived: Area
+  /** What the bar scale says of a length; metres if left out. */
+  length?(units: number): string
+  /** The country a tap on the chart opens. */
+  opens?(x: number, z: number): CountryId | undefined
+}
 
-export function localMap(
-  land: Land,
-  standing: Standing,
-  canOpen: () => boolean,
-  clearInput: () => void,
-  plotStatus?: () => string,
-  markers?: { get(): Spot[]; set(list: Spot[]): void },
-  notes?: () => string[],
-  traffic?: () => RoadMark[],
-  people?: MapPeople,
-) {
-  const panel = document.createElement('section')
+export interface MapOptions {
+  /** The charts there are of these lands; made when first looked at. */
+  chart(id: CountryId | 'world'): Chart
+  /** The country the player is in, and those there are charts of. */
+  where(): CountryId
+  charted(): readonly CountryId[]
+  canOpen(): boolean
+  clearInput(): void
+  markers: { get(): Spot[]; set(list: Spot[]): void }
+  /** The day's business: your holding, and where something is to be done. */
+  spots(): Pick<Live, 'errands' | 'own'>
+  /** Lines beside the sheet about what is under way. */
+  notes(): string[]
+  traffic(): RoadMark[]
+  people: MapPeople
+}
+
+const clamp = (v: number, low: number, high: number) => Math.max(low, Math.min(high, v))
+const closest = 15
+/** Closer than this the sheet shows a village, and is called after it. */
+const village = 2.4
+const icon = (path: string) =>
+  `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">${path}</svg>`
+
+export function localMap(options: MapOptions) {
+  const { markers, people } = options
+  const element = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, ...inside: (Node | string)[]) => {
+    const made = document.createElement(tag)
+    if (name) made.className = name
+    made.append(...inside)
+    return made
+  }
+  const button = (text: string, act: () => void, name = '') => {
+    const made = element('button', name, text)
+    made.type = 'button'
+    made.onclick = act
+    return made
+  }
+  const panel = element('section', 'ledger')
   panel.id = 'local-map'
-  panel.className = 'ledger'
-  panel.setAttribute('aria-label', 'Map of Ravnhavn')
   panel.hidden = true
-  const title = document.createElement('h2')
-  const tab = document.createElement('button')
-  tab.className = 'chart-tab'
-  const zoom = document.createElement('button')
-  zoom.className = 'chart-tab'
-  zoom.hidden = true
-  let wide = false
-  zoom.onclick = () => { wide = !wide; draw() }
-  let region = false
-  let chartTime = 0
-  let selection = ''
-  tab.onclick = () => { region = !region; selection = ''; draw() }
-  title.textContent = 'Ravnhavn'
-  const close = document.createElement('button')
-  close.type = 'button'
-  close.textContent = 'Close map (M)'
+  const tabs = element('nav', 'map-tabs')
+  tabs.setAttribute('aria-label', 'Charts')
   const canvas = document.createElement('canvas')
-  canvas.width = 630
-  canvas.height = 570
-  canvas.setAttribute(
-    'aria-label',
-    'Ravnhavn local map: ' + places.map(([, , name]) => name).join(', '),
-  )
-  const status = document.createElement('p')
+  const readout = element('p', 'map-readout')
+  readout.setAttribute('aria-hidden', 'true')
+  const tools = element('div', 'map-tools')
+  for (const [label, path, act] of [
+    ['Zoom in', '<path d="M12 5v14M5 12h14"/>', () => zoom(1.7)],
+    ['Zoom out', '<path d="M5 12h14"/>', () => zoom(1 / 1.7)],
+    ['Centre on me', '<circle cx="12" cy="12" r="5"/><path d="M12 2.5V7M12 17v4.500M2.500 12H7M17 12h4.500"/>', () => home()],
+  ] as const) {
+    const tool = button('', act)
+    tool.innerHTML = icon(path)
+    tool.title = label
+    tool.setAttribute('aria-label', label)
+    tools.append(tool)
+  }
+  const sheet = element('div', 'map-sheet', canvas, readout)
+  // The scale and the buttons: over a corner each of a large sheet, and on a
+  // phone in a row of their own under it.
+  const length = element('span', ''), bar = document.createElement('i')
+  const ruler = element('p', 'map-scale', length, bar)
+  const foot = element('div', 'map-foot', ruler, tools)
+  const title = document.createElement('h2')
   // The same people as buttons: follow one on the compass without aiming a tap.
-  const crowd = document.createElement('div')
-  crowd.className = 'map-people'
+  // While the list is open, they are all shown on the sheet as well.
+  const crowd = element('div', 'map-people')
   crowd.setAttribute('role', 'group')
   crowd.setAttribute('aria-label', 'Follow on the compass')
   crowd.hidden = true
-  panel.append(tab, zoom, title, canvas, crowd, status, close)
+  const status = element('p', 'map-notes')
+  const close = button('Close map (M)', closeMap, 'map-close')
+  panel.append(tabs, sheet, foot, element('div', 'map-side', title, element('div', 'map-text', status, crowd, legend()), close))
   document.body.append(panel)
   const ctx = canvas.getContext('2d')!
-  const paper = document.createElement('canvas')
-  paper.width = canvas.width
-  paper.height = canvas.height
-  const ink = paper.getContext('2d')!
-  const mapX = (x: number) => 315 - x * 10
-  const mapY = (z: number) => 450 - z * 6
-  function line(
-    points: readonly (readonly [number, number])[],
-    color: string,
-    width: number,
-  ) {
-    ink.beginPath()
-    ink.strokeStyle = color
-    ink.lineWidth = width
-    ink.lineJoin = 'round'
-    ink.lineCap = 'round'
-    points.forEach(([x, z], i) =>
-      i ? ink.lineTo(mapX(x), mapY(z)) : ink.moveTo(mapX(x), mapY(z)),
-    )
-    ink.stroke()
+
+  const painters = new Map<string, Painter>()
+  let chart = options.chart(options.where())
+  let painter: Painter
+  let view: View = { x: 0, z: 0, scale: 1 }
+  let flight: { from: View; to: View; start: number } | undefined
+  let w = 1, h = 1, dpr = 1
+  let at = { x: 0, z: 0, yaw: 0 }
+  let selection = ''
+  let stale = true
+  let drawnAt = 0, tickAt = 0
+  let hover: { x: number; y: number } | undefined
+  let shown: { people: { id: string; x: number; y: number }[]; places: Put[] } = { people: [], places: [] }
+  const sides: Sides = new Map()
+  let lids: Box[] = [], lidKey = ''
+  const here = () => chart.country === options.where()
+
+  // The view: kept on the sheet and never farther out than fills the window.
+  const farthest = () => Math.max(w / (chart.bounds.x1 - chart.bounds.x0), h / (chart.bounds.z1 - chart.bounds.z0))
+  function held({ x, z, scale }: View): View {
+    const s = clamp(scale, farthest(), chart.country ? closest : farthest() * 5), { x0, x1, z0, z1 } = chart.bounds
+    return { x: clamp(x, x0 + w / 2 / s, Math.max(x0 + w / 2 / s, x1 - w / 2 / s)), z: clamp(z, z0 + h / 2 / s, Math.max(z0 + h / 2 / s, z1 - h / 2 / s)), scale: s }
+  }
+  function turn(to: View) {
+    view = held(to)
+    painter.look(view, w, h, dpr)
+    stale = true
+  }
+  function fly(to: View) {
+    to = held(to)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return turn(to)
+    flight = { from: view, to, start: performance.now() }
+  }
+  function zoom(by: number, px = w / 2, py = h / 2, quick = false) {
+    const from = flight?.to ?? view, scale = held({ ...from, scale: from.scale * by }).scale, k = 1 / from.scale - 1 / scale
+    const to = { x: from.x + (px - w / 2) * k, z: from.z + (py - h / 2) * k, scale }
+    if (quick) {
+      flight = undefined
+      turn(to)
+    } else fly(to)
+  }
+  const fit = ({ x0, x1, z0, z1 }: Area): View =>
+    ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, scale: Math.min((w - 2 * border(w, h)) / (x1 - x0), (h - 2 * border(w, h)) / (z1 - z0)) })
+
+  function open(id: CountryId | 'world', first: View | 'home' | 'lived', quick = true) {
+    const next = options.chart(id)
+    const same = next === chart && painters.has(id)
+    if (!same) {
+      flight = undefined
+      painters.get(chart.id)?.rest()
+      chart = next
+      painter = painters.get(id) ?? new Painter(chart)
+      painters.set(id, painter)
+    }
+    selection = ''
+    const to = typeof first === 'object' ? first : fit((first === 'home' && chart.home?.area) || chart.lived)
+    if (same && !quick) fly(to)
+    else turn(to)
+    fillTabs()
+  }
+  /** The village if you are in one, or else the country round you. */
+  function whereYouAre(): View {
+    if (chart.home && within(chart.home.area, at.x, at.z, 12)) return fit(chart.home.area)
+    const town = chart.signs.find((s) => s.kind === 'town' && Math.hypot(s.x - at.x, s.z - at.z) < 110)
+    if (!town) return { x: at.x, z: at.z, scale: clamp(fit(chart.lived).scale * 1.5, 0.3, 1.2) }
+    const close = chart.home ? fit(chart.home.area).scale : 5
+    return { x: (town.x + at.x) / 2, z: (town.z + at.z) / 2, scale: close }
+  }
+  function home() {
+    if (!here()) open(options.where(), 'home')
+    const to = whereYouAre()
+    fly({ x: at.x, z: at.z, scale: Math.max(view.scale, to.scale) })
   }
 
-  type Box = { x: number; y: number; w: number; h: number }
-  const placeBoxes: Box[] = []
-  const overlaps = (a: Box, b: Box) =>
-    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
-  function drawTerrain() {
-    for (let py = 0; py < paper.height; py += 3)
-      for (let px = 0; px < paper.width; px += 3) {
-        const x = (315 - px) / 10,
-          z = (450 - py) / 6
-        const height = land.height(x, z)
-        const slope = land.height(x - 1, z + 0.8) - height
-        const grain =
-          2 * Math.sin(px * 0.39 + py * 0.58) +
-          3 * Math.cos(px * 0.14 - py * 0.29)
-        const shade = Math.min(21, Math.max(-25, slope * 17)) + grain
-        const contour = height > 0 && height % 2 < 0.16 ? -13 : 0
-        ink.fillStyle =
-          height < 0
-            ? `rgb(${114 + shade},${146 + shade},${142 + shade})`
-            : `rgb(${219 + shade + contour},${203 + shade + contour},${157 + shade + contour})`
-        ink.fillRect(px, py, 3, 3)
-      }
-    line(
-      Array.from({ length: 73 }, (_, z) => [creek(z), z]),
-      '#6d9694',
-      10,
-    )
-    line(
-      Array.from({ length: 73 }, (_, z) => [trail(z), z]),
-      '#a67b51',
-      6,
-    )
-    for (const lane of lanes) line(lane, '#a67b51', 6)
-    line(hallLane, '#a67b51', 6)
-    line(coastPath, '#a67b51', 5)
-    line(
-      [
-        [0, -5.7],
-        [0, 4],
-      ],
-      '#5a3a26',
-      12,
-    )
-    for (const parcel of [
-      ...dwellings,
-      barleyPlot,
-      ...fields,
-      { ...house, style: 'wood' },
-      { ...shed, style: 'wood' },
-      { ...hall, style: 'wood' },
-    ]) {
-      ink.fillStyle = 'style' in parcel ? '#634437' : '#827a4d'
-      ink.fillRect(
-        mapX(parcel.x + parcel.w / 2),
-        mapY(parcel.z + parcel.d / 2),
-        parcel.w * 10,
-        parcel.d * 6,
-      )
+  const nearestTown = () => {
+    if (view.scale < village) return
+    let best: Sign | undefined, least = 150
+    for (const s of chart.signs) {
+      const d = s.kind === 'town' ? Math.hypot(s.x - view.x, s.z - view.z) : Infinity
+      if (d < least) [best, least] = [s, d]
     }
-    ink.font = 'bold 20px Georgia'
-    ink.fillStyle = '#392c20'
-    ink.textBaseline = 'middle'
-    ink.fillText('↑ Inland', 24, 31)
-    compassRose(ink, 62, 92)
-    for (const [x, z, name, side] of places) {
-      ink.fillStyle = '#694226'
-      ink.fillRect(mapX(x) - 4, mapY(z) - 4, 8, 8)
-      ink.textAlign = side === 'left' ? 'right' : side === 'above' ? 'center' : 'left'
-      const tx = mapX(x) + (side === 'left' ? -12 : side === 'above' ? 0 : 12),
-        ty = mapY(z) + (side === 'above' ? -18 : 0)
-      const w = ink.measureText(name).width
-      const left = side === 'left' ? tx - w : side === 'above' ? tx - w / 2 : tx
-      placeBoxes.push({ x: left, y: ty - 11, w, h: 22 }, { x: mapX(x) - 5, y: mapY(z) - 5, w: 10, h: 10 })
-      ink.lineWidth = 4
-      ink.strokeStyle = '#e4d2a0'
-      ink.strokeText(name, tx, ty)
-      ink.fillStyle = '#33251d'
-      ink.fillText(name, tx, ty)
-    }
-    ink.textAlign = 'left'
+    return best
   }
-  let ready = false
-  let at = { x: 0, z: 0 }
-  let lastPlotStatus = ''
-  const closeMap = () => {
-    panel.hidden = true
-    clearInput()
+  const nameOf = () => nearestTown()?.name ?? chart.name
+  let tabKey = ''
+  function fillTabs() {
+    const name = nameOf(), now = options.where(), current = options.chart(now)
+    const list: [string, () => void][] = []
+    if (current.home) list.push([current.home.name, () => open(now, 'home', false)])
+    for (const id of new Set([now, ...options.charted()])) list.push([options.chart(id).name, () => open(id, 'lived', false)])
+    list.push([options.chart('world').name, () => open('world', 'lived', false)])
+    const active = list.some(([n]) => n === name) ? name : chart.name
+    const key = list.map(([n]) => n).join('|') + '>' + active
+    title.textContent = name
+    panel.setAttribute('aria-label', 'Map of ' + (chart.country ? name : 'the known world'))
+    if (key === tabKey) return
+    const round = nearestTown() ?? chart.signs[0]
+    canvas.setAttribute('aria-label', [name, ...chart.signs.filter((s) => !round || view.scale < village || Math.hypot(s.x - round.x, s.z - round.z) < 150).map((s) => s.name)].join(', '))
+    canvas.setAttribute('role', 'img')
+    tabKey = key
+    const focused = tabs.contains(document.activeElement)
+    tabs.replaceChildren(...list.map(([n, act]) => {
+      const tab = button(n, act)
+      tab.setAttribute('aria-pressed', String(n === active))
+      return tab
+    }))
+    if (focused) tabs.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
   }
-  close.onclick = closeMap
-  // Places beyond the sheet: an arrow on the edge pointing at each, with the
-  // distance to it from where you stand.
-  function beyond() {
-    ctx.font = 'bold 20px Georgia'
-    ctx.textBaseline = 'middle'
-    for (const [x, z, name] of [
-      [mound.x, mound.z, 'Burial mound'],
-      [fallsLedge.x, fallsLedge.z, 'Falls ledge'],
-    ] as const) {
-      const px = mapX(x),
-        py = mapY(z)
-      const ex = Math.min(canvas.width - 22, Math.max(22, px)),
-        ey = Math.min(canvas.height - 22, Math.max(22, py))
-      const angle = Math.atan2(py - ey, px - ex)
-      ctx.save()
-      ctx.translate(ex, ey)
-      ctx.rotate(angle)
-      ctx.fillStyle = '#694226'
-      ctx.beginPath()
-      ctx.moveTo(12, 0)
-      ctx.lineTo(-6, -8)
-      ctx.lineTo(-6, 8)
-      ctx.closePath()
-      ctx.fill()
-      ctx.restore()
-      const left = ex > canvas.width / 2
-      ctx.textAlign = left ? 'right' : 'left'
-      const tx = ex + (left ? -16 : 16),
-        ty = ey + (ey < 40 ? 22 : 0)
-      const label = `${name} · ${distanceLabel(Math.hypot(x - at.x, z - at.z))}`
-      ctx.lineWidth = 4
-      ctx.strokeStyle = '#e4d2a0'
-      ctx.strokeText(label, tx, ty)
-      ctx.fillStyle = '#33251d'
-      ctx.fillText(label, tx, ty)
-      ctx.textAlign = 'left'
-    }
-  }
-  // A tap on the sheet sets a marker there, or takes away the one it hits.
-  canvas.addEventListener('click', (event) => {
-    if (!markers) return
-    const box = canvas.getBoundingClientRect()
-    const px = ((event.clientX - box.left) * canvas.width) / box.width,
-      py = ((event.clientY - box.top) * canvas.height) / box.height
-    if (region) {
-      const choice = chartSpot(px,py,wide)
-      const result = toggleMarker(markers.get(), {x:choice.x,z:choice.z}, 26)
-      selection = ('name' in choice ? String(choice.name) : 'Waypoint') +
-        (result.change==='added'?' marked.':' removed.')
-      markers.set(result.list)
-      draw()
-      return
-    }
-    const hit = drawn.find((d) => Math.hypot(d.x - px, d.y - py) < 14)
-    if (hit && people) {
-      people.follow(people.following() === hit.id ? undefined : hit.id)
-      draw()
-      return
-    }
-    const spot = { x: (315 - px) / 10, z: (450 - py) / 6 }
-    markers.set(toggleMarker(markers.get(), spot, 2.2).list)
-    draw()
-  })
-  // Where each person was drawn, for taps.
-  let drawn: { id: string; x: number; y: number }[] = []
-  let peopleTime = 0
+
+  // What is written beside the sheet.
   let crowdKey = ''
   function fillCrowd(list: MapPerson[], following: string | undefined) {
     const key = list.map((p) => p.id + p.met).join() + '|' + following
@@ -278,238 +236,249 @@ export function localMap(
     crowdKey = key
     crowd.hidden = !list.length
     const directory = document.createElement('details')
-    directory.open = crowd.querySelector('details')?.open ?? true
+    directory.open = crowd.querySelector('details')?.open ?? !matchMedia('(max-width: 760px), (max-height: 520px)').matches
+    directory.ontoggle = () => (stale = true)
     const heading = document.createElement('summary')
     heading.textContent = 'Follow on compass'
-    const names = document.createElement('div')
-    names.className = 'map-names'
+    const names = element('div', 'map-names')
     directory.append(heading, names)
     crowd.replaceChildren(directory)
-    names.append(
-      ...list.map((p) => {
-        const button = document.createElement('button')
-        button.type = 'button'
-        button.textContent = p.name
-        button.className = p.met ? 'met' : 'heard'
-        button.setAttribute('aria-pressed', String(p.id === following))
-        button.onclick = () => {
-          people?.follow(people.following() === p.id ? undefined : p.id)
-          draw()
-        }
-        return button
-      }),
-    )
+    names.append(...list.map((p) => {
+      const name = button(p.name, () => {
+        people.follow(people.following() === p.id ? undefined : p.id)
+        draw()
+      }, p.met ? 'met' : 'heard')
+      name.setAttribute('aria-pressed', String(p.id === following))
+      return name
+    }))
   }
-  // People you know, where they are now, the step under way, and whom the
-  // compass follows. Anyone beyond the sheet is drawn at its edge.
-  function drawPeople() {
-    if (!people) return []
-    const list = people.list()
-    const following = people.following()
-    fillCrowd(list, following)
-    drawn = []
-    ctx.font = 'bold 14px Georgia'
-    ctx.textBaseline = 'middle'
-    ctx.textAlign = 'left'
-    const goal = people.goal()
-    const taken: Box[] = [...placeBoxes]
-    // Dots first, so no name is written over anyone.
-    for (const p of list) {
-      const x = Math.min(canvas.width - 8, Math.max(8, mapX(p.x))),
-        y = Math.min(canvas.height - 8, Math.max(8, mapY(p.z)))
-      taken.push({ x: x - 7, y: y - 7, w: 14, h: 14 })
-    }
-    // The one followed is named first, so it always finds room.
-    const order = [...list].sort((a, b) => +(b.id === following) - +(a.id === following))
-    const labels = new Map<string, { x: number; y: number }>()
-    for (const p of order) {
-      const x = Math.min(canvas.width - 8, Math.max(8, mapX(p.x))),
-        y = Math.min(canvas.height - 8, Math.max(8, mapY(p.z)))
-      const label = p.indoors ? p.name + ' (indoors)' : p.name
-      const w = ctx.measureText(label).width
-      const spots = [
-        { x: x + 9, y: y - 10 },
-        { x: x + 9, y: y + 10 },
-        { x: x - 9 - w, y: y - 10 },
-        { x: x - 9 - w, y: y + 10 },
-      ].filter((s) => s.x >= 2 && s.x + w <= canvas.width - 2)
-      const free = spots.find((s) => !taken.some((t) => overlaps(t, { x: s.x, y: s.y - 8, w, h: 16 })))
-      const at = free ?? (p.id === following ? spots[0] : undefined)
-      if (!at) continue
-      taken.push({ x: at.x, y: at.y - 8, w, h: 16 })
-      labels.set(p.id, at)
-    }
-    for (const p of list) {
-      const x = Math.min(canvas.width - 8, Math.max(8, mapX(p.x))),
-        y = Math.min(canvas.height - 8, Math.max(8, mapY(p.z)))
-      drawn.push({ id: p.id, x, y })
-      if (p.id === following) {
-        ctx.beginPath()
-        ctx.arc(x, y, 11, 0, Math.PI * 2)
-        ctx.strokeStyle = '#d9a23a'
-        ctx.lineWidth = 3
-        ctx.stroke()
-      }
-      ctx.beginPath()
-      ctx.arc(x, y, 6, 0, Math.PI * 2)
-      ctx.fillStyle = p.met ? '#7c3f2a' : '#efe2bb'
-      ctx.strokeStyle = p.met ? '#fff5d9' : '#7c3f2a'
-      ctx.lineWidth = 2
-      ctx.fill()
-      ctx.stroke()
-      const at = labels.get(p.id)
-      if (!at) continue
-      const label = p.indoors ? p.name + ' (indoors)' : p.name
-      ctx.lineWidth = 3
-      ctx.strokeStyle = '#e4d2a0'
-      ctx.strokeText(label, at.x, at.y)
-      ctx.fillStyle = '#4a2418'
-      ctx.fillText(label, at.x, at.y)
-    }
-    if (goal) {
-      const x = Math.min(canvas.width - 16, Math.max(16, mapX(goal.x))),
-        y = Math.min(canvas.height - 16, Math.max(16, mapY(goal.z)))
-      ctx.beginPath()
-      ctx.arc(x, y, 16, 0, Math.PI * 2)
-      ctx.strokeStyle = '#b5452b'
-      ctx.lineWidth = 3
-      ctx.stroke()
-    }
-    const target = list.find((p) => p.id === following)
-    return [
+  let said = ''
+  function write(list: MapPerson[], goal: ReturnType<MapPeople['goal']>) {
+    const target = list.find((p) => p.id === people.following())
+    const lines = (chart.country ? [
+      selection,
+      ...(here() ? options.notes() : []),
       goal ? `Red ring · ${goal.label}: your next step.` : '',
-      list.length
-        ? 'Dark dots mark people you know. Pale dots mark people you’ve heard of. Select a name to follow.'
-        : 'Ask anyone “Who else should I know here?” and the people they name appear here.',
       target ? `Following ${target.name}. ${distanceLabel(Math.hypot(target.x - at.x, target.z - at.z))} away.` : '',
-    ]
+      here() && !list.length ? 'Ask anyone “Who else should I know here?” and the people they name appear here.' : '',
+    ] : [
+      selection,
+      'The lands as the shipmasters tell of them. No two of them agree on the edges.',
+      'Tap a country you have a chart of to open it.',
+    ]).filter(Boolean)
+    if (lines.join() === said) return
+    said = lines.join()
+    status.replaceChildren(...lines.map((line) => element('span', '', line + ' ')))
+  }
+
+  function measure() {
+    w = sheet.clientWidth || 1
+    h = sheet.clientHeight || 1
+    // The interface size scales the whole panel; the canvas stays sharp.
+    const grown = sheet.getBoundingClientRect().width / w || 1
+    dpr = clamp((window.devicePixelRatio || 1) * grown, 1, 2)
+    canvas.width = Math.round(w * dpr)
+    canvas.height = Math.round(h * dpr)
+    lidKey = ''
+  }
+  /** Sets the bar scale; and where it and the buttons lie over the sheet. */
+  function covers() {
+    const { text, wide } = barScale(view.scale, small(w, h) ? 90 : 150, chart.length), key = text + Math.round(wide)
+    if (key === lidKey) return lids
+    lidKey = key
+    length.textContent = text
+    bar.style.width = `${Math.round(wide)}px`
+    const box = canvas.getBoundingClientRect(), k = w / (box.width || 1)
+    lids = [ruler, tools].map((part) => {
+      const b = part.getBoundingClientRect()
+      return { x: (b.left - box.left) * k - 4, y: (b.top - box.top) * k - 4, w: b.width * k + 8, h: b.height * k + 8 }
+    }).filter((b) => b.y < h)
+    return lids
   }
   function draw() {
-    panel.dataset.region = String(region)
-    tab.textContent = region ? 'Ravnhavn' : 'Hrafnfjord · Routes'
-    title.textContent = region ? 'Regional chart' : 'Ravnhavn'
-    zoom.hidden = !region
-    zoom.textContent = wide ? 'Routes' : '4 × 4 km'
-    if (region) {
-      crowd.hidden = true
-      crowdKey = ''
-      chartTime=performance.now()
-      chart(ctx, at, markers?.get() ?? [],wide,traffic?.())
-      status.textContent = selection + ' Select a stop to mark it on your compass. N at the pier for Vikstrand, or follow the falls trail inland. Brown dots are roadside stops.'
-      lastPlotStatus=plotStatus?.()??''
-      return
-    }
-    if (!ready) {
-      drawTerrain()
-      ready = true
-    }
-    ctx.drawImage(paper, 0, 0)
-    beyond()
-    function marker(x: number, z: number, color: string, radius: number) {
-      ctx.beginPath()
-      ctx.arc(mapX(x), mapY(z), radius, 0, Math.PI * 2)
-      ctx.fillStyle = color
-      ctx.strokeStyle = '#fff5d9'
-      ctx.lineWidth = 2
-      ctx.fill()
-      ctx.stroke()
-    }
-    const active = standing.quest(deliveryId) === 'active'
-    if (active) marker(3.6, 14, '#a54729', 9)
-    const ownsPlot = standing.has(ownHolding)
-    lastPlotStatus = ownsPlot ? (plotStatus?.() ?? '') : ''
-    if (ownsPlot) {
-      marker(house.x, house.z, '#4e6842', 7)
-      marker(barleyPlot.x, barleyPlot.z, '#997235', 6)
-      ctx.font = 'bold 17px Georgia'
-      ctx.fillStyle = '#33251d'
-      ctx.fillText('Your smallholding', mapX(house.x) + 11, mapY(house.z) + 5)
-    }
-    // Your own markers: gold diamonds, numbered in the order they were set.
-    ctx.font = 'bold 13px Georgia'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    markers?.get().forEach((m, i) => {
-      const x = mapX(m.x),
-        y = mapY(m.z)
-      ctx.beginPath()
-      ctx.moveTo(x, y - 12)
-      ctx.lineTo(x + 9, y)
-      ctx.lineTo(x, y + 12)
-      ctx.lineTo(x - 9, y)
-      ctx.closePath()
-      ctx.fillStyle = '#e8b84c'
-      ctx.strokeStyle = '#33251d'
-      ctx.lineWidth = 2
-      ctx.fill()
-      ctx.stroke()
-      ctx.fillStyle = '#33251d'
-      ctx.fillText(String(i + 1), x, y + 1)
+    stale = false
+    drawnAt = performance.now()
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.fillStyle = '#e6d5aa'
+    ctx.fillRect(0, 0, w, h)
+    ctx.lineJoin = 'round'
+    painter.draw(ctx)
+    const mine = here(), list = mine ? people.list() : [], goal = mine ? people.goal() : undefined
+    const edge = border(w, h), tiny = small(w, h), r = tiny ? 0 : 27
+    const corner = tiny ? { x: w - edge - 40, y: edge, w: 40, h: 40 } : { x: w - edge - r * 3.2, y: edge, w: r * 3.2, h: r * 3.2 }
+    shown = drawMarks(ctx, view, w, h, painter.sheet, chart, [...covers(), ...(chart.country ? [corner] : [])], sides, {
+      you: mine ? at : undefined, people: list, crowd: crowd.querySelector('details')?.open === true, following: people.following(), goal,
+      markers: mine ? markers.get() : [], traffic: mine ? options.traffic() : [],
+      ...(mine ? options.spots() : { errands: [], own: [] }),
     })
-    ctx.textAlign = 'left'
-    peopleTime = performance.now()
-    const about = drawPeople()
-    const inside =
-      mapX(at.x) > 10 && mapX(at.x) < 620 && mapY(at.z) > 10 && mapY(at.z) < 560
-    if (inside) marker(at.x, at.z, '#234c56', 6)
-    status.textContent = [
-      active
-        ? 'Barley delivery · Take the basket to Asmund at the market.'
-        : 'Blue marker · Your position.',
-      lastPlotStatus ? 'Barley plot · ' + lastPlotStatus + '.' : '',
-      ...(notes?.() ?? []),
-      ...(about ?? []),
-      inside ? '' : 'You are outside the local map.',
-      markers ? 'Tap the map to set a marker, tap a marker to take it away.' : '',
-    ]
-      .filter(Boolean)
-      .join(' ')
+    frame(ctx, view, w, h)
+    if (chart.country && tiny) north(ctx, w - edge - 22, edge + 22)
+    else if (chart.country) compass(ctx, w - edge - r * 1.7, edge + r * 1.7, r)
+    fillCrowd(list, people.following())
+    write(list, goal)
+    fillTabs()
+    read()
+  }
+  /** The height under the pointer, and how far off it is. */
+  function read() {
+    const ground = painter.sheet?.ground
+    readout.hidden = !hover || !ground || !chart.country
+    if (!hover || !ground) return
+    const x = view.x + (hover.x - w / 2) / view.scale, z = view.z + (hover.y - h / 2) / view.scale, y = between(ground, x, z)
+    const far = Math.hypot(x - at.x, z - at.z)
+    readout.textContent = (y < 0 ? `${(-y / 1.88).toFixed(y < -1.88 ? 0 : 1)} fathoms deep` : `${Math.round(y)} m above the sea`) +
+      (here() && far > 3 ? ` · ${distanceLabel(far)} ${cardinal(bearingTo(at, { x, z }))} of you` : '')
+  }
+
+  // Hands on the sheet: one finger or the mouse moves it, two zoom it.
+  const fingers = new Map<number, { x: number; y: number }>()
+  let dragged = false
+  const point = (event: MouseEvent) => {
+    const box = canvas.getBoundingClientRect()
+    return { x: ((event.clientX - box.left) * w) / box.width, y: ((event.clientY - box.top) * h) / box.height }
+  }
+  let grip = { x: 0, y: 0 }
+  canvas.addEventListener('pointerdown', (event) => {
+    if (event.button) return
+    canvas.setPointerCapture(event.pointerId)
+    grip = point(event)
+    if (!fingers.size) dragged = false
+    fingers.set(event.pointerId, grip)
+  })
+  canvas.addEventListener('pointermove', (event) => {
+    const to = point(event), from = fingers.get(event.pointerId)
+    hover = event.pointerType === 'mouse' ? to : undefined
+    if (!from) return read()
+    const other = [...fingers].find(([id]) => id !== event.pointerId)?.[1]
+    if (other) {
+      const before = Math.hypot(from.x - other.x, from.y - other.y), after = Math.hypot(to.x - other.x, to.y - other.y)
+      const mx = (to.x + other.x) / 2, my = (to.y + other.y) / 2
+      turn({ ...view, x: view.x - (to.x - from.x) / 2 / view.scale, z: view.z - (to.y - from.y) / 2 / view.scale })
+      if (before > 10 && after > 10) zoom(after / before, mx, my, true)
+      dragged = true
+    } else if (dragged || Math.hypot(to.x - grip.x, to.y - grip.y) > (event.pointerType === 'mouse' ? 4 : 9)) {
+      flight = undefined
+      const last = dragged ? from : grip
+      turn({ ...view, x: view.x - (to.x - last.x) / view.scale, z: view.z - (to.y - last.y) / view.scale })
+      dragged = true
+      canvas.classList.add('held')
+    }
+    fingers.set(event.pointerId, to)
+  })
+  const lift = (event: PointerEvent) => {
+    fingers.delete(event.pointerId)
+    if (!fingers.size) canvas.classList.remove('held')
+  }
+  canvas.addEventListener('pointerup', lift)
+  canvas.addEventListener('pointercancel', lift)
+  canvas.addEventListener('pointerleave', () => {
+    hover = undefined
+    read()
+  })
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault()
+    const to = point(event), lines = event.deltaMode === 1 ? 30 : 1
+    zoom(Math.exp(-clamp(event.deltaY * lines, -240, 240) * 0.0022), to.x, to.y, true)
+  }, { passive: false })
+
+  // A tap sets a marker there, or takes away the one it hits; on a place with
+  // a sign of its own, the marker goes to the place.
+  canvas.addEventListener('click', (event) => {
+    if (dragged) return
+    const { x: px, y: py } = point(event)
+    const spot = { x: view.x + (px - w / 2) / view.scale, z: view.z + (py - h / 2) / view.scale }
+    if (!chart.country) {
+      const country = chart.opens?.(spot.x, spot.z)
+      if (country && (country === options.where() || options.charted().includes(country))) open(country, 'lived')
+      else if (country) selection = 'There is no chart of that country in Ravnhavn. You would have to go and see.'
+      return draw()
+    }
+    if (!here()) return
+    const hit = shown.people.find((d) => Math.hypot(d.x - px, d.y - py) < 14)
+    if (hit) {
+      people.follow(people.following() === hit.id ? undefined : hit.id)
+      return draw()
+    }
+    const reach = 15 / view.scale
+    let place: Sign | undefined, least = reach
+    for (const { sign } of shown.places) {
+      const d = Math.hypot(sign.x - spot.x, sign.z - spot.z)
+      if (d < least) [place, least] = [sign, d]
+    }
+    const result = toggleMarker(markers.get(), place ? { x: place.x, z: place.z } : spot, Math.max(2.2, reach))
+    selection = (place?.name ?? 'Waypoint') + (result.change === 'added' ? ' marked.' : ' removed.')
+    markers.set(result.list)
+    draw()
+  })
+
+  function closeMap() {
+    panel.hidden = true
+    fingers.clear()
+    hover = undefined
+    flight = undefined
+    for (const [id, p] of painters) p.rest(id !== chart.id)
+    options.clearInput()
+  }
+  const keys: Record<string, () => void> = {
+    ArrowLeft: () => fly({ ...view, x: view.x - (w * 0.25) / view.scale }),
+    ArrowRight: () => fly({ ...view, x: view.x + (w * 0.25) / view.scale }),
+    ArrowUp: () => fly({ ...view, z: view.z - (h * 0.25) / view.scale }),
+    ArrowDown: () => fly({ ...view, z: view.z + (h * 0.25) / view.scale }),
+    '+': () => zoom(1.5), '=': () => zoom(1.5), '-': () => zoom(1 / 1.5), Home: home,
   }
   window.addEventListener(
     'keydown',
     (event) => {
-      if (
-        event.repeat ||
-        event.ctrlKey ||
-        event.altKey ||
-        event.metaKey ||
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLSelectElement
-      )
-        return
-      if (event.code === 'KeyM' && panel.hidden && canOpen()) {
-        wide = offChart(at)
-        region = Math.abs(at.x)>140 || Math.abs(at.z)>140
-        selection = ''
+      if (event.ctrlKey || event.altKey || event.metaKey || event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+      if (!panel.hidden && keys[event.key]) keys[event.key]!()
+      else if (event.repeat) return
+      else if (event.code === 'KeyM' && panel.hidden && options.canOpen()) {
         panel.hidden = false
-        clearInput()
+        options.clearInput()
+        measure()
+        loadLettering(() => {
+          for (const p of painters.values()) p.refresh()
+          stale = true
+        })
+        open(options.where(), 'home')
+        turn(whereYouAre())
         draw()
         close.focus()
-      } else if (
-        !panel.hidden &&
-        (event.code === 'KeyM' || event.code === 'Escape')
-      )
-        closeMap()
+      } else if (!panel.hidden && (event.code === 'KeyM' || event.code === 'Escape')) closeMap()
       else if (panel.hidden || !/^Key[WASDQEGCTRHIFV]$/.test(event.code)) return
       event.preventDefault()
       event.stopImmediatePropagation()
     },
     { capture: true },
   )
+  new ResizeObserver(() => {
+    if (panel.hidden || (sheet.clientWidth === w && sheet.clientHeight === h)) return
+    measure()
+    turn(view)
+    draw()
+  }).observe(sheet)
+
   return {
     get active() {
       return !panel.hidden
     },
-    update(position: { x: number; z: number }) {
-      at = position
-      if (!panel.hidden && region && traffic && performance.now()-chartTime>1000) draw()
-      if (!panel.hidden && !region && people && performance.now() - peopleTime > 500) draw()
-      if (
-        !panel.hidden &&
-        standing.has(ownHolding) &&
-        (plotStatus?.() ?? '') !== lastPlotStatus
-      )
-        draw()
+    /** Once a frame. */
+    update(position: { x: number; z: number; yaw?: number }) {
+      at = { x: position.x, z: position.z, yaw: position.yaw ?? at.yaw }
+      if (panel.hidden) return
+      const now = performance.now(), frameTime = now - tickAt
+      tickAt = now
+      if (flight) {
+        const { from, to, start } = flight, t = clamp((now - start) / 420, 0, 1), eased = t * t * (3 - 2 * t)
+        const scale = Math.exp(Math.log(from.scale) * (1 - eased) + Math.log(to.scale) * eased)
+        // A zoom keeps the point it is about in place; a move goes straight.
+        const k = Math.abs(from.scale / to.scale - 1) > 1e-3 ? (1 / scale - 1 / to.scale) / (1 / from.scale - 1 / to.scale) : 1 - eased
+        if (t === 1) flight = undefined
+        turn(t === 1 ? to : { x: to.x + (from.x - to.x) * k, z: to.z + (from.z - to.z) * k, scale })
+      }
+      // A little at a time under the hand; more while it only has to appear.
+      const busy = painter.step(clamp(frameTime * 0.4, fingers.size || flight ? 6 : 20, 220))
+      if (stale || busy || now - drawnAt > 500) draw()
     },
   }
 }
