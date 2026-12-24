@@ -76,7 +76,8 @@ export function rigCloth(panel: SkinnedMesh, rows: number, cols: number) {
         const t = row / rows
         const fold = flutter*t*t*(.35 + .65*Math.abs(u*2-1))*Math.sin(5*clock-7*t+9*u)
         const depth = pos.getZ(above)+rest.getZ(i)-rest.getZ(above)-length*dz
-        const clearance = -.145-.055*t
+        // Up on his shoulders it lies closer than that.
+        const clearance = Math.max(-.145-.055*t, rest.getZ(i))
         pos.setXYZ(i,
           pos.getX(above) + rest.getX(i) - rest.getX(above) + length * dx,
           pos.getY(above) - length * dy,

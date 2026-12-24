@@ -6,6 +6,7 @@
 // frame, B opens the bag, Escape goes one step back. While it is open the
 // keyboard belongs to it and the player stands still. DOM is built with
 // textContent only.
+import { garment, wardrobe, type Part } from '../character/clothes.ts'
 import { forms, weapons } from '../character/forms.ts'
 import { styleFor } from '../character/weapon-motion.ts'
 import { SLOT_KINDS, type ItemDefinition, type SlotKind } from '../items/definitions.ts'
@@ -14,9 +15,10 @@ import { finishFor } from '../items/finishes.ts'
 import type { ItemStack } from '../items/inventory.ts'
 import type { Bag } from '../items/kit.ts'
 import { finishNames, palettes } from '../items/palettes.ts'
-import { picture } from '../items/pictures.ts'
+import { clothesPicture, picture } from '../items/pictures.ts'
 import { serving } from '../npc/market-job.ts'
-import type { Clothes, PackView } from './pack-view.ts'
+import type { Wardrobe } from './appearance.ts'
+import type { PackView } from './pack-view.ts'
 
 const reasons = {
   'not-equippable': 'That cannot be worn.',
@@ -63,18 +65,15 @@ export function positionLabel(position: Position) {
 /** The frames on either side of him, from the top. */
 const sides: readonly (readonly SlotKind[])[] = [
   ['head', 'torso', 'ranged', 'mainHand'],
-  ['cloak', 'hands', 'feet', 'offHand'],
+  ['cloak', 'hands', 'legs', 'offHand'],
 ]
 /** What stands as a shadow in an empty frame. */
 const shadows: Record<SlotKind, string> = {
   head: 'iron-helmet', shoulders: 'wool-cloak', torso: 'wool-tunic', hands: 'leather-gloves', legs: 'wool-trousers', feet: 'leather-shoes',
   cloak: 'wool-cloak', belt: 'leather-belt', mainHand: 'hand-axe', offHand: 'round-shield', ranged: 'hunting-bow', quiver: 'arrow', accessory: 'silver-ring',
 }
-/** Where nothing is worn over them, his own clothes show. */
-const own: Partial<Record<SlotKind, { kind: Clothes; name: string }>> = {
-  torso: { kind: 'tunic', name: 'Travelling tunic' },
-  feet: { kind: 'boots', name: 'Travelling shoes' },
-}
+/** Where nothing from the bag is worn over them, the clothes he has chosen show. */
+const own: Partial<Record<SlotKind, Part>> = { torso: 'tunic', legs: 'trousers', cloak: 'cloak' }
 /** Counted under the bag. */
 const stores = ['northbound:silver-penny', 'northbound:iron-bar', 'northbound:pine-board', 'northbound:tanned-leather']
 const filters = {
@@ -89,13 +88,10 @@ type Drawer = { kind: 'bag'; filter: Filter } | { kind: 'slot'; slot: SlotKind }
 type Selection =
   | { kind: 'slot'; index: number }
   | { kind: 'worn'; position: Position }
-  | { kind: 'own'; slot: SlotKind }
+  | { kind: 'own'; part: Part; choice: string }
   | undefined
 
 const short = (id: string) => id.slice(id.indexOf(':') + 1)
-const clothesDye = () => {
-  try { return localStorage.getItem('northbound.traveller.v1') ?? '' } catch { return '' }
-}
 
 /** A square of black paint with a worn edge and a leather-dark bed in it. */
 function slab() {
@@ -125,6 +121,7 @@ export function inventoryPanel(
     /** The figure and its sky; without it the frames stand on plain dark. */
     view?: PackView
     appearance?: (panel: HTMLElement, back: () => void) => void
+    wardrobe?: Wardrobe
     changed: () => void
     canOpen: () => boolean
     use?: (slot: number) => boolean
@@ -179,14 +176,24 @@ export function inventoryPanel(
     return bag.equipment.entries().map((e) => e.position).filter((p) => p.startsWith(slot + '/'))
       .sort((a, b) => Number(b.split('/')[1]) - Number(a.split('/')[1]))[0]
   }
-  /** Tells pictures of his own clothes apart. */
-  const looks = () => clothesDye() + (bag.equipment.at('cloak/0') ? ' cloak' : '')
+  /** What he has chosen for `slot`, where his clothes can be changed. */
+  function chosenFor(slot: SlotKind): Extract<Selection, { kind: 'own' }> | undefined {
+    const part = own[slot]
+    return part && options.wardrobe && { kind: 'own', part, choice: options.wardrobe.look[part] }
+  }
+  const dressedIn = ({ part, choice }: Extract<Selection, { kind: 'own' }>) => options.wardrobe?.look[part] === choice
+    && !(part === 'cloak' && bag.equipment.at('cloak/0'))
+  /** His own tunic shows its dye; no cloak shows as a shadow of one. */
+  function clothing(part: Part, choice: string) {
+    if (choice === 'None') return picture(shadows.cloak)
+    return clothesPicture(part + '-' + choice + (part === 'tunic' && choice === 'Travelling' ? '-' + options.wardrobe!.look.cloth : ''))
+  }
   const bothHands = () => !!bag.equipment.mainHand()?.equip?.twoHanded
 
   function openSlot(slot: SlotKind) {
     drawer = { kind: 'slot', slot }
     const position = outermost(slot)
-    selected = position ? { kind: 'worn', position } : own[slot] && view ? { kind: 'own', slot } : undefined
+    selected = position ? { kind: 'worn', position } : chosenFor(slot)
     message = ''
     render()
   }
@@ -221,6 +228,14 @@ export function inventoryPanel(
     if (done(bag.equipment.unequip(bag.inventory, selected.position))) selected = undefined
     render()
   }
+  /** Puts on what he has chosen. A cloak from the bag comes off for another. */
+  function dress() {
+    if (selected?.kind !== 'own') return
+    if (selected.part === 'cloak' && bag.equipment.at('cloak/0') && !done(bag.equipment.unequip(bag.inventory, 'cloak/0'))) return render()
+    options.wardrobe?.put(selected.part, selected.choice)
+    message = ''
+    render()
+  }
   function eat() {
     if (selected?.kind !== 'slot') return
     if (!options.use?.(selected.index)) {
@@ -249,10 +264,10 @@ export function inventoryPanel(
       b.classList.add('taken')
       b.append(pictureOf(main))
     } else {
-      const mine = own[slot] && view?.clothes(own[slot].kind, looks())
-      if (mine) name = own[slot]!.name
-      else b.classList.add('empty')
-      b.append(mine ?? picture(shadows[slot]))
+      const mine = chosenFor(slot), bare = !mine || mine.choice === 'None'
+      if (mine) name = garment(mine.part, mine.choice).name
+      if (bare) b.classList.add('empty')
+      b.append(bare ? picture(shadows[slot]) : clothing(mine.part, mine.choice))
     }
     b.title = `${label}: ${name}`
     b.append(make('span', 'caption', make('small', '', label), name))
@@ -317,7 +332,11 @@ export function inventoryPanel(
   // --- The drawer ----------------------------------------------------------
 
   function tile(key: string, stack: Readonly<ItemStack>, choice: NonNullable<Selection>, act?: () => void) {
-    const item = defined(stack)
+    const b = thing(key, pictureOf(stack), defined(stack).name, choice, choice.kind === 'worn', act)
+    if (stack.count > 1) b.append(make('span', 'count', String(stack.count)))
+    return b
+  }
+  function thing(key: string, shown: Node, name: string, choice: NonNullable<Selection>, worn: boolean, act?: () => void) {
     const chosen = () => JSON.stringify(selected) === JSON.stringify(choice)
     const b = button(key, 'slot filled', (event) => {
       // Enter on what is chosen already does what its button says.
@@ -328,10 +347,9 @@ export function inventoryPanel(
       for (const other of ui.querySelectorAll('.grid [aria-pressed=true]')) other.setAttribute('aria-pressed', 'false')
       b.setAttribute('aria-pressed', 'true')
       ui.querySelector('.detail')?.replaceWith(describe())
-    }, pictureOf(stack), make('span', 'name', item.name))
-    if (stack.count > 1) b.append(make('span', 'count', String(stack.count)))
-    if (choice.kind === 'worn') b.append(make('span', 'tag', 'Worn'))
-    b.title = item.name
+    }, shown, make('span', 'name', name))
+    if (worn) b.append(make('span', 'tag', 'Worn'))
+    b.title = name
     b.setAttribute('aria-pressed', String(chosen()))
     if (act) b.addEventListener('dblclick', act)
     return b
@@ -341,9 +359,13 @@ export function inventoryPanel(
     const box = make('div', 'detail')
     const { inventory, equipment } = bag
     if (selected?.kind === 'own') {
-      const mine = own[selected.slot]!
-      box.append(make('div', 'about', make('h3', '', mine.name), make('span', 'facts', 'Your own clothes')))
-      if (options.appearance) box.append(button('dress', 'act', openAppearance, 'Change appearance'))
+      const { name, about } = garment(selected.part, selected.choice), on = dressedIn(selected)
+      box.append(make('div', 'about', make('h3', '', name), make('span', 'facts', about)))
+      if (!on && selected.part === 'cloak' && equipment.at('cloak/0')) box.append(make('p', 'hint', 'The cloak you wear goes back in the bag.'))
+      if (message) box.append(make('p', 'hint', message))
+      // His own tunic can be dyed there.
+      if (on && options.appearance && selected.choice === 'Travelling' && selected.part === 'tunic') box.append(button('dress', 'act', openAppearance, 'Choose dye'))
+      else if (!on) box.append(button('act', 'act', dress, selected.choice === 'None' ? 'Take off' : 'Wear'))
       return box
     }
     const stack = selected?.kind === 'slot' ? inventory.at(selected.index) : selected?.kind === 'worn' ? equipment.at(selected.position) : undefined
@@ -421,11 +443,11 @@ export function inventoryPanel(
       for (const { position, stack } of equipment.entries()) {
         if (position.startsWith(open.slot + '/')) grid.append(tile('worn:' + position, stack, { kind: 'worn', position }, unequip))
       }
-      const mine = own[open.slot], look = !grid.childElementCount && mine && view?.clothes(mine.kind, looks())
-      if (look) {
-        const b = button('own', 'slot filled', () => {}, look, make('span', 'name', mine.name), make('span', 'tag', 'Worn'))
-        b.title = mine.name
-        b.setAttribute('aria-pressed', 'true')
+      const part = options.wardrobe && own[open.slot]
+      for (const choice of part ? Object.keys(wardrobe[part]) : []) {
+        const mine = { kind: 'own', part: part!, choice } as const
+        const b = thing(`own:${part}:${choice}`, clothing(part!, choice), garment(part!, choice).name, mine, dressedIn(mine), dress)
+        if (choice === 'None') b.classList.add('none')
         grid.append(b)
       }
     }
@@ -434,7 +456,7 @@ export function inventoryPanel(
       if (passes(item)) grid.append(tile('bag:' + index, stack, { kind: 'slot', index }, item.equip ? equip : undefined))
     }
     const nothing = open.kind === 'slot' ? 'Nothing in your bag goes here.' : inventory.entries().length ? 'No items in this group.' : 'Your bag is empty.'
-    const alone = open.kind === 'slot' && !inventory.entries().some(({ stack }) => passes(defined(stack)))
+    const alone = open.kind === 'slot' && !(options.wardrobe && own[open.slot]) && !inventory.entries().some(({ stack }) => passes(defined(stack)))
     node.append(make('div', 'shelf', grid, ...(alone || !grid.childElementCount ? [make('p', 'hint', nothing)] : [])), describe())
     return node
   }

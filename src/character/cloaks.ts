@@ -4,66 +4,52 @@ import {
   SkinnedMesh, Uint16BufferAttribute, MathUtils,
 } from 'three'
 
-export const cloaks = { Fur: 0, Leather: 0x563324, Scout: 0x204638, Voyager: 0x233851, Herald: 0x7c2427 }
+export const cloaks = { None: 0, Fur: 0, Leather: 0x563324, Scout: 0x204638, Voyager: 0x233851, Herald: 0x7c2427 }
 /** The one in the bag goes over whichever he has chosen. */
 export const wool = 0x4a3b2c
 export type Cloak = keyof typeof cloaks | 'Wool'
 export const cloakColour = (style: Cloak) => (style === 'Wool' ? wool : cloaks[style])
 
-// The fur and tunic share one connected surface. Relax its spiky shoulder
-// vertices across UV seams while preserving the neckline, sleeves and clasp.
-export function shoulderShape(mesh: SkinnedMesh) {
-  const pos = mesh.geometry.getAttribute('position')
-  const index = mesh.geometry.index
-  if (!index) return
-  const welded = new Map<string, number>()
-  const ids: number[] = []
-  const adjacent = new Map<number, Set<number>>()
-  const points = new Map<number, number[]>()
-  const mask = new Float32Array(pos.count)
+/** Every colour of cloth, and the thread at its edges. */
+const thread = { Scout: 0xb59a66, Herald: 0xe3b963, Leather: 0x9a7448 }
+const threadOf = (style: Cloak) => new Color(thread[style as keyof typeof thread] ?? 0xccad70)
+
+/** The cloth over his shoulders (`yoke` in garment-traveller.glb), in the colour of `style`. */
+export function yokeCloth(style: Cloak) {
+  const material = new MeshStandardMaterial({ side: DoubleSide, roughness: style === 'Leather' ? .72 : .94 })
+  const uniforms = { cloth: { value: new Color(cloakColour(style)) }, thread: { value: threadOf(style) }, hide: { value: +(style === 'Leather') } }
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = 'varying vec2 sewn; varying vec3 bindPoint;\n' + shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nsewn = uv; bindPoint = position;')
+    // `sewn.x` is a tenth of a metre from the edge, `sewn.y` runs along it.
+    shader.fragmentShader = 'uniform vec3 cloth, thread; uniform float hide; varying vec2 sewn; varying vec3 bindPoint;\n' + shader.fragmentShader.replace('#include <map_fragment>', `
+      float edge = sewn.x * 100., blur = max(fwidth(edge), .3);
+      float grain = fract(sin(dot(floor(bindPoint * 420.), vec3(16.5, 22.2, 9.1))) * 18765.);
+      float fold = sin(bindPoint.x * 61. + 5. * sin(bindPoint.y * 23.)) * sin(bindPoint.z * 47. + bindPoint.y * 19.);
+      float ribbon = smoothstep(6. - blur, 6. + blur, edge) * (1. - smoothstep(12. - blur, 12. + blur, edge));
+      float cord = smoothstep(16. - blur, 16. + blur, edge) * (1. - smoothstep(18. - blur, 18. + blur, edge));
+      float stitch = step(.45, fract(sewn.y * 2.5 / .012)) * smoothstep(8. - blur, 8. + blur, edge) * (1. - smoothstep(10. - blur, 10. + blur, edge));
+      vec3 dyed = cloth * (.9 + .1 * grain + .07 * fold);
+      diffuseColor.rgb = mix(dyed, thread * (.85 + .2 * grain), mix(max(ribbon, cord * .8), stitch * .8, hide));
+    `)
+  }
+  return material
+}
+
+/** How far back his shoulders and that cloth on them go: metres behind the spine, every 8 cm out and every 4 cm from 1.30 up. */
+const backs = [[.138, .137, .124, .105], [.141, .14, .125, .1], [.137, .135, .119, .088], [.127, .124, .108, .058], [.113, .108, .085, .015], [.095, .085, .023, -.03]]
+function back(x: number, y: number) {
+  const across = MathUtils.clamp(Math.abs(x) / .08, 0, 2.999), up = MathUtils.clamp((y - 1.3) / .04, 0, 4.999)
+  const i = Math.floor(across), j = Math.floor(up), at = (row: number) => MathUtils.lerp(backs[row]![i]!, backs[row]![i + 1]!, across - i)
+  return -MathUtils.lerp(at(j), at(j + 1), up - j)
+}
+
+/** How much wider his body is at a place on it, of a build. */
+export function girth(breadth: number, x: number, y: number) {
   const smooth = MathUtils.smoothstep
-  for (let i=0; i<pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    const side = Math.abs(x)
-    if (y < 1.07 || y > 1.56) continue
-    const back = 1-smooth(z,-.09,.04)
-    const edge = 1.29 - back*.22 + side*side*1.2
-    const front = smooth(side,.095,.15) * smooth(y,1.27,1.36)
-    mask[i] = Math.max(front,back,smooth(side,.18,.25)) * smooth(y,edge-.04,edge+.035) *
-      (1-smooth(y,1.535,1.56)) * (1-smooth(side,.31,.36))
-    const key = [x,y,z].map(v=>v.toFixed(5)).join('/')
-    const id = welded.get(key) ?? i
-    welded.set(key,id)
-    ids[i] = id
-    if (id === i) {
-      points.set(i,[x,y,z])
-      adjacent.set(i,new Set())
-    }
-  }
-  mesh.geometry.setAttribute('yoke', new Float32BufferAttribute(mask,1))
-  for (let i=0; i<index.count; i+=3) {
-    for (let j=0; j<3; j++) {
-      const a = ids[index.getX(i+j)], b = ids[index.getX(i+(j+1)%3)]
-      if (a !== undefined && b !== undefined) {
-        adjacent.get(a)!.add(b)
-        adjacent.get(b)!.add(a)
-      }
-    }
-  }
-  for (let pass=0; pass<14; pass++) {
-    const next = new Map<number, number[]>()
-    for (const [id, neighbours] of adjacent) {
-      if (!neighbours.size || !mask[id]) continue
-      const mean = [0,0,0]
-      for (const other of neighbours) {
-        const p = points.get(other)!
-        for (let k=0;k<3;k++) mean[k] = mean[k]! + p[k]! / neighbours.size
-      }
-      next.set(id,points.get(id)!.map((v,k)=>v+(mean[k]!-v)*mask[id]!*.72))
-    }
-    next.forEach((p,id)=>points.set(id,p))
-  }
-  return (i: number) => points.get(ids[i]!)
+  // Fade towards shoulders, wrists and knees so the sockets stay on the rig.
+  return breadth * smooth(y,.43,.78) * (1-smooth(y,1.27,1.51)) * (1-smooth(Math.abs(x),.19,.34))
 }
 
 // A pleated back panel in the traveller's bind frame, weighted to the spine
@@ -76,7 +62,7 @@ export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
   const positions: number[] = [], colours: number[] = [], indices: number[] = []
   const weights: number[] = [], joints: number[] = []
   const base = new Color(cloakColour(style))
-  const trim = new Color(scout ? 0xb59a66 : herald ? 0xe3b963 : style === 'Wool' ? 0xa58d66 : 0xccad70)
+  const trim = threadOf(style)
   const cols = 64, rows = 64
   for (let j=0;j<=rows;j++) {
     const t = j/rows
@@ -87,8 +73,10 @@ export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
       const y = (1.485-.066*a*a)*(1-t) + end*t
       const width = (.246 + .048*t + .036*Math.sin(t*Math.PI))*(1+breadth*.38)
       const x = u*width + (scout ? -.043*t : 0)
-      const z = -.204 + .079*a*a*(1-t) - .056*t*t - .021*pleat*(.25+t)
-        - breadth*.15 + .075*Math.exp(-t*26)
+      // From under the cloth on his shoulders it falls free of his back.
+      const free = 1-MathUtils.smoothstep(y,1.1,1.33)
+      const close = (back(x,y)+.004)*(1+girth(breadth,x,y)*.78)
+      const z = MathUtils.lerp(close, -.204 + .079*a*a*(1-t) - .056*t*t - .021*pleat*(.25+t) - breadth*.15, free)
       positions.push(x,y,z)
       const border = Math.min(i,cols-i,rows-j)
       const diamond = Math.abs((i%8)-4) + Math.abs(rows-j-5) === 3

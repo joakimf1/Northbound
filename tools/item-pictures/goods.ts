@@ -15,7 +15,7 @@ import { ironHelmet } from '/src/items/helmet.ts'
 import { itemModel } from '/src/items/item-models.ts'
 import type { Lay } from '/src/items/picture-light.ts'
 
-const loader = new GLTFLoader()
+export const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
 const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const mixed = (a: number, b: number, t: number) => a + (b - a) * t
