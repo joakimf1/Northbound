@@ -235,15 +235,21 @@ export const ways: Record<string, Way> = {
   strand: [[-19, 34], [-42, 40], [-72, 44], [-104, 47], [-126, 52], [-136, 57]],
   lava: [[-27, 15], [-56, 2], [-88, -14], [-122, -38], [-156, -62], [-188, -82], [-210, -94]],
 }
-const segments = Object.values(ways).flatMap((way) => way.slice(1).map((b, i) => [way[i]!, b] as const))
-/** How far the nearest path is. */
+const segments = Object.values(ways).flatMap((way) => way.slice(1).map(([bx, bz], i) => {
+  const [ax, az] = way[i]!, dx = bx - ax, dz = bz - az
+  return { ax, az, dx, dz, long: dx * dx + dz * dz, x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) }
+}))
+/** How far the nearest path is, or 12 metres if none is nearer: it is asked
+ * for at every point of the land, and no one needs more. */
 export function wayDistance(x: number, z: number) {
-  let best = Infinity
-  for (const [[ax, az], [bx, bz]] of segments) {
-    const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
-    best = Math.min(best, Math.hypot(x - ax - t * dx, z - az - t * dz))
+  let best = 12 * 12
+  for (const s of segments) {
+    const beyond = Math.max(0, s.x0 - x, x - s.x1) ** 2 + Math.max(0, s.z0 - z, z - s.z1) ** 2
+    if (beyond >= best) continue
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.long))
+    best = Math.min(best, (x - s.ax - t * s.dx) ** 2 + (z - s.az - t * s.dz) ** 2)
   }
-  return best
+  return Math.sqrt(best)
 }
 
 // ---- what grows and lies about, by tiles of 50 metres

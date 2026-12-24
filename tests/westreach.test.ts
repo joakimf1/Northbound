@@ -6,7 +6,7 @@ import { before, test } from 'node:test'
 import { Motor } from '../src/character/motor.ts'
 import { columns } from '../src/westreach/basalt.ts'
 import { berth, boards, boats, bridge, built, fold, hay, houses, jetty, landing } from '../src/westreach/fossavik.ts'
-import { measure, type Ground } from '../src/westreach/ground.ts'
+import { area, cell, ground as groundOf, measure, type Ground } from '../src/westreach/ground.ts'
 import { falls, growth, height, mouth, outlet, places, river, riverHalf, riverLevel, shore, ways, wayDistance } from '../src/westreach/land.ts'
 import { nameOf, soundsOf, underfoot } from '../src/westreach/ambience.ts'
 import { hjaltiAtHome, westerners } from '../src/westreach/roster.ts'
@@ -88,6 +88,19 @@ test('the body stands on exactly the ground that is drawn, and on the boards', (
     // The bridge is drawn with a slight arch.
     assert.ok(Math.abs(motor.current.y - floor(motor.current.x, motor.current.z)) < 0.09, `${x}, ${z}: ${motor.current.y} against ${floor(x, z)}`)
   }
+})
+
+test('a wall that runs aslant ends in a line, whichever way it runs', () => {
+  const { cols, rows, x0, z0 } = area
+  // The middle of the squares that the edge of the wall goes through.
+  const along = (high: (i: number, j: number) => boolean, square: (k: number) => [i: number, j: number]) => {
+    const wall = groundOf(Float32Array.from({ length: cols * rows }, (_, k) => (high(k % cols, Math.floor(k / cols)) ? 6 : 0)))
+    return Array.from({ length: 9 }, (_, k) => square(k)).map(([i, j]) => wall.at(x0 + (i + 0.5) * cell, z0 + (j + 0.5) * cell))
+  }
+  assert.deepEqual(along((i, j) => i > j, (k) => [40 + k, 40 + k]), Array(9).fill(0), 'high ground in the north-east')
+  assert.deepEqual(along((i, j) => i + j < 80, (k) => [30 + k, 49 - k]), Array(9).fill(0), 'high ground in the north-west')
+  // Gentle ground keeps to the split of the solid ground.
+  assert.equal(groundOf(Float32Array.from({ length: cols * rows }, (_, k) => (k % cols > Math.floor(k / cols) ? 1 : 0))).at(x0 + 40.5 * cell, z0 + 40.5 * cell), 0.5)
 })
 
 test('every path can be walked both ways, over the ramp and the bridge', () => {

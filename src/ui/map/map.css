@@ -203,11 +203,22 @@
     height: calc(100vh - 60px);
     height: calc(100dvh - 60px);
   }
-  /* The row ends before the cross; a fourth chart draws the names closer. */
-  #local-map .map-tabs { flex-wrap: nowrap; gap: 0 14px; margin-right: 40px; padding: 0 0 0 4px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* The row ends before the cross, and fades there if it is longer; a fourth
+     chart draws the names closer. */
+  #local-map .map-tabs {
+    flex-wrap: nowrap;
+    gap: 0 14px;
+    margin-right: 46px;
+    padding: 0 12px 0 4px;
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 12px), transparent);
+  }
   #local-map .map-tabs button { flex: none; font-size: 16px; }
   #local-map .map-tabs:has(button:nth-child(4)) { gap: 0 9px; }
   #local-map .map-tabs:has(button:nth-child(4)) button { padding-inline: 0; font-size: 15px; }
+  #local-map .map-tabs:has(button:nth-child(4)) button span { display: none; }
   #local-map .map-close {
     position: absolute;
     top: 4px;

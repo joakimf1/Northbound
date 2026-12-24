@@ -8,9 +8,17 @@ import { bounds, height } from './land.ts'
 export const cell = 1.5
 export const area = { x0: bounds.x0 - 77, z0: bounds.z0 - 84, cols: 673, rows: 577 }
 
+/** Each square is two triangles, split from its south-west to its north-east
+ * corner. Where it is too steep to walk it is split the other way if that is
+ * how the land lies, or a wall that runs aslant would end in a row of fins.
+ * The solid ground (solids.ts) keeps to the first: nobody stands there. */
+export const aslant = (nw: number, sw: number, ne: number, se: number) =>
+  Math.max(nw, sw, ne, se) - Math.min(nw, sw, ne, se) > 1.2 * cell && Math.abs(nw - se) < Math.abs(sw - ne)
+
 export interface Ground {
   y: Float32Array
-  /** The height of the drawn and solid surface at any spot. */
+  /** The height of the drawn surface at any spot, and of the solid one
+   * wherever one can walk. */
   at(x: number, z: number): number
   /** How level it is there: 1 flat, 0 upright. */
   up(x: number, z: number): number
@@ -31,10 +39,9 @@ export function ground(y: Float32Array): Ground {
   const at = (x: number, z: number) => {
     const u = Math.max(0, Math.min(cols - 1.001, (x - x0) / cell)), v = Math.max(0, Math.min(rows - 1.001, (z - z0) / cell))
     const i = Math.floor(u), j = Math.floor(v), s = u - i, t = v - j, k = j * cols + i
-    // Each square is two triangles, split from its south-west to its north-east corner.
-    return s + t <= 1
-      ? y[k]! * (1 - s - t) + y[k + 1]! * s + y[k + cols]! * t
-      : y[k + cols + 1]! * (s + t - 1) + y[k + cols]! * (1 - s) + y[k + 1]! * (1 - t)
+    const nw = y[k]!, ne = y[k + 1]!, sw = y[k + cols]!, se = y[k + cols + 1]!
+    if (aslant(nw, sw, ne, se)) return s > t ? nw * (1 - s) + ne * (s - t) + se * t : nw * (1 - t) + sw * (t - s) + se * s
+    return s + t <= 1 ? nw * (1 - s - t) + ne * s + sw * t : se * (s + t - 1) + sw * (1 - s) + ne * (1 - t)
   }
   return {
     y,

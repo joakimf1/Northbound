@@ -8,11 +8,11 @@ import { cobbleShader } from '../world/seasons.ts'
 import { cragFrom, type Soil } from '../world/soil.ts'
 import { grassExtent, grassViewer } from '../world/turf.ts'
 import { exposed } from '../world/weather.ts'
-import { area, cell, type Ground } from './ground.ts'
+import { area, aslant, cell, type Ground } from './ground.ts'
 import { aboveTides, grows, wayDistance, type Cover } from './land.ts'
 
-const side = 64, row = side + 1, wide = side * cell
-/** Steps between the points drawn, and the distance each serves to. */
+const side = 64, wide = side * cell
+/** Cells between the points drawn, and the distance each serves to. */
 const levels = [[1, 70], [2, 190], [4, 420], [8, Infinity]] as const
 
 const colour = (hex: number) => new T.Color(hex)
@@ -72,9 +72,10 @@ const strand = (kind: Soil) => `
    // Stone by stone close up; farther off only their mean is left.
    float close = 1.-smoothstep(.05,.16,blur);
    if(close>0.){
-     vec2 pebble = cobbles(place.xz*vec2(9.,8.1));
-     vec3 stones = mix(vec3(.032,.031,.032),vec3(.172,.162,.150),pebble.x*pebble.x)*(.3+.85*pebble.y);
-     beach = mix(beach,mix(black,stones,step(fract(pebble.x*7.3),loose)),close);
+     vec2 big = cobbles(place.xz*vec2(6.3,5.4)), small = cobbles(place.xz*vec2(14.7,12.9)+4.);
+     vec2 pebble = mix(small,big,step(.6,fract(big.x*9.1))*smoothstep(.3,.42,big.y));
+     vec3 stones = mix(vec3(.034,.033,.034),vec3(.178,.167,.153),pebble.x*pebble.x)*(.35+.8*pebble.y);
+     beach = mix(beach,mix(black,stones,step(fract(pebble.x*7.3),loose)*smoothstep(.2,.42,pebble.y)),close);
    }
    beach = mix(beach,${literal(0x1c1b1d)},smoothstep(.6,0.,place.y));
    beach = mix(beach,${literal(0x4a484a)},smoothstep(.93,.63,up));
@@ -100,25 +101,25 @@ export function tint(x: number, z: number, y: number, up: number, into: T.Color)
   return into
 }
 
-/** Grid points, a skirt of as many again round the edge, and the triangles
- * of every level, each a list of its own over the same points. */
-function topology(step: number) {
-  const index: number[] = []
-  for (let j = 0; j < side; j += step)
-    for (let i = 0; i < side; i += step) {
-      const a = j * row + i, b = a + step * row
-      index.push(a, b, a + step, a + step, b, b + step)
-    }
-  const rim = [(i: number) => i, (i: number) => (row - 1 - i) * row, (i: number) => row * row - 1 - i, (i: number) => i * row + side]
+/** A square with `n` to a side, and the skirt that hangs from its edge: its
+ * points come after the others, side by side, each under the one that `rim`
+ * gives. */
+function topology(n: number) {
+  const row = n + 1, skirt: number[] = []
+  const rim = [(i: number) => i, (i: number) => i * row, (i: number) => n * row + i, (i: number) => i * row + n]
   rim.forEach((at, e) => {
-    for (let i = 0; i < side; i += step) {
-      const a = at(e === 1 || e === 3 ? side - i : i), b = at(e === 1 || e === 3 ? side - i - step : i + step), c = row * row + e * row + i, d = c + step
-      index.push(a, b, c, b, d, c, a, c, b, b, c, d)
+    for (let i = 0; i < n; i++) {
+      const a = at(i), b = at(i + 1), c = row * row + e * row + i, d = c + 1
+      // Seen from both sides.
+      skirt.push(a, b, c, b, d, c, a, c, b, b, c, d)
     }
   })
-  return { index, rim }
+  return { n, row, skirt, rim, points: row * row + 4 * row }
 }
-const kinds = levels.map(([step]) => topology(step))
+// Every level has points of its own: the slope at each is that of the land as
+// far as the next, or a wall between two of them would not be seen as steep.
+const kinds = levels.map(([step]) => ({ step, ...topology(side / step) }))
+const total = kinds.reduce((sum, k) => sum + k.points, 0)
 
 export function terrain(ground: Ground) {
   const material = (['plain', 'crag'] as const).map((kind) => {
@@ -148,54 +149,69 @@ export function terrain(ground: Ground) {
   })
   const root = new T.Group()
   root.name = 'westreach:ground'
+  // No cart has been here: one empty lane serves every piece.
+  const lane = new T.BufferAttribute(Float32Array.from({ length: total * 3 }, (_, i) => (i % 3 === 2 ? 0 : 9)), 3)
   const pieces: { mesh: T.Mesh; x: number; z: number; ranges: { start: number; count: number; crag: number }[]; level: number }[] = []
 
   function piece(pi: number, pj: number) {
-    const { cols, rows, x0, z0 } = area, y = ground.y, total = row * row + 4 * row
+    const { cols, rows, x0, z0 } = area, y = ground.y
     const position = new Float32Array(total * 3), normal = new Float32Array(total * 3), color = new Float32Array(total * 3), tide = new Float32Array(total)
     const up = new T.Vector3(), tone = new T.Color()
-    let top = -Infinity
-    for (let j = 0; j < row; j++)
-      for (let i = 0; i < row; i++) {
-        const ci = Math.min(cols - 1, pi * side + i), cj = Math.min(rows - 1, pj * side + j), k = cj * cols + ci, at = (j * row + i) * 3
-        const x = x0 + ci * cell, z = z0 + cj * cell, h = y[k]!
-        top = Math.max(top, h)
-        position.set([x, h, z], at)
-        up.set((y[ci ? k - 1 : k]! - y[ci < cols - 1 ? k + 1 : k]!), 2 * cell, y[cj ? k - cols : k]! - y[cj < rows - 1 ? k + cols : k]!).normalize().toArray(normal, at)
-        const above = aboveTides(x, z, h)
-        tide[j * row + i] = above
-        // Deep under the tides nothing of it shows.
-        if (above < -4) tints.field.toArray(color, at)
-        else tint(x, z, h, up.y, tone).multiplyScalar(0.9 + 0.22 * n(x * 0.19, z * 0.19)).toArray(color, at)
-      }
-    // Deep water all over: nothing to see.
-    if (top < -5) return
-    kinds[0]!.rim.forEach((from, e) => {
-      for (let i = 0; i < row; i++) {
-        const a = from(e === 1 || e === 3 ? side - i : i) * 3, b = (row * row + e * row + i) * 3
-        for (const array of [position, normal, color]) array.copyWithin(b, a, a + 3)
-        tide[b / 3] = tide[a / 3]!
-        position[b + 1]! -= 5
-      }
-    })
+    let top = -Infinity, first = 0
+    for (const { step, row, rim, points } of kinds) {
+      for (let j = 0; j < row; j++)
+        for (let i = 0; i < row; i++) {
+          const ci = Math.min(cols - 1, pi * side + i * step), cj = Math.min(rows - 1, pj * side + j * step), at = first + j * row + i
+          const x = x0 + ci * cell, z = z0 + cj * cell, h = y[cj * cols + ci]!
+          const west = Math.max(0, ci - step), east = Math.min(cols - 1, ci + step), north = Math.max(0, cj - step), south = Math.min(rows - 1, cj + step)
+          up.set((y[cj * cols + west]! - y[cj * cols + east]!) / ((east - west) * cell), 1, (y[north * cols + ci]! - y[south * cols + ci]!) / ((south - north) * cell)).normalize()
+          top = Math.max(top, h)
+          position.set([x, h, z], at * 3)
+          up.toArray(normal, at * 3)
+          tide[at] = aboveTides(x, z, h)
+          // Deep under the tides nothing of it shows.
+          if (tide[at]! < -4) tints.field.toArray(color, at * 3)
+          else tint(x, z, h, up.y, tone).multiplyScalar(0.9 + 0.22 * n(x * 0.19, z * 0.19)).toArray(color, at * 3)
+        }
+      rim.forEach((from, e) => {
+        for (let i = 0; i < row; i++) {
+          const a = first + from(i), b = first + row * row + e * row + i
+          for (const array of [position, normal, color]) array.copyWithin(b * 3, a * 3, a * 3 + 3)
+          tide[b] = tide[a]!
+          position[b * 3 + 1]! -= 3 + 3 * step
+        }
+      })
+      // Deep water all over: nothing to see.
+      if (top < -5) return
+      first += points
+    }
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position', new T.BufferAttribute(position, 3))
     geometry.setAttribute('normal', new T.BufferAttribute(normal, 3))
     geometry.setAttribute('color', new T.BufferAttribute(color, 3))
     geometry.setAttribute('tide', new T.BufferAttribute(tide, 1))
-    geometry.setAttribute('cartLane', new T.BufferAttribute(new Float32Array(total * 3).fill(9).map((v, i) => (i % 3 === 2 ? 0 : v)), 3))
+    geometry.setAttribute('cartLane', lane)
     project(geometry)
     // Bare rock is drawn with a shader of its own, so each level is sorted.
     const list: number[] = [], ranges: { start: number; count: number; crag: number }[] = []
-    for (const { index } of kinds) {
+    first = 0
+    for (const { step, n, row, skirt, points } of kinds) {
       const plain: number[] = [], crag: number[] = []
-      for (let t = 0; t < index.length; t += 3) {
-        const [a, b, c] = [index[t]!, index[t + 1]!, index[t + 2]!]
-        ;(Math.min(normal[a * 3 + 1]!, normal[b * 3 + 1]!, normal[c * 3 + 1]!) < cragFrom ? crag : plain).push(a, b, c)
-      }
+      const triangle = (a: number, b: number, c: number) =>
+        (Math.min(normal[a * 3 + 1]!, normal[b * 3 + 1]!, normal[c * 3 + 1]!) < cragFrom ? crag : plain).push(a, b, c)
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) {
+          const a = first + j * row + i, b = a + row, c = a + 1, d = b + 1
+          const [ya, yb, yc, yd] = [position[a * 3 + 1]!, position[b * 3 + 1]!, position[c * 3 + 1]!, position[d * 3 + 1]!]
+          // Far off no foot is set on it: there every square lies as the land does.
+          if (step > 1 ? Math.abs(ya - yd) < Math.abs(yb - yc) : aslant(ya, yb, yc, yd)) triangle(a, b, d), triangle(a, d, c)
+          else triangle(a, b, c), triangle(c, b, d)
+        }
+      for (let t = 0; t < skirt.length; t += 3) triangle(first + skirt[t]!, first + skirt[t + 1]!, first + skirt[t + 2]!)
       ranges.push({ start: list.length, count: plain.length, crag: crag.length })
       for (const i of plain) list.push(i)
       for (const i of crag) list.push(i)
+      first += points
     }
     geometry.setIndex(new T.BufferAttribute(Uint16Array.from(list), 1))
     geometry.computeBoundingSphere()

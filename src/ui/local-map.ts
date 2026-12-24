@@ -221,7 +221,9 @@ export function localMap(options: MapOptions) {
     tabKey = key
     const focused = tabs.contains(document.activeElement)
     tabs.replaceChildren(...list.map(([n, act]) => {
-      const tab = button(n, act)
+      const tab = button('', act), [the, world] = n.split(' known ')
+      // Four names share the width of a phone if "The known world" gives way.
+      tab.append(...(world ? [the + ' ', element('span', '', 'known '), world] : [n]))
       tab.setAttribute('aria-pressed', String(n === active))
       return tab
     }))

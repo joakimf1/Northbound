@@ -26,6 +26,8 @@ export function lawn(ground: Ground, built: (x: number, z: number) => boolean): 
       const kind = cover(x, z, y)
       if (kind === 'sand' || kind === 'rock' || kind === 'sinter') return
       if (riverDistance(x, z) < riverHalf(z) + 0.2 + 0.7 * r || wayDistance(x, z) < 0.6 + 0.55 * r || built(x, z)) return
+      // A tuft is wider than the foot of a wall it would lean on.
+      if (ground.up(x, z) < 0.72) return
       const lush = n(x * 0.07 + 11, z * 0.07), dry = n(x * 0.11, z * 0.13)
       const thin = { field: 0.03, heath: 0.04, birch: 0.06, marsh: 0.05, moss: 0.84 }[kind]
       if ((r * 7.31) % 1 < thin - 0.24 * lush) return

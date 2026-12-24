@@ -651,6 +651,8 @@ body.touch #motion {
   display: none;
 }
 body.touch header {
+  /* Its shade still reaches across the whole screen. */
+  right: -25%;
   transform: scale(0.8);
   transform-origin: top left;
 }
