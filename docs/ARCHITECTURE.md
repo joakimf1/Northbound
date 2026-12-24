@@ -26,7 +26,7 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 
 ## M1.6 depth and camera
 - Eleven displaced mountain meshes and two distant groves are decorative. The playable ground and colliders remain in cove.ts. Near and distant trees share a cutout branch atlas. Layer 1 excludes meadow patches and ground clutter from water reflections.
-- grain.ts caches tileable generated colour, roughness and normal maps. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
+- grain.ts caches tileable generated colour, roughness and normal maps, and lays them: `projectTimber` and `projectRound` along a board or a pole, `projectGround` over the land. `thirds` gives the lines on which a sheet must be folded to lie on the ground. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
 - The follow rig sweeps the lag, shoulder offset and boom separately. Centre, right and left are camera-relative. Reset view restores 58 degrees and centre framing. Teleports clear spring state.
 - lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Halo works out mip glow and screen-space sun shafts at a quarter of the size. Composite uses depth-weighted sampling, adds the halo and applies `exposure` and a filmic curve. The View effects toggle bypasses all of this but the exposure and the curve. Off-screen sources cannot produce shafts.
 - `draw` in lighting.ts places everything once, then draws the fjord's mirror if any sea shows (core/sighted.ts), then the picture. core/draw-order.ts has the order: what hides the rest first and nearest first, sea and sky last.
@@ -50,6 +50,8 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 ## Nature, weather and the waterfront
 - ecology.ts shapes the shared height samples. river(z) extends the creek to z=354 with a steep cascade around z=225. wilds.ts batches decorative vegetation per tile, reuses geometry and releases instance buffers on eviction. Existing tree positions drive both canopy types and collision.
 - climate.ts blends seven presets. Auto advances every 85 seconds and uses the local WorldClock season and player elevation. weather.ts controls sky, mist, cloud shade, wet surfaces and nearby precipitation. Wind, rain and delayed thunder start on input. Integrate the clock with a future shared simulation before persisting weather.
+- ecology.ts `fellCover` spreads heath and gravel over the fell above 93 m; soil.ts `bareTops` turns the mountain tops above it to bare rock. outpost-ground.ts `wornGround` says where feet have worn the grass away.
+- roofs.ts lists the rooms a traveller can walk into. Rain, snow, wet and moss stop at them, so every new enterable house belongs in that list. homestead-room.ts furnishes the player's house with joinery.ts.
 - sites.ts owns waterfront footprints and stable IDs. cove.ts removes intersecting vegetation. motor.ts adds solid boxes only outside the training course. waterfront.ts generates exterior props. No trading or crafting logic yet.
 
 ## M2.6 to M2.8 living landscape
