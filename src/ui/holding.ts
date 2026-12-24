@@ -1,4 +1,7 @@
 import './ledger.css'
+import { complete, plans, stage } from '../economy/farm.ts'
+import { lots } from '../world/farm-layout.ts'
+import { farmBook, type FarmPage } from './farm.ts'
 import { barleyStatus, tendBarley } from '../world/barley-state.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingTargets } from '../world/homestead-layout.ts'
@@ -16,6 +19,18 @@ import {
   wood,
 } from '../world/holding-state.ts'
 
+function yardTarget(game: GameState, pos: { x: number; z: number }) {
+  for (const lot of lots) {
+    const z = lot.id === 'pier' ? lot.z + lot.d / 2 : lot.z - lot.d / 2 - .85
+    if (Math.hypot(pos.x - lot.x, pos.z - z) >= 1.38 || !stage(game, lot.id)) continue
+    if (lot.id === 'storehouse' && complete(game, lot.id))
+      return { id: 'chest' as const, label: 'Open storehouse' }
+    const page: FarmPage = lot.id === 'hamlet' ? 'Settlement'
+      : lot.id === 'stable' && complete(game, lot.id) ? 'Livestock' : 'Buildings'
+    return { id: 'yard' as const, page, label: plans[lot.id].name + ' · ' + page }
+  }
+}
+
 export function holdingPanel(
   game: GameState,
   clearInput: () => void,
@@ -30,8 +45,9 @@ export function holdingPanel(
   panel.hidden = true
   panel.setAttribute('aria-label', 'Smallholding')
   document.body.append(hint, panel)
-  let mode: 'chest' | 'bench' | undefined
-  let near: (typeof holdingTargets)[number] | undefined
+  let mode: 'chest' | 'bench' | 'yard' | undefined
+  let page: FarmPage | undefined
+  let near: (typeof holdingTargets)[number] | ReturnType<typeof yardTarget>
   let note = ''
   let until = 0
 
@@ -43,6 +59,7 @@ export function holdingPanel(
     return control
   }
   function close() {
+    page = undefined
     mode = undefined
     panel.hidden = true
     note = ''
@@ -57,9 +74,19 @@ export function holdingPanel(
     panel.replaceChildren()
     const title = document.createElement('h2')
     title.textContent =
-      mode === 'chest' ? 'Smallholding chest' : 'Timber workbench'
+      page ? 'Your smallholding' : mode === 'chest' ? 'Smallholding chest' : 'Timber workbench'
     panel.append(title)
-    if (mode === 'chest') {
+    function turn(next?: FarmPage) {
+      page = next
+      note = ''
+      render()
+      panel.scrollTop = 0
+      panel.querySelector<HTMLButtonElement>(next ? 'button[aria-current]' : 'button')?.focus()
+    }
+    if (page) {
+      panel.append(farmBook(game, page, turn, refresh))
+      if (mode !== 'yard') panel.append(button(mode === 'chest' ? 'Back to chest' : 'Back to bench', () => turn()))
+    } else if (mode === 'chest') {
       try {
         const chest = chestInventory(game)
         const columns = document.createElement('div')
@@ -113,6 +140,7 @@ export function holdingPanel(
         button('Make two boards', () => refresh(planeBoards(game))),
       )
     }
+    if (!page) panel.append(button('Manage farm', () => turn('Buildings')))
     const status = document.createElement('p')
     status.setAttribute('aria-live', 'polite')
     status.textContent = note
@@ -126,6 +154,7 @@ export function holdingPanel(
     else if (near.id === 'barley') note = tendBarley(game)
     else {
       mode = near.id
+      if (near.id === 'yard') page = near.page
       panel.hidden = false
       hint.hidden = true
       clearInput()
@@ -172,6 +201,7 @@ export function holdingPanel(
             near = candidate
           }
         }
+        near ??= yardTarget(game, pos)
       }
       hint.hidden = !near
       if (near) {

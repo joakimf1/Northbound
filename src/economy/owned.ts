@@ -11,3 +11,6 @@ export function ownedIds(game: GameState): string[] {
   const saved = game.deltas.get(ownedId)
   return Array.isArray(saved) ? saved.filter((x): x is string => typeof x === 'string') : []
 }
+
+// Eirik cannot sell the finished storehouse while the player is raising it.
+export const storeWork = 'ravnhavn:property/yard/storehouse'

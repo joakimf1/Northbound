@@ -8,8 +8,32 @@ The soak (docs/SOAK_REPORT.md) earns about 49 silver a game day and ends 60 days
 
 - Something is worth saving for at every stage: a few days (a hired hand, the flock), a week or two (the field, the storehouse, the færing), and a month and more (ship shares).
 - Each purchase changes how the player's days go, not only how much they earn: a fuller harvest, a chest that holds a season's work, a boat that keeps fish alive, goods arriving while the player is away, a ship to wait for.
-- Passive income stays below active income and is paid in goods that still have to be sold, except the ship share, which carries real risk.
+- Passive income stays below active income and is paid in goods that still have to be sold, except for the ship share and the settlement contribution.
 - There is something to spend on every few days, without chores. Nothing breaks or starves if the player ignores it.
+
+## Expanding the holding
+
+Open the chest or bench with F (Use on touch) and choose **Manage farm**. Buildings occupy fixed surveyed lots above the sheep pasture. The pier is west of the public quay. Use F at a work site to check progress, at the storehouse to open the same chest or at the stable to tend the flock. The new buildings are exterior models with doorstep interactions. The original smallholding remains enterable.
+
+The player can commission one project at a time. Silver comes from the bag, boards and iron from the bag then the chest. Orders are paid once. The posts stand immediately, the frame at half the shifts and the finished structure after the last shift. Inga costs 48 silver for six consecutive days, including idle days. She adds a second shift per day. Arne's independent ten-day contract, work assignments and boat requirements are unchanged.
+
+| Project | Silver | Boards | Iron | Shifts | Result |
+|---|---:|---:|---:|---:|---|
+| Storehouse | 90 | 8 | 0 | 4 | 30 chest stacks. Eirik's immediate purchase still works, including on old saves. |
+| Stable | 80 | 10 | 0 | 4 | A horse in the yard and room for a ram and four young ewes. |
+| Smithy | 110 | 6 | 3 | 6 | Turn a board and an iron bar into twelve arrows. |
+| Fishing pier | 100 | 8 | 1 | 6 | Walkable deck and two dried fish per day. |
+| Birch Haven | 300 | 18 | 4 | 10 | Two new households and five silver per day in the chest. |
+
+Six ewes cost 160 silver through Sigrid or the livestock page. Once the stable stands, buy a ram for 55 silver. Each pairing takes four barley up front. Birth follows after five game days, weaning after three more. Each pair of additional ewes (rounded up) adds one wool on eligible days. The original winter feed and thin spring rules still apply. Found Birch Haven after securing the freehold from Hallvard, completing all four outbuildings and raising at least one ewe.
+
+The existing save format stores shifts, stock and the joiner's contract in world deltas under `ravnhavn:property/yard/`. The existing improvement record owns the completed storehouse. The estate clock handles elapsed days after sleep or reload. Production starts the day after completion. A full chest wastes deliveries under the existing estate rules. Prices, timing, site placement and the settlement name are playtest choices.
+
+### Design references
+
+[Widelands construction sites](https://github.com/widelands/widelands/blob/master/src/logic/map_objects/tribes/constructionsite.cc) map work progress to visible frames and manage supply queues in C++. [FreeCol's build queue](https://github.com/FreeCol/freecol/blob/sf-auto-merge/src/net/sf/freecol/common/model/BuildQueue.java) handles ordered colony production and completion policies in Java. Both are GPL projects. Northbound uses original TypeScript and existing Three.js joinery, rigs and Rapier. No code, art or dependencies were imported. A single prepaid project fits the bag and chest economy, avoids simulating deliveries and keeps geometry changes to stage boundaries.
+
+For review, start a new game at `#farmstead` for the bench with a stable and supplies, `#view-farmstead` for the completed yard or `#view-wharf` for the fishing pier. Normal starts grant none of these.
 
 ## What can be bought
 
@@ -80,11 +104,9 @@ All state is in the world deltas, so `SaveData` and `CURRENT_VERSION` do not cha
 
 A damaged value reads as nothing owned, no hand and no shares, never as an error (tests/save-fuzz.test.ts covers it).
 
-## Not done: left for Codex or later
+## Further work
 
-- Models. Nothing new is drawn: no fence for the field, no storehouse building, no færing hull, no knarr in the fjord, and Arne has no body. The state to read is `owns(game, id)` (src/economy/improvements.ts), `hand(game)` and `works(game, day)` (src/economy/farmhand.ts), and `knarrAt(day)` (src/economy/knarr.ts). Codex has first call on this.
-- Ordering goods from the south with a share, and a bigger ship of the player's own, crew and repairs.
-- Land tax or upkeep. Wages are the only running cost for now, so silver piles up again once everything is bought (see the soak below).
+Free placement, outbuilding interiors, daily routes for the two new households and additional livestock breeds remain open. The soak below predates the yard expansion.
 
 ## What the soak shows
 

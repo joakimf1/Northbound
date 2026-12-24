@@ -194,3 +194,30 @@ test('predator footprint stops a charge but does not steal a precise arrow hit',
   assert.ok(motor.current.z < 1)
   motor.dispose()
 })
+
+test('yard completion releases a player inside the frame and the pier can be walked from shore', async () => {
+  const { lots, farmSolids } = await import('../src/world/farm-layout.ts')
+  const land = createLand()
+  const motor = new Motor(land)
+  try {
+    const shop = lots.find(l => l.id === 'smithy')!
+    motor.setFarm(farmSolids(shop, 2))
+    motor.reset({ x: shop.x, z: shop.z }, shop.y + .12)
+    motor.setFarm(lots.flatMap(lot => farmSolids(lot, 3)))
+    const face = shop.z - shop.d / 2
+    assert.ok(motor.current.z < face)
+    for (let i = 0; i < 70; i++) motor.step(STEP, jog(0, 1))
+    assert.ok(motor.current.z < face)
+    const pier = lots.find(l => l.id === 'pier')!
+    motor.reset({ x: pier.x, z: 3 }, land.height(pier.x, 3))
+    for (let i = 0; i < 116; i++) motor.step(STEP, jog(0, -1))
+    assert.ok(motor.current.z < -2, 'walked along the deck')
+    assert.ok(Math.abs(motor.current.y - pier.y) < .06, 'remained above the sea')
+    motor.setFarm([])
+    motor.reset({ x: shop.x, z: face - 1 }, land.height(shop.x, face - 1))
+    for (let i = 0; i < 55; i++) motor.step(STEP, jog(0, 1))
+    assert.ok(motor.current.z > face, 'loading an empty yard removes the walls')
+  } finally {
+    motor.dispose()
+  }
+})

@@ -1,0 +1,24 @@
+#holding-panel .farm-book nav { display: flex; flex-wrap: wrap; gap: .3rem; }
+#holding-panel .farm-book [aria-current] { box-shadow: inset 0 -3px #ac7032; font-weight: bold; }
+#holding-panel .farm-book section {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  border-top: 1px solid #94774855;
+  padding: .6rem 0;
+}
+#holding-panel .farm-book section > div { flex: 1 1 14rem; }
+#holding-panel .farm-book section p { margin: .15rem 0 0; }
+#holding-panel .farm-book strong { font: 600 1rem Georgia, serif; color: var(--ink); }
+#holding-panel .farm-book button { margin: 0; }
+#holding-panel .farm-book button:disabled { opacity: .52; cursor: default; }
+#holding-panel .farm-book ol { display: flex; gap: .4rem; margin: 0 0 .7rem; padding: 0; }
+#holding-panel .farm-book li {
+  flex: 1;
+  list-style: none;
+  font: italic .9rem Georgia, serif;
+  border-top: 3px solid #94774855;
+  padding-top: .2rem;
+}
+#holding-panel .farm-book .built { border-top-color: #98602b; font-weight: bold; }

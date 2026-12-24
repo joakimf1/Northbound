@@ -1,10 +1,14 @@
-# Northbound handoff — 2026-12-22
+# Northbound handoff — 2026-12-24
 
 ## Resume here
 
 PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix), PR #133 (compass, hunting camp and stone), PR #134 (market day and ice fishing, deff065) and PR #135 (bodies for outlaws, outpost residents and market visitors, 68f26e4) are merged into main, all on 2026-12-22 with every GitHub check green.
 
-**Open:** claude/inspiring-darwin-3bi8qs (fighting, the inventory, the mist and the developer tools, below) is finished and in pull request #136. The owner wants Codex/ChatGPT to merge it (2026-12-22). It sits on top of main. Checked on the last code: typecheck, 836 unit tests, the build and all 44 browser tests. Nothing else is agreed next; ask the owner.
+PR #136 merged as 5214b25. **Farmstead** (Codex, `codex/farmstead`, 2026-12-24) implements the owner's request for building, labour, livestock and a settlement.
+- From the chest or bench choose Manage farm. See [Property](PROPERTY.md#expanding-the-holding) for the proposed balance, design references and test starts. [Screenshots](review/farmstead/README.md) show the yard and pier.
+- `economy/farm.ts` and `estate.ts` settle projects, Inga's shifts, sheep and settlement deliveries. The existing storehouse and Arne still work. `world/farm-*.ts`, `farmyard.ts`, `motor.ts` and `main.ts` cover geometry, people and collision. The holding panel, farm book, journal, tips and review starts expose them.
+- Checked typecheck, production build (existing chunk-size warning), all 124 unit test files, then six targeted files including the new Rapier crossing test. The farm Playwright scenario passed in Chromium. Visually checked the finished smithy, stable and pier in SwiftShader. No full browser suite or physical phone test.
+- Limits and next review. Fixed plots, doorstep interaction, one breeding species, two households with daytime animations. No enterable new interiors or autonomous settler routes. Playtest costs and timing and check the courtyard on a real GPU. No merge or deployment in this task.
 
 Fighting and the inventory (Claude, claude/inspiring-darwin-3bi8qs, 2026-12-22, owner request in four points: developer tools gone, odd mist with sharp edges at the start, fighting is dull with one kind of stroke, rebuild the inventory after a reference picture). Balance is PROPOSED. SYSTEMS.md has "Fighting" and "Items"; the README has the keys.
 - Developer tools: `devEnabled` knows a Codespace's address again, also behind `npm run preview`.
