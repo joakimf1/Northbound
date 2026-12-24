@@ -1,7 +1,8 @@
 import { MathUtils, Matrix4, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
 import { setWorldRotation } from './foot-ik.ts'
 import type { Side } from './fingers.ts'
-import { round, tips } from './grasp.ts'
+import { sink } from './fingers.ts'
+import { asideOf, round, tips } from './grasp.ts'
 
 // Shared analytic joint solver for oars, seated poses and hand targets.
 export function limbReach() {
@@ -132,12 +133,21 @@ export function fistReach(root: Object3D, which: Side) {
   const joints = [upper, lower, hand], were = joints.map(() => new Quaternion())
   const wrist = new Vector3(), fore = new Vector3(), from = new Vector3()
   const turn = new Quaternion(), own = new Quaternion(), roll = new Quaternion()
-  /** `goal` is on the haft, which runs along `thumb` the way the thumb is; `place` is where it lies in the hand. */
-  return (goal: Vector3, thumb: Vector3, place: Vector3, pole: Vector3, weight = 1, slants = tips as { least: number; most: number }) => {
+  const level = new Vector3()
+  /**
+   * `goal` is on the haft, which runs along `thumb` the way the thumb is.
+   * `place` is where it lies in the hand when it runs level across the palm,
+   * and comes back as where it lies now that it slants. A string lies in the
+   * fingers alone, and does not go down to the heel of the hand: `string`.
+   */
+  return (goal: Vector3, thumb: Vector3, place: Vector3, pole: Vector3, weight = 1, slants = tips as { least: number; most: number }, string = false) => {
+    const aside = string ? 0 : asideOf(hand)
+    level.copy(place)
     joints.forEach((joint, i) => were[i]!.copy(joint.quaternion))
     fore.copy(goal).sub(upper.getWorldPosition(from)).normalize()
     for (let i = 0; i < 4; i++) {
-      round(which, thumb, fore, turn, slants)
+      const slant = round(which, thumb, fore, turn, slants)
+      sink(place.copy(level), aside, slant)
       wrist.copy(goal).sub(from.copy(place).applyQuaternion(turn))
       reach(upper, lower, hand, wrist, pole)
       hand.getWorldPosition(fore).sub(lower.getWorldPosition(from)).normalize()

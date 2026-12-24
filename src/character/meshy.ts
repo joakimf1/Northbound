@@ -480,7 +480,7 @@ export async function loadMeshyTraveller() {
     const held = reachHint.copy(place)
     reachTo.copy(held).applyQuaternion(rightArm.hand.getWorldQuaternion(handWorld)).add(rightArm.hand.getWorldPosition(place))
     fetch(rightArm, reachTo.lerp(stringHand, retrieving), aimHint, retrieving, held)
-    takeString(stringHand, stands, held, aimHint, nocked)
+    takeString(stringHand, stands, held, aimHint, nocked, undefined, true)
     held.applyQuaternion(rightArm.hand.getWorldQuaternion(handWorld))
     stringHand.copy(rightArm.hand.getWorldPosition(reachTo)).add(held)
   }

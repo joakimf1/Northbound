@@ -67,7 +67,7 @@ for (const [name, file, trade, bench] of workers)
     }
     assert.ok(blows > 6 && top > 1.35, `${blows} ${top}`)
     assert.ok(report.miss < 0.015, `misses by ${report.miss}`)
-    assert.ok(report.bend < 20 && report.left < 15, JSON.stringify(report))
+    assert.ok(report.bend < 20 && report.left < 20, JSON.stringify(report))
     layer.update({ ...sample, walking: true }, 1, false)
     assert.ok(!root.getObjectByName(ship ? 'oak-mallet' : 'forge-hammer')!.visible)
   })

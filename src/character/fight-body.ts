@@ -5,7 +5,8 @@
 // slants across the palm as the arm stretches, and the elbow finds its place.
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
 import { setWorldRotation, solveTwoBone } from './foot-ik.ts'
-import { fistOf, handleOf } from './grasp.ts'
+import { sink, slantOf } from './fingers.ts'
+import { asideOf, fistOf, handleOf, tips } from './grasp.ts'
 import { lay, layHand } from './haft-hands.ts'
 import { itemBoard, layShield, type Board } from './shield-grip.ts'
 import { channel as at, channels, footing, rests, strokePose, type StrokePose } from './stroke-poses.ts'
@@ -171,8 +172,9 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     neutral: twistOf(bind(s + 'ForeArm').q.invert().multiply(bind(s + 'Hand').q)),
     /** How it lies on a haft held in both hands. */
     lay: lay(),
-    /** Where what it holds lies in the hand. */
+    /** Where what it holds lies in the hand when it runs level across the palm. */
     palm: hold.palm ?? fistOf(bone(s + 'Hand')),
+    aside: hold.palm ? 0 : asideOf(bone(s + 'Hand')),
   }))
   const hips = bone('Hips'), spine = spineParts.map(bone), neck = bone('Neck'), head = bone('Head')
 
@@ -239,6 +241,8 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     return a2
   }
 
+  /** Where what an arm holds lies in the hand, when it slants so much toward the fingers. */
+  const palmAt = ({ palm, aside }: (typeof arms)[number], slant: number, to: Vector3) => sink(to.copy(palm), aside, slant)
   /** Tells what is held, since a thick haft lies farther from the palm. */
   function takes(weapon?: Object3D, shield?: Object3D) {
     if (hold.palm) return
@@ -577,8 +581,9 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   function keepHold(share: number) {
     const [left, right] = arms as [(typeof arms)[number], (typeof arms)[number]]
     right.end.getWorldQuaternion(handQ)
-    a2.copy(right.palm).applyQuaternion(handQ).add(right.end.getWorldPosition(a1))
-    along.copy(Y).applyQuaternion(qb.copy(hold.mount).slerp(lies, share)).applyQuaternion(handQ)
+    along.copy(Y).applyQuaternion(qb.copy(hold.mount).slerp(lies, share))
+    palmAt(right, slantOf(1, along), a2).applyQuaternion(handQ).add(right.end.getWorldPosition(a1))
+    along.applyQuaternion(handQ)
     left.end.getWorldQuaternion(foreQ)
     setWorldRotation(left.end, foreQ.premultiply(qa.setFromUnitVectors(a1.copy(X).applyQuaternion(foreQ), along)))
     out.copy(left.palm).applyQuaternion(foreQ)
@@ -660,7 +665,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       arm.upper.getWorldPosition(shoulder)
       elbow(arm, to)
       const upper = shoulder.distanceTo(arm.lower.getWorldPosition(a2)), lower = a2.distanceTo(arm.end.getWorldPosition(a1))
-      layHand({ side: arm.side as 1 | -1, shoulder, upper, lower, palm: arm.palm, pole }, to, point, arm.lay, dt, foreQ, target, a2)
+      layHand({ side: arm.side as 1 | -1, shoulder, upper, lower, palm: arm.palm, aside: arm.aside, pole }, to, point, arm.lay, dt, foreQ, target, a2)
       bendTo(arm.upper, arm.lower, arm.end, target, pole.copy(a2), hinge.arms[i]!)
       roll(arm, foreQ)
     }
@@ -678,7 +683,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   /** The wrist's bend when the hand may roll round the weapon as it likes. */
   function strain(fore: Vector3) {
     const lies = Math.asin(MathUtils.clamp(fore.dot(point), -1, 1))
-    return Math.abs(lies - MathUtils.clamp(lies, -0.35, 0.85))
+    return Math.abs(lies - MathUtils.clamp(lies, tips.least, tips.most))
   }
 
   const easy = new Vector3(), toward = new Vector3(), last = new Vector3(), bent = Math.cos(0.72)
@@ -782,7 +787,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     // Behind the haft and the hand that holds it, or beside it where it
     // would go through the board, now or a moment later.
     arms[1]!.end.getWorldPosition(a1)
-    knuckles.copy(arms[1]!.palm).applyQuaternion(arms[1]!.end.getWorldQuaternion(qa)).add(a1)
+    palmAt(arms[1]!, held, knuckles).applyQuaternion(arms[1]!.end.getWorldQuaternion(qa)).add(a1)
     qa.copy(rootQ).invert()
     haftNow[0].copy(knuckles).sub(middle).applyQuaternion(qa)
     haftNow[1].copy(point).applyQuaternion(qa)
@@ -866,7 +871,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     // Try the elbow round its circle and take where the wrist is easiest.
     const aim = (swivel: number, slant: number, fingers = edge) => {
       handOn(1, slant, fingers, handQ)
-      wrist.copy(to).sub(knuckles.copy(arm.palm).applyQuaternion(handQ))
+      wrist.copy(to).sub(palmAt(arm, slant, knuckles).applyQuaternion(handQ))
       along.copy(wrist).sub(shoulder)
       const d = Math.min(along.length(), (l1 + l2) * 0.998)
       along.normalize()
@@ -876,7 +881,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       joint.copy(shoulder).addScaledVector(along, a).addScaledVector(out, h)
       return knuckle.copy(shoulder).addScaledVector(along, d).sub(joint).normalize()
     }
-    const best = (fore: Vector3) => hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(edge)), -0.35, 0.85)
+    const best = (fore: Vector3) => hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(edge)), tips.least, tips.most)
     let sum = 0, swivel = 0, slant = held
     for (let n = -7; n <= 7; n++) {
       const w = n * 0.19
@@ -929,7 +934,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
           toward.applyQuaternion(q)
         } else side0 = 0
       }
-      slant = hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(toward)), -0.35, 0.85)
+      slant = hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(toward)), tips.least, tips.most)
       rolled(fore, slant, leads)
     }
     held = slant

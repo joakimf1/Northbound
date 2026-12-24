@@ -294,17 +294,31 @@ const reach = Array.from({ length: 2 }, () => Array.from({ length: 4 }, () => ne
 const goal: Goal = { tip: new Vector3(), nail: new Vector3(), solids: Array.from({ length: 5 }, () => ({ a: new Vector3(), b: new Vector3(), radius: 0 })) }
 /** Folded over the fingers on a thin haft, or spread round a thick one: from these the thumb begins to look for its place. */
 const thumbs = [[0.4, -1, 0.25, 0.1, 0.4], [-0.25, 0.5, -0.9, -0.1, -0.2]] as const, better = new Float64Array(unknowns)
-/** So far each of its turns goes at once when the hand has the haft already. */
-const slides = 6 * deg
+/** So far each turn of the thumb, and each joint of a finger, goes at once when the hand has the haft already. */
+const slides = 6 * deg, slips = 9 * deg
+/** Some of them were not yet where they should be after the last call. */
+let underway = false
+/** Goes from `was` toward `to`, so far at once. */
+function goes(was: number, to: number, most: number) {
+  if (Math.abs(to - was) <= most) return to
+  underway = true
+  return was + Math.sign(to - was) * most
+}
 /**
  * A hand closed round a haft. `turns` keeps the thumb's own turns between
- * calls, so that a haft which only slants a little more takes a step or two
- * when the hand has it already.
+ * calls and `bent` the fingers', so that a haft which only slants a little
+ * more takes a step or two when the hand has it already.
  */
-export function closed(build: Build, shaft: Shaft, turns: Float64Array, out = pose(), has = false) {
+export function closed(build: Build, shaft: Shaft, turns: Float64Array, out = pose(), has = false, bent?: Float64Array) {
+  underway = false
   for (let f = 1; f < 5; f++) {
     plane(build, f, ahead, down)
     wrap(build, f, shaft, ahead, down)
+    if (bent) for (let k = 0; k < 3; k++) {
+      const i = (f - 1) * 3 + k
+      if (has) bends[k] = goes(bent[i]!, bends[k]!, slips)
+      bent[i] = bends[k]!
+    }
     turned(ahead, down, bends, f, out)
     if (f > 2) continue
     const line = chain(build.digits[f]!, bends)
@@ -332,7 +346,7 @@ export function closed(build: Build, shaft: Shaft, turns: Float64Array, out = po
     // A thumb that finds a better place on what it holds slides there.
     better.set(turns)
     bring(build, turns, goal, 3)
-    for (let k = 0; k < unknowns; k++) turns[k] = better[k]! + clamp(turns[k]! - better[k]!, -slides, slides)
+    for (let k = 0; k < unknowns; k++) turns[k] = goes(better[k]!, turns[k]!, slides)
   } else {
     let least = Infinity
     for (const begin of thumbs) {
@@ -346,14 +360,36 @@ export function closed(build: Build, shaft: Shaft, turns: Float64Array, out = po
   return out
 }
 
-/** Where the axis of a haft of this radius lies in the fist, level across the palm. */
-export function fistAt({ digits, palm }: Build, radius: number, out = new Vector3()) {
-  out.set(0, 0, 0)
-  for (let f = 1; f < 5; f++) out.addScaledVector(digits[f]!.root, 0.25)
+/** The middle of the fist, from side to side. */
+const midst = (digits: Build['digits']) => (digits[1]!.root.x + digits[2]!.root.x + digits[3]!.root.x + digits[4]!.root.x) / 4
+/** From the middle of the fist to the root of the index finger, across the palm. */
+export const asideAt = ({ digits }: Build) => Math.abs(digits[1]!.root.x - midst(digits))
+/**
+ * Moves `place`, where the middle of a level haft lies in the fist, to where
+ * it lies when the haft slants toward the fingers. It stays at the root of the
+ * index finger, `aside` from the middle, and goes down over the heel of the
+ * hand, which is thicker than the palm: else the index finger would have
+ * nothing but its tip to close with.
+ */
+export function sink(place: Vector3, aside: number, slant: number) {
+  const down = aside * Math.tan(clamp(slant, 0, 0.95))
+  place.y -= down
+  place.z -= 0.2 * down
+  return place
+}
+/** How a haft along `along` slants across the palm, toward the fingers on the side of the thumb, in radians. */
+export const slantOf = (side: 1 | -1, along: Vector3) => Math.atan2(along.x * side > 0 ? -along.y : along.y, Math.abs(along.x))
+
+/** Where the middle of a haft of this radius lies in the fist, when it slants so much. */
+export function fistAt(build: Build, radius: number, out = new Vector3(), slant = 0) {
+  const { digits, palm } = build
   // The knuckles in the middle, not the little finger's, say how far down.
-  out.y = (digits[1]!.root.y + digits[2]!.root.y + digits[3]!.root.y) / 3 + 0.002
-  out.z = (digits[2]!.root.z + digits[3]!.root.z) / 2 - palm - radius * 0.97
-  return out
+  out.set(
+    midst(digits),
+    (digits[1]!.root.y + digits[2]!.root.y + digits[3]!.root.y) / 3 + 0.002,
+    (digits[2]!.root.z + digits[3]!.root.z) / 2 - palm - radius * 0.97,
+  )
+  return sink(out, asideAt(build), slant)
 }
 
 /** An archer's hand on the string: knuckle, middle joint and tip. The little finger has no part in it. */
@@ -392,6 +428,8 @@ export class Hand {
   private readonly open: Pose
   private readonly shut = pose()
   private readonly turns = new Float64Array(unknowns)
+  private readonly bent = new Float64Array(12)
+  private underway = false
   private readonly last: Shaft = { at: new Vector3(Infinity), along: new Vector3(), radius: 0 }
   private string: Pose | undefined
   private shown = 0
@@ -412,13 +450,14 @@ export class Hand {
     for (const b of bones) b.updateMatrix(), (b.matrixAutoUpdate = false)
   }
   /** Where a haft of this radius lies in the fist, in metres in the bone's frame. */
-  fist(radius: number, out?: Vector3) { return fistAt(this.build, radius, out) }
+  fist(radius: number, out?: Vector3, slant?: number) { return fistAt(this.build, radius, out, slant) }
   /** Closes round `shaft`, or part of the way. */
   hold(shaft: Shaft, weight = 1) {
-    const { last } = this, moved = last.radius !== shaft.radius || last.at.distanceToSquared(shaft.at) > 1e-7 || Math.abs(last.along.dot(shaft.along)) < 0.9999
+    const { last } = this, moved = this.underway || last.radius !== shaft.radius || last.at.distanceToSquared(shaft.at) > 1e-7 || Math.abs(last.along.dot(shaft.along)) < 0.9999
     if (moved && weight > 0.001) {
       const near = last.radius === shaft.radius && Math.abs(last.along.dot(shaft.along)) > 0.97 && last.at.distanceToSquared(shaft.at) < 1e-4
-      closed(this.build, shaft, this.turns, this.shut, near)
+      closed(this.build, shaft, this.turns, this.shut, near, this.bent)
+      this.underway = underway
       last.at.copy(shaft.at), last.along.copy(shaft.along), (last.radius = shaft.radius)
     }
     this.show(weight, moved)

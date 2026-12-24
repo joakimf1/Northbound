@@ -42,7 +42,7 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 
 ## Daylight and atmosphere
 
-- dayControls owns the session WorldClock. Advance it on the fixed simulation tick only. The View panel seeks by game minute and preserves the day within a season. Pausing the calendar leaves weather, audio and character motion running.
+- dayControls owns the session WorldClock. Advance it on the fixed simulation tick only. The View panel (Esc → View) seeks by game minute and preserves the day within a season. Pausing the calendar leaves weather, audio and character motion running.
 - daylight.ts rotates the simulation sun toward the opening view. weather.ts derives the directional key, shadow direction, lamps, water and fog from this clock. night.ts approximates a 29.53-day lunar cycle. The sky shader draws stars, the Milky Way and aurora in both the main and reflected view.
 - mist.ts gives the ground mist its height and drift, and air.ts adds it to the fog of every material, so it thins out against the ground, houses and people instead of ending in an edge. The 49 flat banks it replaces cut sharply through whatever they met. Screen-space shafts sample clear depth and change colour with solar elevation. Cloud shadows are a moving approximation on exposed surfaces.
 

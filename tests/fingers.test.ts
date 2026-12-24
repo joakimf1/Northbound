@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { readdirSync } from 'node:fs'
 import { CylinderGeometry, Group, Mesh, Vector3, type Object3D } from 'three'
 import { closed, handOf, pose, type Side } from '../src/character/fingers.ts'
-import { fistOf, grasp } from '../src/character/grasp.ts'
+import { fistOf, grasp, tips } from '../src/character/grasp.ts'
 import { bodyOf } from './support/bodies.ts'
 import { digits, gripOf, handSkin } from './support/grip.ts'
 
@@ -38,13 +38,15 @@ for (const file of files)
       // Thicker than two thirds of its own fingers' length a hand does not get round.
       const long = build.digits[2]!.long.reduce((s, l) => s + l)
       for (const radius of [0.0093, 0.0125, 0.016, 0.0193, 0.022])
-        for (const slant of [-0.3, 0, 0.35, 0.8]) {
-          const shaft = { at: hand.fist(radius), along: running(side, slant), radius }, what = `${side}, ${mm(radius)}, ${slant}`
+        for (const slant of [-0.35, 0, 0.35, tips.most]) {
+          const shaft = { at: hand.fist(radius, undefined, slant), along: running(side, slant), radius }, what = `${side}, ${mm(radius)}, ${slant}`
           hand.hold(shaft)
           const { near, sides: flesh, inside } = gripOf(skin, shaft)
-          for (const digit of digits.slice(1)) assert.ok(Math.abs(near[digit]!) < 0.0045, `${what}: ${digit} is ${mm(near[digit]!)} from the haft`)
+          // Where a thin haft slants the most the little finger comes to the palm before it.
+          const steep = slant > 0.5
+          for (const digit of digits.slice(1)) assert.ok(Math.abs(near[digit]!) < (steep ? 0.006 : 0.0045), `${what}: ${digit} is ${mm(near[digit]!)} from the haft`)
           assert.ok(near.Thumb! > -0.0125 && near.Thumb! < 0.026, `${what}: the thumb is ${mm(near.Thumb!)} from the haft`)
-          assert.ok(flesh >= 5 && inside < 0.03, `${what}: flesh on ${flesh} of 8 sides, ${(inside * 100).toFixed(0)} % of it deep in the wood`)
+          assert.ok(flesh >= 5 && inside < (steep ? 0.05 : 0.03), `${what}: flesh on ${flesh} of 8 sides, ${(inside * 100).toFixed(0)} % of it deep in the wood`)
           if (radius > long * 0.22 || slant > 0.5) continue
           const tip = bone.worldToLocal(last.localToWorld(new Vector3(0, build.digits[0]!.long[2] / size, 0))).multiplyScalar(size)
           assert.ok(tip.z < shaft.at.z, `${what}: the thumb comes round to the front of it`)
@@ -76,7 +78,8 @@ test('a haft that slants in the hand is followed without a leap', async () => {
       const hand = handOf(boneOf(root, side))!, was = pose(), radius = 0.0145
       const bones = digits.flatMap((d) => [1, 2, 3].map((k) => root.getObjectByName(`mixamorig${side}Hand${d}${k}`)!))
       for (let i = 0; i <= 60; i++) {
-        hand.hold({ at: hand.fist(radius), along: running(side, 0.25 + 0.5 * Math.sin(i / 9)), radius })
+        const slant = 0.25 + 0.5 * Math.sin(i / 9)
+        hand.hold({ at: hand.fist(radius, undefined, slant), along: running(side, slant), radius })
         bones.forEach((bone, k) => {
           const turned = i ? was[k]!.angleTo(bone.quaternion) * (180 / Math.PI) : 0
           assert.ok(turned < 14, `${file} ${side}: ${bone.name} leaps ${turned.toFixed(0)} degrees`)

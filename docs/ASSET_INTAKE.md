@@ -11,7 +11,7 @@ Source: Meshy Text → AI image → Image to 3D, remeshed to 25,000 triangles, a
 - Height 1.80 m, Y up, metres in the mesh; the armature node carries a 0.01 scale (bones in centimetres). Feet rest at y = 0; hips at 0.835 m.
 - **Faces +Z.** The game's convention is −Z (ARCHITECTURE.md), so the adapter must rotate the model 180° about Y.
 - Mixamo-style skeleton, 24 joints: `mixamorig:Hips`, `Spine`, `Spine1`, `Spine2`, `Neck`, `Head`, `HeadTop_End`, `headfront`, left/right `Shoulder`, `Arm`, `ForeArm`, `Hand`, `UpLeg`, `Leg`, `Foot`, `ToeBase`. Mixamo clips should retarget directly.
-- **No finger bones.** Hands stay open, so weapon grips (M4) need finger bones, a closed-hand pose baked in, or a rig upgrade before sword and shield work looks right.
+- The source has no finger bones. The traveller got fingers on 2026-12-24, see "Hands".
 - Sockets to define on this rig: right/left hand (`mixamorig:RightHand`/`LeftHand`), hip and back (`mixamorig:Hips`/`Spine2`).
 
 ### Animations (15 clips)
@@ -148,7 +148,6 @@ The owner generated these on the 24-joint traveller and the 106-joint NPC rig. A
 - At the grip moment the arm is pulled onto the real grip with two-bone IK (meshy.ts `reach`). Measured hand error when the knife changes parent: 0.04–0.10 cm and 0.23–0.48°.
 - Sheath holster: across the small of the back on `Hips`, level, edge up, grip toward the right hand. Grip socket for the seax family solved so that the blade points forward and up with the edge down in `Fight_Idle`.
 - Review of the other uploads: usable later are block, both hit reactions, surrender, `stab3`, `losing` (ends face down) and `go_with_knife` (root drift). Rejected: the stand-alone fight idle, `stab`, `stab_2`, the side dodge and `unnvikelse2` (both dodges spin). The owner dropped the dodge.
-- Limit: the 24-joint traveller has no finger bones, so the hand stays open around the grip. The hands rig (`meshy-humanoid-hands-v1`) would close it.
 
 ## Seax stab and flinch (Meshy text-to-motion) — 2026-12-12
 
@@ -165,15 +164,19 @@ Later added the same way (3.84 → 3.88 MB): `Block` (retargeted from the owner'
 Added to `characters/npc-frostfang-raider.glb` with `tools/retarget-clips.mjs` from the owner's 106-joint upload (2.76 → 3.11 MB): `Block` (from `block_with_shield_or_underarm`), `Hit_React`, `Hit_React_2` (from `Hit_Reaction_1`), `Surrender` and `Fight_Idle` (from `Kampstilling`). Checked in three.js on the raider: the shield comes up in Block, he crouches behind it in Fight_Idle, both reactions recoil in place, and in Surrender he raises his arms (with the axe and shield, which are part of the mesh). He plays Brand, the sparring partner (src/character/sparring-partner.ts). His own `Left_Slash` is the attack: the axe crosses in front of him between about 0.66 and 0.9 s, so a touch counts in that window when the player is within 2.05 m and 66° of his facing (src/combat/sparring.ts `raiderTiming`). `Double_Combo_Attack` travels too far to use in place. After a bout he plays `Shrug` if he won.
 
 
-## Traveller oar grip, 2026-12-13
+## Hands — 2026-12-24
 
-The existing 24-joint traveller uses a Blender-baked shape while holding the oars. `tools/row-grip.py` imports the original GLB, adjusts the distal hand vertices and writes the offset and wrist calibration sidecar. The Blender script checks every source vertex against the GLB accessor before exporting. This branch leaves the GLB and its existing animation clips intact. The browser attaches the shape only if the loaded mesh matches the sidecar.
+Every figure but two has hands with fifteen finger joints each, `mixamorigRightHandThumb1` to `…Pinky3`, added to its file by `tools/rig-hands.ts`. The generated figures had coarse hands with fingers grown together and no joints beyond the wrist. From the wrist on they have MakeHuman's hand instead, as large as their own, in the same place and in the skin or gloves they had. `npc-frostfang-raider.glb` (fists closed round an axe) and `npc-peasant.glb` (fingers of his own) are left as they were.
 
 ```sh
-blender -b --python tools/row-grip.py -- public/assets/characters/meshy-traveller-male.glb src/character/oar-grip.json
+node tools/rig-hands.ts figure.glb out.glb
 ```
 
-The runtime aligns the wrists to the oars, closes the hands during the grasp and releases them when putting the oars away. The shape is specific to this traveller and this oar diameter. Recheck the hands after any model or oar change. This pass uses no new finger bones. The procedural fallback keeps its original hand shape.
+- Run it once, last of all the steps for a new figure. A figure that has finger joints already is left alone. `--mittens` is for hands modelled without fingers to lay the new ones on; only `npc-raider-chief.glb` needed it.
+- `tools/hand-fit.ts` finds the wrist, the palm and the tips of the modelled hand and lays the pattern on them, both hands together; `tools/hand-mesh.ts` cuts the old hand off, joins the new one to the cuff and carries the colours over.
+- The hand bones are turned so that they mean the same in every figure: +y from the wrist to the middle knuckle, +z out of the back of the hand, thumb at −x on a right hand and at +x on a left one. `userData.palm` on the hand and `long` and `thick` on each joint are the measures the fingers close by (`src/character/fingers.ts`).
+- Look at both hands afterwards, empty and closed round something thin and something thick, from the thumb's side, the palm and the back. `tests/fingers.test.ts` measures every figure in `public/assets/characters` by itself.
+- The pattern, `tools/hand-template.json`, is the right hand of **MakeHuman**'s base mesh with its default rig and weights: CC0 1.0, © Data Collection AB, Joel Palmius, Jonas Hauquier, https://github.com/makehumancommunity/makehuman (`makehuman/data/3dobjs/base.obj`, `makehuman/data/rigs/default.mhskel` and `default_weights.mhw`). Only the program's code is AGPL, and none of it is used. `tools/hand-template.mjs` makes it from those three files and refuses files that do not say CC0.
 
 ## Third batch: 31 unrigged Meshy models, reviewed 2026-12-22
 
@@ -193,10 +196,10 @@ Eleven are in the game: the outlaw, the three road raiders and the seven settler
 
 | File | Source model | Triangles | Packed | Height | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `characters/npc-outlaw.glb` | bandit_n | 19,105 | 1.93 MB | 1.80 m | hand axe, round shield |
-| `characters/npc-raider-chief.glb` | Bandit_L | 30,406 | 2.28 MB | 1.90 m | broad axe |
-| `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 0.89 MB | 1.78 m | bearded axe |
-| `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.51 MB | 1.74 m | hand axe |
+| `characters/npc-outlaw.glb` | bandit_n | 19,105 | 2.18 MB | 1.80 m | hand axe, round shield |
+| `characters/npc-raider-chief.glb` | Bandit_L | 30,406 | 2.49 MB | 1.90 m | broad axe |
+| `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 1.08 MB | 1.78 m | bearded axe |
+| `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.72 MB | 1.74 m | hand axe |
 
 The 24 joints of `meshy-humanoid-v1` at the traveller's rest rotations. Colour 2048², normal 1024², roughness 512², WebP. Clips: Idle, Walking and Running (the traveller's, unarmed); Idle_12, Alert, Armed_Walk, Axe_Chop, Block, Hit_React, Hit_React_2, Surrender and Shrug (Brand's, turned over bone by bone). The weapons are the game's own item models, not part of the figures. `Axe_Chop` is no longer played: the strokes are told in the game (`src/character/stroke-poses.ts`).
 
@@ -206,13 +209,13 @@ The 21 residents of Vikstrand, Ironwood and the small sites (`src/world/outpost-
 
 | File | Source model | Triangles | Packed | Height | Worn by |
 | --- | --- | --- | --- | --- | --- |
-| `characters/npc-settler-smith.glb` | Arms_Outstretched_Artisan | 33,340 | 1.33 MB | 1.80 m | Stein, Aslak |
-| `characters/npc-settler-woodsman.glb` | The_Spearman_of_Ashwood | 10,325 | 1.42 MB | 1.79 m | Haki, Sigurd, Dag |
-| `characters/npc-settler-hand.glb` | Medieval_Peasant | 10,235 | 1.45 MB | 1.76 m | Toke, Odd |
-| `characters/npc-settler-elder.glb` | The_Weathered_Wanderer | 18,994 | 1.73 MB | 1.76 m | Egil |
-| `characters/npc-settler-widow.glb` | The_Weathered_Matriarch | 9,095 | 1.07 MB | 1.63 m | Bera, Aud, Yrsa |
-| `characters/npc-settler-wife.glb` | Ironclad_Matron (4,542, rounded) | 18,168 | 1.19 MB | 1.66 m | Liv, Runa, Rannveig |
-| `characters/npc-settler-maid.glb` | Full_body_character_reference | 13,071 | 1.27 MB | 1.64 m | Vigdis, Eydis, Inga |
+| `characters/npc-settler-smith.glb` | Arms_Outstretched_Artisan | 33,340 | 1.47 MB | 1.80 m | Stein, Aslak |
+| `characters/npc-settler-woodsman.glb` | The_Spearman_of_Ashwood | 10,325 | 1.54 MB | 1.79 m | Haki, Sigurd, Dag |
+| `characters/npc-settler-hand.glb` | Medieval_Peasant | 10,235 | 1.56 MB | 1.76 m | Toke, Odd |
+| `characters/npc-settler-elder.glb` | The_Weathered_Wanderer | 18,994 | 1.84 MB | 1.76 m | Egil |
+| `characters/npc-settler-widow.glb` | The_Weathered_Matriarch | 9,095 | 1.17 MB | 1.63 m | Bera, Aud, Yrsa |
+| `characters/npc-settler-wife.glb` | Ironclad_Matron (4,542, rounded) | 18,168 | 1.28 MB | 1.66 m | Liv, Runa, Rannveig |
+| `characters/npc-settler-maid.glb` | Full_body_character_reference | 13,071 | 1.36 MB | 1.64 m | Vigdis, Eydis, Inga |
 
 Clips: Idle, Walking, Talk_Argue, Kneel and Wipe_Brow. Kneeling at work (`ground-work.ts`), hammering (`hammer-work.ts`) and the stances (`stances.ts`) are made in the game from the body itself, so they fit every figure.
 
@@ -221,12 +224,13 @@ Add the figure to `tools/figures.json` (source file, height, where the chin is, 
 1. `node tools/reduce-figure.mjs figure source.glb reduced.glb`. The body first with the head locked, then the head with the body locked. About 8,000 triangles in the head keeps a face; 15,000 spread evenly over the figure tore faces along the UV seams. `hands` gives the two hands their own number of triangles, for a figure whose hands are seen at work; `smooth` (degrees) is for a source shaded triangle by triangle; `rounded` cuts each triangle of a source with too few in four and lifts the new corners onto the curve; `complexion` evens out odd skin.
 2. `node tools/assemble-figure.mjs rest rest.json`, then `python3 tools/rig_figure.py figure reduced.glb rest.json out` (Blender as a module, bpy 5.3.1). `beside` in the recipe is a line of [y, x] points that keeps a skirt out of the hand and the cuff; `skirt` hangs the skirt from the hips and lets the thighs push it; `stride` shortens the steps under it. Finds the wrists and palms from the model, weighs a voxel shell when heat fails on the mesh itself, and turns limbs and palms to the traveller's rest pose so every grip and clip fits.
 3. `node tools/assemble-figure.mjs figure reduced.glb out figure.glb` puts it on the skeleton, makes the clips and sets the lowest sole on the ground in every frame. Then `tools/pack-characters.mjs`, once.
+4. `node tools/rig-hands.ts figure.glb`, once, for hands with fingers (see "Hands").
 
 Outfits (`src/character/outfits.ts`): five people per figure, dyed, woven, bearded and muddied in the shader from the one texture. A new figure needs its two garments described in `wardrobe`: share of red and green, spread, lightness and heights.
 
-Hands have no finger bones. For anyone who holds a tool `fist.ts` refines the hand and rolls the fingers round a shaft of the given radius, thumb across them. Look at the grip up close, from the front, the side and the back, before calling a clip done; tests/hammer-work.test.ts measures the wrists and where the head lands.
+Whoever holds something closes the hand round it by itself (`grasp.ts`). Look at the grip up close, from the front, the side and the back, before calling a clip done; tests/hammer-work.test.ts measures the wrists and where the head lands.
 
-Limits: legs can show through long skirts, idle hands are open, and the source models are not in the repository.
+Limits: legs can show through long skirts, and the source models are not in the repository.
 
 ## Weapons, shield and item pictures — 2026-12-22
 

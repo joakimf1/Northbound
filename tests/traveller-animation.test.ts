@@ -13,6 +13,7 @@ import type { Rig } from '../src/character/rig.ts'
 import { fistOf, handleOf } from '../src/character/grasp.ts'
 import { oarRadius } from '../src/seafaring/oar.ts'
 import { fighter, rigAsset, traveller } from './fighter.ts'
+import { heldAt } from './support/grip.ts'
 
 test('all traveller clips keep the skinned skeleton finite throughout playback', async () => {
   const { scene, animations } = await traveller()
@@ -66,8 +67,7 @@ test('both palm centres track the moving handles through the idle scan and fishi
     sit({ ...view, pull, onOars: Number(!fishing), lineGrip: Number(fishing) }, 1, 1)
     for (const [j, bone] of hands.entries()) {
       if (fishing && j === 1) continue
-      const at = fistOf(bone, fishing ? lineRadius : oarRadius).applyQuaternion(bone.getWorldQuaternion(new Quaternion()))
-        .add(bone.getWorldPosition(new Vector3()))
+      const at = heldAt(bone, fishing ? lineRadius : oarRadius, fishing ? view.right : view.shaftAxes[1 - j]!)
       const gap = at.distanceTo(view.handTargets[1 - j]!)
       assert.ok(gap < .003, bone.name + ' at frame ' + i + ' missed by ' + gap)
     }

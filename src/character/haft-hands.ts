@@ -6,6 +6,7 @@
 // forearm runs along the haft every way round is as good for the wrist, and
 // only the last two decide.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
+import { sink } from './fingers.ts'
 
 /** Of one hand, from frame to frame. */
 export interface Lay {
@@ -25,13 +26,15 @@ export interface Arm {
   shoulder: Vector3
   upper: number
   lower: number
-  /** Where a haft lies in the closed hand, in the frame of its bone. */
+  /** Where a haft that runs level across the palm lies in the closed hand, in the frame of its bone. */
   palm: Vector3
+  /** How far from there one that slants stays in its place (`sink` in fingers.ts). */
+  aside: number
   /** The usual place of the elbow, as a direction. */
   pole: Vector3
 }
 
-const slants = { least: -0.45, most: 0.9 } as const
+const slants = { least: -0.45, most: 0.75 } as const
 /** Radians an elbow goes round, and a hand rolls round the haft in a second. */
 const round = 1.33, rolls = 42
 /** How many places are tried round the haft and to each side of the elbow's own before the best is looked at closely. */
@@ -39,7 +42,7 @@ const places = 9, elbows = 3
 
 const p = new Vector3(), e1 = new Vector3(), e2 = new Vector3(), k = new Vector3(), thumb = new Vector3(), ahead = new Vector3(), palm = new Vector3()
 const line = new Vector3(), out = new Vector3(), aside = new Vector3(), fore = new Vector3(), bone = new Vector3(), flat = new Vector3(), wrist = new Vector3()
-const m = new Matrix4()
+const fist = new Vector3(), m = new Matrix4()
 let slant = 0
 
 /** Puts the hand `roll` round the haft and the elbow `swivel` round the arm, and tells how ill at ease that is. */
@@ -49,7 +52,8 @@ function tried(arm: Arm, to: Vector3, roll: number, swivel: number, lies: number
   thumb.copy(p).multiplyScalar(c).addScaledVector(k, -s)
   ahead.copy(p).multiplyScalar(s).addScaledVector(k, c)
   palm.crossVectors(p, k)
-  wrist.copy(to).addScaledVector(thumb, side * arm.palm.x).addScaledVector(ahead, -arm.palm.y).addScaledVector(palm, side * arm.palm.z)
+  sink(fist.copy(arm.palm), arm.aside, lies)
+  wrist.copy(to).addScaledVector(thumb, side * fist.x).addScaledVector(ahead, -fist.y).addScaledVector(palm, side * fist.z)
   line.copy(wrist).sub(shoulder)
   const d = MathUtils.clamp(line.length(), Math.abs(upper - lower) + 0.02, (upper + lower) * 0.998)
   line.normalize()

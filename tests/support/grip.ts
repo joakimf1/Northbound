@@ -1,7 +1,15 @@
 // How the skin of a hand lies round a haft: measured from the posed points of
 // the fingers themselves, whatever closed them.
-import { SkinnedMesh, Vector3, type Object3D } from 'three'
-import type { Shaft, Side } from '../../src/character/fingers.ts'
+import { Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { slantOf, type Shaft, type Side } from '../../src/character/fingers.ts'
+import { fistOf } from '../../src/character/grasp.ts'
+
+/** Where the middle of a haft that runs along `along` in the world lies in a hand, in the world. */
+export function heldAt(bone: Object3D, radius: number, along: Vector3) {
+  const turn = bone.getWorldQuaternion(new Quaternion())
+  const slant = slantOf(bone.name.includes('Right') ? 1 : -1, along.clone().applyQuaternion(turn.clone().invert()))
+  return fistOf(bone, radius, new Vector3(), slant).applyQuaternion(turn).add(bone.getWorldPosition(new Vector3()))
+}
 
 export const digits = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'] as const
 

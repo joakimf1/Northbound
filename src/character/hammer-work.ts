@@ -8,7 +8,7 @@ import { hammerHead, malletHead, shaft, worn } from '../world/workpieces.ts'
 import { benches, type Bench, type Point, type Trade } from './benches.ts'
 import type { Side } from './fingers.ts'
 import { setWorldRotation } from './foot-ik.ts'
-import { fistOf } from './grasp.ts'
+import { asideOf, fistOf, reseat } from './grasp.ts'
 import { lay, layHand, type Lay } from './haft-hands.ts'
 import { boundTurn } from './limb-reach.ts'
 
@@ -86,7 +86,9 @@ interface Arm {
   hand: Object3D
   /** How the hand is turned from the forearm when neither is wrung. */
   rest: Quaternion
+  /** Where a haft lies in it (`Arm` in haft-hands.ts). */
   fist: Vector3
+  aside: number
   tool: Object3D
   lay: Lay
   /** The tool in the hand. */
@@ -135,11 +137,10 @@ export function hammerWork(root: Object3D, trade: Trade, bench = benches[trade])
       const tool = side === 'Right' ? strikingTool(ship) : heldTool(ship), unit = 1 / hand.getWorldScale(new Vector3()).x
       const radius = side === 'Right' ? thick.Right : ship ? thick.chisel : thick.tongs, fist = fistOf(hand, radius)
       tool.userData.handle = { at: [0, 0, 0], along: [1, 0, 0], radius }
-      tool.position.copy(fist).multiplyScalar(unit)
       tool.scale.setScalar(unit)
       tool.visible = false
       hand.add(tool)
-      return [{ side, upper, lower, hand, rest: a.invert().multiply(b), fist, tool, lay: lay(), own: new Quaternion() }]
+      return [{ side, upper, lower, hand, rest: a.invert().multiply(b), fist, aside: asideOf(hand), tool, lay: lay(), own: new Quaternion() }]
     })
   }
 
@@ -177,12 +178,13 @@ export function hammerWork(root: Object3D, trade: Trade, bench = benches[trade])
     const shoulder = upper.getWorldPosition(from), long = shoulder.distanceTo(lower.getWorldPosition(b)), fore = b.distanceTo(hand.getWorldPosition(free))
     hand.getWorldQuaternion(before)
     pole.applyQuaternion(basis)
-    layHand({ side: side === 'Right' ? 1 : -1, shoulder, upper: long, lower: fore, palm: arm.fist, pole }, fist,
+    layHand({ side: side === 'Right' ? 1 : -1, shoulder, upper: long, lower: fore, palm: arm.fist, aside: arm.aside, pole }, fist,
       axis.set(1, 0, 0).applyQuaternion(target), arm.lay, dt, turn, wrist, way, side === 'Right' ? to.set(0, 1, 0).applyQuaternion(target) : undefined)
     pole.copy(way)
     if (side === 'Left') frame(axis, arm.lay.fingers, target)
     // The tool stays in the hand also on its way to the work.
     tool.quaternion.copy(own.copy(turn).invert().multiply(target))
+    reseat(tool)
     target.copy(turn).slerp(before, 1 - blend)
     wrist.lerp(free, 1 - blend)
     reach(arm)

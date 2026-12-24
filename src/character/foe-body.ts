@@ -3,7 +3,7 @@
 import { Quaternion, Vector3, type Object3D } from 'three'
 import { foeAttacks, strokeAt, type FoeAttack } from '../combat/foe-attacks.ts'
 import { fightBody, itemHold, type Hold, type Shown } from './fight-body.ts'
-import { grasp } from './grasp.ts'
+import { grasp, reseat } from './grasp.ts'
 import { reactions, smooth, type Blow } from './reactions.ts'
 import { itemBoard, seatShield, type Board } from './shield-grip.ts'
 import { driven, inGrip, rests, type Grip, type StrokePose } from './stroke-poses.ts'
@@ -59,7 +59,7 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
   const shielded = grip === 'one' && (!!shield || !weapon)
   const carries = shielded ? { cover: 0 } : grip === 'one' ? { freeHand: true } : { both: true }
   const covered = shielded ? 'wall' : grip === 'one' ? 'parry' : 'bar'
-  const seat = weapon?.quaternion.clone(), hands = grasp(model)
+  const seat = weapon?.quaternion.clone(), at = weapon?.position.clone(), hands = grasp(model)
   body.takes(weapon, shield)
   let up = 0, breath = Math.random() * 3, covers = 0, ported = 0
   let caught = 0, since = Infinity
@@ -71,7 +71,7 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
     /** Before anything else moves the figure. */
     restore() {
       body.restore()
-      if (seat) weapon!.quaternion.copy(seat)
+      if (seat) weapon!.quaternion.copy(seat), weapon!.position.copy(at!)
     },
     /** After the clips have posed him and he stands where he should. */
     update(dt: number, { guard, attack, time = 0, count = 0, blocks, jolts: told = caught, crowded, blow, taken, strides = 0 }: Fighting, floor: (x: number, z: number) => number) {
@@ -118,6 +118,7 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
       }, floor)
       if (seat && share) {
         weapon!.quaternion.slerp(body.lies, share)
+        reseat(weapon!)
         weapon!.updateMatrixWorld(true)
       }
       if (shield) seatShield(shield, share ? body.boardFaces : itemBoard.faces, share)

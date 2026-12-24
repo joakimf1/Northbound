@@ -4,7 +4,7 @@
 // no hand: whoever puts the hand there tells so with `take`. The fingers come
 // last in a frame, when arms and things are where they should be.
 import { MathUtils, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
-import { handOf, type Shaft, type Side } from './fingers.ts'
+import { asideAt, handOf, slantOf, type Shaft, type Side } from './fingers.ts'
 
 /** What of a thing the fingers go round, in its own frame, in metres. */
 export type Handle = Readonly<Shaft>
@@ -54,24 +54,37 @@ export function handleOf(model: Object3D): Handle {
 
 /** The fist of a hand that is modelled closed. */
 const stiff = new Vector3(0, 0.102, -0.035)
-/** Where the axis of a haft of this radius lies in a closed hand, in metres in the frame of its bone. */
-export function fistOf(bone: Object3D, radius = usual, out = new Vector3()) {
-  return handOf(bone)?.fist(radius, out) ?? out.copy(stiff)
+/** Where the axis of a haft of this radius lies in a closed hand, in metres in the frame of its bone, when it slants so much toward the fingers. */
+export function fistOf(bone: Object3D, radius = usual, out = new Vector3(), slant = 0) {
+  return handOf(bone)?.fist(radius, out, slant) ?? out.copy(stiff)
+}
+/** How far from the middle of the fist a haft stays in its place when it slants (`sink` in fingers.ts). */
+export function asideOf(bone: Object3D) {
+  const hand = handOf(bone)
+  return hand ? asideAt(hand.build) : 0
 }
 
+const runs = new Vector3()
 /** Where a model that is turned `turn` in the hand has its origin, with its handle in the fist: in metres. */
 export function seatIn(bone: Object3D, model: Object3D, turn: Quaternion, out = new Vector3()) {
-  const { at, radius } = handleOf(model)
-  return fistOf(bone, radius, out).sub(p.copy(at).applyQuaternion(turn))
+  const { at, along, radius } = handleOf(model), hand = handOf(bone)
+  const slant = hand ? slantOf(hand.build.side, runs.copy(along).applyQuaternion(turn)) : 0
+  return fistOf(bone, radius, out, slant).sub(p.copy(at).applyQuaternion(turn))
+}
+/** Puts a model in the fist of the hand it hangs in, as it is turned there now. */
+export function reseat(model: Object3D) {
+  const bone = model.parent!
+  seatIn(bone, model, model.quaternion, model.position).divideScalar(bone.getWorldScale(b).x)
 }
 
 const haftIn = new Vector3(), aheadIn = new Vector3(), side = new Vector3()
 /** So far a haft tips from square across the palm, toward the fingers and away from them, in radians. */
-export const tips = { least: -0.35, most: 0.85 } as const
+export const tips = { least: -0.35, most: 0.72 } as const
 /**
  * How a hand lies round a haft that runs along `thumb`, the way its thumb is,
  * at the end of a forearm along `fore`: the haft slants across the palm as
- * the forearm comes to it, and the wrist gives only what is left.
+ * the forearm comes to it, and the wrist gives only what is left. Returns how
+ * much it slants.
  */
 export function round(which: Side, thumb: Vector3, fore: Vector3, out: Quaternion, { least, most }: { least: number; most: number } = tips) {
   const slant = MathUtils.clamp(Math.asin(MathUtils.clamp(thumb.dot(fore), -1, 1)), least, most)
@@ -79,7 +92,8 @@ export function round(which: Side, thumb: Vector3, fore: Vector3, out: Quaternio
   haftIn.set(way * c, s, 0), aheadIn.set(-way * s, c, 0)
   q.setFromRotationMatrix(m.makeBasis(haftIn, aheadIn, side.crossVectors(haftIn, aheadIn))).invert()
   a.copy(fore).addScaledVector(thumb, -fore.dot(thumb)).normalize()
-  return out.setFromRotationMatrix(m.makeBasis(thumb, a, side.crossVectors(thumb, a))).multiply(q)
+  out.setFromRotationMatrix(m.makeBasis(thumb, a, side.crossVectors(thumb, a))).multiply(q)
+  return slant
 }
 
 /** What hangs in a hand. */
@@ -128,7 +142,7 @@ function both(bones: readonly (Object3D | undefined)[]) {
       if (!one) return
       one.bone.updateWorldMatrix(true, false)
       into(one, at, along, radius)
-      const { shaft, hand } = one, far = hand.fist(radius, b)
+      const { shaft, hand } = one, far = hand.fist(radius, b, slantOf(hand.build.side, shaft.along))
       shaft.at.addScaledVector(shaft.along, -a.copy(shaft.at).sub(far).dot(shaft.along)).sub(far).clampLength(0, astray).add(far)
       one.told = weight
       one.string = false
@@ -157,8 +171,8 @@ function both(bones: readonly (Object3D | undefined)[]) {
           if (haft?.userData.twoHanded) {
             bone.updateWorldMatrix(true, false), haft.updateWorldMatrix(true, false)
             const { at, along, radius } = handleOf(haft)
-            const far = hand.fist(radius, b)
             into(one, a.copy(at).applyMatrix4(haft.matrixWorld), p.copy(along).transformDirection(haft.matrixWorld), radius)
+            const far = hand.fist(radius, b, slantOf(hand.build.side, shaft.along))
             shaft.at.addScaledVector(shaft.along, side.copy(far).sub(shaft.at).dot(shaft.along))
             want = 1 - MathUtils.smoothstep(shaft.at.distanceTo(far), 0.02, 0.06)
           }

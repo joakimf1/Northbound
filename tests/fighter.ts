@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Sheath } from '../src/character/draw.ts'
 import { gear } from '../src/character/gear.ts'
-import { fistOf, handleOf } from '../src/character/grasp.ts'
+import { handleOf } from '../src/character/grasp.ts'
 import { loadMeshyTraveller } from '../src/character/meshy.ts'
 import { playerStrokes } from '../src/character/player-strokes.ts'
 import { propPose, reachOf } from '../src/character/prop-pose.ts'
@@ -17,6 +17,7 @@ import { sweepHit, type Capsule } from '../src/combat/sweep.ts'
 import { Equipment } from '../src/items/equipment.ts'
 import { itemModel, useItemAsset } from '../src/items/item-models.ts'
 import { registry } from '../src/items/kit.ts'
+import { heldAt } from './support/grip.ts'
 
 /** A character file with only its image references removed. */
 export const rigAsset = (name: string) => bare('characters/' + name)
@@ -108,9 +109,7 @@ export async function fighter(weapon: string, shield = false) {
     },
     /** How far the left palm is from the middle of the haft. */
     palmGap() {
-      const left = actor.bones.leftHand
-      left.localToWorld(fistOf(left, handleOf(prop).radius, palm).divideScalar(left.getWorldScale(size).x))
-      prop.worldToLocal(palm)
+      prop.worldToLocal(palm.copy(heldAt(actor.bones.leftHand, handleOf(prop).radius, size.set(0, 1, 0).transformDirection(prop.matrixWorld))))
       return Math.hypot(palm.x, palm.z) * prop.getWorldScale(size).x
     },
     /** How near the weapon comes to the middle of the head. */
