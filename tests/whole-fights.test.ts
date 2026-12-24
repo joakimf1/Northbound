@@ -16,6 +16,7 @@ import { loadArms, rigAsset } from './fighter.ts'
 import { boardOf, watch } from './natural.ts'
 
 const dt = 1 / 60
+const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 /** What the player does all along. */
 const plays = {
   stands: {}, 'comes close': { walks: 3 }, 'backs away': { walks: -1.6 }, circles: { round: 1.4 },
@@ -33,6 +34,9 @@ const moving = {
 } as const
 
 async function fighter(t: TestContext, person: Person, manner: Manner) {
+  // Where in a breath he begins is left to chance in the game. Here every run
+  // is the same; SEED=2 and so on try others.
+  t.mock.method(Math, 'random', seeded(Number(process.env.SEED ?? 1) * 104729))
   t.mock.method(GLTFLoader.prototype, 'loadAsync', (url: string) => rigAsset(decodeURIComponent(url).split('/').at(-1)!.replace(/\.glb.*$/, '')))
   await loadArms()
   const actor = roadActor(person, manner)
@@ -61,8 +65,7 @@ for (const [manner, person] of each) {
     const wrong: string[] = []
     const seen = new Set<string>()
     for (const [name, play] of Object.entries(plays) as [string, { walks?: number; round?: number; defence?: Defence; blows?: 'plain' | 'kick' }][]) {
-      let seed = 7919
-      const band = new RoadBand({ x: 0, z: -8 }, [manner], { random: () => (seed = (seed * 16807) % 2147483647) / 2147483647 }), m = band.members[0]!
+      const band = new RoadBand({ x: 0, z: -8 }, [manner], { random: seeded(7919) }), m = band.members[0]!
       const at: Quarry = { x: 0, z: 0, yaw: 0, swings: false, mighty: false }
       const place = () => {
         actor.root.position.set(m.at.x, 0, m.at.z)
