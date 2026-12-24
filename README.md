@@ -139,6 +139,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | Esc → View → Graphics | Low, Medium, High or Ultra. Desktop starts on High, a phone on Low and a tablet on Medium, with post-processing off on both; a frame-rate watchdog steps down once if a device stays under about 24 fps until you pick a setting yourself. Camera and sound settings remain independent. |
 | U / Escape | Hide everything that lies over the world / show it again |
 | Esc → View | Toggle footsteps or enter fullscreen where supported |
+| Esc → View → Music | How loud the music is, from Off to 100%. Calm tunes come and go in the villages, on the road and at sea, with long silences; a fight brings drums and horns. |
 | Create character | Open the preview from the main menu before starting a new game. Choose the original fur, a leather shoulder piece or one of three cloth cloaks. Scout, Voyager and Herald move with the wind, your stride and your rowing pose. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
 | X / Z or click / B | Draw or stow / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Press 5 to kick. B and Z together use the shield when equipped, unless a counter is ready. |
@@ -150,7 +151,7 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | T / R / H | Training course / reset to pier / return to cabin trail |
 | Esc → View → Pose | Inspect or freeze a gait in place. Choose Live or close the panel to resume |
 | F3 | Frame and renderer counters |
-| Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls). The browser keeps these across saves. Camera shake follows Esc → View → Camera motion. |
+| Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls, music). The browser keeps these across saves. Camera shake follows Esc → View → Camera motion. |
 | Esc → Settings → Developer | Developer tools, only in `npm run dev`, in a Codespace or with `?dev` in the address, and only from the pause menu: flight, speed ×1 to ×10 for walking and flying, immortality (wolves, the bear, the draug, road raiders and the outlaw cannot wound you; Brand's bouts stay fair), silver, any item, time skips, a jump to the next market day or to the winter ice, travel to 18 places, befriend everyone, own every improvement, a finished longhouse and the hersir oath. Changes are real game state; a save keeps them. |
 | O (developer) | Fly or land. In flight Space rises, C sinks and Shift is fast; you pass through anything. Landing drops you onto the ground below. |
 
@@ -175,6 +176,10 @@ The smoke test serves the production build on port 4173. Set CHROMIUM_PATH to an
 Choose one path. For Git integration, connect the repository to Cloudflare Pages, use the repository root, set NODE_VERSION to 24, build with `npm run build` and publish only `dist`. Use a branch preview first. Verify the sky, water, camera and F3 panel before promoting main. No server functions or secrets are needed by the game.
 
 Alternatively, the checks workflow can publish a verified main push to an existing Cloudflare Pages Direct Upload project. Configure GitHub Actions secrets CLOUDFLARE_API_TOKEN (Pages edit access) and CLOUDFLARE_ACCOUNT_ID, then set the repository variable NORTHBOUND_PAGES_PROJECT to the project name. Leave it unset for Git integration. Pull requests never run the publish step. See [Cloudflare CI guide](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+## Credits
+
+The music is Northbound's own, played by recordings from two free libraries (CC0 1.0): the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, and [VSCO 2: Community Edition](https://github.com/sgossner/VSCO-2-CE), recorded by Sam Gossner (Versilian Studios) and Simon Dalzell (Ivy Audio). Where everything else comes from is written in docs/ASSET_INTAKE.md.
 
 ## Read first
 - [AGENTS.md](AGENTS.md): development rules and workflow.

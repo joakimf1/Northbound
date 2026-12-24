@@ -243,3 +243,20 @@ One-off changes to the item models. Each tool writes over its file and says how 
 - `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
 
 `items/pictures.webp` (2048 × 1536, 48 pictures, 0.4 MB) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark` and `rough_wood`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.
+
+## Music — 2026-12-24
+`public/assets/music/players.bin` (70 notes in one file, 1.7 MB) and its list `src/music/players.json`, both written by `node tools/players.mjs <VCSL folder> <VSCO-2-CE folder>` (needs ffmpeg with libmp3lame).
+
+**Sources.** VCSL, the Versilian Community Sample Library (https://github.com/sgossner/VCSL, commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) and VSCO 2 CE, the VS Chamber Orchestra: Community Edition (https://github.com/sgossner/VSCO-2-CE, commit 440300901dfe9275fd84e0b7763af1f8443ae62e). **License:** both CC0 1.0 by their LICENSE files. VSCO 2 CE asks for credit without demanding it: Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell); the README gives it. The samples are not to be sold as samples.
+
+| Player | Recording | Notes |
+| --- | --- | --- |
+| lyre | VCSL, Strumstick, fingers, second and third loudness | 12 soft (A3–A5), 8 hard (G3–A4) |
+| harp | VCSL, Folk Harp, third loudness | 17 (D2–E5) |
+| flute | VCSL, Baroque Alto Recorder, with vibrato | 8 (A♭4–C6) |
+| bow | VSCO 2 CE, Solo Contrabass, without vibrato | 8 (D2–B3) |
+| shiver | VSCO 2 CE, Cello Section, tremolo | 3 |
+| horn | VSCO 2 CE, F Horn, sustained | 4 |
+| drum | VCSL, Frame Drum, large and small, open and with a hand on the skin; Bass Drum 2 | 10 strokes |
+
+The tool takes the louder channel (the harp's two cancel each other when added), cuts each note at its beginning, fades its end, raises all to the same loudness as the ear weighs it and measures the true pitch (held notes: the middle of many short stretches, for they waver; plucked ones: where the overtones lie). MP3, one channel, since every browser can decode it; Safari has not always taken Ogg Opus. The files name their octaves one lower than usual (C4 is C5).

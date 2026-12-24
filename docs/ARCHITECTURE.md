@@ -62,6 +62,8 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - wildlife.ts renders a near-player insect batch in seeded 9 m cells, plus a recurring fish rise and surface ripple in the cove. Whole cells are recycled beyond the fade radius. All three effects skip the planar reflection pass.
 - The existing instanced gull flock moves farther into the fjord at night and in rough weather. Insects respond to daylight, season, rain and cloud cover.
 - storm-sound.ts uses a single user-activated AudioContext for weather, shore and stream loops and synthesized bird calls. Shore and creek gain follow listener position. Calls become quieter as visibility falls and change with day and night. The View toggle controls the full ambient mix. These effects are scenery. Fishing and wildlife simulation remain separate milestones.
+- src/music/ makes the music. notation, tunes, perform, battle, conductor, scene and room are pure; recordings and library read the instruments' recordings; stage plays on any audio context, an offline one too; music.ts owns the AudioContext and is called once a frame. See SYSTEMS.md, "Music".
+- src/ui/first-sign.ts is the one place that knows which signs from the player let a page make sound. Every module with an AudioContext uses it.
 
 ## M6 first fishing trip
 
