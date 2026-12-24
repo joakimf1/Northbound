@@ -363,10 +363,19 @@ export function exposed(
  `,
       )
     if (terrain)
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        poolShader + '\n#include <opaque_fragment>',
-      )
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <lights_physical_fragment>',
+          // Grains of soil shade one another. Without this a road toward a low
+          // sun turns as white as ice; only the pools may gleam like that.
+          `#include <lights_physical_fragment>
+ material.specularColor *= mix(.3+.2*moisture,1.,pools);
+ material.specularF90 = mix(.03+.09*moisture,1.,pools);`,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          poolShader + '\n#include <opaque_fragment>',
+        )
     if (craggy)
       s.fragmentShader = s.fragmentShader
         .replace(

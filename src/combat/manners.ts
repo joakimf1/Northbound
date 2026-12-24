@@ -95,7 +95,7 @@ export const manners: Readonly<Record<Manner, Fighting>> = {
   // Keeps you at the end of his spear and gives ground when you come inside.
   spear: {
     name: 'Spearman',
-    advice: '[Space] Step past the point and get in close',
+    advice: '[Space] Step past the point, get close',
     health: 4, near: 2, far: 2.4, pace: { in: 2.2, out: 1.5, round: 0.6 }, turns: 5,
     breaks: 2, covers: 0.95, evades: 0.6, answer: { attack: 'staff', windup: 0.54, rest: 1.2, from: 0, to: 1.65, wide: 1, lunge: 1.2, best: 1.2 },
     moves: [
