@@ -129,16 +129,21 @@ export function captureSave(
   }
 }
 
-/** Rebuilds live state from a migrated, validated save file. */
+/**
+ * Rebuilds live state from a migrated, validated save file. `slots` is the
+ * size of this game's bag: one saved with another size is packed over.
+ */
 export function restoreSave(
   file: SaveFile,
   registry: ItemRegistry,
+  slots?: number,
 ): RestoredState {
   const { data } = file
   try {
+    const bag = Inventory.from(registry, data.player.inventory)
     return {
       clock: new WorldClock(data.calendar),
-      inventory: Inventory.from(registry, data.player.inventory),
+      inventory: slots === undefined || slots === bag.capacity ? bag : packed(bag, slots),
       equipment: Equipment.from(registry, data.player.equipment),
       deltas: WorldDeltas.from(data.world),
       standing: Standing.from(data.player.standing),
@@ -149,6 +154,16 @@ export function restoreSave(
   } catch (cause) {
     throw new SaveError('Save contents are invalid', { cause })
   }
+}
+
+/** The same things in a bag of `slots`, each where it was if there is such a place. */
+function packed(bag: Inventory, slots: number) {
+  const other = new Inventory(bag.registry, slots), rest = []
+  for (const { index, stack } of bag.entries())
+    if (index >= slots || !other.placeAt(index, stack)) rest.push(stack)
+  for (const stack of rest)
+    if (!other.addAll(stack)) throw new Error('More than the bag holds')
+  return other
 }
 
 /**
