@@ -3,6 +3,7 @@
 import { Quaternion, Vector3, type Object3D } from 'three'
 import { foeAttacks, strokeAt, type FoeAttack } from '../combat/foe-attacks.ts'
 import { fightBody, itemHold, type Hold, type Shown } from './fight-body.ts'
+import { grasp } from './grasp.ts'
 import { reactions, smooth, type Blow } from './reactions.ts'
 import { itemBoard, seatShield, type Board } from './shield-grip.ts'
 import { driven, inGrip, rests, type Grip, type StrokePose } from './stroke-poses.ts'
@@ -15,9 +16,9 @@ export const frostfangHold: Hold = {
   haft, edge, mount: new Quaternion(), fixed: true, palm: new Vector3(0.075, 0.085, -0.02), thumb: new Vector3(1, 0, 0),
 }
 /** His shield is strapped to the arm. */
-export const frostfangBoard: Board = {
+export const frostfangBoard = {
   faces: new Vector3(0.518, 0.129, -0.846).normalize(), at: new Vector3(-0.04, -0.062, -0.032), thumb: new Vector3(-0.5, 0, -0.87).normalize(),
-}
+} satisfies Board
 
 /** Seconds for one stroke to take over from another, and to let go of it. */
 const blend = 0.16, letGo = 0.2
@@ -58,7 +59,8 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
   const shielded = grip === 'one' && (!!shield || !weapon)
   const carries = shielded ? { cover: 0 } : grip === 'one' ? { freeHand: true } : { both: true }
   const covered = shielded ? 'wall' : grip === 'one' ? 'parry' : 'bar'
-  const seat = weapon?.quaternion.clone()
+  const seat = weapon?.quaternion.clone(), hands = grasp(model)
+  body.takes(weapon, shield)
   let up = 0, breath = Math.random() * 3, covers = 0, ported = 0
   let caught = 0, since = Infinity
   type Layer = Shown['layers'][number]
@@ -119,6 +121,7 @@ export function foeBody(root: Object3D, model: Object3D, weapon?: Object3D, shie
         weapon!.updateMatrixWorld(true)
       }
       if (shield) seatShield(shield, share ? body.boardFaces : itemBoard.faces, share)
+      hands.update(dt)
       return share
     },
   }

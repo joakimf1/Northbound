@@ -3,11 +3,14 @@
 // fist gives the wrist and the arm follows, so the shaft always lies in the
 // hand as it should. Runs in the actor's frame (right +x, up +y, ahead −z)
 // after the clip mixer.
-import { CylinderGeometry, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three'
+import { CylinderGeometry, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type Object3D } from 'three'
 import { hammerHead, malletHead, shaft, worn } from '../world/workpieces.ts'
 import { benches, type Bench, type Point, type Trade } from './benches.ts'
-import { fists, type Hold, type Side } from './fist.ts'
+import type { Side } from './fingers.ts'
 import { setWorldRotation } from './foot-ik.ts'
+import { fistOf } from './grasp.ts'
+import { lay, layHand, type Lay } from './haft-hands.ts'
+import { boundTurn } from './limb-reach.ts'
 
 /** From the middle of the fist to the middle of the head, and from there to its face. */
 export const toHead = 0.285, toFace = { smith: 0.07, shipwright: 0.076 } as const
@@ -76,7 +79,22 @@ function bar() {
   return iron
 }
 
-interface Arm { side: Side; upper: Object3D; lower: Object3D; hand: Object3D; rest: Quaternion; hold: Hold; tool: Object3D; own: Quaternion }
+interface Arm {
+  side: Side
+  upper: Object3D
+  lower: Object3D
+  hand: Object3D
+  /** How the hand is turned from the forearm when neither is wrung. */
+  rest: Quaternion
+  fist: Vector3
+  tool: Object3D
+  lay: Lay
+  /** The tool in the hand. */
+  own: Quaternion
+}
+
+/** Half the thickness of what is in each hand. */
+const thick = { Right: 0.016, chisel: 0.0145, tongs: 0.013 } as const
 
 const vec = ([x, y, z]: Point) => new Vector3(x, y, z)
 /** A rotation that turns +x to `along` and +y as near to `up` as it can be. */
@@ -108,34 +126,20 @@ export function hammerWork(root: Object3D, trade: Trade, bench = benches[trade])
   if (hot) root.add(hot)
 
   let arms: Arm[] | undefined
-  let wear: ((on: boolean) => void) | undefined
   // The outfit is put on after this is made, so the hands wait for the first use.
   function prepare() {
-    const { holds, closed } = fists(root, { Right: 0.016, Left: ship ? 0.0145 : 0.013 })
-    wear = closed
-    const rest = (name: string) => {
-      let found: Matrix4 | undefined
-      root.traverse((node) => {
-        if (!(node instanceof SkinnedMesh) || found) return
-        const i = node.skeleton.bones.findIndex((b) => b.name === 'mixamorig' + name)
-        if (i >= 0) found = node.skeleton.boneInverses[i]!.clone().invert()
-      })
-      return found && new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(found))
-    }
     arms = (['Right', 'Left'] as const).flatMap((side) => {
-      const [upper, lower, hand] = [bone(side + 'Arm'), bone(side + 'ForeArm'), bone(side + 'Hand')], hold = holds[side]
-      const [a, b] = [rest(side + 'ForeArm'), rest(side + 'Hand')]
-      if (!upper || !lower || !hand || !hold || !a || !b) return []
+      const [upper, lower, hand] = [bone(side + 'Arm'), bone(side + 'ForeArm'), bone(side + 'Hand')]
+      const [a, b] = [boundTurn(root, 'mixamorig' + side + 'ForeArm'), boundTurn(root, 'mixamorig' + side + 'Hand')]
+      if (!upper || !lower || !hand || !a || !b) return []
       const tool = side === 'Right' ? strikingTool(ship) : heldTool(ship), unit = 1 / hand.getWorldScale(new Vector3()).x
-      // A chisel is held with the thumb toward the edge, the rest with the
-      // thumb toward the working end.
-      const own = frame(side === 'Left' && ship ? hold.along.clone().negate() : hold.along, hold.ahead)
-      tool.quaternion.copy(own)
-      tool.position.copy(hold.centre).multiplyScalar(unit)
+      const radius = side === 'Right' ? thick.Right : ship ? thick.chisel : thick.tongs, fist = fistOf(hand, radius)
+      tool.userData.handle = { at: [0, 0, 0], along: [1, 0, 0], radius }
+      tool.position.copy(fist).multiplyScalar(unit)
       tool.scale.setScalar(unit)
       tool.visible = false
       hand.add(tool)
-      return [{ side, upper, lower, hand, rest: a.invert().multiply(b), hold, tool, own: own.clone().invert() }]
+      return [{ side, upper, lower, hand, rest: a.invert().multiply(b), fist, tool, lay: lay(), own: new Quaternion() }]
     })
   }
 
@@ -156,22 +160,32 @@ export function hammerWork(root: Object3D, trade: Trade, bench = benches[trade])
     const d = MathUtils.clamp(way.length(), Math.abs(u - v) + 0.001, (u + v) * 0.995)
     way.normalize()
     const along = (u * u - v * v + d * d) / (2 * d)
-    axis.copy(pole).applyQuaternion(basis)
-    axis.addScaledVector(way, -axis.dot(way)).normalize()
+    axis.copy(pole).addScaledVector(way, -pole.dot(way)).normalize()
     const elbow = a.clone().addScaledVector(way, along).addScaledVector(axis, Math.sqrt(Math.max(0, u * u - along * along)))
     point(upper, a, b, elbow)
     lower.getWorldPosition(b), hand.getWorldPosition(c)
     point(lower, b, c, wrist)
   }
-  /** Puts the hand so that its tool lies as `target` with the fist at `fist`. */
-  function place(arm: Arm, blend: number) {
-    const { lower, hand, hold, own, rest } = arm
-    hand.getWorldPosition(free), hand.getWorldQuaternion(before)
-    target.multiply(own)
-    wrist.copy(fist).sub(a.copy(hold.centre).applyQuaternion(target))
+  /**
+   * Puts the hand round its tool, which lies as `target` with the fist at
+   * `fist`, its +x on the thumb's side: the shaft slants across the palm as
+   * the forearm comes to it. The face of a hammer looks the way the knuckles
+   * do; what the left hand holds it may take hold of from any side.
+   */
+  function place(arm: Arm, blend: number, dt: number) {
+    const { side, upper, lower, hand, rest, tool, own } = arm
+    const shoulder = upper.getWorldPosition(from), long = shoulder.distanceTo(lower.getWorldPosition(b)), fore = b.distanceTo(hand.getWorldPosition(free))
+    hand.getWorldQuaternion(before)
+    pole.applyQuaternion(basis)
+    layHand({ side: side === 'Right' ? 1 : -1, shoulder, upper: long, lower: fore, palm: arm.fist, pole }, fist,
+      axis.set(1, 0, 0).applyQuaternion(target), arm.lay, dt, turn, wrist, way, side === 'Right' ? to.set(0, 1, 0).applyQuaternion(target) : undefined)
+    pole.copy(way)
+    if (side === 'Left') frame(axis, arm.lay.fingers, target)
+    // The tool stays in the hand also on its way to the work.
+    tool.quaternion.copy(own.copy(turn).invert().multiply(target))
+    target.copy(turn).slerp(before, 1 - blend)
     wrist.lerp(free, 1 - blend)
     reach(arm)
-    target.slerp(before, 1 - blend)
     // The forearm turns with the hand, so the wrist is not wrung.
     lower.getWorldQuaternion(spin)
     turn.copy(spin).multiply(rest).invert().premultiply(target)
@@ -196,10 +210,12 @@ export function hammerWork(root: Object3D, trade: Trade, bench = benches[trade])
       if (active) time = clipTime
       if (!arms && active) prepare()
       const held = weight > 0.5
-      wear?.(held)
       for (const { tool } of arms ?? []) tool.visible = held
       if (hot) hot.visible = held
-      if (!weight || !arms) return
+      if (!weight || !arms) {
+        for (const { lay } of arms ?? []) lay.fingers.set(0, 0, 0)
+        return
+      }
       const blend = MathUtils.smoothstep(weight, 0, 1)
       joints.forEach((joint, i) => saved[i]!.copy(joint.quaternion))
       applied = true
@@ -239,17 +255,12 @@ export function hammerWork(root: Object3D, trade: Trade, bench = benches[trade])
             fist.copy(tongs).addScaledVector(down, jolt)
             to.subVectors(tail, tongs)
           }
-          const aim = to.clone().applyQuaternion(basis).normalize()
+          target.setFromUnitVectors(axis.set(1, 0, 0), to.applyQuaternion(basis).normalize())
           world(fist)
           if (ship) pole.set(-1, -0.45, 0.1)
           else pole.set(-0.5, -1, 0.3)
-          // The knuckles point the way the forearm does.
-          arm.upper.getWorldPosition(a)
-          arm.lower.getWorldPosition(b)
-          const elbow = a.clone().addScaledVector(axis.copy(pole).normalize().applyQuaternion(basis), a.distanceTo(b) * 0.92)
-          frame(aim, fist.clone().sub(elbow), target)
         }
-        place(arm, blend)
+        place(arm, blend, dt)
       }
     },
   }

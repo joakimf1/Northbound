@@ -87,9 +87,15 @@ function stick() {
 }
 /** The rod's tip, in the prop's own frame. */
 export const rodTip = 0.34
+/** Where each of them is held, up along +Y from its origin, and half its thickness there. */
+const holds: Partial<Record<Gesture, readonly [up: number, radius: number]>> = {
+  horn: [-0.012, 0.0345], skin: [0.045, 0.043], stew: [0, 0.112], fish: [-0.034, 0.027], meat: [-0.034, 0.028],
+  chisel: [chiselLength - 0.2, 0.0178], angle: [0, 0.0093], dress: [0, 0.0152],
+}
 function make(kind: Gesture) {
-  const g = new T.Group()
+  const g = new T.Group(), [up, radius] = holds[kind] ?? [0, 0.016]
   g.name = 'traveller:' + kind
+  g.userData.handle = { at: [0, up, 0], along: [0, 1, 0], radius }
   if (kind === 'horn') {
     const path = new T.CatmullRomCurve3([
       new T.Vector3(0, -0.17, 0.095),

@@ -92,10 +92,12 @@ function measure(skin: SkinnedMesh, actor: Matrix4, head: Vector3): Body {
 
 /**
  * How the modelled hand sits on its bone: the turn that takes y to the
- * fingers and z out of the palm. The rigs were fitted automatically, so the
- * bone's own axes say little about where the thumb is.
+ * fingers and z out of the palm. A hand with fingers has its bone along
+ * itself (tools/rig-hands.ts). The others were fitted automatically, so that
+ * the bone's own axes say little about where the thumb is.
  */
 export function palmOf(skin: SkinnedMesh, hand: Object3D, side: number, right: Vector3) {
+  if (hand.userData.palm) return new Quaternion(0, 1, 0, 0)
   const index = skin.geometry.getAttribute('skinIndex'), weight = skin.geometry.getAttribute('skinWeight')
   const bone = skin.skeleton.bones.indexOf(hand as (typeof skin.skeleton.bones)[number])
   const inside = hand.matrixWorld.clone().invert()

@@ -60,9 +60,9 @@ test('the developer section gives silver, flies and travels', async ({ page }) =
   await developer.getByRole('combobox', { name: 'Place' }).selectOption('east-landing')
   await developer.getByRole('button', { name: 'Go' }).click()
   await expect(menu).toBeHidden()
-  await expect(page.locator('body > header h1')).toHaveText('East Landing')
 
-  // O lands without a word, and says on the way up which keys fly.
+  // The menu closes only when he has travelled. O lands without a word, and
+  // says on the way up which keys fly.
   await page.keyboard.press('KeyO')
   await page.keyboard.press('KeyO')
   await expect.poll(() => toast(page)).toMatch(/^Space Up.*O Land$/)

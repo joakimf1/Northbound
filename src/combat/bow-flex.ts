@@ -1,4 +1,16 @@
-import { CylinderGeometry, Mesh, Object3D, Vector3 } from 'three'
+import { CylinderGeometry, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three'
+
+const stands = new Vector3(), back = new Vector3(), side = new Vector3(), basis = new Matrix4()
+/** How a bow in the hand is turned: upright and a little canted, its string toward the archer. */
+export function bowTurn(aim: Vector3, out: Quaternion) {
+  back.copy(aim).setY(0).normalize().negate()
+  stands.set(0, 1, 0).addScaledVector(side.set(0, 1, 0).cross(back).normalize(), 0.18).normalize()
+  return out.setFromRotationMatrix(basis.makeBasis(side.crossVectors(stands, back), stands, back))
+}
+/** Half the thickness of the grip. */
+export const bowRadius = 0.016
+/** From the middle of the grip to where the arrow passes: over the hand, on the left side of the bow. */
+export const arrowRest = new Vector3(-0.0205, 0.056, 0)
 
 // The worn and wielded bows share one asset. Only deform the hand copy.
 // In bow.glb the grip is 10 cm forward of the model origin.

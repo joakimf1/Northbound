@@ -3,24 +3,23 @@
 // boss and the board on the side of the back of the hand. The bar turns in
 // the fist, so the shield can tip toward the fingers.
 import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import { seatIn } from './grasp.ts'
 
 /** How a shield sits on the left hand, in the hand bone's own frame. */
 export interface Board {
   /** The way it faces, over the back of the hand. */
   faces: Vector3
-  /** Its middle, in metres. */
-  at: Vector3
+  /** Its middle, in metres, when that is not the fist. */
+  at?: Vector3
   thumb: Vector3
   /** Held by a bar in the fist, so that it can tip toward the fingers. */
   tips?: boolean
 }
 /** The game's round shield. */
 export const itemBoard: Board = {
-  faces: new Vector3(0, 0, 1), at: new Vector3(0, 0.102, -0.035), thumb: new Vector3(1, 0, 0), tips: true,
+  faces: new Vector3(0, 0, 1), thumb: new Vector3(1, 0, 0), tips: true,
 }
 
-/** The middle of the bar in the model, which faces −x with its bar along z. */
-const bar = new Vector3(-0.0115, 0.12, 0)
 const m = new Matrix4(), q = new Quaternion(), x = new Vector3(), z = new Vector3(1, 0, 0), y = new Vector3(), at = new Vector3()
 
 /**
@@ -46,12 +45,15 @@ export function layShield(board: Board, fore: Vector3, faces: Vector3, hand: Qua
   return deep.copy(local).applyQuaternion(hand).angleTo(faces)
 }
 
-/** Turns it so that it faces `faces` in the hand's frame, square to the bar. */
+/**
+ * Turns it so that it faces `faces` in the hand's frame, square to the bar in
+ * the fist. The model faces −x, with its bar along z.
+ */
 export function seatShield(shield: Object3D, faces: Vector3, share = 1) {
   x.copy(faces).setX(0).normalize().negate()
   m.makeBasis(x, y.crossVectors(z, x), z)
   shield.quaternion.slerp(q.setFromRotationMatrix(m), share)
   const size = shield.parent!.getWorldScale(at).x
-  shield.position.copy(bar).applyQuaternion(shield.quaternion).negate().add(itemBoard.at).divideScalar(size)
+  seatIn(shield.parent!, shield, shield.quaternion, shield.position).divideScalar(size)
   shield.updateMatrixWorld(true)
 }

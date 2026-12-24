@@ -55,11 +55,10 @@ for (const [name, file, trade, bench] of workers)
           const bend = (hand.angleTo(wrist.clone().sub(elbow)) * 180) / Math.PI
           if (side === 'Right') report.bend = Math.max(report.bend, bend)
           else report.left = Math.max(report.left, bend)
-          // The head of the tool is on the thumb's side of the fist, the
-          // struck end of a chisel on the other.
+          // The head of the tool and the struck end of a chisel are on the
+          // thumb's side of the fist.
           const thumb = new Vector3(side === 'Right' ? -1 : 1, 0, 0).applyQuaternion(turn)
           const shaft = new Vector3(1, 0, 0).transformDirection((side === 'Right' ? tool : held).matrixWorld)
-          if (side === 'Left' && ship) shaft.negate()
           assert.ok(shaft.dot(thumb) > 0.5, `${side} ${shaft.dot(thumb)}`)
         }
       }
@@ -68,7 +67,7 @@ for (const [name, file, trade, bench] of workers)
     }
     assert.ok(blows > 6 && top > 1.35, `${blows} ${top}`)
     assert.ok(report.miss < 0.015, `misses by ${report.miss}`)
-    assert.ok(report.bend < 48 && report.left < 42, JSON.stringify(report))
+    assert.ok(report.bend < 20 && report.left < 15, JSON.stringify(report))
     layer.update({ ...sample, walking: true }, 1, false)
     assert.ok(!root.getObjectByName(ship ? 'oak-mallet' : 'forge-hammer')!.visible)
   })

@@ -61,6 +61,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       const shield = hands[1]!.children.find((node) => node.visible && node.name === 'gear:northbound:round-shield')
       const both = twoHands(id)
       const grip = !both ? 'one' : id === 'northbound:hunting-spear' ? 'shaft' : 'haft'
+      body.takes(held, shield)
       const { form } = strike
       // A recorded stroke has the body to itself.
       const rest = still * (1 - strike.recorded)

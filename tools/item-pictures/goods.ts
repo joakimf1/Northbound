@@ -504,7 +504,8 @@ export async function cutOut(file: string, keep: Keep, light = 1, leave = '') {
     const good = (i: number) => (passes[i] ??= (() => {
       const w = new Map<string, number>()
       for (let k = 0; k < 4; k++) {
-        const name = mesh.skeleton.bones[skinIndex!.getComponent(i, k)]!.name.replace('mixamorig', '')
+        // Fingers count as the hand they are on.
+        const name = mesh.skeleton.bones[skinIndex!.getComponent(i, k)]!.name.replace('mixamorig', '').replace(/Hand[A-Z].*/, 'Hand')
         w.set(name, (w.get(name) ?? 0) + skinWeight!.getComponent(i, k))
       }
       return keep(w, mesh.getVertexPosition(i, v()).applyMatrix4(mesh.matrixWorld))

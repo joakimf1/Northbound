@@ -195,7 +195,7 @@ export function packView(root: Object3D, model?: Object3D) {
       if (!skin?.isSkinnedMesh || !skin.geometry.index) return
       return pictureOf(kind + dye, () => {
         const { takes, nearer, turn } = worn[kind], g = skin.geometry.clone(), index = g.index!, at = g.getAttribute('position')
-        const heads = /(Head|headfront|LeftHand|RightHand)$/, bones = skin.skeleton.bones
+        const heads = /Head$|headfront$|Hand/, bones = skin.skeleton.bones
         const good = (i: number) => {
           let other = 0
           for (let k = 0; k < 4; k++) if (heads.test(bones[g.getAttribute('skinIndex').getComponent(i, k)]!.name)) other += g.getAttribute('skinWeight').getComponent(i, k)

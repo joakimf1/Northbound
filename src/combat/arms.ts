@@ -23,7 +23,9 @@ import type { GameState } from '../save/session.ts'
 import { drawTime, practice } from '../simulation/skills.ts'
 import { dummyTarget } from '../world/dummy.ts'
 import { strawPuff } from '../world/straw-puff.ts'
-import { fillQuiver, grasp, retrieve } from '../character/quiver.ts'
+import { fillQuiver, retrieve, taken } from '../character/quiver.ts'
+import { arrowRest, bowRadius, bowTurn } from './bow-flex.ts'
+import { grasp, handleOf } from '../character/grasp.ts'
 import { Bow, type Vec } from './archery.ts'
 import type { loadArchery } from './archery-view.ts'
 import type { archeryContest } from './contest-session.ts'
@@ -134,7 +136,10 @@ export function arms(host: ArmsHost) {
     bowHand = new V3(),
     stringHand = new V3(),
     cheek = new V3(),
-    bodyRight = new V3()
+    bodyRight = new V3(),
+    bowSide = new Quaternion(),
+    bowUp = new V3(),
+    handleAt = new V3()
   // Hits stop the fighters for a moment and shake the view.
   const impact = new Impact()
   const straw = strawPuff(host.scene)
@@ -308,9 +313,7 @@ export function arms(host: ArmsHost) {
     },
     /**
      * The frame's weapon work: keys, hit-stop, the blade, stroke, guard and
-     * bow, and arrows in flight. Returns the fighters' slowed time step
-     * (`fight`), and whether the main hand holds a carried prop or a
-     * sheathable blade, for the grips.
+     * bow, and arrows in flight. Returns the fighters' slowed time step.
      */
     update({ pose, frame, onBoat, busy, evading, live: liveView, outside, input }: ArmsFrame) {
       const { meshy, worn } = host
@@ -465,7 +468,7 @@ export function arms(host: ArmsHost) {
         strike.time >= strike.stroke.hit[0]
       )
         host.play('swing', .55 + .55 * strike.force)
-      return { fight, carried, sheathable }
+      return fight
     },
     /** The bow on the back, or in hand: the bow arm toward the aim, the drawing hand to the cheek. */
     poseBow(pose: Pose) {
@@ -477,7 +480,7 @@ export function arms(host: ArmsHost) {
       const quiver = worn?.node('quiver')
       const phase = bow.retrieval
       const fetching = quiver && bow.inHand > 0 && phase < 1
-      const arrow = bow.inHand > 0 && phase >= grasp && arrowsLeft(bag) > 0
+      const arrow = bow.inHand > 0 && phase >= taken && arrowsLeft(bag) > 0
       if (quiver) fillQuiver(quiver, (bag.equipment.at('quiver/0')?.count ?? 0) - Number(arrow))
       if (bow.inHand > 0 && archery) {
         const { leftShoulder, head } = meshy.bones
@@ -494,12 +497,20 @@ export function arms(host: ArmsHost) {
         bowHand.copy(shoulder).addScaledVector(aimDir, 0.6)
         head.getWorldPosition(cheek)
         cheek.addScaledVector(bodyRight, 0.07).add(new V3(0, -0.06, 0))
+        // The arrow lies over the bow hand, so that is where the string is taken.
+        bowUp.set(0, 1, 0).applyQuaternion(bowTurn(aimDir, bowSide))
         stringHand
           .copy(bowHand)
+          .addScaledVector(bowUp, arrowRest.y)
           .addScaledVector(aimDir, -0.12)
           .lerp(cheek, Math.max(bow.draw, follow))
         const reach = fetching ? retrieve(quiver, phase, stringHand, bodyRight) : 0
-        meshy.aim(bowHand, stringHand, bow.inHand, Math.max(reach, bow.inHand))
+        const nocked = fetching ? Math.max(0, (phase - taken) / (1 - taken)) : 1
+        meshy.aim(bowHand, stringHand, bowUp, bowRadius, bow.inHand, Math.max(reach, bow.inHand), nocked * nocked * (3 - 2 * nocked) * bow.inHand)
+        const hands = grasp(meshy.model)
+        hands.take('Left', bowHand, bowUp, bowRadius, bow.inHand)
+        // It lets go to loose, and closes again on the next arrow.
+        hands.hook('Right', fetching && phase < taken - .07 ? 0 : 1)
       }
       archery?.pose(
         bow.inHand,
@@ -514,12 +525,11 @@ export function arms(host: ArmsHost) {
     /** Closes the hand on the sheathed grip as it draws or lets go. */
     closeGrip() {
       const { meshy, worn } = host
-      if (
-        meshy &&
-        blade.reach > 0 &&
-        worn?.gripTarget('mainHand', grip.position, grip.rotation)
-      )
-        meshy.reach(grip.position, grip.rotation, blade.reach)
+      const node = worn?.node('mainHand')
+      if (!meshy || !node || !blade.reach || !worn?.gripTarget('mainHand', grip.position, grip.rotation)) return
+      meshy.reach(grip.position, grip.rotation, blade.reach)
+      const { at, along, radius } = handleOf(node)
+      grasp(meshy.model).take('Right', node.localToWorld(handleAt.copy(at)), aimDir.copy(along).transformDirection(node.matrixWorld), radius, blade.reach)
     },
     /** The blade sweeps from last frame's place to this one's; each target is hit once a stroke. */
     sweep(pose: Pose) {

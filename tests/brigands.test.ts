@@ -10,6 +10,7 @@ import { dress, dyed } from '../src/character/dress.ts'
 import { outfits, wardrobe, type Figure, type Outfit } from '../src/character/outfits.ts'
 import { droppedAxe } from '../src/character/dropped-axe.ts'
 import { foeBody } from '../src/character/foe-body.ts'
+import { grasp, handleOf } from '../src/character/grasp.ts'
 import { withKick } from '../src/character/foe-kick.ts'
 import { fallRig } from '../src/character/fall.ts'
 import { foeAttacks, type FoeAttack } from '../src/combat/foe-attacks.ts'
@@ -17,6 +18,7 @@ import { manners } from '../src/combat/manners.ts'
 import { sweepHit } from '../src/combat/sweep.ts'
 import { lines } from '../src/economy/caravans.ts'
 import { load, opponent } from './opponent.ts'
+import { gripOf, handSkin } from './support/grip.ts'
 
 const ids = Object.keys(brigands) as Brigand[]
 const clipsUsed = ['Idle', 'Idle_12', 'Alert', 'Walking', 'Armed_Walk', 'Running', 'Block', 'Hit_React', 'Hit_React_2', 'Surrender', 'Shrug']
@@ -124,31 +126,16 @@ test('Brand has a kick of his own, which the brigands do not', async () => {
 test('every hand closes on the haft', async () => {
   for (const id of ids) {
     const { scene } = await load(brigands[id].file)
-    equip(scene, id)
-    scene.updateMatrixWorld(true)
-    const skin = scene.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh
-    const slot = skin.skeleton.bones.findIndex((b) => b.name === 'mixamorigRightHand')
-    const bone = skin.skeleton.bones[slot]!
-    const size = bone.getWorldScale(new Vector3()).x
-    const point = new Vector3()
-    let knuckles = false
-    let fingers = false
-    for (let i = 0; i < skin.geometry.getAttribute('position').count; i++) {
-      let weight = 0
-      for (let k = 0; k < 4; k++) {
-        if (skin.geometry.getAttribute('skinIndex').getComponent(i, k) === slot) weight += skin.geometry.getAttribute('skinWeight').getComponent(i, k)
-      }
-      if (weight < 0.6) continue
-      skin.getVertexPosition(i, point).applyMatrix4(skin.matrixWorld)
-      bone.worldToLocal(point).multiplyScalar(size)
-      // Round the haft of `haftGrip`, as seen along it.
-      const y = point.y - 0.102
-      const z = point.z + 0.035
-      if (Math.hypot(y, z) > 0.08) continue
-      knuckles ||= z > 0.01
-      fingers ||= y > 0 && z < -0.01
-    }
-    assert.ok(knuckles && fingers, id)
+    const { weapon } = equip(scene, id), bone = scene.getObjectByName('mixamorigRightHand')!
+    const hands = grasp(scene)
+    // The fingers come round it in a tenth of a second or so.
+    for (let i = 0; i < 12; i++) hands.update(1 / 60)
+    const { along, radius } = handleOf(weapon!), size = bone.getWorldScale(new Vector3()).x
+    const { near, sides, inside } = gripOf(handSkin(scene, 'Right'), {
+      at: weapon!.position.clone().multiplyScalar(size), along: along.clone().applyQuaternion(weapon!.quaternion), radius,
+    })
+    for (const finger of ['Index', 'Middle', 'Ring', 'Pinky']) assert.ok(Math.abs(near[finger]!) < 0.005, `${id}: ${finger} is ${(near[finger]! * 1000).toFixed(1)} mm from the haft`)
+    assert.ok(sides > 5 && inside < 0.03, `${id}: flesh on ${sides} sides, ${(inside * 100).toFixed(0)} % in the wood`)
   }
 })
 

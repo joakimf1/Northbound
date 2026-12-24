@@ -91,8 +91,7 @@ test('the straw dummy is a target on the course: struck, it sways, puffs and sha
   assert.deepEqual(pushes, [[0, -0.5, 1]])
   assert.ok(log.includes('play straw'))
   // Hit-stop: the fighters' step is slowed and the view shakes.
-  const { fight } = frame()
-  assert.ok(fight < 1 / 60)
+  assert.ok(frame() < 1 / 60)
   assert.ok(view.shook > 0)
 })
 

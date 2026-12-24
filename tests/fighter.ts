@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Sheath } from '../src/character/draw.ts'
 import { gear } from '../src/character/gear.ts'
+import { fistOf, handleOf } from '../src/character/grasp.ts'
 import { loadMeshyTraveller } from '../src/character/meshy.ts'
 import { playerStrokes } from '../src/character/player-strokes.ts'
 import { propPose, reachOf } from '../src/character/prop-pose.ts'
@@ -108,7 +109,7 @@ export async function fighter(weapon: string, shield = false) {
     /** How far the left palm is from the middle of the haft. */
     palmGap() {
       const left = actor.bones.leftHand
-      left.localToWorld(palm.set(0, 0.102, -0.035).divideScalar(left.getWorldScale(size).x))
+      left.localToWorld(fistOf(left, handleOf(prop).radius, palm).divideScalar(left.getWorldScale(size).x))
       prop.worldToLocal(palm)
       return Math.hypot(palm.x, palm.z) * prop.getWorldScale(size).x
     },

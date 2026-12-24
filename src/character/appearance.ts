@@ -47,12 +47,12 @@ export function animateFace(model: Object3D, time: number) {
   expressions.get(model)?.update(time, false, travelWear(model).w)
 }
 
-// Bind-space regions for the owner-supplied 1.8 m traveller. Leave other rigs alone.
+// Bind-space regions for the owner-supplied 1.8 m traveller, known by the name
+// of his skin. Leave other rigs alone.
 // Use the albedo to distinguish the dyed wool from leather, fur and embroidery.
 export function travellerAppearance(model: Object3D) {
   const node = model.getObjectByName('char1')
-  if (!(node instanceof SkinnedMesh) || !(node.material instanceof MeshStandardMaterial)
-    || node.geometry.getAttribute('position').count !== 23877) return
+  if (!(node instanceof SkinnedMesh) || !(node.material instanceof MeshStandardMaterial)) return
   if (!node.userData.ownGeometry) {
     node.geometry = node.geometry.clone()
     node.userData.ownGeometry = true

@@ -1,7 +1,8 @@
 import { Object3D, Vector3, Quaternion } from 'three'
-import { limbReach, palmReach } from './limb-reach.ts'
+import { fistReach, limbReach, palmReach } from './limb-reach.ts'
+import { fistOf, grasp, handleOf } from './grasp.ts'
 import { setWorldRotation, type Leg, type Floor } from './foot-ik.ts'
-import { chiselLength, fieldProps, rodTip } from './field-props.ts'
+import { fieldProps, rodTip } from './field-props.ts'
 import { smoothStep } from './traversal.ts'
 import type { Activity } from './field-actions.ts'
 
@@ -19,6 +20,7 @@ export function fieldPose(
 ) {
   const reach = limbReach(),
     hold = palmReach(),
+    holds = (['Left', 'Right'] as const).map((side) => fistReach(model, side)),
     show = fieldProps(root)
   const q = new Quaternion(),
     r = new Quaternion(),
@@ -31,7 +33,12 @@ export function fieldPose(
   const along = new Vector3(),
     tip = new Vector3(),
     temp = new Vector3(),
-    grip = new Vector3()
+    grip = new Vector3(),
+    stands = new Vector3(),
+    cut = new Vector3(),
+    place = new Vector3()
+  /** How the prop lies in the right hand. */
+  const inHand = new Vector3(), turned = new Quaternion()
   const feet = legs.map((l) => l.foot.getWorldQuaternion(new Quaternion()))
   const limbs = [
     ...legs.flatMap((l) => [l.upper, l.lower, l.foot]),
@@ -82,6 +89,11 @@ export function fieldPose(
     position.copy(model.position)
     hips.getWorldPosition(hip)
     desired.copy(hip)
+    if (chopping && a.target) {
+      // The cut widens as the edge walks round it.
+      const round = Math.floor(t / 0.86) * 2.4
+      cut.set(a.target.x + 0.13 * Math.cos(round), a.target.y - 0.05, a.target.z + 0.13 * Math.sin(round))
+    }
     if (seat) {
       desired.set(seat.x, seat.y + (low ? 0.17 : 0.086), seat.z)
     } else if (kneel) {
@@ -194,10 +206,10 @@ export function fieldPose(
         if (i === 0 && kind !== 'stew') continue
         const bowl = kind === 'stew'
         pitch = drink ? 1.65 * lift : bowl ? 0.44 * lift : 0.48 * lift
-        local(bowl ? s * 0.112 : 0.24, 0.16, 0.28)
+        local(bowl ? 0 : 0.24, 0.16, 0.28)
         tip
           .copy(mouth)
-          .addScaledVector(right, bowl ? s * 0.111 : 0.046)
+          .addScaledVector(right, bowl ? 0 : 0.046)
           .addScaledVector(forward, 0.02)
         const rim = drink
           ? kind === 'horn'
@@ -226,10 +238,9 @@ export function fieldPose(
       } else if (chopping) {
         // Both hands on the pole: the right high, the left a forearm below.
         local(0.13, 0.3 + 0.27 * raised, 0.36)
-        if (i === 0 && a.target) {
-          tip.set(a.target.x, a.target.y - 0.05 + 0.27 * raised, a.target.z).sub(target)
-          target.addScaledVector(tip.normalize(), 0.38)
-        }
+        stands.copy(up)
+        if (a.target) stands.subVectors(target, tip.copy(cut).addScaledVector(up, 0.27 * raised)).normalize()
+        if (i === 0) target.addScaledVector(stands, -0.38)
       } else if (angling) {
         // The left hand rests on the raised knee, the right holds the rod.
         if (i === 0) local(-0.17, 0.1, 0.3)
@@ -258,8 +269,26 @@ export function fieldPose(
         .sub(up)
         .addScaledVector(forward, -0.36)
       if (kind === 'wipe') pole.addScaledVector(right, 0.94)
-      hold(arm, target, pole)
-      if (prop && i === 1) prop.rotation.set(pitch, 0, 0)
+      if (!prop || (i === 0 && !chopping && kind !== 'stew')) {
+        hold(arm, target, pole)
+        continue
+      }
+      // `target` is the middle of what is held, and the hands go round its handle.
+      const { at, radius } = handleOf(prop)
+      if (!chopping) {
+        stands.copy(up).multiplyScalar(Math.cos(pitch)).addScaledVector(forward, -Math.sin(pitch))
+        target.addScaledVector(stands, at.y)
+      }
+      fistOf(arm.hand, radius, place)
+      holds[i]!(target, stands, place, pole)
+      if (i === 0) continue
+      const { hand } = arm
+      root.getWorldQuaternion(q)
+      if (chopping) q.setFromUnitVectors(up, stands)
+      else q.multiply(r.setFromAxisAngle(along.set(1, 0, 0), pitch))
+      hand.getWorldQuaternion(r).invert()
+      turned.copy(r).multiply(q)
+      inHand.copy(place).sub(along.copy(at).applyQuaternion(turned))
     }
     if (w < 1) {
       model.position.lerp(position, 1 - w)
@@ -267,31 +296,19 @@ export function fieldPose(
       model.updateMatrixWorld(true)
     }
     if (prop) {
-      // Use the final blended palm, including the first and last frames.
-      const hand = arms[1]!.hand
+      // It stays in the hand also while the arms come from and go back to the gait.
+      const { hand } = arms[1]!, { along: way, at, radius } = handleOf(prop), hands = grasp(model)
       hand.getWorldQuaternion(q)
-      along.copy(up).applyQuaternion(q)
-      hand.getWorldPosition(temp).addScaledVector(along, 0.087)
-      if (kind === 'stew') temp.addScaledVector(right, -0.112)
-      prop.position.copy(root.worldToLocal(temp))
-      root.getWorldQuaternion(q)
-      if (chopping && a.target) {
-        // The pole runs through the right palm, its edge over the cut.
-        arms[1]!.hand.getWorldQuaternion(r)
-        along.copy(up).applyQuaternion(r)
-        arms[1]!.hand.getWorldPosition(grip).addScaledVector(along, 0.087)
-        tip.set(a.target.x, a.target.y - 0.05, a.target.z)
-        // The cut widens as the edge walks round it.
-        const round = Math.floor(t / 0.86) * 2.4
-        tip.x += 0.13 * Math.cos(round)
-        tip.z += 0.13 * Math.sin(round)
-        temp.subVectors(grip, tip).normalize()
-        prop.position.copy(root.worldToLocal(grip.addScaledVector(temp, -(chiselLength - 0.2))))
-        prop.quaternion.copy(q.invert()).multiply(r.setFromUnitVectors(up, temp))
-      } else if (angling) {
+      prop.position.copy(root.worldToLocal(temp.copy(inHand).applyQuaternion(q).add(hand.getWorldPosition(grip))))
+      prop.quaternion.copy(root.getWorldQuaternion(r)).invert().multiply(q).multiply(turned)
+      prop.updateMatrixWorld(true)
+      stands.copy(way).transformDirection(prop.matrixWorld)
+      prop.localToWorld(grip.copy(at))
+      hands.take('Right', grip, stands, radius, w)
+      if (chopping || kind === 'stew') hands.take('Left', grip, stands, radius, w)
+      if (angling) {
         const drop = prop.getObjectByName('line')
         if (drop && a.target) {
-          prop.updateMatrixWorld(true)
           tip.set(a.target.x, a.target.y - 0.04, a.target.z)
           prop.worldToLocal(tip)
           along.set(0, rodTip, 0)

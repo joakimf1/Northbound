@@ -118,7 +118,8 @@ for (const name of melee) for (const shield of [false, true]) {
       if (doing === 'striking') f.strike.press(f.blade, 'light', 1, f.style)
       for (let i = 0; i < 100; i++) {
         if (at.some((when) => Math.round(when * 60) === i)) f.actor.flinch(zone)
-        step(doing === 'on guard' ? 1 : 0)
+        // Raised as fast as src/character/guard.ts does.
+        step(doing === 'on guard' ? Math.min(1, (i + 1) / 60 / 0.16) : 0)
         see((i / 60).toFixed(2))
       }
       wrong.push(...eye.faults().map((fault) => `${doing}, struck in the ${zone} at ${at.join(' and ')}: ${fault}`))

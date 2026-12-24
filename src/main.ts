@@ -1,7 +1,7 @@
 import { motion as travelMotion } from './character/traversal.ts'
 import { wading } from './world/wading.ts'
 import { barrowWatch } from './world/barrow-view.ts'
-import { ravenbite, twoHands } from './items/armoury.ts'
+import { ravenbite } from './items/armoury.ts'
 import { footprints } from './world/footprints.ts'
 import { sprayBudget } from './world/watercourse.ts'
 
@@ -24,6 +24,7 @@ import { heldProps } from './items/ravnhavn-set.ts'
 import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
+import { grasp } from './character/grasp.ts'
 import { rowingPose } from './character/rowing.ts'
 import { fishingTrip } from './seafaring/fishing.ts'
 import { sailingTrip } from './seafaring/sailing-trip.ts'
@@ -1173,7 +1174,7 @@ async function start() {
       // (src/combat/foes.ts), which lock the view on the foe.
       const handsDown=field.busy || !!pose.travel?.climb || (pose.travel?.crawl ?? 0)>.06
       if(handsDown) arms.stow()
-      const { fight, carried, sheathable } = arms.update({
+      const fight = arms.update({
         pose,
         frame,
         onBoat,
@@ -1216,14 +1217,9 @@ async function start() {
       const focus = duelYaw ?? (outsideVisible && !onBoat ? arms.follow(pose) : undefined)
       view.lock(focus, duelYaw === undefined && focus !== undefined && arms.lowFocus)
       if (meshy) arms.sweep(pose)
-      const rightGrip = sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : Number(carried && !!bag.equipment.mainHand())
-      const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
-      const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
-      const action = field.active
-      const grip = action && ['dress','horn','skin','stew','fish','meat','chisel','angle'].includes(action.kind) ? action.weight * .8 : 0
-      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
-        onBoat || handsDown || freeHands ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
-        onBoat || handsDown || freeHands ? (action?.kind === 'stew' || action?.kind === 'chisel' ? grip : 0) : leftGrip)
+      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands)
+      // Everything is where it should be: the hands close round what they hold.
+      if (meshy) grasp(meshy.model).update(frame)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat, travelWear(meshy.model).x)
       const next = meshy ? meshy.phase : animation.phase
       if (

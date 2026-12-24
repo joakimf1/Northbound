@@ -8,10 +8,10 @@ import { loadMeshyTraveller } from '../src/character/meshy.ts'
 import { gear } from '../src/character/gear.ts'
 import { registry } from '../src/items/kit.ts'
 import { Equipment } from '../src/items/equipment.ts'
-import { rowingPose } from '../src/character/rowing.ts'
+import { lineRadius, rowingPose } from '../src/character/rowing.ts'
 import type { Rig } from '../src/character/rig.ts'
-import curl from '../src/character/oar-grip.json' with { type: 'json' }
-import { oarGrip } from '../src/character/oar-grip.ts'
+import { fistOf, handleOf } from '../src/character/grasp.ts'
+import { oarRadius } from '../src/seafaring/oar.ts'
 import { fighter, rigAsset, traveller } from './fighter.ts'
 
 test('all traveller clips keep the skinned skeleton finite throughout playback', async () => {
@@ -34,43 +34,13 @@ test('all traveller clips keep the skinned skeleton finite throughout playback',
   }
 })
 
-test('each finger curl deforms only the intended hand', async () => {
-  const { scene } = await traveller()
-  const grip = oarGrip(scene)
-  const skin = scene.getObjectByName('char1')
-  assert.ok(grip && skin instanceof SkinnedMesh)
-  const joints = skin.geometry.getAttribute('skinIndex')
-  for (const [index, name] of ['RightHand', 'LeftHand'].entries()) {
-    const delta = skin.geometry.morphAttributes.position![index]!
-    let moved = 0
-    for (let i = 0; i < delta.count; i++) {
-      if (!delta.getX(i) && !delta.getY(i) && !delta.getZ(i)) continue
-      assert.ok(skin.skeleton.bones[joints.getX(i)]!.name.endsWith(name))
-      moved++
-    }
-    assert.ok(moved > 0)
-  }
-  grip.weight(1, 0)
-  assert.deepEqual(skin.morphTargetInfluences, [1, 0])
-  grip.weight(.75)
-  assert.deepEqual(skin.morphTargetInfluences, [.75, .75])
-})
-
 test('both palm centres track the moving handles through the idle scan and fishing release', async () => {
   const { scene, animations } = await traveller()
   const body = new Group()
   scene.rotation.y = Math.PI
   body.add(scene)
   const sit = rowingPose(body, {} as Rig, scene)
-  const hands = ['Left', 'Right'].map((side, i) => {
-    const bone = scene.getObjectByName('mixamorig' + side + 'Hand')!
-    const axes = curl.frames[i]!
-    const centre = new Vector3().fromArray(axes, 3).multiplyScalar(.123)
-      .addScaledVector(new Vector3().fromArray(axes, 6), -.04)
-      .applyQuaternion(scene.quaternion)
-      .applyQuaternion(bone.getWorldQuaternion(new Quaternion()).invert())
-    return { bone, centre }
-  })
+  const hands = ['Left', 'Right'].map((side) => scene.getObjectByName('mixamorig' + side + 'Hand')!)
   const mixer = new AnimationMixer(scene)
   mixer.clipAction(animations.find(a => a.name === 'Idle')!).play()
   body.rotation.y = Math.PI
@@ -94,9 +64,9 @@ test('both palm centres track the moving handles through the idle scan and fishi
     const fishing = i === 300
     if (fishing) view.handTargets[1].set(.24, .77, .23)
     sit({ ...view, pull, onOars: Number(!fishing), lineGrip: Number(fishing) }, 1, 1)
-    for (const [j, { bone, centre }] of hands.entries()) {
+    for (const [j, bone] of hands.entries()) {
       if (fishing && j === 1) continue
-      const at = centre.clone().applyQuaternion(bone.getWorldQuaternion(new Quaternion()))
+      const at = fistOf(bone, fishing ? lineRadius : oarRadius).applyQuaternion(bone.getWorldQuaternion(new Quaternion()))
         .add(bone.getWorldPosition(new Vector3()))
       const gap = at.distanceTo(view.handTargets[1 - j]!)
       assert.ok(gap < .003, bone.name + ' at frame ' + i + ' missed by ' + gap)
@@ -167,9 +137,11 @@ test('rest pins the pelvis to its seat and the horn follows the hand only while 
   }
   actor.update(pose,1/60,floor,undefined,undefined,undefined,{kind:'horn',time:1.2,weight:1})
   const horn=actor.root.getObjectByName('traveller:horn')!
-  const hand=actor.bones.rightHand.getWorldPosition(new Vector3())
+  const hand=actor.bones.rightHand, {at,radius}=handleOf(horn)
   assert.ok(horn.visible)
-  assert.ok(Math.abs(horn.getWorldPosition(new Vector3()).distanceTo(hand)-.087)<.002)
+  actor.root.updateMatrixWorld(true)
+  const fist=hand.localToWorld(fistOf(hand,radius).divideScalar(hand.getWorldScale(new Vector3()).x))
+  assert.ok(horn.localToWorld(at.clone()).distanceTo(fist)<.002)
   actor.update(pose,1/60,floor)
   assert.ok(!horn.visible)
   const recovered=hips.getWorldPosition(new Vector3())

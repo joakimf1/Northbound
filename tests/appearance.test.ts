@@ -13,7 +13,7 @@ test('a saved look accepts known choices and falls back for damaged fields', () 
 
 test('shape changes are reversible and leave shared geometry, hands and feet alone', () => {
   const source = new BufferGeometry()
-  const data = new Float32Array(23877 * 3)
+  const data = new Float32Array(4 * 3)
   data.set([.1, 1, .1, 0, 1.54, .1, .5, .95, .08, .1, .05, .1])
   source.setAttribute('position', new Float32BufferAttribute(data, 3))
   const actor = new SkinnedMesh(source, new MeshStandardMaterial())

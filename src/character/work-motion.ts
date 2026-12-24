@@ -1,7 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, Line, LineBasicMaterial, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
 import { setWorldRotation } from './foot-ik.ts'
 import type { Bench } from './benches.ts'
-import { fists } from './fist.ts'
+import { fistOf, grasp } from './grasp.ts'
 import { hammerWork } from './hammer-work.ts'
 import type { AgentSample } from '../npc/agent.ts'
 
@@ -19,6 +19,9 @@ export function working(role: string, s: Sample, talking: boolean) {
 export function plantedTime(seconds: number) {
   return .2 + .14*Math.cos(seconds*4.5)
 }
+
+/** Half the thickness of the line, wet and doubled in the hand. */
+const lineRadius = .004
 
 // Work in actor space after the clip mixer. Restore the original arm pose
 // before the next mixer pass, even when a track has constant keys.
@@ -40,8 +43,6 @@ export function workMotion(root: Object3D, role: string, bench?: Bench) {
     if (!upper || !lower || !hand) return []
     return [{upper,lower,hand,sign:side==='Left' ? -1 : 1}]
   })
-  // Closed round the line, once he takes it up (the outfit is on by then).
-  let hands: ReturnType<typeof fists> | undefined
   const line = fishing && arms.length === 2 ? new Line(
     new BufferGeometry().setAttribute('position',new Float32BufferAttribute(new Float32Array(12),3)),
     new LineBasicMaterial({color:0xc2a372}),
@@ -95,8 +96,6 @@ export function workMotion(root: Object3D, role: string, bench?: Bench) {
       weight=MathUtils.clamp(weight+(active ? dt : -dt)/.28,0,1)
       if (active) time=s.clipTime
       if (line) line.visible=weight>.55
-      if (fishing && active) hands ??= fists(root,{Right:.015,Left:.015})
-      hands?.closed(weight>.55)
       if (!weight) return
       const blend=MathUtils.smoothstep(weight,0,1)
       joints.forEach((j,i)=>saved[i]!.copy(j.quaternion))
@@ -129,12 +128,13 @@ export function workMotion(root: Object3D, role: string, bench?: Bench) {
       }
       if (line?.visible) {
         const points=line.geometry.attributes.position!
+        // It runs through both fists, across the palms.
+        const hands=grasp(root)
         for (const {hand,sign} of arms) {
-          const hold=hands?.holds[sign<0 ? 'Left' : 'Right']
-          if (hold) pos.copy(hold.centre)
-          else pos.set(0,.09,0)
-          pos.divideScalar(hand.getWorldScale(hint).x)
-          root.worldToLocal(hand.localToWorld(pos))
+          fistOf(hand,lineRadius,pos).divideScalar(hand.getWorldScale(hint).x)
+          hand.localToWorld(pos)
+          hands.take(sign<0 ? 'Left' : 'Right',pos,hint.set(1,0,0).transformDirection(hand.matrixWorld),lineRadius,blend)
+          root.worldToLocal(pos)
           points.setXYZ(sign<0 ? 0 : 1,pos.x,pos.y,pos.z)
         }
         points.setXYZ(2,.16,.54,-.84)
