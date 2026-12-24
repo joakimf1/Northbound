@@ -4,7 +4,7 @@ import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type Land } from './cove.ts'
-import { project, projectGround, surface } from './grain.ts'
+import { projectGround, projectTimber, surface, thirds } from './grain.ts'
 import { dwellings, fields } from './ravnhavn-layout.ts'
 
 export function settlement(land: Land) {
@@ -55,20 +55,14 @@ export function settlement(land: Land) {
     h: number,
     d: number,
     color: number,
-    material = wood,
-    pitch = 0,
   ) {
-    add(
-      new T.BoxGeometry(w, h, d).rotateX(pitch).translate(x, y, z),
-      color,
-      material,
-    )
+    const post = projectTimber(new T.BoxGeometry(w, h, d), x * 1.37 + y * 2.13 + z * 3.31)
+    add(post.translate(x, y, z), color, wood)
   }
   function finish(name: string) {
     for (const [material, parts] of batches) {
       const geometry = mergeGeometries(parts)!
       if (material === earth) projectGround(geometry)
-      else if (material !== clean) project(geometry, material === wood)
       const mesh = new T.Mesh(geometry, material)
       mesh.name = name
       mesh.castShadow = !name.endsWith(':field') || material === wood
@@ -95,16 +89,12 @@ export function settlement(land: Land) {
   })
 
   for (const { x, z, w, d } of fields) {
-    const soil = new T.PlaneGeometry(
-      w,
-      d,
-      Math.ceil(w * 3),
-      Math.ceil(d * 3),
-    ).rotateX(-Math.PI / 2)
+    const xs = thirds(x - w / 2, x + w / 2), zs = thirds(z - d / 2, z + d / 2)
+    const soil = new T.PlaneGeometry(w, d, xs.length - 1, zs.length - 1).rotateX(-Math.PI / 2)
     const p = soil.attributes.position!
     for (let i = 0; i < p.count; i++) {
-      const px = x + p.getX(i),
-        pz = z + p.getZ(i)
+      const px = xs[i % xs.length]!,
+        pz = zs[Math.floor(i / xs.length)]!
       p.setXYZ(i, px, land.height(px, pz) + 0.017, pz)
     }
     soil.computeVertexNormals()

@@ -146,6 +146,68 @@ export function project(geometry: T.BufferGeometry, wood = false) {
 }
 
 /**
+ * Lines a third of a metre apart for a sheet that lies on the land, and its
+ * two edges. Its folds are then those of the land (cove.ts: metres, split the
+ * same way), and no turf comes up between them.
+ */
+export function thirds(from: number, to: number) {
+  const first = Math.floor(from * 3) + 1
+  return [from, ...Array.from({ length: Math.ceil(to * 3) - first }, (_, i) => (first + i) / 3), to]
+}
+
+/** How often the picture of the grain repeats in a metre: along the fibres, and across them. */
+const along = 0.56,
+  across = 0.92
+
+/**
+ * The grain along a board or a post, on each side of its own shape, before it
+ * is turned into its place. `seed` tells one piece from the next, and `long`
+ * is the way the fibres run if not along the longest side.
+ */
+export function projectTimber(shape: T.BufferGeometry, seed = 0, long?: 0 | 1 | 2) {
+  const geometry = shape.index ? shape.toNonIndexed() : shape
+  const p = geometry.attributes.position!, uv = new Float32Array(p.count * 2)
+  const size = new T.Box3().setFromBufferAttribute(p as T.BufferAttribute).getSize(new T.Vector3()).toArray()
+  const way = long ?? size.indexOf(Math.max(...size))
+  const [a, b, c] = [new T.Vector3(), new T.Vector3(), new T.Vector3()]
+  for (let i = 0; i < p.count; i += 3) {
+    a.fromBufferAttribute(p, i)
+    b.fromBufferAttribute(p, i + 1).sub(a)
+    c.fromBufferAttribute(p, i + 2).sub(a)
+    const out = b.cross(c).toArray().map(Math.abs), facing = out.indexOf(Math.max(...out))
+    const u = facing === way ? (way + 1) % 3 : way, v = 3 - facing - u
+    for (let k = i; k < i + 3; k++) uv.set([p.getComponent(k, u) * along + seed, p.getComponent(k, v) * across + seed * 1.7], k * 2)
+  }
+  geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  return geometry
+}
+
+/**
+ * The same for what is round about its own upright axis, a pole or a cask,
+ * with year rings across the ends. Its uv must count the turn from 0 to 1.
+ */
+export function projectRound(shape: T.BufferGeometry, radius: number, seed = 0) {
+  const geometry = shape.index ? shape.toNonIndexed() : shape
+  const p = geometry.attributes.position!, normal = geometry.attributes.normal!, turn = geometry.attributes.uv!
+  const uv = new Float32Array(p.count * 2)
+  for (let i = 0; i < p.count; i += 3) {
+    const corners = [i, i + 1, i + 2]
+    if (corners.some((k) => Math.abs(normal.getY(k)) < 0.9)) {
+      for (const k of corners) uv.set([p.getY(k) * along + seed, turn.getX(k) * Math.PI * 2 * radius * across + seed * 1.7], k * 2)
+      continue
+    }
+    // Once round the end is once across the picture, so the rings close.
+    const reach = corners.map((k) => Math.hypot(p.getX(k), p.getZ(k)))
+    const round = corners.map((k) => Math.atan2(p.getZ(k), p.getX(k)) / (Math.PI * 2))
+    const rim = round.filter((_, j) => reach[j]! > 1e-6), wraps = Math.max(...rim) - Math.min(...rim) > 0.5
+    const lay = (x: number) => (wraps && x < 0 ? x + 1 : x), middle = rim.reduce((sum, x) => sum + lay(x), 0) / rim.length
+    corners.forEach((k, j) => uv.set([(reach[j]! > 1e-6 ? lay(round[j]!) : middle) + seed, reach[j]! * across], k * 2))
+  }
+  geometry.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  return geometry
+}
+
+/**
  * The grain laid on each side of a stone by itself, whichever way it faces, so
  * that upright faces are not streaked. Takes separate triangles.
  */

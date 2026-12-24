@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import type { Season } from '../simulation/calendar.ts'
 import { cragSteep, cragTile } from './crag-map.ts'
-import { bankReach, type Soil } from './soil.ts'
+import { bankReach, bareTops, type Soil } from './soil.ts'
 
 // Summer, autumn and snow coverage. Spring is the unmodified palette.
 // Shared uniforms also reach tiles streamed in during a transition.
@@ -39,7 +39,7 @@ export const cobbleShader = `
 const cragShader = `
  // Steep ground is bare rock (crag-map.ts), seen from two sides at once so
  // that nothing smears and no triangle shows. Turf ends in a ragged edge.
- float brow = .75+.14*(hollows-.5);
+ float brow = .75+.14*(hollows-.5)+${bareTops.more}*smoothstep(${bareTops.from}.,${bareTops.to}.,place.y);
  float crag = 1.-smoothstep(brow-.05,brow+.04,up);
  if(crag>.01){
    vec2 side = pow(abs(skyward.xz),vec2(4.));

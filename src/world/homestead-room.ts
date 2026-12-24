@@ -64,22 +64,26 @@ function bed(j: Joinery) {
   for (const side of [x0, x1]) j.piece('wood', v(side, 0.31, foot), v(side, 0.31, head), X, Y, [0.018, 0.1], j.tone(0x7a5636, 0.12), { rough: 0.004 })
   // Straw in a linen sack, and a pillow of wool.
   const w = (x1 - x0) / 2 - 0.015, l = (head - foot) / 2 - 0.015, base = 0.29, soft = 0.2
-  sack(j, v(x, base, z), [w, soft, l], 0xa8986f)
-  sack(j, v(x + 0.01, 0.455, head - 0.23), [0.27, 0.115, 0.17], 0xc4b796)
-  // A striped blanket over the lower half. It hangs down over the near rail.
-  const across = j.plain ? 5 : 18, seed = j.rng() * 9
-  const cover = (t: number, at: number) => {
-    const b = (at - z) / l, over = 0.8 * t, drop = Math.max(0, over - 0.66)
-    const px = Math.max(x1 - 0.05 - over, x0 - 0.034), a = (px - x) / w
-    const lying = Math.max(base + soft * full(Math.min(1, Math.abs(a)), b), 0.415 * Math.min(1, Math.max(0, (x - px) / w - 0.35) * 2.2)) + 0.014
-    return v(px - 0.012 * Math.sin(at * 17 + seed) * Math.min(1, drop * 8), drop ? Math.min(lying, 0.43) - drop * 1.7 : lying, at)
+  sack(j, v(x, base, z), [w, soft, l], 0x94815c)
+  sack(j, v(x + 0.01, 0.455, head - 0.23), [0.27, 0.115, 0.17], 0xb3a17e)
+  // A striped blanket over the lower half, across the near rail and down in front of it.
+  const near = x0 - 0.031, top = 0.424, lying = j.plain ? 4 : 12, hanging = j.plain ? 1 : 6, seed = j.rng() * 9
+  const cover = (i: number, at: number) => {
+    const b = (at - z) / l
+    if (i <= lying) {
+      const px = x1 - 0.05 + (x0 - 0.012 - (x1 - 0.05)) * Math.sin(((i / lying) * Math.PI) / 2)
+      const a = Math.min(1, Math.abs(px - x) / w), edge = Math.min(1, Math.max(0, (x0 + 0.17 - px) / 0.12))
+      return v(px, Math.max(base + soft * full(a, b) + 0.014, top - 0.2 * (1 - edge)), at)
+    }
+    const t = (i - lying) / hanging
+    return v(near - 0.016 * t * (1 + Math.sin(at * 19 + seed)), top - 0.018 - t * (0.2 + 0.006 * Math.sin(at * 11 + seed)), at)
   }
-  const madder = j.tone(0x7c3524, 0.05), ochre = j.tone(0xbf9550, 0.05), woad = j.tone(0x33505a, 0.05)
+  const madder = j.tone(0x6e4130, 0.05), ochre = j.tone(0xa08254, 0.05), woad = j.tone(0x4a5150, 0.05)
   let from = foot + 0.05
   for (const [broad, dye] of [[0.09, madder], [0.02, ochre], [0.05, woad], [0.02, ochre], [0.3, madder], [0.02, ochre], [0.05, woad], [0.02, ochre], [0.3, madder], [0.02, ochre], [0.05, woad], [0.02, ochre], [0.06, madder]] as const) {
-    const steps = Math.max(1, Math.round(broad / 0.07)), begin = from
-    j.sheet('cloth', Array.from({ length: steps + 1 }, (_, k) => Array.from({ length: across + 1 }, (_, i) => cover(1 - i / across, begin + (broad * k) / steps))),
-      (_, i) => dye.clone().multiplyScalar(0.7 + 0.3 * Math.min(1, (3 * i) / across)), true)
+    const steps = j.plain ? 1 : Math.max(1, Math.round(broad / 0.05)), begin = from
+    j.sheet('cloth', Array.from({ length: steps + 1 }, (_, k) => Array.from({ length: lying + hanging + 1 }, (_, i) => cover(i, begin + (broad * k) / steps))),
+      (_, i) => dye.clone().multiplyScalar(0.7 + 0.3 * Math.min(1, i / 3)), true, (p) => [p.z * 0.9, (p.y - p.x) * 0.9])
     from += broad
   }
   if (!j.plain) hide(j, v(x + 0.03, 0.497, foot + 0.34), 0.25, 0.27, 0x5c402b)
@@ -105,7 +109,7 @@ function shelf(j: Joinery) {
     j.piece('wood', low, out, Z, v().crossVectors(Z, out.clone().sub(low)).normalize(), [0.02, 0.022], j.tone(0x5f422b, 0.1))
   }
   if (j.plain) return
-  const beech = j.tone(0xa97b49, 0.08), clay = j.tone(0x7d4f36, 0.08)
+  const beech = j.tone(0xa97b49, 0.08), clay = j.tone(0x6b4e3a, 0.08)
   j.turned('wood', x, top, 0.15, [[0.04, 0], [0.075, 0.014], [0.112, 0.055], [0.116, 0.078], [0.106, 0.078], [0.07, 0.026], [0, 0.018]], beech, 24)
   j.turned('plain', x + 0.01, top, 0.44, [[0.048, 0], [0.074, 0.03], [0.088, 0.08], [0.079, 0.13], [0.05, 0.172], [0.043, 0.198], [0.053, 0.218], [0.045, 0.218], [0.036, 0.19], [0, 0.15]], clay, 24)
   for (const [z, off] of [[0.63, 0.02], [0.74, -0.03]] as const)
@@ -119,8 +123,8 @@ function chest(j: Joinery) {
   const front = z - d + 0.018, metal = new Color(iron)
   for (const s of [-1, 1]) {
     // The ends stand on the floor and carry the rest.
-    j.piece('wood', v(x + s * (w - 0.045), 0, z), v(x + s * (w - 0.045), wall, z), Z, X, [d - 0.036, 0.02], j.tone(0x76502f, 0.1), { rough: 0.003 })
-    for (const y of [0.158, 0.326]) j.piece('wood', v(x - w, y, z + s * (d - 0.018)), v(x + w, y, z + s * (d - 0.018)), Z, Y, [0.018, 0.0835], j.tone(0x85603b, 0.12), { rough: 0.003 })
+    j.piece('wood', v(x + s * (w - 0.02), 0, z), v(x + s * (w - 0.02), wall, z), Z, X, [d, 0.02], j.tone(0x76502f, 0.1), { rough: 0.003 })
+    for (const y of [0.158, 0.326]) j.piece('wood', v(x - w + 0.03, y, z + s * (d - 0.02)), v(x + w - 0.03, y, z + s * (d - 0.02)), Z, Y, [0.016, 0.0835], j.tone(0x85603b, 0.12), { rough: 0.002, hidden: '01' })
   }
   j.piece('wood', v(x - w + 0.06, 0.09, z), v(x + w - 0.06, 0.09, z), Z, Y, [d - 0.036, 0.012], j.tone(0x5a3f28, 0.05))
   // The arch: its radius, and half its angle.
@@ -147,7 +151,11 @@ function chest(j: Joinery) {
   }
   // The lock, a hasp from the lid and a ring to lift it by.
   j.piece('plain', v(x, 0.25, front - 0.021), v(x, 0.385, front - 0.021), X, Z, [0.056, 0.004], metal, { end: [0.066, 0.004] })
-  j.piece('plain', arc(-turn * 0.8, 0.02).setX(x), v(x, 0.33, front - 0.03), X, Z, [0.019, 0.004], metal.clone().multiplyScalar(1.2), { end: [0.014, 0.004] })
+  const hasp = [arc(-turn * 0.45, 0.02), arc(-turn * 0.75, 0.021), arc(-turn, 0.023), v(0, 0.33, front - 0.03)].map((p) => p.setX(x)), bright = metal.clone().multiplyScalar(1.2)
+  for (let k = 0; k < 3; k++) {
+    const run = hasp[k + 1]!.clone().sub(hasp[k]!)
+    j.piece('plain', hasp[k]!, hasp[k + 1]!, X, v().crossVectors(X, run).normalize(), [0.019 - 0.002 * k, 0.004], bright, { end: [0.017 - 0.002 * k, 0.004] })
+  }
   j.ring(v(x, 0.31, front - 0.036), v(0, 0, -1), Y, X, 0.03, 0.009, metal.clone().multiplyScalar(1.5), 'plain')
 }
 

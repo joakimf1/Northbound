@@ -1,9 +1,9 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { project, projectSides, surface } from './grain.ts'
+import { project, projectRound, projectSides, projectTimber, surface } from './grain.ts'
 import { stone, stockfish } from './fjord-forms.ts'
 import { exposed } from './weather.ts'
-import { worn } from './workpieces.ts'
+import { skin, worn } from './workpieces.ts'
 
 type Finish = 'turf'|'wood'|'rock'|'cloth'|'glow'|'pane'
 export function materials() {
@@ -25,7 +25,8 @@ export class Yard {
   origin(x:number,y:number,z:number,yaw=0) {
     this.frame.makeRotationY(yaw).setPosition(x,y,z)
   }
-  part(g:T.BufferGeometry,color:number,finish:Finish='wood') {
+  /** `laid`: the grain already follows the piece (grain.ts); else it runs level. */
+  part(g:T.BufferGeometry,color:number,finish:Finish='wood',laid=false) {
     g.applyMatrix4(this.frame)
     const geo=g.index?g.toNonIndexed():g
     const c=new T.Color(color), count=geo.attributes.position!.count
@@ -41,21 +42,22 @@ export class Yard {
     }
     geo.setAttribute('color',new T.BufferAttribute(data,3))
     if(finish==='rock') projectSides(geo)
-    else project(geo,finish==='wood')
+    else if(!laid) project(geo,finish==='wood')
     this.parts[finish].push(geo)
   }
   box(x:number,y:number,z:number,w:number,h:number,d:number,c:number,f:Finish='wood',roll=0) {
     // Timber and stone have worn edges; thin slats and great blocks need none.
     const thin=Math.min(w,h,d)<.035, great=Math.min(w,h,d)>1.4
     const g=f==='glow'||f==='pane'||f==='cloth'||thin||great ? new T.BoxGeometry(w,h,d) : worn(w,h,d,f==='rock'?.02:.012)
-    this.part(g.rotateZ(roll).translate(x,y,z),c,f)
+    const piece=f==='wood' ? projectTimber(g,x*1.37+y*2.13+z*3.31) : g
+    this.part(piece.rotateZ(roll).translate(x,y,z),c,f,f==='wood')
   }
   beam(a:number[],b:number[],r:number,color=tar) {
     const p=new T.Vector3().fromArray(a), q=new T.Vector3().fromArray(b)
     const dir=q.clone().sub(p),mid=q.add(p).multiplyScalar(.5)
-    const g=new T.CylinderGeometry(r*.95,r,dir.length(),r>.1?28:r>.03?16:8)
+    const g=projectRound(new T.CylinderGeometry(r*.95,r,dir.length(),r>.1?28:r>.03?16:8),r,mid.x*1.37+mid.y*2.13+mid.z*3.31)
     g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),dir.normalize()))
-    this.part(g.translate(mid.x,mid.y,mid.z),color)
+    this.part(g.translate(mid.x,mid.y,mid.z),color,'wood',true)
   }
   /** Coopered oak, with darker seams; `profile` is [radius, height] from the ground up. */
   staves(x:number,z:number,profile:readonly (readonly [number,number])[]) {
@@ -67,7 +69,7 @@ export class Yard {
       shades.push(tint,tint,tint)
     }
     body.setAttribute('color',new T.Float32BufferAttribute(shades,3))
-    this.part(body.translate(x,0,z),oak)
+    this.part(projectRound(body,.31,x*1.37+z).translate(x,0,z),oak,'wood',true)
   }
   /** A recessed head goes inside the chime. */
   barrel(x:number,z:number,h=.9) {
@@ -78,9 +80,15 @@ export class Yard {
       const band=new T.CylinderGeometry(radius(t+.024)+.009,radius(t-.024)+.009,.048*h,32)
       this.part(band.translate(x,t*h,z),0x443931,'rock')
     }
-    this.part(new T.CylinderGeometry(.26,.26,.026,32).translate(x,h-.036,z),0xb38557)
-    for(const dx of [-.15,-.05,.05,.15])
-      this.box(x+dx,h-.023,z,.005,.004,2*Math.sqrt(.256**2-dx**2),tar)
+    // Five boards make the head. Their tones tell them apart: seams as thin as
+    // a line would crumble into dots from a few steps away.
+    for(let i=0;i<5;i++) {
+      const rows=Array.from({length:6},(_,k)=>{
+        const across=-.26+(i+k/5)*.104, half=Math.sqrt(Math.max(0,.26**2-across**2))
+        return [[across,0,-half],[across,0,half]] as [number,number,number][]
+      })
+      this.part(projectTimber(skin(rows),x+z+i*.37,2).translate(x,h-.023,z),[0xa87b4f,0xbd8f60,0xb08455,0xc39565,0xaa7e51][i]!,'wood',true)
+    }
   }
   pile(x:number,z:number) {
     for(let j=0;j<3;j++) for(let i=0;i<4-j;i++) {
