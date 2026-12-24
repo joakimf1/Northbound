@@ -278,6 +278,8 @@ export function weather(
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
 interface SurfaceExposure {
   terrain?: Soil
+  /** What another land adds to its ground (soilShader). */
+  own?: string
   patina?: boolean
   /** Broken stone (crag-map.ts); it needs no other texture. */
   rock?: boolean
@@ -290,6 +292,7 @@ export function exposed(
   material: T.MeshStandardMaterial,
   {
     terrain,
+    own,
     patina = false,
     rock = false,
     absorption = 1,
@@ -343,7 +346,7 @@ export function exposed(
  #include <roughnessmap_fragment>
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
- ${terrain ? soilShader(terrain) : `
+ ${terrain ? soilShader(terrain, own) : `
  ${rock ? boulderShader : ''}
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float moisture=max(wet, surfaceExposure.y);

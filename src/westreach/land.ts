@@ -184,8 +184,9 @@ export function height(x: number, z: number) {
     if (d < p.r + p.rim) y = mix(p.y, y, smooth((d - p.r) / p.rim))
   }
   for (const s of springs) {
-    const d = Math.hypot(x - s.x, z - s.z)
-    if (s.level && d < s.r + 5) y = mix(s.level - 0.55 * smooth((s.r + 0.5 - d) / 1.6) + 0.12, y, smooth((d - s.r - 0.6) / 4))
+    // A bowl with a rim round it, and an apron down to the ground about.
+    const d = Math.hypot(x - s.x, z - s.z), apron = 2 + 1.1 * s.r
+    if (s.level && d < s.r + 1 + apron) y = mix(s.level + 0.34 - 0.95 * smooth((s.r + 0.5 - d) / 1.8), y, smooth((d - s.r - 1) / apron))
   }
   return y
 }
@@ -207,10 +208,13 @@ export const wood = (x: number, z: number) => {
   const high = smooth((x + 20) / 60) * smooth((scarp(x) - 26 - z) / 30) * smooth((z + 470) / 40)
   return Math.max(low, high) * smooth((n(x * 0.019, z * 0.019 + 3) + 0.34) / 0.3)
 }
-export function cover(x: number, z: number, y = height(x, z)): Cover {
+/** Metres above the reach of the highest tides; below 0 lies sand. */
+export const aboveTides = (x: number, z: number, y: number) =>
+  cliff(x) < 0.5 ? y - 2.3 - 0.7 * n(x * 0.08, z * 0.08) : shore(x) - z - 5
+export const cover = (x: number, z: number, y = height(x, z)): Cover => (aboveTides(x, z, y) < 0 ? 'sand' : grows(x, z, y))
+/** What covers a spot that the sea does not reach. */
+export function grows(x: number, z: number, y: number): Exclude<Cover, 'sand'> {
   if (springs.some((s) => Math.hypot(x - s.x, z - s.z) < s.r + 2.6)) return 'sinter'
-  const inland = shore(x) - z
-  if (cliff(x) < 0.5 ? y < 2.3 + 0.7 * n(x * 0.08, z * 0.08) : inland < 5) return 'sand'
   if (y > 92) return 'rock'
   if (lava(x, z) > 0.4) return 'moss'
   if (lakeShape(x, z) < 1.42 || (z < -300 && n(x * 0.016 + 9, z * 0.018) > 0.36 && y < 66)) return 'marsh'
@@ -270,5 +274,5 @@ export function growth(i: number, j: number, at = height) {
   return { trees, rocks }
 }
 
-// The springs lie as high as the ground they come up in.
-for (const s of springs) s.level = height(springs[0]!.x, springs[0]!.z) - 0.05
+// Each spring lies a little under the ground it comes up in.
+for (const s of springs) s.level = height(s.x, s.z) - 0.45

@@ -3,15 +3,16 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Westreach (src/westreach/) in the running game: out with the Fulmar from
 // the beach at Ravnhavn and home again; and a save made out there, with a
-// word and a trade by the hall. Rasterization is skipped, as in hunt.spec.ts.
+// word and a trade by the hall; and out and home on a phone, by finger alone.
+// Rasterization is skipped, as in hunt.spec.ts.
 // Fails on any page or console error.
-async function open(page: Page, hash: string) {
+async function open(page: Page, hash: string, phone = false) {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push(message.text())
   })
-  await page.setViewportSize({ width: 720, height: 460 })
+  if (!phone) await page.setViewportSize({ width: 720, height: 460 })
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype
     gl.drawArrays = gl.drawArraysInstanced = gl.drawElements = gl.drawElementsInstanced = () => {}
@@ -29,7 +30,8 @@ async function open(page: Page, hash: string) {
     const voyage = page.locator('#voyage')
     await expect(voyage).toBeVisible()
     for (let i = 0; i < 80 && (await voyage.isVisible()); i++) {
-      await page.keyboard.press('Enter')
+      if (phone) await page.touchscreen.tap(195, 300)
+      else await page.keyboard.press('Enter')
       await frames(3)
     }
     await expect(voyage).toBeHidden()
@@ -61,6 +63,8 @@ test('to Westreach with the Fulmar, and home', async ({ page }) => {
   const journal = page.locator('#journal')
   await expect(journal.locator('h2')).toHaveText('Day 4 of Spring')
   await expect(journal.locator('.journal-ideas')).toContainText('Hjalti at the jetty sails you home')
+  // No word of the roads at home crosses the sea.
+  await expect(journal.locator('.journal-roads')).toHaveCount(0)
   await page.keyboard.press('l')
 
   await page.keyboard.press('n')
@@ -70,6 +74,7 @@ test('to Westreach with the Fulmar, and home', async ({ page }) => {
   await expect(hint).toContainText('Sail to Westreach · 3 days')
   await page.keyboard.press('l')
   await expect(journal.locator('h2')).toHaveText('Day 7 of Spring')
+  await expect(journal.locator('.journal-roads')).toBeVisible()
   expect(errors).toEqual([])
 })
 
@@ -115,4 +120,46 @@ test('a save made in Westreach goes on there', async ({ page }) => {
   await frames(4)
   await expect(page.locator('h1')).toHaveText('Ravnhavn')
   expect(errors).toEqual([])
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  test('a finger takes the passage out and home, and the charts fit', async ({ page }) => {
+    const { errors, frames, arrive } = await open(page, '#hjalti', true)
+    await page.locator('#menu').getByRole('button', { name: 'New Game' }).tap()
+    await frames(3)
+    // There is no N on a phone: the offer is the button, clear of the others.
+    const title = page.locator('h1'), offer = page.locator('#road-work')
+    await expect(offer).toHaveText(/^Sail to Westreach · 3 days/)
+    const box = (await offer.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(390)
+    for (const button of await page.locator('#touch .pad .touch-button').all())
+      expect((await button.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
+    await offer.tap()
+    await frames(2)
+    await expect(page.locator('#voyage')).toContainText('Day 1 at sea')
+    await arrive()
+    await expect(title).toHaveText('Fossavik')
+
+    // The names of the charts end before the cross, and the sheet lies below the menu.
+    await page.locator('#touch .map').tap()
+    await frames(3)
+    const cross = (await page.locator('#local-map .map-close').boundingBox())!
+    for (const tab of await page.locator('#local-map .map-tabs button').all()) {
+      const { x, width } = (await tab.boundingBox())!
+      expect(x + width).toBeLessThanOrEqual(cross.x)
+    }
+    const menu = (await page.locator('#touch .back').boundingBox())!
+    expect((await page.locator('#local-map').boundingBox())!.y).toBeGreaterThanOrEqual(menu.y + menu.height)
+    await page.locator('#touch .back').tap()
+    await frames(3)
+
+    await expect(offer).toHaveText(/^Sail home to Ravnhavn/)
+    await offer.tap()
+    await frames(2)
+    await arrive()
+    await expect(title).toHaveText('Ravnhavn')
+    expect(errors).toEqual([])
+  })
 })

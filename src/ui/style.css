@@ -765,13 +765,15 @@ body.touch-panel #compass {
 /* On a phone the title and the menu buttons share the top edge. */
 body.touch #compass {
   top: 8px;
-  width: clamp(170px, calc(100vw - 480px), 330px);
+  width: clamp(170px, calc(100vw - 568px), 330px);
 }
 @media (max-aspect-ratio: 1/1) {
   body.touch #compass {
     top: 58px;
     width: min(330px, 78vw);
   }
+  /* Back stands where the title was. */
+  body.touch-panel > header { visibility: hidden; }
 }
 
 /* A phone held sideways: the holding panel sits below the menu buttons. */
@@ -814,3 +816,34 @@ body.clean :is(#road-work, #road-traffic) { display: none; }
   top: clamp(86px, 17vh, 136px);
 }
 #toast:not([hidden]) ~ #road-work.directions { top: 114px; }
+/* Upright, half the width is too narrow for what people have to say. */
+@media (max-aspect-ratio: 1/1) {
+  #toast { box-sizing: border-box; width: max-content; }
+}
+/* A phone has no N: there the offer itself is the button, above the thumbs
+   when the phone is held upright and between them when it is held sideways. */
+#road-work.press {
+  top: auto;
+  bottom: calc(258px + env(safe-area-inset-bottom));
+  z-index: 5;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  padding: 11px 20px;
+  border: 1.5px solid #d8b77a;
+  border-radius: 22px;
+  background: #0b1418e6;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#road-work.press:active { background: #c9a46a; color: #10181b; text-shadow: none; }
+@media (max-height: 520px) {
+  #road-work.press {
+    left: calc(50% - 60px);
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 430px);
+  }
+}

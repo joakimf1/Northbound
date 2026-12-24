@@ -835,7 +835,8 @@ async function start() {
     at => west.job(at) ?? fairCounter(cycle.clock.state.seconds, at), () => (west.motor ? west : undefined))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.blow)
+    // No word of the roads crosses the sea.
+    text=>{ if(!west.motor)menu.say(text) },()=>belongings.refresh(),combatFeedback,()=>strike.blow)
   arms.targets.push(...traffic.targets)
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
@@ -892,7 +893,7 @@ async function start() {
       // In a conversation the player stands still.
       const held = panels.anyOpen()
       if (held) input.clear()
-      else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings })
+      else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings, away: !!west.motor })
       const command = input.read(aboard() ? 0 : view.yaw)
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'

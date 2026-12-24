@@ -77,11 +77,12 @@ function reach(ground: Ground, from: number, to: number, material: T.Material, s
 }
 
 /** Water that stands still in a hollow. */
-function still(ground: Ground, x0: number, z0: number, half: readonly [number, number], level: number, step: number, material: T.Material) {
+function still(ground: Ground, x0: number, z0: number, half: readonly [number, number], level: number, step: number, material: T.Material, within = Infinity) {
   const cols = Math.ceil((half[0] * 2) / step), rows = Math.ceil((half[1] * 2) / step)
   return surfaceOf(Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => {
     const x = x0 - half[0] + (i * half[0] * 2) / cols, z = z0 - half[1] + (j * half[1] * 2) / rows, bed = ground.at(x, z)
-    return { x, y: Math.max(level, bed - 0.4) === level ? level : bed - 0.4, z, flow: [2.2 + 0.4 * n(x * 0.1, z * 0.1), level - bed, 0, 0] as const, broken: 0 }
+    // Past its rim the sheet dips under the ground, which may fall away there.
+    return { x, y: bed - 0.4 > level || Math.hypot(x - x0, z - z0) > within ? bed - 0.4 : level, z, flow: [2.2 + 0.4 * n(x * 0.1, z * 0.1), level - bed, 0, 0] as const, broken: 0 }
   })), material)
 }
 
@@ -212,7 +213,7 @@ export function vapours(time: T.IUniform<number>, sources: readonly Vapour[], re
         vec2 d = at*2.-1.;
         float round = 1.-smoothstep(.05,1.,dot(d,d));
         float wisps = texture2D(puffs, at*.31+vec2(seed,seed*3.+time*.01)).a;
-        float a = alpha*round*smoothstep(.12,.8,wisps*.75+round*.45)*smoothstep(-.35,1.1,up+1.2*wood);
+        float a = alpha*round*smoothstep(.3,1.05,wisps*.95+round*.35)*smoothstep(-.35,1.1,up+1.2*wood);
         vec3 tone = mix(mix(vec3(.60,.67,.74),vec3(.80,.84,.88),wisps),vec3(.40,.39,.38)*(.7+.5*wisps),wood);
         gl_FragColor = vec4(tone*(.05+.95*day), a);
         #include <colorspace_fragment>
@@ -236,10 +237,10 @@ export function waters(time: T.IUniform<number>, ground: Ground) {
     reach(ground, outlet - 6, falls.z - 0.1, running),
     reach(ground, falls.z + 1.5, mouth + 1.5, running),
     still(ground, lake.x, lake.z, [106, 62], lake.level, 4, quiet),
-    ...springs.map((s) => still(ground, s.x, s.z, [s.r + 1.2, s.r + 1.2], s.level - 0.06, 0.4, warm)),
+    ...springs.map((s) => still(ground, s.x, s.z, [s.r + 1.2, s.r + 1.2], s.level, 0.4, warm, s.r + 0.6)),
     curtain(time),
     vapours(time, [
-      { x: falls.x, y: falls.foot + 0.6, z: falls.z + 5.5, spread: 3.4, size: 5.2, rise: 1.5, life: 5.5, dense: 0.34, count: 46 },
+      { x: falls.x, y: falls.foot + 0.6, z: falls.z + 5.5, spread: 3.6, size: 4.6, rise: 1.7, life: 5.2, dense: 0.24, count: 46 },
       { x: pool.x, y: falls.foot + 0.3, z: pool.z + 2, spread: 7, size: 6.5, rise: 0.5, life: 8, dense: 0.11, count: 26 },
       ...springs.map((s) => ({ x: s.x, y: s.level + 0.2, z: s.z, spread: s.r * 0.8, size: 2.1, rise: 0.75, life: 5.5, dense: 0.2, count: Math.round(14 * s.r) })),
     ], 260),

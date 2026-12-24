@@ -16,7 +16,7 @@ export function surface(x: number, z: number) {
   if (Math.hypot(x - pool.x, z - pool.z) < pool.r + 2) return riverLevel(Math.max(z, pool.z))
   if (z > outlet && z < mouth && Math.abs(x - river(z)) < riverHalf(z) + 1.6) return riverLevel(z)
   if (Math.abs(x - lake.x) < 108 && Math.abs(z - lake.z) < 64) return lake.level
-  for (const s of springs) if (Math.hypot(x - s.x, z - s.z) < s.r + 0.6) return s.level - 0.06
+  for (const s of springs) if (Math.hypot(x - s.x, z - s.z) < s.r + 0.6) return s.level
   return 0
 }
 

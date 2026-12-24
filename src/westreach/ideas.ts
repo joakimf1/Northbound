@@ -18,7 +18,7 @@ export function landIdeas(game: GameState): string[] | undefined {
     ...(stageOf(game, sunstone) === 'none' ? ['Thorhalla, by the hall in Fossavik, wants a word with whoever has come over the sea.'] : []),
     'Follow the river up to the Foss, and the old gully east of it to the plain above. The ground steams up there.',
     'West of the fields lies the lava, east of the bridge the bird cliffs and a hill with a beacon on it.',
-    'Thorhalla buys timber, boards, barley and iron, and sells homespun, eiderdown and ivory (K). Finn at the racks sells dried fish.',
+    'Thorhalla buys timber, boards, barley and iron, and sells homespun, eiderdown and ivory (N). Finn at the racks sells dried fish.',
     'Hjalti at the jetty sails you home when you ask him (N).',
   ]
 }

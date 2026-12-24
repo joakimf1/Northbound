@@ -16,6 +16,8 @@ export interface PlayHooks {
   say(text: string): void
   /** The bag changed: redraw it and the gear. */
   refresh(): void
+  /** In another land, where no word of home arrives (src/westreach/). */
+  away?: boolean
 }
 
 /**
@@ -38,15 +40,19 @@ export function playTick(game: GameState, step: number, hooks: PlayHooks) {
     said.push(spoiled)
     hooks.refresh()
   }
-  said.push(...settleEstate(game))
-  const thing = thingCall(game)
-  if (thing) said.push(thing)
-  const fair = fairCall(game)
-  if (fair) said.push(fair)
-  const home = voyageHome(game)
-  if (home) {
-    said.push(home)
-    hooks.refresh()
+  // The estate and a ship of one's own settle their days on the traveller's
+  // return, and tell of them then.
+  if (!hooks.away) {
+    said.push(...settleEstate(game))
+    const thing = thingCall(game)
+    if (thing) said.push(thing)
+    const fair = fairCall(game)
+    if (fair) said.push(fair)
+    const home = voyageHome(game)
+    if (home) {
+      said.push(home)
+      hooks.refresh()
+    }
   }
   if (said.length) hooks.say(said.join(' '))
 }

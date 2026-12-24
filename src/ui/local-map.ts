@@ -225,7 +225,9 @@ export function localMap(options: MapOptions) {
       tab.setAttribute('aria-pressed', String(n === active))
       return tab
     }))
-    if (focused) tabs.querySelector<HTMLElement>('[aria-pressed=true]')?.focus()
+    const shown = tabs.querySelector<HTMLElement>('[aria-pressed=true]')
+    shown?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (focused) shown?.focus()
   }
 
   // What is written beside the sheet.

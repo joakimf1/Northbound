@@ -4,6 +4,13 @@ import { nearest, complete, arrivals, remaining, towns } from '../world/road-job
 import { weatherAt } from '../simulation/weather.ts'
 import type { Pose } from '../character/motor.ts'
 
+/** What a finger presses, as a phone has no N: the offer without its key. */
+export function offered(text:string) {
+  const [,offer]=text.split(/(?:^|\s)N · /)
+  if(offer!==undefined)return offer
+  return / · N to /.test(text) ? text.replace(' · N to ',' · Tap to ') : undefined
+}
+
 export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
   arrive:(destination:typeof arrivals.home)=>void, say:(s:string)=>void, trade:(id:string)=>void, refresh:()=>void,
   hunting: Pick<ReturnType<typeof import('../world/hunt.ts').hunt>, 'dress' | 'hint'>,
@@ -23,6 +30,33 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     const land=away()
     return land ? land.job(at) : counter(at) ?? nearest(at)
   }
+  /** Does what the words offer; false when they offer nothing. */
+  function work() {
+    const j=current()
+    if(!j){
+      if(!enabled() || !pose().grounded || away())return false
+      const message=hunting.dress(pose())
+      if(!message)return false
+      refresh()
+      say(message)
+      return true
+    }
+    if(j.market)trade(j.market)
+    else if(j.act) {
+      const message=j.act()
+      refresh()
+      if(message)say(message)
+    } else if(j.travel && weatherAt(game.clock.state.seconds).gale) say('No passage in a gale.')
+    else {
+      const message=complete(game,j)
+      refresh()
+      if(j.travel)arrive(arrivals[j.travel])
+      say(message)
+    }
+    return true
+  }
+  // On the click, not the touch: the panel it opens must not take the same tap.
+  hint.addEventListener('click',()=>{if(hint.classList.contains('press'))work()})
   window.addEventListener('keydown',e=>{
     if(e.repeat || e.ctrlKey || e.altKey || e.metaKey || (e.code!=='KeyN' && e.code!=='KeyF') ||
       e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)return
@@ -35,26 +69,7 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
       }
       return
     }
-    const j=current()
-    if(!j){
-      if(!enabled() || !pose().grounded || away())return
-      const message=hunting.dress(pose())
-      if(message){e.preventDefault();refresh();say(message)}
-      return
-    }
-    e.preventDefault()
-    if(j.market) return trade(j.market)
-    if(j.act) {
-      const message=j.act()
-      refresh()
-      if(message)say(message)
-      return
-    }
-    if(j.travel && weatherAt(game.clock.state.seconds).gale) return say('No passage in a gale.')
-    const message=complete(game,j)
-    refresh()
-    if(j.travel)arrive(arrivals[j.travel])
-    say(message)
+    if(work())e.preventDefault()
   })
   return (at:{x:number;z:number},outdoors:boolean)=>{
     const j=current()
@@ -76,8 +91,16 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
       text = j ? person + '  ·  ' + text : [town?.name, person].filter(Boolean).join('  ·  ')
     }
     const sign=enabled() && !land?directions(at.x,at.z):undefined
-    hint.classList.toggle('directions',!!sign)
     if(sign)text=sign+(text?'\n'+text:'')
+    const offer=document.body.classList.contains('touch') ? offered(text) : undefined
+    const press=offer!==undefined
+    if(press)text=offer
+    hint.classList.toggle('directions',!!sign && !press)
+    if(press!==hint.classList.contains('press')){
+      hint.classList.toggle('press',press)
+      if(press)hint.setAttribute('role','button')
+      else hint.removeAttribute('role')
+    }
     if(hint.textContent!==text)hint.textContent=text
     hint.hidden=!text
   }

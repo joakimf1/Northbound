@@ -288,6 +288,8 @@ export const grassFlex = 0.07
 
 const viewer = { value: new T.Vector2() },
   extent = { value: 32 }
+/** Where grass is drawn: round whom, and to how many metres. */
+export { viewer as grassViewer, extent as grassExtent }
 let grass: T.MeshLambertMaterial | undefined
 
 /** The one grass material, for meadows and turf roofs alike. */

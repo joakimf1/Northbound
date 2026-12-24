@@ -2,7 +2,18 @@
 
 ## Resume here
 
-**Open:** claude/beautiful-hamilton-12ml74 (the map, below; the new land Westreach is being built on the same branch).
+**Open:** claude/beautiful-hamilton-12ml74 (Westreach and the map, below). No pull request yet; the owner decides.
+
+Westreach, a land of its own across the sea (Claude, claude/beautiful-hamilton-12ml74, 2026-12-24, owner request: a new place far away, "for example in a country of its own", that "need not be part of the open world (to save machine power)"). Names are working names, every number is PROPOSED. SYSTEMS.md has "Westreach", WORLD_LORE.md what the land is, the README how to get there.
+- What it is: Hjalti, skipper of the Fulmar, waits by the ship's boat on the beach west of the pier. N there, or a tap on the offer on a phone, and three days on the chart of the known world later one stands on the jetty of Fossavik: turf houses, seven people, black sand, basalt columns, the Foss, an old gully up to a high plain with a lake and warm springs, lava, bird cliffs and a mountain that smokes. One errand (the stone that finds the sun), a warm bath, two traders and four new goods. It has its own weather haze, sounds, sheep, birds and two map sheets.
+- Never both at once: `stay.ts` raises it behind the chart of the voyage and lets go of it on the way home. Counted over three round trips, what the graphics card holds is the same after each (347 geometries and 114 textures at home, 502 and 120 abroad).
+- Code: src/westreach/, ui/voyage.ts, ui/map/westreach.ts, economy/west-trade.ts. Builders at home that now can be asked for another place: `seaSurface`, `mountains`, `turf`, `streamWater`, `treeCards`, `outpostLife`, `weather`, `places`, `exposed({ own })` and `Motor(land, realm)`. For home they give what they gave before.
+- Saves: where one stands out there is a world delta, so `SaveData` and its version are unchanged and old saves load. The ordinary position stays on the beach at Ravnhavn.
+- No word crosses the sea: the estate, the Thing, market day and a ship of one's own wait for the return (`playTick({ away })`), and road reports are neither told nor listed abroad.
+- Found on the way, and better at home too: a phone had no way to press N, so no passage, outpost trade, dressing of game or ice hole worked by touch. Now the offer itself is the button (`offered` in ui/road-work.ts). On an upright phone the map begins below the menu buttons, long replies use the width of the screen, and the compass on a phone held sideways keeps clear of the Map button.
+- Checked: typecheck clean; 869/869 unit tests; production build; the whole browser suite 47/47 in software Chromium, before the ground of the strand was redrawn. Every place looked at by day; Fossavik also at dusk, by night and in winter; the voyage, the offer, the trade panel and the map on a phone upright and on its side.
+- Known: never seen on a real GPU or a real phone by us. In software Chromium the land takes 5 to 6 s to raise, which the voyage covers. No outlaws or beasts out there, no houses to go into, and no one to talk with at length: people greet and trade, and only the errand has a story. On the fjord's roads Y and P (road pay, trade and escort with the carts) still have no button on a phone.
+- Next: the owner's word on names, prices and what should happen there. A second errand and an inside to Thorhalla's hall would give a reason to stay.
 
 The map (Claude, claude/beautiful-hamilton-12ml74, 2026-12-24, owner request: "the world map is ugly", "heights, rivers, forest, more detailed", and about the first version on a phone: "very messy"). SYSTEMS.md has "The map".
 - One map from the houses of a village out to the whole country, north up, to drag and zoom, and a chart of the known world. New: src/ui/map/. ui/fjord-chart.ts and seafaring/crossing-map.ts are gone.

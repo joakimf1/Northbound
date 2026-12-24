@@ -4,10 +4,12 @@
 import * as T from 'three'
 import { n, smooth } from '../world/cove.ts'
 import { project, surface } from '../world/grain.ts'
-import { cragFrom } from '../world/soil.ts'
+import { cobbleShader } from '../world/seasons.ts'
+import { cragFrom, type Soil } from '../world/soil.ts'
+import { grassExtent, grassViewer } from '../world/turf.ts'
 import { exposed } from '../world/weather.ts'
 import { area, cell, type Ground } from './ground.ts'
-import { cover, wayDistance, type Cover } from './land.ts'
+import { aboveTides, grows, wayDistance, type Cover } from './land.ts'
 
 const side = 64, row = side + 1, wide = side * cell
 /** Steps between the points drawn, and the distance each serves to. */
@@ -16,37 +18,85 @@ const levels = [[1, 70], [2, 190], [4, 420], [8, Infinity]] as const
 const colour = (hex: number) => new T.Color(hex)
 // Few blades are drawn far off, so the ground itself has the colour of what
 // grows on it.
-const tints: Record<Cover, T.Color> = {
-  sand: colour(0x2f2d2f), field: colour(0x4c6426), heath: colour(0x55562c), moss: colour(0x626a30), birch: colour(0x485a28),
+const tints: Record<Exclude<Cover, 'sand'>, T.Color> = {
+  field: colour(0x4c6426), heath: colour(0x55562c), moss: colour(0x626a30), birch: colour(0x485a28),
   marsh: colour(0x46532a), rock: colour(0x4c4a4c), sinter: colour(0xa79e8c),
 }
-const ling = colour(0x4a3630), straw = colour(0x7d6f3c)
+const ling = colour(0x5c4030), straw = colour(0x8a7a40)
 /** How much ling stains the ground, and how readily the grass withers. */
 const stains: Partial<Record<Cover, readonly [ling: number, straw: number]>> = {
-  field: [0, 0.3], heath: [0.62, 0.4], moss: [0.2, 0.2], birch: [0.2, 0.25], marsh: [0.3, 0.4],
+  field: [0, 0.35], heath: [0.7, 0.55], moss: [0.2, 0.2], birch: [0.2, 0.25], marsh: [0.3, 0.4],
 }
-const basalt = colour(0x4a484a), trodden = colour(0x57493c), wet = colour(0x1c1b1d), shingle = colour(0x5c5852)
+// Where no blades are drawn the ground takes their place: as bright as they
+// are, and in tussocks.
+const grown = (kind: Soil) => `
+ float bare = smoothstep(.3,1.,length(place.xz-grassViewer)/grassExtent);
+ float green = smoothstep(.012,.045,max(vColor.r,vColor.g)-vColor.b)${kind === 'crag' ? '*(1.-crag)' : ''};
+ float blur = length(fwidth(place.xz));
+ float tussocks = .8*(cloudNoise(place.xz*.17)-.5)+.8*(cloudNoise(place.xz*.45)-.5)*(1.-smoothstep(.7,2.6,blur))+.6*(cloudNoise(place.xz*1.4)-.5)*(1.-smoothstep(.2,1.,blur));
+ float tufts = texture2D(map,place.xz*vec2(.23,.19)).g/.7-1.;
+ soil *= 1.+bare*green*(.95+1.2*tussocks+.9*tufts);`
+// The land was laid down in beds of lava, six metres thick. In steep ground
+// each is a wall of upright joints with a shelf of grass and scree over it,
+// and water has cut gullies through them all. The broken faces of the shared
+// rock (crag-map.ts) repeat, so they fade with distance and leave the beds.
+const beds = `
+ float stony = crag;
+ if(crag>.01){
+   float run = place.x+.4*place.z, away = length(vViewPosition);
+   float level = (place.y+6.*cloudNoise(vec2(run*.012,3.3)))*.17;
+   float bed = floor(level), part = level-bed, soft = max(.03,fwidth(level));
+   float lip = .66+.3*cloudNoise(vec2(run*.13,bed*5.3));
+   float shelf = smoothstep(lip-soft,lip+soft,part)*(1.-smoothstep(1.-soft,1.,part));
+   float joints = mix(.5,cloudNoise(vec2(run*.9+bed*17.3,place.y*.09)),1.-smoothstep(.3,1.2,fwidth(run)));
+   float gully = cloudNoise(vec2(run*.055,9.+place.y*.012)), beside = cloudNoise(vec2(run*.055+.09,9.+place.y*.012));
+   vec3 wall = soil*(.5+.62*cloudHash(vec2(bed,4.7)))*(.45+1.1*joints)*(.72+.56*gully);
+   vec3 ledge = mix(vec3(.078,.066,.048),vec3(.070,.092,.028),smoothstep(.34,.6,cloudNoise(vec2(run*.2,bed*3.1+1.))));
+   soil = mix(soil,mix(wall,ledge,.88*shelf),crag);
+   // No wall shines in the sun from far away, and no grass.
+   stony *= (1.-shelf)*(1.-.92*smoothstep(30.,140.,away));
+   rockSlope *= 1.-.7*smoothstep(15.,90.,away);
+   rockSlope += crag*vec3(2.6*(beside-gully),-.9*shelf,0.);
+ }`
+const basalt = colour(0x4a484a), trodden = colour(0x57493c)
+const literal = (hex: number) => `vec3(${colour(hex).toArray().map((v) => v.toFixed(4)).join(',')})`
+// Black sand as far as the sea reaches. The tides have left loose stone on it
+// in bands, and the turf ends over it in a worn edge of bare earth.
+const strand = (kind: Soil) => `
+ float fray = aboveTide+.5*(hollows-.5)+.2*(cloudNoise(place.xz*7.)-.5)*(1.-smoothstep(.12,.4,blur));
+ float turf = smoothstep(-1.,1.,fray/max(.03,.8*fwidth(fray)));
+ if(turf<1.){
+   float bands = .5+.5*sin(place.y*7.5+3.*cloudNoise(place.xz*.07));
+   float loose = smoothstep(0.,1.,.62*smoothstep(1.1,2.3,place.y)+.55*bands*smoothstep(.5,1.,place.y)+1.1*(cloudNoise(place.xz*.23)-.5)-.1);
+   vec3 black = ${literal(0x2f2d2f)}, beach = mix(black,${literal(0x4a4743)},loose);
+   // Stone by stone close up; farther off only their mean is left.
+   float close = 1.-smoothstep(.05,.16,blur);
+   if(close>0.){
+     vec2 pebble = cobbles(place.xz*vec2(9.,8.1));
+     vec3 stones = mix(vec3(.032,.031,.032),vec3(.172,.162,.150),pebble.x*pebble.x)*(.3+.85*pebble.y);
+     beach = mix(beach,mix(black,stones,step(fract(pebble.x*7.3),loose)),close);
+   }
+   beach = mix(beach,${literal(0x1c1b1d)},smoothstep(.6,0.,place.y));
+   beach = mix(beach,${literal(0x4a484a)},smoothstep(.93,.63,up));
+   beach = mix(beach,vec3(.041,.030,.021),smoothstep(-.42,-.08,fray))*grain.rgb;
+   soil = mix(soil,beach,(1.-turf)${kind === 'crag' ? '*(1.-crag)' : ''});
+ }`
 
-/** The colour of the ground at a spot. */
+/** The colour of what grows at a spot. */
 export function tint(x: number, z: number, y: number, up: number, into: T.Color) {
-  const kind = cover(x, z, y)
+  const kind = grows(x, z, y)
   into.copy(tints[kind])
   const stain = stains[kind]
   if (stain) {
     // The patches the tufts stand in (lawn in greens.ts).
     into.lerp(straw, stain[1] * smooth(0.25 + 1.2 * n(x * 0.11, z * 0.13)))
-    into.lerp(ling, stain[0] * smooth(0.25 + 1.2 * n(x * 0.05, z * 0.05 + 8) + 0.3 * n(x * 0.2, z * 0.2)))
+    into.lerp(ling, stain[0] * smooth(0.42 + 1.2 * n(x * 0.05, z * 0.05 + 8) + 0.4 * n(x * 0.2, z * 0.2)))
   }
-  if (kind === 'moss') into.lerp(basalt, 0.55 * smooth(0.5 + Math.sin(x * 0.9 + 2 * Math.sin(z * 0.37)) * Math.cos(z * 0.8) * 0.6 - 0.35 * (up - 0.9) * 10))
-  // Loose stone lies over the sand where the grass begins.
-  if (kind === 'sand') {
-    // The tides have left it in bands along the shore.
-    const bands = Math.sin(y * 7.5 + 2.6 * n(x * 0.05, z * 0.05)) * 0.5 + 0.5
-    into.lerp(shingle, smooth(0.62 * smooth((y - 1.1) / 1.2) + 0.55 * bands * smooth((y - 0.5) / 0.5) + 0.7 * n(x * 0.16, z * 0.2) - 0.1)).lerp(wet, smooth((0.6 - y) / 0.6))
-  }
+  // The crests of the lava are bare; the moss lies in its hollows.
+  if (kind === 'moss') into.lerp(basalt, 0.92 * smooth(0.36 + 1.5 * n(x * 0.13, z * 0.17 + 3) + 0.9 * n(x * 0.37, z * 0.33) + 2.6 * (0.93 - up)))
   into.lerp(basalt, smooth((0.93 - up) / 0.3))
   const way = wayDistance(x, z)
-  if (way < 2.2 && kind !== 'sand') into.lerp(trodden, 0.85 * (1 - smooth((way - 0.45) / 1.1)))
+  if (way < 2.2) into.lerp(trodden, 0.85 * (1 - smooth((way - 0.45) / 1.1)))
   return into
 }
 
@@ -73,17 +123,23 @@ const kinds = levels.map(([step]) => topology(step))
 export function terrain(ground: Ground) {
   const material = (['plain', 'crag'] as const).map((kind) => {
     const made = new T.MeshStandardMaterial({ ...surface('earth'), vertexColors: true, roughness: 0.95 })
-    exposed(made, { terrain: kind })
+    exposed(made, { terrain: kind, own: grown(kind) + (kind === 'crag' ? beds : '') + strand(kind) })
     // Grass and heath lie open to a low sun here. They do not shine as bare
-    // soil would (wet sand, pools and rock keep their gloss), and farther off
-    // the grain of the soil is gone, or its pattern would show in the light.
+    // soil would (wet sand, pools and rock keep their gloss). Farther off the
+    // grain of the soil is smoothed to its mean, or its tiles would show side
+    // by side.
     const soil = made.onBeforeCompile
     made.onBeforeCompile = (shader, renderer) => {
       soil.call(made, shader, renderer)
-      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `vec3 even = normal;
+      Object.assign(shader.uniforms, { grassViewer, grassExtent })
+      shader.vertexShader = 'attribute float tide; varying float aboveTide;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n aboveTide = tide;')
+      shader.fragmentShader = 'varying float aboveTide; uniform vec2 grassViewer; uniform float grassExtent;\n' + shader.fragmentShader.replace('void main() {', cobbleShader + '\nvoid main() {').replace('#include <map_fragment>', `float distant = smoothstep(9.,38.,length(vViewPosition));
+ vec4 grain = texture2D(map,vMapUv,9.*distant);
+ diffuseColor *= grain;`).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness*grain.g;')
+        .replace('#include <normal_fragment_maps>', `vec3 even = normal;
  #include <normal_fragment_maps>
- normal = normalize(mix(normal,even,smoothstep(9.,38.,length(vViewPosition))));`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
- float shine = mix(.18,1.,max(pools,max(shore,${kind === 'crag' ? 'crag' : '0.'})));
+ normal = normalize(mix(normal,even,distant));`).replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+ float shine = mix(.18*(1.-distant),1.,max(pools,max(shore,${kind === 'crag' ? 'stony' : '0.'})));
  material.specularColor *= shine;
  material.specularF90 *= shine;`)
     }
@@ -96,7 +152,7 @@ export function terrain(ground: Ground) {
 
   function piece(pi: number, pj: number) {
     const { cols, rows, x0, z0 } = area, y = ground.y, total = row * row + 4 * row
-    const position = new Float32Array(total * 3), normal = new Float32Array(total * 3), color = new Float32Array(total * 3)
+    const position = new Float32Array(total * 3), normal = new Float32Array(total * 3), color = new Float32Array(total * 3), tide = new Float32Array(total)
     const up = new T.Vector3(), tone = new T.Color()
     let top = -Infinity
     for (let j = 0; j < row; j++)
@@ -106,7 +162,11 @@ export function terrain(ground: Ground) {
         top = Math.max(top, h)
         position.set([x, h, z], at)
         up.set((y[ci ? k - 1 : k]! - y[ci < cols - 1 ? k + 1 : k]!), 2 * cell, y[cj ? k - cols : k]! - y[cj < rows - 1 ? k + cols : k]!).normalize().toArray(normal, at)
-        if (h > -4) tint(x, z, h, up.y, tone).multiplyScalar(0.9 + 0.22 * n(x * 0.19, z * 0.19)).toArray(color, at)
+        const above = aboveTides(x, z, h)
+        tide[j * row + i] = above
+        // Deep under the tides nothing of it shows.
+        if (above < -4) tints.field.toArray(color, at)
+        else tint(x, z, h, up.y, tone).multiplyScalar(0.9 + 0.22 * n(x * 0.19, z * 0.19)).toArray(color, at)
       }
     // Deep water all over: nothing to see.
     if (top < -5) return
@@ -114,6 +174,7 @@ export function terrain(ground: Ground) {
       for (let i = 0; i < row; i++) {
         const a = from(e === 1 || e === 3 ? side - i : i) * 3, b = (row * row + e * row + i) * 3
         for (const array of [position, normal, color]) array.copyWithin(b, a, a + 3)
+        tide[b / 3] = tide[a / 3]!
         position[b + 1]! -= 5
       }
     })
@@ -121,6 +182,7 @@ export function terrain(ground: Ground) {
     geometry.setAttribute('position', new T.BufferAttribute(position, 3))
     geometry.setAttribute('normal', new T.BufferAttribute(normal, 3))
     geometry.setAttribute('color', new T.BufferAttribute(color, 3))
+    geometry.setAttribute('tide', new T.BufferAttribute(tide, 1))
     geometry.setAttribute('cartLane', new T.BufferAttribute(new Float32Array(total * 3).fill(9).map((v, i) => (i % 3 === 2 ? 0 : v)), 3))
     project(geometry)
     // Bare rock is drawn with a shader of its own, so each level is sorted.

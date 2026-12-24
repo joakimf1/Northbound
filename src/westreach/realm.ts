@@ -95,7 +95,10 @@ export function* raise({ scene, renderer, time, water, species }: Host) {
       root.traverse((node) => {
         if (node instanceof T.Mesh) node.geometry.dispose()
         if (node instanceof T.InstancedMesh) node.dispose()
+        if (node instanceof T.SkinnedMesh) node.skeleton.dispose()
       })
+      sea.deep.dispose()
+      sea.shoal.dispose()
       land.dispose()
     },
   }
