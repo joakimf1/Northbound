@@ -1,10 +1,12 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { stone } from './fjord-forms.ts'
+import { ling } from './forest-plants.ts'
 import { fern, fernLeaves } from './understory.ts'
 import { random, pathDistance, type Land } from './cove.ts'
 import { cleared } from './sites.ts'
 import { holdingTargets, house } from './homestead-layout.ts'
 import { vegetationWind } from './vegetation-wind.ts'
+import { exposed } from './weather.ts'
 
 export function holdingVerge(land: Land) {
   const group = new T.Group()
@@ -30,59 +32,18 @@ export function holdingVerge(land: Land) {
   })
   vegetationWind(foliage, 0.13)
   const ferns = new T.InstancedMesh(fern(), fernLeaves(0.13), 56)
-  const bloomParts: T.BufferGeometry[] = []
-  for (let i = 0; i < 6; i++) {
-    const a = i * 2.4
-    const tip = new T.Vector3(
-      Math.cos(a) * 0.19,
-      0.18 + rng() * 0.16,
-      Math.sin(a) * 0.19,
-    )
-    const dir = tip.clone().normalize()
-    bloomParts.push(
-      new T.CylinderGeometry(0.006, 0.01, tip.length(), 5)
-        .applyQuaternion(
-          new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), dir),
-        )
-        .translate(tip.x * 0.5, tip.y * 0.5, tip.z * 0.5),
-    )
-    for (let j = 0; j < 3; j++) {
-      const offset = 0.72 + j * 0.12
-      bloomParts.push(
-        new T.IcosahedronGeometry(0.028, 0)
-          .scale(1, 1.3, 1)
-          .translate(tip.x * offset, tip.y * offset, tip.z * offset),
-      )
-    }
-  }
-  const colored = bloomParts.map((part, i) => {
-    const g = part.index ? part.toNonIndexed() : part
-    const shade = new T.Color(
-      i % 4 === 0 ? 0x5b6741 : i % 3 === 0 ? 0xb77c85 : 0x84586d,
-    )
-    const data = new Float32Array(g.attributes.position!.count * 3)
-    for (let k = 0; k < data.length; k += 3) shade.toArray(data, k)
-    g.setAttribute('color', new T.BufferAttribute(data, 3))
-    if (g !== part) part.dispose()
-    return g
-  })
-  const heather = new T.InstancedMesh(mergeGeometries(colored)!, foliage, 84)
-  for (const part of colored) part.dispose()
-  const stone = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 2),
-    new T.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.93,
-
-    }),
-    66,
-  )
+  // The heather once drew six numbers here: everything stays where it stood.
+  for (let i = 0; i < 6; i++) rng()
+  const heather = new T.InstancedMesh(ling(), foliage, 84)
+  const cobble = new T.MeshStandardMaterial({ roughness: 0.93 })
+  exposed(cobble, { rock: true })
+  const stones = new T.InstancedMesh(stone(3), cobble, 66)
   const roots = new T.InstancedMesh(
     new T.CylinderGeometry(0.025, 0.052, 1, 6),
     new T.MeshStandardMaterial({ color: 0x54422e, roughness: 1 }),
     36,
   )
-  for (const mesh of [ferns, heather, stone, roots]) {
+  for (const mesh of [ferns, heather, stones, roots]) {
     mesh.count = 0
     mesh.receiveShadow = true
     mesh.layers.set(1)
@@ -105,7 +66,7 @@ export function holdingVerge(land: Land) {
         i % 8 === 0
           ? roots
           : i % 5 === 0
-            ? stone
+            ? stones
             : i % 3 === 0
               ? ferns
               : heather
@@ -123,9 +84,9 @@ export function holdingVerge(land: Land) {
           ? Math.min(size, (clearance - 0.12) / (mesh === ferns ? 0.95 : 0.3))
           : size,
       )
-      if (mesh === stone) {
+      if (mesh === stones) {
         dummy.scale.set(size * 0.29, size * 0.115, size * 0.2)
-        stone.setColorAt(stone.count, new T.Color(i % 2 ? 0x777568 : 0x6b7454))
+        stones.setColorAt(stones.count, new T.Color(i % 2 ? 0x777568 : 0x6b7454).multiplyScalar(0.72))
       }
       if (mesh === roots) {
         dummy.rotation.z = 1.55

@@ -6,12 +6,13 @@ import { wornGround } from './outpost-ground.ts'
 import { routeDistance } from './routes.ts'
 import { exposed } from './weather.ts'
 import { soils as soilKinds, soilSet, sortSoil } from './soil.ts'
+import { late } from '../core/draw-order.ts'
 import { wilds } from './wilds.ts'
 import { habitat } from './ecology.ts'
 import * as T from 'three'
 import { keysAt, regionTile, span } from './region.ts'
 import type { StandingTrees } from './standing-trees.ts'
-import { project, surface } from './grain.ts'
+import { projectGround, surface } from './grain.ts'
 import { smooth, trail, type Land } from './cove.ts'
 import { horizon } from './horizon.ts'
 
@@ -100,7 +101,8 @@ export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>,
     sortSoil(geo, coarse, indices, fullCount)
     geo.setIndex(new T.BufferAttribute(indices, 1))
     geo.setAttribute('color', new T.BufferAttribute(colors, 3))
-    const ground = new T.Mesh(project(geo), soil)
+    const ground = new T.Mesh(projectGround(geo), soil)
+    ground.renderOrder = late.ground
     ground.receiveShadow = true
     group.add(ground)
     const plantsInTile = populate(tile, group)

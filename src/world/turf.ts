@@ -7,16 +7,16 @@ import { builtOver, wornGround } from './outpost-ground.ts'
 import { sample } from './region.ts'
 import { fallsLedge, routeDistance } from './routes.ts'
 import { cleared } from './sites.ts'
-import { vegetationWind } from './vegetation-wind.ts'
+import { edgewiseShader, vegetationWind } from './vegetation-wind.ts'
 
-// Grass wherever the traveller goes: tufts of three painted cards on a
+// Grass wherever the traveller goes: tufts of small painted cards on a
 // jittered grid, built in 8 m patches around the viewer. Each tuft follows
 // the slope it stands on and takes the colour of the ground below it.
 
 export const patch = 8
 const side = 17,
   perPatch = side * side
-/** Every other tuft and one card in three fade out over these metres, while
+/** Every other tuft and two cards in five fade out over these metres, while
  * the rest fill the gaps; patches past them hold only what is left. */
 const thinning = [7, 11.5] as const
 const sparse = Math.ceil(perPatch / 2)
@@ -141,6 +141,23 @@ export function turfPatch(i: number, j: number) {
   return { matrix, tone, kind }
 }
 
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+  encoded = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
+
+/**
+ * Weighs each pixel's colour by its coverage, in linear light. The smaller
+ * copies of a picture mix neighbours, and only then does colour over coverage
+ * give the blades back without a pale rim.
+ */
+export function weigh(pixels: Uint8ClampedArray) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    const cover = pixels[i + 3]! / 255
+    if (cover === 1) continue
+    for (let c = i; c < i + 3; c++) pixels[c] = 255 * encoded(linear(pixels[c]! / 255) * cover)
+  }
+  return pixels
+}
+
 /** Four pictures of grass, near-grey so that the ground's tone decides. */
 function cards() {
   const w = 512,
@@ -152,15 +169,17 @@ function cards() {
   const rng = random(2207)
   const greens = ['#c3cc9e', '#dbe2b4', '#a7b588', '#eef0c6', '#b9c596', '#d3d0a0']
   function blade(x: number, tall: number, lean: number, wide: number, colour: string) {
+    // No two come out of the ground at one height: the foot is no line.
+    const foot = h - 34 * rng() ** 1.5
     const X = x + lean,
       Y = h - tall,
       mx = x + lean * 0.28,
       my = h - tall * 0.62
     ctx.fillStyle = colour
     ctx.beginPath()
-    ctx.moveTo(x - wide, h)
+    ctx.moveTo(x - wide * 0.7, foot)
     ctx.quadraticCurveTo(mx - wide * 0.8, my, X, Y)
-    ctx.quadraticCurveTo(mx + wide * 0.8, my, x + wide, h)
+    ctx.quadraticCurveTo(mx + wide * 0.8, my, x + wide * 0.7, foot)
     ctx.fill()
     return [X, Y] as const
   }
@@ -229,43 +248,56 @@ function cards() {
       }
     ctx.restore()
   }
-  const map = new T.CanvasTexture(canvas)
+  const map = new T.DataTexture(weigh(ctx.getImageData(0, 0, w * 4, h).data), w * 4, h)
+  map.flipY = true
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
+  map.needsUpdate = true
   return map
 }
 
-/** A tuft of three crossed cards; the last one is `extra` and may go. */
-function tuftShape(count: 2 | 3) {
+/** The cards of a tuft: which way each faces, how far out and aside it stands,
+ * and the part of the picture on it, some of them mirrored. Few and wide, or
+ * crossed in the middle, they drew lines and stars for whoever looks down. */
+const stand = [
+  { turn: 0.35, out: -0.02, aside: 0.06, from: 0.2, to: 0.8 },
+  { turn: 2.5, out: 0.11, aside: -0.13, from: 0, to: 0.56 },
+  { turn: 4.5, out: 0.08, aside: 0.15, from: 1, to: 0.44 },
+  { turn: 1.35, out: 0.2, aside: 0.12, from: 0.62, to: 0.06 },
+  { turn: 5.6, out: 0.17, aside: -0.12, from: 0.4, to: 0.95 },
+] as const
+
+/** Those cards in one shape; past the first three they are `extra` and may go. */
+function tuftShape(count: 3 | 5) {
   const position: number[] = [],
     uv: number[] = [],
     normal: number[] = [],
     color: number[] = [],
     extra: number[] = [],
     index: number[] = []
-  const wide = 0.54,
+  const wide = 0.33,
     tall = 0.46,
-    lean = 0.1
-  for (let k = 0; k < count; k++) {
-    const a = ((k * 2 - 1) * Math.PI) / 6,
-      dx = Math.cos(a),
-      dz = Math.sin(a)
+    lean = 0.19
+  stand.slice(0, count).forEach(({ turn, out, aside, from, to }, k) => {
+    const dx = Math.cos(turn),
+      dz = Math.sin(turn)
     const base = position.length / 3
     for (const [u, v] of [[-1, 0], [1, 0], [-1, 1], [1, 1]] as const) {
-      position.push(
-        u * dx * wide - dz * (v - 0.35) * lean,
-        v * tall,
-        u * dz * wide + dx * (v - 0.35) * lean,
-      )
-      uv.push((u + 1) / 2, v)
+      // Blades lean out from the middle of their tuft.
+      const along = u * wide + aside, off = out + v * lean
+      position.push(along * dx - off * dz, v * tall, along * dz + off * dx)
+      uv.push(u < 0 ? from : to, v)
       normal.push(-dz * 0.22 + u * dx * 0.12, 1, dx * 0.22 + u * dz * 0.12)
       // Little light reaches the foot of a tuft.
       const light = v ? 1.2 : 0.62
       color.push(light, light, light * 0.96)
-      extra.push(k === 2 ? 1 : 0)
+      extra.push(k > 2 ? 1 : 0)
     }
     index.push(base, base + 1, base + 2, base + 2, base + 1, base + 3)
-  }
+  })
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
@@ -310,9 +342,11 @@ function sward() {
           '#include <begin_vertex>',
           `#include <begin_vertex>
            transformed.y *= crop;
-           // Snow buries most of the grass; here and there a tuft sticks out.
+           // Snow buries most of the grass; here and there the tips of a tuft
+           // stick out.
            float buried = fract(dot(instanceMatrix[3].xz,vec2(7.13,3.77)));
-           transformed *= 1.-cover.z*(mod(kind,4.)>2.5 || buried>.2 ? 1. : .42);
+           transformed *= 1.-cover.z*(mod(kind,4.)>2.5 || buried>.26 ? 1. : .16);
+           transformed.y -= .15*cover.z;
            float off = length(instanceMatrix[3].xz-grassViewer);
            float thin = smoothstep(${thinning[0].toFixed(1)},${thinning[1].toFixed(1)},off);
            // Kinds from 4 up are the tufts that go.
@@ -340,7 +374,8 @@ function sward() {
           '#include <alphatest_fragment>',
           `#include <alphatest_fragment>
            if (grassCoverage < .999 &&
-             fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > grassCoverage) discard;`,
+             fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > grassCoverage) discard;
+           ${edgewiseShader}`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -353,7 +388,7 @@ function sward() {
 
 /** Grass on roofs: `spots` with the way up and the colour of the turf there. */
 export function roofTurf(spots: readonly { at: T.Vector3; up: T.Vector3; tone: T.Color }[], size = 0.62) {
-  const shape = tuftShape(2), rng = random(911)
+  const shape = tuftShape(3), rng = random(911)
   const mesh = new T.InstancedMesh(shape, sward(), spots.length)
   const kind = new Float32Array(spots.length)
   const pose = new T.Matrix4(), turn = new T.Quaternion(), spin = new T.Quaternion(),
@@ -454,7 +489,7 @@ export function turf() {
   }
   // A patch is dense until its nearest corner is past the thinning.
   const dense = thinning[1] + corner + 1.6
-  const fields = [field(tuftShape(3), perPatch), field(tuftShape(2), sparse)] as const
+  const fields = [field(tuftShape(5), perPatch), field(tuftShape(3), sparse)] as const
 
   const live = new Map<string, { data: Blades; level: 0 | 1; mesh: T.InstancedMesh; x: number; z: number }>()
   /** The lens, a few metres behind the traveller. */

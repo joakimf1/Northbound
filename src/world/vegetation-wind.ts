@@ -4,15 +4,23 @@ import { windStrength, windTime } from './weather.ts'
 
 export const passer = {value:new T.Vector2(10000,10000)}
 
-/** Leaf colour through the year; `turn` is how much of it goes amber. */
-export const seasonShader = (turn: string) => `
+/** Leaf colour through the year; `turn` is how much of it goes amber, and
+ * `withered` how much of it stands as straw in the snow. */
+export const seasonShader = (turn: string, withered = 0) => `
         vec3 leaf = diffuseColor.rgb;
         leaf *= mix(vec3(1.),vec3(.82,1.12,.89),cover.x);
         float pigment = clamp(dot(leaf,vec3(.3,.62,.08)),.018,.62);
         vec3 amber = pigment * mix(vec3(1.46,.44,.12),vec3(1.74,1.02,.21),smoothstep(.05,.33,pigment));
         leaf = mix(leaf,amber,cover.y * ${turn});
-        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));
+        vec3 winter = mix(leaf*vec3(.66,.67,.79),vec3(.62,.71,.8),smoothstep(.015,.42,pigment));${withered ? `
+        winter = mix(winter,min(vec3(.44,.31,.15)*(.3+6.5*pigment),vec3(.62,.52,.36)),${withered.toFixed(2)});` : ''}
         diffuseColor.rgb = mix(leaf,winter,cover.z);
+`
+/** Leaves are drawn on flat cards. One seen from its edge would lie as a bright
+ * line through the crown or the grass, and dissolves instead. */
+export const edgewiseShader = `
+ float facing = abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition)));
+ if (facing < .36 && facing < .12+.24*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard;
 `
 /** Darker, cooler lower tiers and a small difference between spruces. */
 export const crownShader = `
@@ -37,7 +45,7 @@ export function vegetationWind(
         '#include <color_fragment>',
         `
         #include <color_fragment>
-        ${seasonShader(evergreen ? '.13' : flexibility === .07 ? '.46' : '.89')}
+        ${evergreen ? seasonShader('.13') : flexibility === .07 ? seasonShader('.46', .86) : seasonShader('.89', flexibility === .044 ? 0 : .7)}
         `,
       )
     }
@@ -60,12 +68,14 @@ export function vegetationWind(
       )
     }
     // Leaves right in front of the camera dissolve instead of filling the
-    // view. The depth pass for shadows has no view position and keeps them.
+    // view: of a tree, all that comes between the lens and the traveller. The
+    // depth pass for shadows has no view position and keeps them.
     if (foliage)
-      shader.fragmentShader = shader.fragmentShader.replace(
+      shader.fragmentShader = 'uniform vec2 passer;\n' + shader.fragmentShader.replace(
         '#include <alphatest_fragment>',
         `#include <alphatest_fragment>
-         float close = smoothstep(${evergreen || flexibility === .044 ? '.7,2.4' : '.9,2.1'}, length(vViewPosition));
+         ${evergreen || flexibility === .044 ? `float reach = clamp(.8*distance(cameraPosition.xz,passer),1.,3.);
+         float close = smoothstep(.7*reach,reach,length(vViewPosition));` : 'float close = smoothstep(.9,2.1,length(vViewPosition));'}
          if (close < 1. && close <= fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;`,
       )
     shader.uniforms.passer = passer

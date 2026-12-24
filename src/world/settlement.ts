@@ -4,7 +4,7 @@ import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type Land } from './cove.ts'
-import { project, surface } from './grain.ts'
+import { project, projectGround, surface } from './grain.ts'
 import { dwellings, fields } from './ravnhavn-layout.ts'
 
 export function settlement(land: Land) {
@@ -67,7 +67,8 @@ export function settlement(land: Land) {
   function finish(name: string) {
     for (const [material, parts] of batches) {
       const geometry = mergeGeometries(parts)!
-      if (material !== clean) project(geometry, material === wood)
+      if (material === earth) projectGround(geometry)
+      else if (material !== clean) project(geometry, material === wood)
       const mesh = new T.Mesh(geometry, material)
       mesh.name = name
       mesh.castShadow = !name.endsWith(':field') || material === wood
