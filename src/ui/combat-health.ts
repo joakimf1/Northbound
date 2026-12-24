@@ -104,6 +104,7 @@ export function combatHealth(camera: Camera, targets: Target[]) {
   const string = strokes(hud('foot'))
   const self = meter(hud('foot'), 'player')
   const meters = new Map<Target, ReturnType<typeof meter>>()
+  const tips = hud('side')
   const point = new Vector3()
   return (dt: number, at: { x: number; z: number }, visible: boolean, strike: Strike) => {
     string(strike, visible, dt)
@@ -154,6 +155,9 @@ export function combatHealth(camera: Camera, targets: Target[]) {
         : Math.round(Math.min(innerWidth - 42, Math.max(42, ((1 + point.x) * innerWidth) / 2)))
       let y = unseen ? Math.round(innerHeight * 0.46) : Math.round(Math.max(64, ((1 - point.y) * innerHeight) / 2))
       while (placed.some((p) => Math.abs(p.x - x) < 80 && Math.abs(p.y - y) < 22)) y -= 23
+      // On a small screen a head can come behind the words of a tip.
+      const words = tips.getBoundingClientRect()
+      if (words.height && x - 46 < words.right && y > words.top - 6 && y < words.bottom + 24) y = Math.round(words.bottom + 26)
       placed.push({ x, y })
       row.box.style.left = x + 'px'
       row.box.style.top = y + 'px'
