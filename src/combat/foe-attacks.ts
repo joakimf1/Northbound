@@ -1,8 +1,10 @@
-// What an opponent with an axe can do, and when it can land. Kept free of
-// three.js; src/character/foe-body.ts puts the body through it.
+// What an opponent can do with what he holds, and when it can land. Kept free
+// of three.js; src/character/foe-body.ts puts the body through it.
 import type { StrokePose } from '../character/stroke-poses.ts'
 
 export type FoeAttack = 'chop' | 'cut' | 'reap' | 'combo' | 'kick'
+  // With a spear in both hands, with the shield itself, and with a knife.
+  | 'jab' | 'jabs' | 'drive' | 'staff' | 'shove' | 'stab' | 'slash'
 
 /** Seconds of the attack, and the seconds of the stroke shown then. */
 type Pairs = readonly (readonly [number, number])[]
@@ -45,6 +47,47 @@ export const foeAttacks: Readonly<Record<FoeAttack, FoeStroke>> = {
     strokes: [
       { pose: 'cross', at: [[0, 0], [0.4, 0.105], [0.56, 0.14], [0.66, 0.185], [0.86, 0.35], [1.1, 0.5]] },
       { pose: 'riser', at: [[0.94, 0], [1.1, 0.14], [1.2, 0.21], [1.4, 0.36], [2.15, 0.98]] },
+    ],
+  },
+  // The point sent straight ahead from the hip, drawn back first.
+  jab: {
+    length: 1.62, hits: [[0.6, 0.78]],
+    strokes: [{ pose: 'pike', at: [[0, 0], [0.34, 0.12], [0.5, 0.165], [0.6, 0.24], [0.78, 0.42], [1.62, 0.92]] }],
+  },
+  // And again before he has it all the way back.
+  jabs: {
+    length: 2.24, hits: [[0.6, 0.78], [1.22, 1.4]],
+    strokes: [
+      { pose: 'pike', at: [[0, 0], [0.34, 0.12], [0.5, 0.165], [0.6, 0.24], [0.78, 0.42], [1.1, 0.7]] },
+      { pose: 'pike', at: [[0.9, 0.02], [1.04, 0.12], [1.14, 0.17], [1.22, 0.24], [1.4, 0.42], [2.24, 0.92]] },
+    ],
+  },
+  // From low down with the whole body behind it, to beat a guard aside.
+  drive: {
+    length: 1.95, hits: [[0.82, 1.05]],
+    strokes: [{ pose: 'lowPike', at: [[0, 0], [0.5, 0.2], [0.68, 0.245], [0.82, 0.35], [1.05, 0.55], [1.95, 1.15]] }],
+  },
+  // The shaft swung round at whoever is inside the point.
+  staff: {
+    length: 1.6, hits: [[0.62, 0.8]],
+    strokes: [{ pose: 'staff', at: [[0, 0], [0.36, 0.13], [0.52, 0.17], [0.62, 0.22], [0.8, 0.38], [1.6, 1]] }],
+  },
+  // The board of the shield, with the shoulder behind it.
+  shove: {
+    length: 1.25, hits: [[0.5, 0.66]],
+    strokes: [{ pose: 'shove', at: [[0, 0], [0.3, 0.11], [0.42, 0.18], [0.5, 0.25], [0.66, 0.38], [1.25, 0.95]] }],
+  },
+  // Straight in under the ribs.
+  stab: {
+    length: 1.15, hits: [[0.42, 0.56]],
+    strokes: [{ pose: 'thrust', at: [[0, 0], [0.26, 0.12], [0.42, 0.22], [0.56, 0.36], [1.15, 0.86]] }],
+  },
+  // Across, and down from the other shoulder without stopping.
+  slash: {
+    length: 1.55, hits: [[0.42, 0.56], [0.84, 0.98]],
+    strokes: [
+      { pose: 'sweep', at: [[0, 0], [0.26, 0.12], [0.36, 0.17], [0.42, 0.22], [0.56, 0.36], [0.8, 0.53]] },
+      { pose: 'cross', at: [[0.62, 0], [0.75, 0.11], [0.84, 0.19], [0.98, 0.35], [1.55, 0.92]] },
     ],
   },
   // The heel, to get past a raised guard.

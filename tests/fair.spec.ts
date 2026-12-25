@@ -37,7 +37,7 @@ test('traders set up on market day, answer, and buy dried fish', async ({ page }
     await frames(1)
     called = (await toast.textContent()) ?? ''
   }
-  expect(called).toBe('Market day. Traders from Vikstrand, Ironwood and the hills have set up along the trail until 16:00.')
+  expect(called).toBe('Market day, until 16:00')
 
   await page.keyboard.press('KeyL')
   await expect(page.locator('#journal h2')).toHaveText('Day 5 of Spring')
@@ -53,11 +53,11 @@ test('traders set up on market day, answer, and buy dried fish', async ({ page }
   await frames(5)
   await page.keyboard.up('a')
   await frames(3)
-  await expect(prompt).toContainText('N · Trade with Gyda')
+  await expect(prompt).toContainText('N Trade with Gyda')
   // Her model may still be on its way.
   await expect(async () => {
     await frames(1)
-    expect(await prompt.textContent()).toContain('F · Gyda · Hill farms · Food and wool')
+    expect(await prompt.textContent()).toContain('F Gyda')
   }).toPass({ timeout: 20000 })
   await page.keyboard.press('f')
   await frames(2)

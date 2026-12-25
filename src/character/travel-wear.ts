@@ -39,7 +39,7 @@ export const fabric = `
   // Stable thread direction in the untwisted garment. Filter it out in
   // distant shots instead of letting it shimmer as the character moves.
   float clothMask = smoothstep(.45,.56,h)*(1.-smoothstep(1.41,1.55,h));
-  float textile = max(wool,shoulder);
+  float textile = wool;
   vec2 thread = vec2(bindPoint.x+front*.42,h)*1310.;
   float resolved = 1.-smoothstep(.6,3.1,length(fwidth(thread)));
   float weave = sin(thread.x+sin(thread.y)) * sin(thread.y*.81);

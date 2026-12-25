@@ -29,9 +29,7 @@ test('the Thing is announced as it gathers, and the journal points to Hallvard',
     const text = await toast(page)
     if (text && text !== seen.at(-1)) seen.push(text)
   }
-  expect(seen.find((t) => /Thing/.test(t)) ?? seen.join(' | ')).toBe(
-    'The Thing gathers in Hallvard’s hall until evening: Ottar against Eirik.',
-  )
+  expect(seen.find((t) => /Thing/.test(t)) ?? seen.join(' | ')).toBe('The Thing meets: Ottar against Eirik')
 
   await page.keyboard.press('KeyL')
   const journal = page.locator('#journal')

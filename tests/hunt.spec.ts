@@ -41,7 +41,7 @@ test('a fully drawn shot at the stag leads to meat and a hide', async ({ page })
   await page.keyboard.down('w')
   await frames(30)
   await page.keyboard.up('w')
-  await expect(page.locator('#road-work')).toContainText('N · Dress red deer')
+  await expect(page.locator('#road-work')).toContainText('N Dress red deer')
   await page.keyboard.press('n')
   await frames(2)
   await expect(page.locator('#toast')).toContainText('Dressing red deer')
@@ -52,10 +52,11 @@ test('a fully drawn shot at the stag leads to meat and a hide', async ({ page })
 
 test('the wolf pack drives an unguarded traveller back to Ravnhavn', async ({ page }) => {
   const { frames, errors } = await start(page, 'wolves')
-  await expect(page.locator('#road-work')).toContainText('Grey wolf')
+  const wolves = page.getByRole('meter', { name: /Grey wolf/ })
+  await expect(wolves.first()).toBeVisible()
   await frames(56)
   await expect(page.locator('#toast')).toContainText('Hunters brought you back')
-  await expect(page.locator('#road-work')).not.toContainText('Grey wolf')
+  await expect(wolves.first()).toBeHidden()
   expect(errors).toEqual([])
 })
 
@@ -80,7 +81,7 @@ test('Ketil’s bull elk feeds west of the trail while his hunt is on', async ({
 test('the traveller reads a trail, rests, drinks and eats from the pack', async ({ page }) => {
   const { frames, errors } = await start(page, 'view-tracks')
   const motion = page.locator('#motion')
-  await expect(page.locator('#road-work')).toContainText('N to inspect')
+  await expect(page.locator('#road-work')).toHaveText(/^N .+ tracks$/)
   await page.keyboard.press('n')
   await frames(7)
   await expect(motion).toContainText('Inspect tracks')
@@ -139,13 +140,14 @@ test('Brand can be shoved, disarmed and thrown for two touches', async ({ page }
   await frames(10)
   await page.keyboard.up('b')
   await expect(page.locator('#bout')).toBeVisible()
-  for (const [key, result] of [['0', 'Disarmed!'], ['Shift+Digit9', 'Takedown!']] as const) {
+  for (const [key, score] of [['0', '●○○'], ['Shift+Digit9', '●●○']] as const) {
     await page.keyboard.press('9')
     await frames(5)
-    await expect(page.locator('#toast')).toContainText('Off balance')
+    await expect(page.locator('#toast')).toContainText('Throw')
+    await expect(page.locator('#toast')).toContainText('Disarm')
     await page.keyboard.press(key)
     await frames(12)
-    await expect(page.locator('#toast')).toContainText(result)
+    await expect(page.locator('#bout')).toContainText(score)
     if (key === '0') await frames(31)
   }
   await expect(page.locator('#bout')).toContainText('●●○')
@@ -153,7 +155,7 @@ test('Brand can be shoved, disarmed and thrown for two touches', async ({ page }
   expect(errors).toEqual([])
 })
 
-test('a close sword hit updates the wounded wolf’s meter and shows damage', async ({ page }) => {
+test('a close sword hit shows in the bar over the wounded wolf', async ({ page }) => {
   const { frames, errors } = await start(page, 'wolves')
   await page.keyboard.press('i')
   await page.keyboard.press('b')
@@ -168,11 +170,8 @@ test('a close sword hit updates the wounded wolf’s meter and shows damage', as
   await expect(wolves.first()).toHaveAttribute('aria-valuenow', '2')
   await page.keyboard.press('z')
   await frames(5)
-  const struck = page.locator('.combat-meter:visible').filter({
-    has: page.locator('[role=meter][aria-valuemax="2"][aria-valuenow="1"]'),
-  })
-  await expect(struck.locator('b')).toBeVisible()
-  await expect(struck.locator('b')).toHaveText('−1')
+  // A piece of the bar goes; there is no number to read.
+  await expect(page.locator('.combat-meter:visible [role=meter][aria-valuemax="2"][aria-valuenow="1"]')).toHaveCount(1)
   await expect(page.getByRole('meter', { name: 'You' })).toHaveAttribute('aria-valuenow', '3')
   expect(errors).toEqual([])
 })

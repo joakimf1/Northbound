@@ -31,7 +31,7 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - Eleven displaced mountain meshes and two distant groves are decorative. The playable ground and colliders remain in cove.ts. Near and distant trees share a cutout branch atlas. Layer 1 excludes meadow patches and ground clutter from water reflections.
 - grain.ts caches tileable generated colour, roughness and normal maps, and lays them: `projectTimber` and `projectRound` along a board or a pole, `projectGround` over the land. `thirds` gives the lines on which a sheet must be folded to lie on the ground. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
 - The follow rig sweeps the lag, shoulder offset and boom separately. Centre, right and left are camera-relative. Reset view restores 58 degrees and centre framing. Teleports clear spring state.
-- lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Halo works out mip glow and screen-space sun shafts at a quarter of the size. Composite uses depth-weighted sampling, adds the halo and applies `exposure` and a filmic curve. The View effects toggle bypasses all of this but the exposure and the curve. Off-screen sources cannot produce shafts.
+- lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Halo works out mip glow and screen-space sun shafts at a quarter of the size. Composite uses depth-weighted sampling, adds the halo and applies `exposure` and a filmic curve. The View effects toggle bypasses all of this but the exposure and the curve. brightest.ts caps bright surfaces before the glow pass. Off-screen sources cannot produce shafts.
 - `draw` in lighting.ts places everything once, then draws the fjord's mirror if any sea shows (core/sighted.ts), then the picture. core/draw-order.ts has the order: what hides the rest first and nearest first, sea and sky last.
 
 ## M1.7 world polish
@@ -46,7 +46,7 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 
 ## Daylight and atmosphere
 
-- dayControls owns the session WorldClock. Advance it on the fixed simulation tick only. The View panel seeks by game minute and preserves the day within a season. Pausing the calendar leaves weather, audio and character motion running.
+- dayControls owns the session WorldClock. Advance it on the fixed simulation tick only. The View panel (Esc → View) seeks by game minute and preserves the day within a season. Pausing the calendar leaves weather, audio and character motion running.
 - daylight.ts rotates the simulation sun toward the opening view. weather.ts derives the directional key, shadow direction, lamps, water and fog from this clock. night.ts approximates a 29.53-day lunar cycle. The sky shader draws stars, the Milky Way and aurora in both the main and reflected view.
 - mist.ts gives the ground mist its height and drift, and air.ts adds it to the fog of every material, so it thins out against the ground, houses and people instead of ending in an edge. The 49 flat banks it replaces cut sharply through whatever they met. Screen-space shafts sample clear depth and change colour with solar elevation. Cloud shadows are a moving approximation on exposed surfaces.
 
@@ -68,6 +68,8 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 - wildlife.ts renders a near-player insect batch in seeded 9 m cells, plus a recurring fish rise and surface ripple in the cove. Whole cells are recycled beyond the fade radius. All three effects skip the planar reflection pass.
 - The existing instanced gull flock moves farther into the fjord at night and in rough weather. Insects respond to daylight, season, rain and cloud cover.
 - storm-sound.ts uses a single user-activated AudioContext for weather, shore and stream loops and synthesized bird calls. Shore and creek gain follow listener position. Calls become quieter as visibility falls and change with day and night. The View toggle controls the full ambient mix. These effects are scenery. Fishing and wildlife simulation remain separate milestones.
+- src/music/ makes the music. notation, tunes, perform, battle, conductor, scene and room are pure; recordings and library read the instruments' recordings; stage plays on any audio context, an offline one too; music.ts owns the AudioContext and is called once a frame. See SYSTEMS.md, "Music".
+- src/ui/first-sign.ts is the one place that knows which signs from the player let a page make sound. Every module with an AudioContext uses it.
 
 ## M6 first fishing trip
 

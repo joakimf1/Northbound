@@ -3,6 +3,7 @@
 // what a person's bend, whether the legs cross or the feet leave the balance,
 // and whether what is held goes through the one who holds it.
 import { Quaternion, Vector3, type Bone, type Object3D, type SkinnedMesh } from 'three'
+import { boardRadius } from '../src/character/shield-grip.ts'
 
 const degrees = 180 / Math.PI
 const v = () => new Vector3()
@@ -29,9 +30,9 @@ export interface Held {
   hung?: readonly [Vector3, Vector3]
 }
 
-/** The board of the round shield in src/items/item-models.ts. */
+/** The board of a shield in src/items/item-models.ts. */
 export const boardOf = (shield: Object3D) => ({
-  at: shield.localToWorld(new Vector3(-0.045, 0.12, 0)), faces: new Vector3(-1, 0, 0).transformDirection(shield.matrixWorld), radius: 0.42,
+  at: shield.localToWorld(new Vector3(-0.045, 0.12, 0)), faces: new Vector3(-1, 0, 0).transformDirection(shield.matrixWorld), radius: boardRadius(shield),
 })
 
 /** How the palm and the back of a hand lie in the hand bone of a skeleton. */

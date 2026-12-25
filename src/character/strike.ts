@@ -27,6 +27,8 @@ export interface Blow {
   force: number
   /** Wounds twice and goes through a guard. */
   mighty: boolean
+  /** A kick or a shield's push: it throws a guard aside. */
+  opens: boolean
   /** Part of a string: more came before it. */
   following: boolean
 }
@@ -258,7 +260,7 @@ export class Strike {
 
   /** What the stroke does to whoever it lands on. */
   get blow(): Blow {
-    return { force: this.force, mighty: this.mighty, following: this.chain > 0 }
+    return { force: this.force, mighty: this.mighty, opens: this.kind === 'kick' || this.kind === 'bash', following: this.chain > 0 }
   }
 
   private begin() {

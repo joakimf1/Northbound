@@ -2,6 +2,7 @@
 // A file that fails to load leaves that item on its built-in stand-in.
 import { Models } from '../assets/models.ts'
 import { useItemAsset } from './item-models.ts'
+import { warGear } from './war-gear.ts'
 
 const files = new Map([
   [
@@ -39,9 +40,9 @@ const files = new Map([
   [
     'northbound:quiver',
     {
-      url: '/assets/items/bow.glb',
+      url: '/assets/items/quiver.glb',
       metersPerUnit: 1,
-      attribution: 'Northbound, made in Blender by tools/bow_model.py',
+      attribution: 'Northbound, made by tools/quiver-model.mjs',
     },
   ],
 ])
@@ -56,7 +57,13 @@ for (const [name, url] of [
   })
 }
 
-const models = new Models(files)
+/** Helmets, shields and guards in one file (tools/war-gear), since they share their pictures. */
+const warGearFile = 'northbound:war-gear'
+const models = new Models(new Map([...files, [warGearFile, {
+  url: '/assets/items/war-gear.glb',
+  metersPerUnit: 1,
+  attribution: 'Northbound, tools/war-gear, with CC0 scans of wood and leather by Poly Haven',
+}]]))
 
 export async function loadItemAssets() {
   await Promise.all(
@@ -67,4 +74,14 @@ export async function loadItemAssets() {
         .catch((error) => console.warn('Item model unavailable: ' + id, error)),
     ),
   )
+}
+
+/** The game starts without these; until they are here stand-ins are worn (gear.ts). */
+export async function loadWarGear() {
+  try {
+    const { root } = await models.instantiate(warGearFile)
+    for (const { id } of warGear) useItemAsset(id, root)
+  } catch (error) {
+    console.warn('Item models unavailable: ' + warGearFile, error)
+  }
 }

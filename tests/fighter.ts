@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Sheath } from '../src/character/draw.ts'
 import { gear } from '../src/character/gear.ts'
+import { handleOf } from '../src/character/grasp.ts'
 import { loadMeshyTraveller } from '../src/character/meshy.ts'
 import { playerStrokes } from '../src/character/player-strokes.ts'
 import { propPose, reachOf } from '../src/character/prop-pose.ts'
@@ -16,6 +17,8 @@ import { sweepHit, type Capsule } from '../src/combat/sweep.ts'
 import { Equipment } from '../src/items/equipment.ts'
 import { itemModel, useItemAsset } from '../src/items/item-models.ts'
 import { registry } from '../src/items/kit.ts'
+import { warGear } from '../src/items/war-gear.ts'
+import { heldAt } from './support/grip.ts'
 
 /** A character file with only its image references removed. */
 export const rigAsset = (name: string) => bare('characters/' + name)
@@ -33,6 +36,8 @@ async function bare(path: string) {
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(file).buffer, '')
 }
 export const traveller = () => rigAsset('meshy-traveller-male')
+/** The model of an item, in the same way. */
+export const itemAsset = (name: string) => bare('items/' + name)
 
 export const melee = ['seax', 'sword', 'hand-axe', 'broad-axe', 'bearded-axe', 'ravenbite', 'dane-axe', 'spear', 'hunting-spear', 'javelin'] as const
 
@@ -40,16 +45,20 @@ export const melee = ['seax', 'sword', 'hand-axe', 'broad-axe', 'bearded-axe', '
 let arms: Promise<unknown> | undefined
 export const loadArms = () => arms ??= Promise.all(['seax', 'sword', 'hand-axe', 'broad-axe', 'spear', 'round-shield'].map(async (name) =>
   useItemAsset('northbound:' + name, (await bare('items/' + name)).scene)))
+/** Helmets, shields and guards. */
+let more: Promise<unknown> | undefined
+export const loadWarGear = () => more ??= bare('items/war-gear').then(({ scene }) => warGear.forEach(({ id }) => useItemAsset(id, scene)))
 
 /** Needs `GLTFLoader.prototype.loadAsync` mocked with `traveller`. */
-export async function fighter(weapon: string, shield = false) {
+export async function fighter(weapon: string, shield: boolean | string = false) {
   await loadArms()
+  if (typeof shield === 'string') await loadWarGear()
   const spec = registry.get('northbound:' + weapon).equip
   const actor = await loadMeshyTraveller()
   const held = gear(actor.model, actor.rigId!, itemModel, true)
   held.sync(Equipment.from(registry, {
     'mainHand/0': { item: 'northbound:' + weapon, count: 1 },
-    ...(shield ? { 'offHand/0': { item: 'northbound:round-shield', count: 1 } } : {}),
+    ...(shield ? { 'offHand/0': { item: 'northbound:' + (shield === true ? 'round-shield' : shield), count: 1 } } : {}),
   }))
   held.stow('mainHand', false)
   const layer = propPose(actor.root), strokes = playerStrokes(actor.root, actor.model)
@@ -107,9 +116,7 @@ export async function fighter(weapon: string, shield = false) {
     },
     /** How far the left palm is from the middle of the haft. */
     palmGap() {
-      const left = actor.bones.leftHand
-      left.localToWorld(palm.set(0, 0.102, -0.035).divideScalar(left.getWorldScale(size).x))
-      prop.worldToLocal(palm)
+      prop.worldToLocal(palm.copy(heldAt(actor.bones.leftHand, handleOf(prop).radius, size.set(0, 1, 0).transformDirection(prop.matrixWorld))))
       return Math.hypot(palm.x, palm.z) * prop.getWorldScale(size).x
     },
     /** How near the weapon comes to the middle of the head. */

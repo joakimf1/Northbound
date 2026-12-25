@@ -5,17 +5,11 @@
 // the keyboard makes, so every part of the game that listens for a key works
 // unchanged. Shown on the first touch (or at once on a touch-only device).
 import { heavyHold, stick } from '../character/input.ts'
+import { drawnKeys, press, tap } from './keys.ts'
 
 interface View {
   turn(dx: number, dy: number): void
   dolly(scale: number): void
-}
-
-/** A key event as the keyboard would send it, from the page body. */
-function key(type: 'keydown' | 'keyup', code: string) {
-  const name =
-    code === 'Space' ? ' ' : code.startsWith('Key') ? code.slice(3).toLowerCase() : code.startsWith('Digit') ? code.slice(5) : code
-  document.body.dispatchEvent(new KeyboardEvent(type, { code, key: name, bubbles: true, cancelable: true }))
 }
 
 interface Action {
@@ -28,27 +22,25 @@ interface Action {
   toggle?: boolean
   /** The key when the finger stays instead of tapping. */
   long?: string
-  /** Only shown while this hint is on screen. */
-  when?: string
+  /** Strokes of its picture, in a square of 24. */
+  icon: string
 }
 
 const actions: Action[] = [
-  { id: 'jump', label: 'Jump', code: 'Space' },
-  { id: 'attack', label: 'Strike', code: 'KeyZ', long: 'Digit3' },
-  { id: 'guard', label: 'Guard', code: 'KeyB', hold: true },
-  { id: 'use', label: 'Use', code: 'KeyF' },
-  { id: 'draw', label: 'Draw', code: 'KeyX' },
-  { id: 'bow', label: 'Bow', code: 'Digit2' },
-  { id: 'run', label: 'Run', code: 'ShiftLeft', toggle: true },
-  { id: 'sail', label: 'Sail', code: 'KeyJ', when: '#boat-hint' },
-  { id: 'cargo', label: 'Cargo', code: 'KeyK', when: '#boat-hint' },
+  { id: 'jump', label: 'Jump', code: 'Space', icon: 'M12 18V6M7 11l5-5 5 5M6 21h12' },
+  { id: 'attack', label: 'Strike', code: 'KeyZ', long: 'Digit3', icon: 'M19 4l-1 5-8 8-3-3 8-8zM5 13l6 6M8 16l-4 4' },
+  { id: 'guard', label: 'Guard', code: 'KeyB', hold: true, icon: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 9a3 3 0 100 6 3 3 0 000-6z' },
+  { id: 'use', label: 'Use', code: 'KeyF', icon: 'M8 12V6a1.5 1.5 0 013 0v5-7a1.5 1.5 0 013 0v7-5a1.5 1.5 0 013 0v8c0 4-2 7-6 7-3 0-4-1-6-5l-1-3c0-1 1-2 2-1z' },
+  { id: 'draw', label: 'Draw', code: 'KeyX', icon: 'M4 4l12 12M20 4L8 16M13 19l6-6M5 13l6 6M17 17l3 3M7 17l-3 3' },
+  { id: 'bow', label: 'Bow', code: 'Digit2', icon: 'M6 3c9 1 14 6 15 15M6 3l15 15M3 21L15 9M15 13V9h-4' },
+  { id: 'run', label: 'Run', code: 'ShiftLeft', toggle: true, icon: 'M5 6l6 6-6 6M13 6l6 6-6 6' },
 ]
 
 const menus: Action[] = [
-  { id: 'back', label: 'Back', code: 'Escape' },
-  { id: 'map', label: 'Map', code: 'KeyM' },
-  { id: 'bag', label: 'Bag', code: 'KeyI' },
-  { id: 'journal', label: 'Journal', code: 'KeyL' },
+  { id: 'back', label: 'Back', code: 'Escape', icon: 'M6 6l12 12M18 6L6 18' },
+  { id: 'map', label: 'Map', code: 'KeyM', icon: 'M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13' },
+  { id: 'bag', label: 'Bag', code: 'KeyI', icon: 'M6 9h12l2 11H4zM9 9c0-6 6-6 6 0' },
+  { id: 'journal', label: 'Journal', code: 'KeyL', icon: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14' },
 ]
 
 /** Panels that take the screen: the controls step aside while one is open. */
@@ -82,27 +74,18 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'touch-button ' + action.id
-    b.textContent = action.label
+    b.setAttribute('aria-label', action.label)
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${action.icon}"/></svg>`
     b.dataset.code = action.code
     let on = false
     let holding: ReturnType<typeof setTimeout> | undefined
-    const tap = (code: string) => {
-      key('keydown', code)
-      key('keyup', code)
-    }
     const down = (e: PointerEvent) => {
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
       if (action.toggle) {
         on = !on
         b.classList.toggle('on', on)
-        key(on ? 'keydown' : 'keyup', action.code)
-        return
-      }
-      // Escape does not close the View panel (it would open the pause menu
-      // over it), so Back closes it the way the View button does.
-      if (action.id === 'back' && shown('#settings')) {
-        document.querySelector<HTMLButtonElement>('#view')?.click()
+        press(on ? 'keydown' : 'keyup', action.code)
         return
       }
       b.classList.add('pressed')
@@ -111,13 +94,13 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
           holding = undefined
           tap(action.long!)
         }, heavyHold)
-      } else if (action.hold) key('keydown', action.code)
+      } else if (action.hold) press('keydown', action.code)
       else tap(action.code)
     }
     const up = () => {
       if (action.toggle || !b.classList.contains('pressed')) return
       b.classList.remove('pressed')
-      if (action.hold) key('keyup', action.code)
+      if (action.hold) press('keyup', action.code)
       if (holding !== undefined) tap(action.code)
       clearTimeout(holding)
       holding = undefined
@@ -133,15 +116,16 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
     buttons.set(action.id, b)
     return b
   }
-  for (const a of actions) button(a, a.when ? top : pad).hidden = !!a.when
+  for (const a of actions) button(a, pad)
   for (const a of menus) button(a, top).hidden = a.id === 'back'
-  // The settings panel (time, weather, graphics) behind the same View button.
-  const settings = document.createElement('button')
-  settings.type = 'button'
-  settings.className = 'touch-button settings'
-  settings.textContent = 'View'
-  settings.addEventListener('click', () => document.querySelector<HTMLButtonElement>('#view')?.click())
-  top.append(settings)
+  // The words of a prompt ("Trade", "Cut a hole") are its button, and so are
+  // those of a thing no button does ("Throw").
+  window.addEventListener('pointerdown', (e) => {
+    const part = e.pointerType === 'touch' ? (e.target as HTMLElement).closest?.<HTMLElement>('.hud .part[data-code]') : undefined
+    if (!part) return
+    e.preventDefault()
+    tap(part.dataset.code!, part.dataset.shift !== undefined)
+  })
 
   // The stick: appears under the thumb, the knob follows up to its rim.
   const reach = 52
@@ -212,23 +196,16 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
       spread = gap()
     })
 
-  // Buttons that belong to a place (the boat's sail and cargo) come and go
-  // with its hint.
-  const contextual = actions.filter((a) => a.when)
   function arrange() {
     if (root.hidden) return
     const talking = shown('#dialogue')
     const open = talking || panels.some(shown)
     document.body.classList.toggle('touch-panel', open)
     document.body.classList.toggle('touch-talk', talking)
-    buttons.get('back')!.hidden = !open || shown('#menu')
+    // The way back takes the place of the ways in.
+    const crossed = shown('#menu') || shown('#settings')
+    for (const { id } of menus) buttons.get(id)!.hidden = id === 'back' ? !open || crossed : open
     if (open && thumb) release()
-    for (const a of contextual) {
-      const hint = document.querySelector<HTMLElement>(a.when!)
-      const letter = new RegExp(`\\b${a.code.slice(3)}\\b`)
-      const visible = !!hint && !hint.hidden && letter.test(hint.textContent ?? '')
-      buttons.get(a.id)!.hidden = !visible
-    }
   }
   // Letters in labels name keys (Hide UI (U), Close map (M)); a finger has
   // no use for them.
@@ -248,6 +225,7 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
     if (!root.hidden) return
     root.hidden = false
     document.body.classList.add('touch')
+    drawnKeys(new Map([...actions, ...menus].map((a) => [a.code, a.icon])))
     arrange()
   }
   window.addEventListener(
@@ -266,8 +244,7 @@ export function touchControls(view: View, canvas: HTMLCanvasElement) {
       if (!document.body.classList.contains('touch-talk')) return
       const target = e.target as HTMLElement
       if (target.closest?.('#dialogue') && !target.closest('button')) {
-        key('keydown', 'KeyF')
-        key('keyup', 'KeyF')
+        tap('KeyF')
       }
     },
     { capture: true },

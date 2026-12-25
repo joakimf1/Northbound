@@ -1,9 +1,9 @@
 // The traveller in the inventory: his live figure in what he has on, before
 // a night sky, turned by dragging. Also pictures of what the sheet does not
-// have: his own clothes in their dye, and arms in another finish.
+// have: arms in another finish.
 import {
-  ACESFilmicToneMapping, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry,
-  Scene, WebGLRenderer, type MeshStandardMaterial, type Object3D, type SkinnedMesh,
+  ACESFilmicToneMapping, DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry,
+  Scene, WebGLRenderer, type Object3D,
 } from 'three'
 import type { ItemDefinition } from '../items/definitions.ts'
 import { applyFinish } from '../items/finishes.ts'
@@ -16,14 +16,7 @@ import { embers, sky } from './pack-sky.ts'
 const crown = 1.86, shown = 1.46, away = 5.2
 const facing = 0.3
 
-export type Clothes = 'tunic' | 'boots'
-/** What of his own skin a picture of his clothes takes, where it was modelled. */
-const worn: Record<Clothes, { takes: (x: number, y: number) => boolean; nearer: number; turn: [number, number, number] }> = {
-  tunic: { takes: (x, y) => y > 0.6 && y < 1.535 && x < 0.63, nearer: 0, turn: [0, 0, 0] },
-  boots: { takes: (_, y) => y < 0.47, nearer: 0.05, turn: [8, 24, 0] },
-}
-
-export function packView(root: Object3D, model?: Object3D) {
+export function packView(root: Object3D) {
   const canvas = document.createElement('canvas')
   canvas.className = 'pack-portrait'
   canvas.setAttribute('role', 'img')
@@ -187,35 +180,6 @@ export function packView(root: Object3D, model?: Object3D) {
       return pictureOf(item.id + finish, () => {
         applyFinish(node, finish)
         drawItem(small!, node, lays[item.id.split(':')[1]!])
-      })
-    },
-    /** What he came in, in the dye he has chosen. */
-    clothes(kind: Clothes, dye: string) {
-      const skin = model?.getObjectByName('char1') as SkinnedMesh | undefined
-      if (!skin?.isSkinnedMesh || !skin.geometry.index) return
-      return pictureOf(kind + dye, () => {
-        const { takes, nearer, turn } = worn[kind], g = skin.geometry.clone(), index = g.index!, at = g.getAttribute('position')
-        const heads = /(Head|headfront|LeftHand|RightHand)$/, bones = skin.skeleton.bones
-        const good = (i: number) => {
-          let other = 0
-          for (let k = 0; k < 4; k++) if (heads.test(bones[g.getAttribute('skinIndex').getComponent(i, k)]!.name)) other += g.getAttribute('skinWeight').getComponent(i, k)
-          return other < 0.45 && takes(Math.abs(at.getX(i)), at.getY(i))
-        }
-        const keeps = Array.from({ length: at.count }, (_, i) => good(i)), faces: number[] = []
-        for (let i = 0; i < index.count; i += 3) {
-          const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
-          if (corners.every((c) => keeps[c])) faces.push(...corners)
-        }
-        g.setIndex(faces)
-        // The size of the picture counts only what is left.
-        const cut = g.toNonIndexed(), p = cut.getAttribute('position')
-        for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - Math.sign(p.getX(i)) * nearer)
-        const dyed = skin.material as MeshStandardMaterial, material = dyed.clone()
-        material.onBeforeCompile = dyed.onBeforeCompile
-        material.customProgramCacheKey = () => 'clothes' + dyed.customProgramCacheKey()
-        material.side = DoubleSide
-        drawItem(small!, new Mesh(cut, material), { turn })
-        for (const old of [g, cut, material]) old.dispose()
       })
     },
   }

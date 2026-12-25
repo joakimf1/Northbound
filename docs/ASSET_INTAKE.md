@@ -11,7 +11,7 @@ Source: Meshy Text → AI image → Image to 3D, remeshed to 25,000 triangles, a
 - Height 1.80 m, Y up, metres in the mesh; the armature node carries a 0.01 scale (bones in centimetres). Feet rest at y = 0; hips at 0.835 m.
 - **Faces +Z.** The game's convention is −Z (ARCHITECTURE.md), so the adapter must rotate the model 180° about Y.
 - Mixamo-style skeleton, 24 joints: `mixamorig:Hips`, `Spine`, `Spine1`, `Spine2`, `Neck`, `Head`, `HeadTop_End`, `headfront`, left/right `Shoulder`, `Arm`, `ForeArm`, `Hand`, `UpLeg`, `Leg`, `Foot`, `ToeBase`. Mixamo clips should retarget directly.
-- **No finger bones.** Hands stay open, so weapon grips (M4) need finger bones, a closed-hand pose baked in, or a rig upgrade before sword and shield work looks right.
+- The source has no finger bones. The traveller got fingers on 2026-12-24, see "Hands".
 - Sockets to define on this rig: right/left hand (`mixamorig:RightHand`/`LeftHand`), hip and back (`mixamorig:Hips`/`Spine2`).
 
 ### Animations (15 clips)
@@ -148,7 +148,6 @@ The owner generated these on the 24-joint traveller and the 106-joint NPC rig. A
 - At the grip moment the arm is pulled onto the real grip with two-bone IK (meshy.ts `reach`). Measured hand error when the knife changes parent: 0.04–0.10 cm and 0.23–0.48°.
 - Sheath holster: across the small of the back on `Hips`, level, edge up, grip toward the right hand. Grip socket for the seax family solved so that the blade points forward and up with the edge down in `Fight_Idle`.
 - Review of the other uploads: usable later are block, both hit reactions, surrender, `stab3`, `losing` (ends face down) and `go_with_knife` (root drift). Rejected: the stand-alone fight idle, `stab`, `stab_2`, the side dodge and `unnvikelse2` (both dodges spin). The owner dropped the dodge.
-- Limit: the 24-joint traveller has no finger bones, so the hand stays open around the grip. The hands rig (`meshy-humanoid-hands-v1`) would close it.
 
 ## Seax stab and flinch (Meshy text-to-motion) — 2026-12-12
 
@@ -165,15 +164,19 @@ Later added the same way (3.84 → 3.88 MB): `Block` (retargeted from the owner'
 Added to `characters/npc-frostfang-raider.glb` with `tools/retarget-clips.mjs` from the owner's 106-joint upload (2.76 → 3.11 MB): `Block` (from `block_with_shield_or_underarm`), `Hit_React`, `Hit_React_2` (from `Hit_Reaction_1`), `Surrender` and `Fight_Idle` (from `Kampstilling`). Checked in three.js on the raider: the shield comes up in Block, he crouches behind it in Fight_Idle, both reactions recoil in place, and in Surrender he raises his arms (with the axe and shield, which are part of the mesh). He plays Brand, the sparring partner (src/character/sparring-partner.ts). His own `Left_Slash` is the attack: the axe crosses in front of him between about 0.66 and 0.9 s, so a touch counts in that window when the player is within 2.05 m and 66° of his facing (src/combat/sparring.ts `raiderTiming`). `Double_Combo_Attack` travels too far to use in place. After a bout he plays `Shrug` if he won.
 
 
-## Traveller oar grip, 2026-12-13
+## Hands — 2026-12-24
 
-The existing 24-joint traveller uses a Blender-baked shape while holding the oars. `tools/row-grip.py` imports the original GLB, adjusts the distal hand vertices and writes the offset and wrist calibration sidecar. The Blender script checks every source vertex against the GLB accessor before exporting. This branch leaves the GLB and its existing animation clips intact. The browser attaches the shape only if the loaded mesh matches the sidecar.
+Every figure but two has hands with fifteen finger joints each, `mixamorigRightHandThumb1` to `…Pinky3`, added to its file by `tools/rig-hands.ts`. The generated figures had coarse hands with fingers grown together and no joints beyond the wrist. From the wrist on they have MakeHuman's hand instead, as large as their own, in the same place and in the skin or gloves they had. `npc-frostfang-raider.glb` (fists closed round an axe) and `npc-peasant.glb` (fingers of his own) are left as they were.
 
 ```sh
-blender -b --python tools/row-grip.py -- public/assets/characters/meshy-traveller-male.glb src/character/oar-grip.json
+node tools/rig-hands.ts figure.glb out.glb
 ```
 
-The runtime aligns the wrists to the oars, closes the hands during the grasp and releases them when putting the oars away. The shape is specific to this traveller and this oar diameter. Recheck the hands after any model or oar change. This pass uses no new finger bones. The procedural fallback keeps its original hand shape.
+- Run it once, last of all the steps for a new figure. A figure that has finger joints already is left alone. `--mittens` is for hands modelled without fingers to lay the new ones on; only `npc-raider-chief.glb` needed it.
+- `tools/hand-fit.ts` finds the wrist, the palm and the tips of the modelled hand and lays the pattern on them, both hands together; `tools/hand-mesh.ts` cuts the old hand off, joins the new one to the cuff and carries the colours over.
+- The hand bones are turned so that they mean the same in every figure: +y from the wrist to the middle knuckle, +z out of the back of the hand, thumb at −x on a right hand and at +x on a left one. `userData.palm` on the hand and `long` and `thick` on each joint are the measures the fingers close by (`src/character/fingers.ts`).
+- Look at both hands afterwards, empty and closed round something thin and something thick, from the thumb's side, the palm and the back. `tests/fingers.test.ts` measures every figure in `public/assets/characters` by itself.
+- The pattern, `tools/hand-template.json`, is the right hand of **MakeHuman**'s base mesh with its default rig and weights: CC0 1.0, © Data Collection AB, Joel Palmius, Jonas Hauquier, https://github.com/makehumancommunity/makehuman (`makehuman/data/3dobjs/base.obj`, `makehuman/data/rigs/default.mhskel` and `default_weights.mhw`). Only the program's code is AGPL, and none of it is used. `tools/hand-template.mjs` makes it from those three files and refuses files that do not say CC0.
 
 ## Third batch: 31 unrigged Meshy models, reviewed 2026-12-22
 
@@ -193,10 +196,10 @@ Eleven are in the game: the outlaw, the three road raiders and the seven settler
 
 | File | Source model | Triangles | Packed | Height | Holds |
 | --- | --- | --- | --- | --- | --- |
-| `characters/npc-outlaw.glb` | bandit_n | 19,105 | 1.93 MB | 1.80 m | hand axe, round shield |
-| `characters/npc-raider-chief.glb` | Bandit_L | 30,406 | 2.28 MB | 1.90 m | broad axe |
-| `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 0.89 MB | 1.78 m | bearded axe |
-| `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.51 MB | 1.74 m | hand axe |
+| `characters/npc-outlaw.glb` | bandit_n | 19,105 | 2.18 MB | 1.80 m | hand axe, round shield |
+| `characters/npc-raider-chief.glb` | Bandit_L | 30,406 | 2.49 MB | 1.90 m | broad axe |
+| `characters/npc-raider-hooded.glb` | Patchwork_Wanderer | 19,041 | 1.08 MB | 1.78 m | bearded axe |
+| `characters/npc-raider-masked.glb` | ninja_level_1 | 19,082 | 1.72 MB | 1.74 m | hand axe |
 
 The 24 joints of `meshy-humanoid-v1` at the traveller's rest rotations. Colour 2048², normal 1024², roughness 512², WebP. Clips: Idle, Walking and Running (the traveller's, unarmed); Idle_12, Alert, Armed_Walk, Axe_Chop, Block, Hit_React, Hit_React_2, Surrender and Shrug (Brand's, turned over bone by bone). The weapons are the game's own item models, not part of the figures. `Axe_Chop` is no longer played: the strokes are told in the game (`src/character/stroke-poses.ts`).
 
@@ -206,13 +209,13 @@ The 21 residents of Vikstrand, Ironwood and the small sites (`src/world/outpost-
 
 | File | Source model | Triangles | Packed | Height | Worn by |
 | --- | --- | --- | --- | --- | --- |
-| `characters/npc-settler-smith.glb` | Arms_Outstretched_Artisan | 33,340 | 1.33 MB | 1.80 m | Stein, Aslak |
-| `characters/npc-settler-woodsman.glb` | The_Spearman_of_Ashwood | 10,325 | 1.42 MB | 1.79 m | Haki, Sigurd, Dag |
-| `characters/npc-settler-hand.glb` | Medieval_Peasant | 10,235 | 1.45 MB | 1.76 m | Toke, Odd |
-| `characters/npc-settler-elder.glb` | The_Weathered_Wanderer | 18,994 | 1.73 MB | 1.76 m | Egil |
-| `characters/npc-settler-widow.glb` | The_Weathered_Matriarch | 9,095 | 1.07 MB | 1.63 m | Bera, Aud, Yrsa |
-| `characters/npc-settler-wife.glb` | Ironclad_Matron (4,542, rounded) | 18,168 | 1.19 MB | 1.66 m | Liv, Runa, Rannveig |
-| `characters/npc-settler-maid.glb` | Full_body_character_reference | 13,071 | 1.27 MB | 1.64 m | Vigdis, Eydis, Inga |
+| `characters/npc-settler-smith.glb` | Arms_Outstretched_Artisan | 33,340 | 1.47 MB | 1.80 m | Stein, Aslak |
+| `characters/npc-settler-woodsman.glb` | The_Spearman_of_Ashwood | 10,325 | 1.54 MB | 1.79 m | Haki, Sigurd, Dag |
+| `characters/npc-settler-hand.glb` | Medieval_Peasant | 10,235 | 1.56 MB | 1.76 m | Toke, Odd |
+| `characters/npc-settler-elder.glb` | The_Weathered_Wanderer | 18,994 | 1.84 MB | 1.76 m | Egil |
+| `characters/npc-settler-widow.glb` | The_Weathered_Matriarch | 9,095 | 1.17 MB | 1.63 m | Bera, Aud, Yrsa |
+| `characters/npc-settler-wife.glb` | Ironclad_Matron (4,542, rounded) | 18,168 | 1.28 MB | 1.66 m | Liv, Runa, Rannveig |
+| `characters/npc-settler-maid.glb` | Full_body_character_reference | 13,071 | 1.36 MB | 1.64 m | Vigdis, Eydis, Inga |
 
 Clips: Idle, Walking, Talk_Argue, Kneel and Wipe_Brow. Kneeling at work (`ground-work.ts`), hammering (`hammer-work.ts`) and the stances (`stances.ts`) are made in the game from the body itself, so they fit every figure.
 
@@ -221,12 +224,26 @@ Add the figure to `tools/figures.json` (source file, height, where the chin is, 
 1. `node tools/reduce-figure.mjs figure source.glb reduced.glb`. The body first with the head locked, then the head with the body locked. About 8,000 triangles in the head keeps a face; 15,000 spread evenly over the figure tore faces along the UV seams. `hands` gives the two hands their own number of triangles, for a figure whose hands are seen at work; `smooth` (degrees) is for a source shaded triangle by triangle; `rounded` cuts each triangle of a source with too few in four and lifts the new corners onto the curve; `complexion` evens out odd skin.
 2. `node tools/assemble-figure.mjs rest rest.json`, then `python3 tools/rig_figure.py figure reduced.glb rest.json out` (Blender as a module, bpy 5.3.1). `beside` in the recipe is a line of [y, x] points that keeps a skirt out of the hand and the cuff; `skirt` hangs the skirt from the hips and lets the thighs push it; `stride` shortens the steps under it. Finds the wrists and palms from the model, weighs a voxel shell when heat fails on the mesh itself, and turns limbs and palms to the traveller's rest pose so every grip and clip fits.
 3. `node tools/assemble-figure.mjs figure reduced.glb out figure.glb` puts it on the skeleton, makes the clips and sets the lowest sole on the ground in every frame. Then `tools/pack-characters.mjs`, once.
+4. `node tools/rig-hands.ts figure.glb`, once, for hands with fingers (see "Hands").
 
 Outfits (`src/character/outfits.ts`): five people per figure, dyed, woven, bearded and muddied in the shader from the one texture. A new figure needs its two garments described in `wardrobe`: share of red and green, spread, lightness and heights.
 
-Hands have no finger bones. For anyone who holds a tool `fist.ts` refines the hand and rolls the fingers round a shaft of the given radius, thumb across them. Look at the grip up close, from the front, the side and the back, before calling a clip done; tests/hammer-work.test.ts measures the wrists and where the head lands.
+Whoever holds something closes the hand round it by itself (`grasp.ts`). Look at the grip up close, from the front, the side and the back, before calling a clip done; tests/hammer-work.test.ts measures the wrists and where the head lands.
 
-Limits: legs can show through long skirts, idle hands are open, and the source models are not in the repository.
+Limits: legs can show through long skirts, and the source models are not in the repository.
+
+## Helmets, shields and guards — 2026-12-25
+
+`public/assets/items/war-gear.glb` (3.3 MB, 14 items sharing their pictures) is made by `node tools/war-gear/build.mjs`, about 20 s in Node without Blender. The same code gives the same file, byte for byte. `--only nasal-helmet,ship-shield --to try.glb` builds some of it somewhere else while trying things out.
+- `helmets.mjs`, `shields.mjs` and `guards.mjs` hold the shapes, built from sheets, sweeps, lathes and rivets in `mesh.mjs`, which also bakes shade and grime into the vertex colours. `materials.mjs` and `faces.mjs` draw the surfaces. `items.mjs` lists the items and says which picture each material uses.
+- Sources: the textures `brown_leather`, `oak_veneer_01` and `rough_wood` from Poly Haven, all CC0, fetched to a temporary folder by the build. Everything else is drawn in code. No other model, texture or picture is used.
+- To add one: write a function that returns `{ model, extras }`, list it in `all`, add the item to `src/items/war-gear.ts` and its pose to `lays` in `src/items/picture-light.ts`, then run the build and `tools/item-pictures.mjs`. tests/war-gear.test.ts tries every item in the list: hair through a helmet, cloth through a guard, every stroke with every shield.
+- Materials called `shield_face`, `shield_back`, `shield_iron` and `shield_brass` are repainted by finishes. A face lists its own `paints`, so that wear and grain survive a new colour. The leathers are called `tanned` because finishes would repaint anything named leather.
+- The picture sheet now has 62 pictures (2048 × 2048, 0.5 MB). The 48 older ones are unchanged to the eye.
+
+What the shapes follow, from search results rather than the full pages: the four plates, bands and eye guard of the [Gjermundbu helmet](https://sagy.vikingove.cz/en/the-helmet-from-gjermundbu/) ([museum page](https://www.khm.uio.no/english/visit-us/viking-ship-museum/viking-age/weapons-and-golden-treasures/weapons/gjermundbu.html)); [conical one-piece helmets with a nose guard](https://sagy.vikingove.cz/en/scandinavian-helmets-of-the-10th-century/); thin planks, iron boss, a rawhide edge and yellow and black paint on the [Gokstad shields](https://archaeology.org/news/2023/04/04/230405-norway-combat-shields/) (Warming 2023, doi 10.1080/17416124.2023.2187199). The crested helmet, the targe, the iron-bound shield and the guards are free designs. None has horns.
+
+Looked for and not used: no maintained open-source generator for mail or armour turned up. [tsl-textures](https://github.com/boytchev/tsl-textures) needs WebGPU and has no mail. Hence the project's own generator.
 
 ## Weapons, shield and item pictures — 2026-12-22
 
@@ -234,7 +251,7 @@ One-off changes to the item models. Each tool writes over its file and says how 
 - `round-shield.glb`: `tools/shield-grip.mjs` (once, after the Blender script) opens the board behind the boss for the knuckles and lays a long tapering bar across it, riveted to the planks. The bar lies 11.5 mm out from the board. `src/character/shield-grip.ts` has the same number.
 - `sword.glb`: `tools/sword-hilt.mjs` (once) brings the guard from 23 to 11.5 cm with a thinner pommel and grip, like the finds. It also turns the sword a quarter about its length: every weapon has its edge along z, and the game strikes with −z. The scabbard is turned in `src/character/gear.ts`.
 - `spear.glb`: `tools/edge-forward.mjs` turns it a quarter for the same reason. Safe to run again, on any weapon.
-- `bow.glb`: `tools/quiver-model.mjs` gives the quiver a round body of grained leather with a rolled mouth, bands and stitches. `src/character/quiver.ts` draws the arrows in it.
+- `quiver.glb`: `tools/quiver-model.mjs`, no longer a part of `bow.glb` (see the next section).
 - `npc-frostfang-raider.glb`: `tools/split-long-triangles.mjs` splits triangles that stretched across his skin in the strokes.
 - `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
 
@@ -245,3 +262,44 @@ One-off changes to the item models. Each tool writes over its file and says how 
 Original Northbound character. The mesh, skin weights, colours, tiled textures and poses were authored for this project. No external models, textures or clips are included. The asset follows the project's terms. Rebuild from the repository root with `node tools/huldra/build.mjs` after installing the existing dependencies. The script uses millimetres, exports metres facing +Z and packs the GLB with meshopt.
 
 `public/assets/characters/huldra.glb` is 2,138,732 bytes with 219,417 triangles, seven material groups and 16 joints. The pose controller in `src/hollows/huldra.ts` drives the joints at runtime. Load the file only for a manifestation in the grove. The model is detailed for close encounters and currently has one level of detail. See [character study](review/huldra/README.md).
+
+## Clothes, hair and beards for the traveller — 2026-12-25
+
+Nothing new has come from outside. All of it is cut from figures that were in the game already, on the terms they came on (see the tables above), and moved to the traveller's body at rest. The files hold meshes with weights to his joints by name, and no skeleton. The figures themselves are not changed.
+
+| File (`characters/`) | Cut from | What | Size |
+| --- | --- | --- | --- |
+| `garment-work-tunic.glb` | npc-peasant | Work tunic, work trousers with boots | 0.5 MB |
+| `garment-jerkin.glb` | npc-settler-woodsman | Leather jerkin, leather trousers | 0.8 MB |
+| `garment-hunter.glb` | npc-hunter | Hunter's jacket, hunter's trousers | 0.6 MB |
+| `garment-coat.glb` | npc-outlaw | Winter coat | 1.0 MB |
+| `garment-mail.glb` | npc-guard | Mail shirt | 0.5 MB |
+| `garment-feast.glb` | npc-chieftain | Feast tunic, feast trousers with riding boots | 0.7 MB |
+| `garment-merchant.glb` | npc-merchant | Woven trousers, the hood of the wool cloak | 0.3 MB |
+| `garment-traveller.glb` | himself | What his own model lacks where something comes off: shoulders, throat and chest, wrists, thighs; the yoke of the long cloaks and the line they fall from (`fall`); the map of his own parts (`own-*`) | 0.4 MB |
+| `head-bare.glb` | himself | A scalp and a shaven jaw, with where hair grows on them | 0.3 MB |
+| `hair-*.glb`, 11 files | shipwright, hunter, smith, merchant, wise-woman, peasant, frostfang-raider, settler-hand, -smith, -elder and -widow | One head of hair each, in shades of grey | 25 to 298 KB |
+| `beard-*.glb`, 8 files | chieftain, raider-chief, settler-elder, smith, frostfang-raider | One beard each, in shades of grey | 12 to 158 KB |
+
+- `node --experimental-strip-types tools/garments.ts [name …]` and `tools/hair.ts [name …]` make them again, without names all of them. Each has a recipe per file: where the figure's belt, shoulders and hem are, what is skin or stray, how it is taken in. After a change to a figure, or to `meshy-traveller-male.glb`, run them again.
+- A tunic has three more sets of positions, `_UNDER_FUR`, `_UNDER_YOKE` and `_UNDER_HOOD`: how it gives way under each cloak. `flat`, `lined` and `hood` in the recipes are for collars that need more care there.
+- Look at the result from the front, behind and close up at the neck, the cuffs and the hem, with every cloak over it, standing and walking. Holes, slivers of skin and collars that come through do not show in the numbers.
+- `items/quiver.glb` (0.5 MB) is made from code by `tools/quiver-model.mjs`: an oval body of tooled leather with a ring chain in relief, a woven band like the hem of his tunic, and brass at the mouth, the middle and the foot. No outside sources. The owner's reference pictures were only looked at.
+- `items/clothes.webp` (2048 × 768, 18 pictures, 0.2 MB) has the clothes for the inventory: `node tools/item-pictures.mjs --sheet clothes`.
+
+## Music — 2026-12-24
+`public/assets/music/players.bin` (70 notes in one file, 1.7 MB) and its list `src/music/players.json`, both written by `node tools/players.mjs <VCSL folder> <VSCO-2-CE folder>` (needs ffmpeg with libmp3lame).
+
+**Sources.** VCSL, the Versilian Community Sample Library (https://github.com/sgossner/VCSL, commit c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e) and VSCO 2 CE, the VS Chamber Orchestra: Community Edition (https://github.com/sgossner/VSCO-2-CE, commit 440300901dfe9275fd84e0b7763af1f8443ae62e). **License:** both CC0 1.0 by their LICENSE files. VSCO 2 CE asks for credit without demanding it: Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell); the README gives it. The samples are not to be sold as samples.
+
+| Player | Recording | Notes |
+| --- | --- | --- |
+| lyre | VCSL, Strumstick, fingers, second and third loudness | 12 soft (A3–A5), 8 hard (G3–A4) |
+| harp | VCSL, Folk Harp, third loudness | 17 (D2–E5) |
+| flute | VCSL, Baroque Alto Recorder, with vibrato | 8 (A♭4–C6) |
+| bow | VSCO 2 CE, Solo Contrabass, without vibrato | 8 (D2–B3) |
+| shiver | VSCO 2 CE, Cello Section, tremolo | 3 |
+| horn | VSCO 2 CE, F Horn, sustained | 4 |
+| drum | VCSL, Frame Drum, large and small, open and with a hand on the skin; Bass Drum 2 | 10 strokes |
+
+The tool takes the louder channel (the harp's two cancel each other when added), cuts each note at its beginning, fades its end, raises all to the same loudness as the ear weighs it and measures the true pitch (held notes: the middle of many short stretches, for they waver; plucked ones: where the overtones lie). MP3, one channel, since every browser can decode it; Safari has not always taken Ogg Opus. The files name their octaves one lower than usual (C4 is C5).

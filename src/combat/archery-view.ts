@@ -3,8 +3,9 @@
 // and its prompt to collect arrows, and the aiming mark. The rules live in
 // archery.ts; this file only draws them and asks the motor what an arrow hits.
 import * as T from 'three'
-import { workingBow } from './bow-flex.ts'
-import { grasp } from '../character/quiver.ts'
+import { arrowRest, bowTurn, workingBow } from './bow-flex.ts'
+import { taken } from '../character/quiver.ts'
+import { arrow } from '../items/arrow.ts'
 import { smoothStep } from '../character/traversal.ts'
 import { Models } from '../assets/models.ts'
 import {
@@ -18,6 +19,7 @@ import {
   type Vec,
 } from './archery.ts'
 import { archeryRange } from '../world/routes.ts'
+import { prompt } from '../ui/hud.ts'
 
 const models = new Models(
   new Map([
@@ -77,9 +79,12 @@ export async function loadArchery(
     models.instantiate('bow'),
     models.instantiate('archery-target'),
   ])
+  const theirs = kit.getObjectByName('arrow')!
   const source = {
     bow: kit.getObjectByName('hunting-bow')!,
-    arrow: kit.getObjectByName('arrow')!,
+    arrow: arrow(theirs.getObjectByName('arrow_head')?.clone()),
+    /** The other archer's are fletched in plain grey. */
+    theirs,
   }
   const prepare = (node: T.Object3D) => {
     const copy = node.clone()
@@ -122,8 +127,7 @@ export async function loadArchery(
   let arrows = 0
   const up = new T.Vector3(0, 1, 0),
     dir = new T.Vector3(),
-    side = new T.Vector3(),
-    basis = new T.Matrix4()
+    side = new T.Vector3()
 
   /** Points an arrow node (nock at origin, tip along +Y) from `nock` toward `direction`. */
   function orient(node: T.Object3D, nock: Vec, direction: T.Vector3) {
@@ -135,14 +139,11 @@ export async function loadArchery(
   mark.id = 'aim-mark'
   mark.hidden = true
   document.body.append(mark)
-  const hint = document.createElement('div')
-  hint.id = 'range-hint'
-  hint.hidden = true
-  document.body.append(hint)
+  const hint = prompt('range-hint')
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.code !== 'KeyF' || event.repeat || hint.hidden) return
+      if (event.code !== 'KeyF' || event.repeat || !hint.shown) return
       event.preventDefault()
       event.stopImmediatePropagation()
       onCollect()
@@ -165,23 +166,16 @@ export async function loadArchery(
       handBow.visible = inHand > 0.5
       nocked.visible = inHand > 0 && showArrow
       if (!handBow.visible && !nocked.visible) return
-      // The bow stands upright, a little canted, string toward the archer.
-      dir.copy(aim).setY(0).normalize()
-      side.crossVectors(up, dir).normalize()
-      const tilt = new T.Vector3()
-        .copy(up)
-        .addScaledVector(side, -0.18)
-        .normalize()
-      const back = new T.Vector3().copy(dir).negate()
-      basis.makeBasis(new T.Vector3().crossVectors(tilt, back), tilt, back)
-      handBow.quaternion.setFromRotationMatrix(basis)
-      handBow.position.copy(bowHand).addScaledVector(back, .1)
+      bowTurn(aim, handBow.quaternion)
+      // Its grip is this far before the origin of the model.
+      handBow.position.set(0, 0, .1).applyQuaternion(handBow.quaternion).add(bowHand)
       bend(draw, stringHand, phase === 1 && inHand === 1)
       if (nocked.visible) {
-        dir.subVectors(bowHand, stringHand)
+        side.crossVectors(up, aim).normalize()
+        dir.copy(arrowRest).applyQuaternion(handBow.quaternion).add(bowHand).sub(stringHand)
         if (dir.lengthSq() < 1e-4) dir.copy(aim)
         if (phase < 1) {
-          const transfer = smoothStep((phase - grasp) / (1 - grasp))
+          const transfer = smoothStep((phase - taken) / (1 - taken))
           dir.normalize().multiplyScalar(transfer).addScaledVector(up, transfer - 1)
           dir.addScaledVector(side, -.55 * Math.sin(Math.PI * transfer))
         }
@@ -208,7 +202,7 @@ export async function loadArchery(
      * centre (0 to 1) at a given angle.
      */
     stick(share: number, angle: number) {
-      const node = prepare(source.arrow)
+      const node = prepare(source.theirs)
       scene.add(node)
       const reach = share * face.radius
       // The face's own axes: right along the plane, up.
@@ -322,12 +316,7 @@ export async function loadArchery(
     near(px: number, pz: number) {
       const any = stuck.some((s) => s.inTarget)
       const close = Math.hypot(px - x, pz - z) < 2.4 && any
-      hint.hidden = !close
-      if (close)
-        hint.textContent =
-          this.inTarget > 0
-            ? `F · Collect arrows (${this.inTarget})`
-            : 'F · Clear the target'
+      hint.show(close ? (this.inTarget > 0 ? `[F] Arrows (${this.inTarget})` : '[F] Clear') : '')
       return close
     },
     showMark(visible: boolean) {

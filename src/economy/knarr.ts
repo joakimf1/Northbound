@@ -185,11 +185,11 @@ export function voyageEnds(game: GameState, n: number) {
   if (f === 'idle') return undefined
   if (f === 'lost') {
     storeShares(game, held.filter((from) => from > n))
-    return `Word came that the Raven went down with her cargo. Your ${aboard.length === 1 ? 'share is' : aboard.length + ' shares are'} lost.`
+    return `The Raven went down. Your ${aboard.length === 1 ? 'share is' : aboard.length + ' shares are'} lost.`
   }
   const earned = Math.round(payout(n) * levelEffects(game).reward) * aboard.length
   game.deltas.set(owedId, owed(game) + earned)
-  return `The Raven is home. Hallvard holds ${owed(game)} silver for you.`
+  return `The Raven is home. Hallvard holds ${owed(game)} silver.`
 }
 
 /** "Day 5 of Spring" for a day number. */

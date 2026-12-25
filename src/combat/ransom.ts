@@ -47,7 +47,7 @@ export function heldForRansom(game: GameState) {
 
 /** The line the player wakes to. */
 export const releasedLine = (amount: number) =>
-  `You come to at the foot of the village trail at first light, wrists raw. The outlaw kept you bound in the woods all night, until Hallvard paid him ${amount} silver to let you go. You owe Hallvard ${amount} silver.`
+  `Hallvard paid the outlaw ${amount} silver to free you. You owe him.`
 
 // Dialogue with Hallvard.
 export const offersRansom = (game: GameState, speaker: string, topic: string) =>

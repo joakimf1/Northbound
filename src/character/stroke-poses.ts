@@ -71,6 +71,11 @@ const levelled: Moment = {
   hips: [0.01, -0.09, -0.02], turn: -30, chest: -48, lean: 7, side: 0, air: 0, apart: 0.42,
   fist: [0.25, -0.3, 0], point: [-0.16, 0.24, 0.95], edge: [0, -0.97, 0.24],
 }
+/** Someone is inside the point: the spear drawn up out of the way, ready to come round. */
+const ported: Moment = {
+  hips: [0, -0.09, -0.05], turn: -18, chest: -30, lean: 3, side: 0, air: 0, apart: 0.42,
+  fist: [0.25, -0.38, 0.13], point: [-0.3, 0.86, 0.42], edge: [0, -0.44, 0.9],
+}
 
 /** A dane axe in both hands, its head up in front. */
 const shouldered: Moment = {
@@ -104,8 +109,19 @@ const rocked: Told = {
     [0.92, ready],
   ],
 }
-/** The same with both hands on a haft that is held like `base`. */
-const held = ({ moments }: Told, base: Moment): Told => {
+// Beaten aside: open and off balance.
+const reeled: Told = {
+  moments: [
+    [0, { ...ready, arm: [20, 95] }],
+    [0.14, { hips: [0.02, -0.04, -0.12], turn: -20, chest: -44, lean: -10, side: 5, fist: [0.46, -0.1, 0.08], arm: [42, 80], free: [-0.42, -0.12, 0.2] }],
+    [0.42, { hips: [0.03, -0.1, -0.14], turn: -22, chest: -46, lean: -3, side: 7, fist: [0.45, -0.24, 0.06], arm: [40, 78], free: [-0.4, -0.22, 0.2] }],
+    [0.8, { hips: [0.01, -0.13, -0.08], turn: -16, chest: -34, lean: 14, side: 3, fist: [0.36, -0.4, 0.14], arm: [24, 86], free: [-0.27, -0.3, 0.26] }],
+    [1.1, { hips: [0, -0.11, -0.04], turn: -12, chest: -25, lean: 14, side: 0, fist: [0.29, -0.35, 0.21], arm: [20, 92] }],
+    [1.45, ready],
+  ],
+}
+/** The same with both hands on a haft that is held like `base`; `share` of the way it is thrown. */
+const held = ({ moments }: Told, base: Moment, share = 0.5): Told => {
   let last: Moment = ready
   return {
     both: true,
@@ -114,11 +130,26 @@ const held = ({ moments }: Told, base: Moment): Told => {
       const { hips, turn, chest, lean, side, fist } = last
       const [x, y, z] = base.fist!
       return [t, t === moments.at(-1)![0] ? base : {
-        ...base, hips, turn, lean, side, chest: base.chest! + (chest! - ready.chest) * 0.5,
+        ...base, hips, turn, lean, side, chest: base.chest! + (chest! - ready.chest) * share,
         fist: [x, y + (fist![1] - ready.fist[1]) * 0.5, z - 0.04],
       }]
     }),
   }
+}
+
+/** Level with the shaft of a spear, from the left and across. */
+const shaftSweep: Told = {
+  both: true, step: { foot: 'left', from: 0.1, to: 0.3 }, swing: [2, 4],
+  moments: [
+    [0, { hips: [-0.01, -0.09, -0.01], turn: 18, chest: 34, lean: 9, side: 0, apart: 0.42, fist: [0.019, -0.534, 0.176], point: [-0.64, 0.77, 0.01] }],
+    [0.15, { hips: [-0.03, -0.13, -0.04], turn: 32, chest: 60, lean: 9, side: -4, apart: 0.42, fist: [-0.23, -0.326, 0.325], point: [-0.48, 0.71, -0.52] }],
+    [0.22, { hips: [-0.02, -0.15, 0.03], turn: 6, chest: 34, lean: 11, side: -4, apart: 0.42, fist: [-0.025, -0.355, 0.181], point: [-0.78, 0.62, 0.13] }],
+    [0.29, { hips: [0, -0.16, 0.08], turn: -14, chest: -6, lean: 14, side: 0, apart: 0.42, fist: [0.241, -0.297, 0.191], point: [-0.56, 0.29, 0.78] }],
+    [0.355, { hips: [0.01, -0.16, 0.08], turn: -22, chest: -30, lean: 14, side: 0, apart: 0.42, fist: [0.095, -0.376, 0.362], point: [0.26, 0.78, 0.57] }],
+    [0.45, { hips: [0.01, -0.14, 0.06], turn: -26, chest: -43, lean: 12, side: 3, apart: 0.42, fist: [0.07, -0.375, 0.404], point: [0.68, 0.71, 0.2] }],
+    [0.56, { hips: [0.01, -0.13, 0.05], turn: -24, chest: -40, lean: 12, side: 3, apart: 0.42, fist: [0.191, -0.404, 0.288], point: [-0.33, 0.56, 0.76] }],
+    [1, levelled],
+  ],
 }
 
 const told = {
@@ -126,6 +157,7 @@ const told = {
   stand: { rest: true, moments: breath(ready) },
   standHaft: { rest: true, both: true, moments: breath(shouldered) },
   standPike: { rest: true, both: true, moments: breath(levelled) },
+  portPike: { rest: true, both: true, moments: breath(ported) },
   // The blade held across in front, or the haft in both hands.
   parry: {
     rest: true,
@@ -167,15 +199,17 @@ const told = {
   haftRocked: held(rocked, shouldered),
   shaftDoubled: held(doubled, levelled),
   shaftRocked: held(rocked, levelled),
-  // Beaten aside: open and off balance.
-  reeled: {
+  reeled,
+  haftReeled: held(reeled, shouldered, 0.8),
+  // The point is knocked up and away to the left, and the front hand with it.
+  shaftReeled: {
+    both: true,
     moments: [
-      [0, { ...ready, arm: [20, 95] }],
-      [0.14, { hips: [0.02, -0.04, -0.12], turn: -20, chest: -44, lean: -10, side: 5, fist: [0.46, -0.1, 0.08], arm: [42, 80], free: [-0.42, -0.12, 0.2] }],
-      [0.42, { hips: [0.03, -0.1, -0.14], turn: -22, chest: -46, lean: -3, side: 7, fist: [0.45, -0.24, 0.06], arm: [40, 78], free: [-0.4, -0.22, 0.2] }],
-      [0.8, { hips: [0.01, -0.13, -0.08], turn: -16, chest: -34, lean: 14, side: 3, fist: [0.36, -0.4, 0.14], arm: [24, 86], free: [-0.27, -0.3, 0.26] }],
-      [1.1, { hips: [0, -0.11, -0.04], turn: -12, chest: -25, lean: 14, side: 0, fist: [0.29, -0.35, 0.21], arm: [20, 92] }],
-      [1.45, ready],
+      [0, levelled],
+      [0.14, { hips: [0.02, -0.05, -0.1], turn: -22, chest: -30, lean: -6, side: 4, fist: [0.25, -0.24, 0.13], point: [-0.45, 0.5, 0.74], edge: [0, -0.83, 0.56] }],
+      [0.42, { hips: [0.03, -0.1, -0.13], turn: -24, chest: -34, lean: 0, side: 5, fist: [0.26, -0.3, 0.1], point: [-0.42, 0.42, 0.8], edge: [0, -0.89, 0.47] }],
+      [0.8, { hips: [0.01, -0.13, -0.08], turn: -27, chest: -42, lean: 12, side: 2, fist: [0.26, -0.33, 0.02], point: [-0.3, 0.25, 0.92], edge: [0, -0.96, 0.26] }],
+      [1.45, levelled],
     ],
   },
   // Down across the front, from over the right shoulder past the left knee.
@@ -325,8 +359,8 @@ const told = {
       [0, levelled],
       [0.15, { hips: [0.02, -0.12, -0.08], turn: -42, chest: -62, lean: 3, side: 2, apart: 0.5, fist: [0.27, -0.258, -0.15], point: [-0.21, -0.01, 0.98], edge: [0, -1, 0.08] }],
       [0.24, { hips: [0.01, -0.14, 0.05], turn: -34, chest: -52, lean: 8, apart: 0.44, fist: [0.23, -0.254, 0.04], point: [-0.14, 0.13, 0.98], edge: [0, -1, 0.05] }],
-      [0.31, { hips: [0, -0.17, 0.17], turn: -24, chest: -32, lean: 15, side: 0, apart: 0.33, fist: [0.138, -0.242, 0.261], point: [-0.11, 0.13, 0.99], edge: [0, -1, 0.02] }],
-      [0.4, { hips: [0, -0.17, 0.17], turn: -23, chest: -30, lean: 16, apart: 0.32, fist: [0.132, -0.242, 0.274], point: [-0.12, 0.13, 0.99], edge: [0, -1, 0.03] }],
+      [0.31, { hips: [0, -0.17, 0.17], turn: -24, chest: -32, lean: 15, side: 0, apart: 0.33, fist: [0.138, -0.28, 0.261], point: [-0.11, 0.13, 0.99], edge: [0, -1, 0.02] }],
+      [0.4, { hips: [0, -0.17, 0.17], turn: -23, chest: -30, lean: 16, apart: 0.32, fist: [0.132, -0.28, 0.274], point: [-0.12, 0.13, 0.99], edge: [0, -1, 0.03] }],
       [0.56, { hips: [0, -0.13, 0.06], turn: -30, chest: -44, lean: 11, apart: 0.42, fist: [0.213, -0.275, 0.038], point: [-0.22, 0.16, 0.96], edge: [0, -0.99, 0.12] }],
       [0.92, levelled],
     ],
@@ -426,18 +460,11 @@ const told = {
       [0.92, levelled],
     ],
   },
-  shaftSweep: {
-    both: true, step: { foot: 'left', from: 0.1, to: 0.3 }, swing: [2, 4],
-    moments: [
-      [0, { hips: [-0.01, -0.09, -0.01], turn: 18, chest: 34, lean: 9, side: 0, apart: 0.42, fist: [0.019, -0.534, 0.176], point: [-0.64, 0.77, 0.01] }],
-      [0.15, { hips: [-0.03, -0.13, -0.04], turn: 32, chest: 60, lean: 9, side: -4, apart: 0.42, fist: [-0.23, -0.326, 0.325], point: [-0.48, 0.71, -0.52] }],
-      [0.22, { hips: [-0.02, -0.15, 0.03], turn: 6, chest: 34, lean: 11, side: -4, apart: 0.42, fist: [-0.025, -0.355, 0.181], point: [-0.78, 0.62, 0.13] }],
-      [0.29, { hips: [0, -0.16, 0.08], turn: -14, chest: -6, lean: 14, side: 0, apart: 0.42, fist: [0.241, -0.297, 0.191], point: [-0.56, 0.29, 0.78] }],
-      [0.355, { hips: [0.01, -0.16, 0.08], turn: -22, chest: -30, lean: 14, side: 0, apart: 0.42, fist: [0.095, -0.376, 0.362], point: [0.26, 0.78, 0.57] }],
-      [0.45, { hips: [0.01, -0.14, 0.06], turn: -26, chest: -43, lean: 12, side: 3, apart: 0.42, fist: [0.07, -0.375, 0.404], point: [0.68, 0.71, 0.2] }],
-      [0.56, { hips: [0.01, -0.13, 0.05], turn: -24, chest: -40, lean: 12, side: 3, apart: 0.42, fist: [0.191, -0.404, 0.288], point: [-0.33, 0.56, 0.76] }],
-      [1, levelled],
-    ],
+  shaftSweep,
+  // A raider's own, clear of his longer thighs.
+  staff: {
+    ...shaftSweep,
+    moments: shaftSweep.moments.map(([t, at]) => [t, t === 0.45 ? { ...at, fist: [0.07, -0.355, 0.42] } : t === 0.56 ? { ...at, fist: [0.23, -0.36, 0.3], point: [-0.45, 0.5, 0.74] } : at]),
   },
   shaftSmash: {
     both: true, step: { foot: 'left', from: 0.16, to: 0.4 }, swing: [2, 4],
@@ -585,11 +612,14 @@ export function strokePose(id: StrokePose, t: number, out: number[]) {
   return read(track, (told[id] as Told).rest ? t % track.times.at(-1)! : t, out)
 }
 
+/** A stance to stand in, not a movement. */
+export const rests = (id: StrokePose) => !!(told[id] as Told).rest
+
 /** How a weapon is held: in one hand, or in both by a long haft or a spear. */
 export type Grip = 'one' | 'haft' | 'shaft'
 const both: Record<Exclude<Grip, 'one'>, Partial<Record<StrokePose, StrokePose>>> = {
-  haft: { hew: 'haftHew', backhand: 'haftBack', sweep: 'haftSweep', cross: 'haftCross', smash: 'haftSmash', leap: 'haftLeap', doubled: 'haftDoubled', rocked: 'haftRocked' },
-  shaft: { backhand: 'shaftBack', sweep: 'shaftSweep', smash: 'shaftSmash', doubled: 'shaftDoubled', rocked: 'shaftRocked' },
+  haft: { hew: 'haftHew', backhand: 'haftBack', sweep: 'haftSweep', cross: 'haftCross', smash: 'haftSmash', leap: 'haftLeap', doubled: 'haftDoubled', rocked: 'haftRocked', reeled: 'haftReeled' },
+  shaft: { backhand: 'shaftBack', sweep: 'shaftSweep', smash: 'shaftSmash', doubled: 'shaftDoubled', rocked: 'shaftRocked', reeled: 'shaftReeled' },
 }
 /** The same stroke as told for that grip. */
 export const inGrip = (id: StrokePose, grip: Grip): StrokePose => (grip !== 'one' && both[grip][id]) || id

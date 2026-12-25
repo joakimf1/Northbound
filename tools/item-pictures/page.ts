@@ -1,13 +1,14 @@
 // The page tools/item-pictures.mjs opens: one picture after the other.
 import { ACESFilmicToneMapping, WebGLRenderer } from 'three'
 import { drawItem, lays } from '/src/items/picture-light.ts'
-import { loadItemAssets } from '/src/items/item-assets.ts'
+import { loadItemAssets, loadWarGear } from '/src/items/item-assets.ts'
 import { itemModel } from '/src/items/item-models.ts'
 import { registry } from '/src/items/kit.ts'
+import { clothes } from './clothes.ts'
 import { goods } from './goods.ts'
 
 const cell = 256, columns = 8
-await loadItemAssets()
+await Promise.all([loadItemAssets(), loadWarGear()])
 const renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
 renderer.toneMapping = ACESFilmicToneMapping
 renderer.toneMappingExposure = 1.05
@@ -15,7 +16,7 @@ renderer.toneMappingExposure = 1.05
 renderer.setSize(cell * 3, cell * 3, false)
 
 async function draw(name: string) {
-  const good = goods[name]
+  const good = goods[name] ?? clothes[name]
   if (good) {
     const { item, ...lay } = await good()
     drawItem(renderer, item, lay)
@@ -28,8 +29,8 @@ async function draw(name: string) {
 }
 const window_ = window as unknown as Record<string, unknown>
 window_.picture = async (name: string) => (await draw(name)).toDataURL('image/png')
-window_.sheet = async () => {
-  const names = [...new Set([...registry.all().map((item) => item.id.split(':')[1]!), ...Object.keys(goods)])]
+window_.sheet = async (of: 'pictures' | 'clothes') => {
+  const names = of === 'clothes' ? Object.keys(clothes) : [...new Set([...registry.all().map((item) => item.id.split(':')[1]!), ...Object.keys(goods)])]
   const rows = Math.ceil(names.length / columns)
   const canvas = document.createElement('canvas')
   canvas.width = columns * cell

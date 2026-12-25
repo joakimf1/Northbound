@@ -1,16 +1,11 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 
 // A tour of every place (night list item 11): one game, and the developer
 // tools' Travel (src/dev/tools.ts `destinations`) to each place in turn. At
-// each stop the game must say it travelled, draw a detailed picture (a plain
-// or empty frame compresses to almost nothing) and raise no page or console
-// error. Each stop's picture is kept with the test output for review.
-const toast = (page: Page) =>
-  page.evaluate(() => {
-    const element = document.querySelector<HTMLElement>('#toast')
-    return element && !element.hidden ? (element.textContent ?? '') : ''
-  })
-
+// each stop the menu must close (it stays, and says why, where one cannot go),
+// a detailed picture be drawn (a plain or empty frame compresses to almost
+// nothing) and no page or console error be raised. Each stop's picture is
+// kept with the test output for review.
 test('every place can be reached and drawn without errors', async ({ page }, info) => {
   // SwiftShader on shared CI runners can take over 12 minutes for the full
   // route. Leave time for the other tests in the 30-minute job.
@@ -50,8 +45,7 @@ test('every place can be reached and drawn without errors', async ({ page }, inf
     await menu.getByRole('button', { name: 'Settings' }).click()
     await place.selectOption(stop.id)
     await developer.getByRole('button', { name: 'Go' }).click()
-    await expect(menu).toBeHidden()
-    await expect.poll(() => toast(page), { message: stop.id }).toMatch(/^Travelled to /)
+    await expect(menu, stop.id).toBeHidden()
     for (let i = 0; i < 10; i++) await page.clock.fastForward(100)
     const shot = await page.screenshot({ path: info.outputPath(`${stop.id}.png`) })
     if (shot.length < 40_000) thin.push(`${stop.id} (${shot.length} bytes)`)

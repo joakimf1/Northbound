@@ -169,6 +169,7 @@
 #inventory .place { position: relative; }
 #inventory .frame .picture { padding: 0; transform: scale(.78); transition: transform .16s, filter .16s; filter: drop-shadow(0 4px 5px #000b); }
 #inventory .frame.empty .picture { filter: grayscale(1) brightness(.95) contrast(.8); opacity: .46; }
+#inventory .slot.none .picture { filter: grayscale(1) brightness(.8); opacity: .35; }
 #inventory .frame.taken .picture { filter: grayscale(.8) brightness(.55); opacity: .5; }
 /* A bar across what the hands are on: none is free. */
 #inventory .frame.taken::before {
@@ -250,6 +251,7 @@
   color: #fff;
   text-shadow: 0 1px 3px #000, 0 0 5px #000;
 }
+#inventory .dye { position: absolute; z-index: 1; right: 15%; bottom: 15%; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1px #000, 0 0 0 2px #ffffff48; }
 #inventory .also { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; --f: calc(clamp(54px, var(--vh) * .117, 134px) * .56); }
 #inventory .diamond { --d: calc(var(--f) * 1.06); width: calc(var(--d) * 1.42); height: calc(var(--d) * 1.42); }
 #inventory .diamond::before, #inventory .diamond::after {
@@ -311,22 +313,28 @@
 #inventory .tag { position: absolute; z-index: 1; top: 7px; left: 8px; font-size: 11px; color: var(--aurora); text-shadow: 0 1px 3px #000; }
 #inventory .detail {
   grid-row: 4;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 9px 14px;
-  min-height: 44px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 14px;
+  /* Always as tall as a weapon needs. Were the shelf to shrink when a thing is
+     chosen, it would slip from under the pointer and a double click miss it. */
+  box-sizing: border-box;
+  min-height: 148px;
   padding: 12px 0 14px;
   border-top: 1px solid var(--hair);
 }
-#inventory .about { flex: 1 1 100%; }
+#inventory .about { display: contents; }
+#inventory .detail > *, #inventory .about > dl { grid-column: 1 / -1; }
+#inventory .about > :is(h3, .facts) { grid-column: 1; }
 #inventory .detail h3 { margin: 0; font: 400 21px/1.2 Georgia, serif; }
 #inventory dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 6px 0 0; font-size: 13px; line-height: 1.35; }
 #inventory dt { color: var(--ember); }
 #inventory dd { margin: 0; color: #cdd6d2; }
-#inventory .detail > .hint { flex: 1 1 60%; }
-#inventory .detail .act {
-  margin-left: auto;
+#inventory .detail > .hint:not(:first-child) { margin-top: 8px; }
+#inventory .detail > .act {
+  grid-area: 1 / 2 / 3;
+  align-self: center;
   min-width: 108px;
   padding: 9px 20px;
   font: 16px/1.2 Georgia, serif;
@@ -336,7 +344,7 @@
   box-shadow: inset 0 0 0 1px #7fe6c680, 0 0 18px #4fd3a92e;
 }
 #inventory .detail .act:hover { background: linear-gradient(#287a67, #195349); }
-#inventory .finishes { display: flex; flex-wrap: wrap; gap: 7px; }
+#inventory .finishes { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
 #inventory .swatch { width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 1px #000, 0 0 0 2px #ffffff30; }
 #inventory .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #050d11, 0 0 0 4px var(--aurora); }
 
@@ -408,9 +416,8 @@
   #inventory .drawer-head { grid-template-columns: auto minmax(0, 1fr) auto; }
   #inventory .drawer-head .facts { grid-row: 1; grid-column: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #inventory .pack-filters { margin-top: 0; }
-  #inventory .detail { padding: 6px 0 8px; gap: 4px 12px; }
+  #inventory .detail { min-height: 62px; padding: 6px 0 8px; }
   #inventory .detail dl { display: none; }
-  #inventory .about { flex: 1 1 40%; }
 }
 /* Under a finger it has all it needs itself: no keys to name, and the game's
    own buttons (src/ui/touch.ts) step aside. */

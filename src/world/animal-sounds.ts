@@ -4,6 +4,8 @@
 // once from tones and noise, then replayed with a little variation; nothing
 // is downloaded. Placed by distance and side. Off when Sound is off.
 
+import { onSign } from '../ui/first-sign.ts'
+
 export type AnimalSound = 'bleat' | 'lamb' | 'cluck' | 'cackle' | 'caw' | 'wings' | 'splash'
 
 function noise(seed: number) {
@@ -167,8 +169,7 @@ export function animalSounds() {
       audio = undefined
     }
   }
-  window.addEventListener('keydown', unlock)
-  window.addEventListener('pointerdown', unlock)
+  onSign(unlock)
   enabled?.addEventListener('change', unlock)
   /**
    * Plays `kind` at `distance` metres, `side` −1 (left) … 1 (right) of the

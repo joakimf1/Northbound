@@ -6,8 +6,9 @@ import { starterItems } from './catalog.ts'
 import { ItemRegistry } from './definitions.ts'
 import { Equipment, type EquipmentData } from './equipment.ts'
 import { Inventory, type InventoryData } from './inventory.ts'
+import { warGear } from './war-gear.ts'
 
-export const registry = new ItemRegistry(ravnhavnSet(starterItems))
+export const registry = new ItemRegistry(ravnhavnSet([...starterItems, ...warGear]))
 export const inventoryCapacity = 24
 
 export interface Bag {

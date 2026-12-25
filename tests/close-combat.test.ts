@@ -54,7 +54,7 @@ test('contact height distinguishes head, torso and legs',()=>{
 })
 
 test('high road raiders take turns, share hits and give ground after defeat',()=>{
-  const band=new RoadBand({x:1,z:0},true)
+  const band=new RoadBand({x:1,z:0},['axe','axe'])
   const attackers=new Set<number>()
   let hits=0
   for(let i=0;i<1200;i++) {
@@ -72,7 +72,7 @@ test('high road raiders take turns, share hits and give ground after defeat',()=
 })
 
 test('a wounded survivor surrenders and cannot award another victory',()=>{
-  const band=new RoadBand(player,true)
+  const band=new RoadBand(player,['axe','axe'])
   // The flanker falls first, after five blows; three on the other leave him two.
   for (const i of [1,1,1,1,0,0,0])assert.ok(band.strike(i,'body'))
   assert.ok(!band.cleared)
@@ -83,7 +83,7 @@ test('a wounded survivor surrenders and cannot award another victory',()=>{
 
 test('raiders, the draug and a sparring partner separate even from the same starting point', () => {
   const foe = new Ambush(player)
-  const band = new RoadBand(player, true)
+  const band = new RoadBand(player, ['axe', 'axe'])
   const brand = new Sparring({ ...player, yaw: 0 })
   for (let i = 0; i < 180; i++) {
     const p = { x: 0.017 * i, z: 0 }

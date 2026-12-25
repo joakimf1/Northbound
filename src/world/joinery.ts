@@ -144,6 +144,8 @@ export class Joinery {
       sides = 5
       joints = 1
     }
+    // No flat broader than 5.5 cm, so the end of a thick log is round close up.
+    else sides = Math.max(sides, Math.min(18, Math.round(radius * 114)))
     const list = this.list('wood')
     const axis = v().subVectors(to, from), length = axis.length()
     axis.normalize()

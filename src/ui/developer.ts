@@ -1,7 +1,7 @@
 // The Developer section of Settings, in the pause menu (src/dev/tools.ts):
-// flight, speed, immortality, silver, any item, time, travel, friendship and
-// property. Offered
-// in a dev build or with ?dev in the address. Built with textContent only.
+// flight, speed, immortality, silver, any item, time, travel, raiders to
+// fight, friendship and property. Offered in a dev build or with ?dev in the
+// address. Built with textContent only.
 import {
   befriendAll,
   meetEveryone,
@@ -19,6 +19,7 @@ import {
   toWinterIce,
   type Destination,
 } from '../dev/tools.ts'
+import { meetings, type Raider } from '../npc/raiders.ts'
 import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 
@@ -34,6 +35,8 @@ export interface DeveloperHost {
   setImmortal(on: boolean): void
   /** Closes the menu and puts the traveller there; a reason when it cannot. */
   travel(to: Destination): string | undefined
+  /** Has these raiders wait at the camp on the salt road. */
+  meetRaiders(band: readonly Raider[]): void
   /** Redraws the bag and anything showing silver. */
   refresh(): void
 }
@@ -106,26 +109,25 @@ export function developerSection(host: DeveloperHost) {
     paceButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(paces[i] === host.pace())))
   syncPace()
 
-  const items = el('select', '', 'developer-select')
-  items.setAttribute('aria-label', 'Item')
-  for (const item of itemList()) {
-    const option = el('option', item.name)
-    option.value = item.id
-    items.append(option)
+  const list = (label: string, entries: readonly (readonly [value: string, name: string])[]) => {
+    const select = el('select', '', 'developer-select')
+    select.setAttribute('aria-label', label)
+    for (const [value, name] of entries) {
+      const option = el('option', name)
+      option.value = value
+      select.append(option)
+    }
+    return select
   }
+  const items = list('Item', itemList().map((item) => [item.id, item.name]))
   const count = el('input', '', 'developer-count')
   count.type = 'number'
   count.min = '1'
   count.value = '10'
   count.setAttribute('aria-label', 'How many')
 
-  const places = el('select', '', 'developer-select')
-  places.setAttribute('aria-label', 'Place')
-  for (const place of destinations) {
-    const option = el('option', place.name)
-    option.value = place.id
-    places.append(option)
-  }
+  const places = list('Place', destinations.map((place) => [place.id, place.name]))
+  const raiders = list('Raiders', meetings.map(({ name }, i) => [String(i), name]))
 
   const hour = 3600
   section.append(
@@ -153,6 +155,15 @@ export function developerSection(host: DeveloperHost) {
       'Travel',
       places,
       button('Go', () => host.travel(destinations.find((d) => d.id === places.value)!)),
+    ),
+    line(
+      'Raiders',
+      raiders,
+      button('Meet', () => {
+        const refused = host.travel(destinations.find((d) => d.id === 'ambush')!)
+        if (!refused) host.meetRaiders(meetings[Number(raiders.value)]!.band)
+        return refused
+      }),
     ),
     line(
       'Standing',

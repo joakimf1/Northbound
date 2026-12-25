@@ -90,6 +90,7 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.stew, value: 1.5, target: 3, start: 3, restock: 3, sells: true },
       { item: goods.seed, value: 1, target: 6, start: 6, restock: 3, sells: true },
       { item: goods.wool, value: 3, target: 8, start: 2, restock: 4, buys: true, cap: 20 },
+      { item: 'northbound:battered-shield', value: 3, target: 1, start: 1, restock: 0.5, sells: true },
     ],
   },
   {
@@ -117,6 +118,11 @@ export const traders: readonly TraderDefinition[] = [
       { item:'northbound:hunting-spear', value:14, target:2, start:2, restock:1, sells:true },
       { item:'northbound:javelin', value:5, target:3, start:3, restock:2, sells:true },
       { item: goods.iron, value: 6, target: 8, start: 8, restock: 2, sells: true },
+      { item: 'northbound:nasal-helmet', value: 18, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:spectacle-helmet', value: 30, target: 1, start: 1, restock: 0.5, sells: true },
+      { item: 'northbound:iron-bound-shield', value: 16, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:splinted-bracers', value: 11, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:splinted-greaves', value: 14, target: 2, start: 2, restock: 1, sells: true },
     ],
   },
   {
@@ -129,6 +135,7 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.board, value: 3.2, target: 20, start: 6, restock: 8, buys: true, cap: 40 },
       { item: goods.timber, value: 3, target: 8, start: 3, restock: 4, buys: true },
       { item: goods.iron, value: 10, target: 3, start: 0, restock: 1.5, buys: true, cap: 8 },
+      { item: 'northbound:ship-shield', value: 8, target: 3, start: 3, restock: 1, sells: true },
     ],
   },
   {
@@ -152,6 +159,9 @@ export const traders: readonly TraderDefinition[] = [
       { item: 'northbound:stag-antlers', value: 4, target: 2, start: 0, restock: 1, buys: true },
       { item: 'northbound:game-hide', value: 5, target: 3, start: 0, restock: 2, buys: true },
       { item: goods.arrow, value: 1, target: 24, start: 24, restock: 12, sells: true },
+      { item: 'northbound:leather-cap', value: 5, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:leather-bracers', value: 4, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:hide-targe', value: 6, target: 2, start: 2, restock: 1, sells: true },
     ],
   },
   // The strangers of the three market days a season (src/npc/fair-time.ts).
@@ -188,6 +198,7 @@ export const traders: readonly TraderDefinition[] = [
       { item: 'northbound:tanned-leather', value: 12, target: 5, start: 1, restock: 1, buys: true, cap: 10 },
       { item: 'northbound:stag-antlers', value: 6, target: 3, start: 0, restock: 1, buys: true, cap: 6 },
       { item: goods.arrow, value: 0.8, target: 24, start: 24, restock: 6, sells: true },
+      { item: 'northbound:fur-hat', value: 6, target: 3, start: 3, restock: 1, sells: true },
     ],
   },
   {
@@ -197,6 +208,9 @@ export const traders: readonly TraderDefinition[] = [
       { item: goods.iron, value: 4.8, target: 10, start: 10, restock: 2, sells: true },
       { item: 'northbound:bearded-axe', value: 11, target: 2, start: 2, restock: 1, sells: true },
       { item: 'northbound:hunting-spear', value: 13, target: 2, start: 2, restock: 1, sells: true },
+      { item: 'northbound:mail-coif', value: 34, target: 1, start: 1, restock: 0.5, sells: true },
+      { item: 'northbound:crested-helmet', value: 52, target: 1, start: 1, restock: 0.5, sells: true },
+      { item: 'northbound:gilded-shield', value: 44, target: 1, start: 1, restock: 0.5, sells: true },
       { item: 'northbound:venison', value: 5, target: 6, start: 1, restock: 2, buys: true, cap: 12 },
       { item: 'northbound:boar-meat', value: 6, target: 5, start: 1, restock: 2, buys: true, cap: 10 },
     ],

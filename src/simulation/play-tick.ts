@@ -48,5 +48,5 @@ export function playTick(game: GameState, step: number, hooks: PlayHooks) {
     said.push(home)
     hooks.refresh()
   }
-  if (said.length) hooks.say(said.join(' '))
+  if (said.length) hooks.say(said.join(' · '))
 }

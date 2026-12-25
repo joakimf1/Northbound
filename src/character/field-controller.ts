@@ -30,7 +30,7 @@ export function fieldController(
     if (!food || !ready() || !eatFood(game, slot)) return false
     clear()
     field.start(food)
-    say('Well fed · Move 8% faster.')
+    say('Well fed')
     return true
   }
   function gesture(e: KeyboardEvent) {
@@ -77,7 +77,7 @@ export function fieldController(
           if (result) say(result)
         },
       })
-      return 'Dressing ' + q.site.name.toLowerCase() + ' · Move to cancel'
+      return 'Dressing ' + q.site.name.toLowerCase()
     }
     if (hunting.work(at)) return hunting.dress(at)
     const mark = hunting.trace(at)
@@ -87,7 +87,7 @@ export function fieldController(
       target: { x: mark.x, z: mark.z, y: height(mark.x, mark.z) },
       finish: () => say(mark.report),
     })
-    return 'Examining the trail…'
+    return ''
   }
   return { field, eat, gesture, beginHunt }
 }

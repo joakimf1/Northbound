@@ -1,7 +1,6 @@
-import { drape } from '../src/character/cloaks.ts'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Bone, Skeleton, BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, SkinnedMesh } from 'three'
+import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial, SkinnedMesh } from 'three'
 import { original, readAppearance, travellerAppearance } from '../src/character/appearance.ts'
 
 test('a saved look accepts known choices and falls back for damaged fields', () => {
@@ -13,7 +12,7 @@ test('a saved look accepts known choices and falls back for damaged fields', () 
 
 test('shape changes are reversible and leave shared geometry, hands and feet alone', () => {
   const source = new BufferGeometry()
-  const data = new Float32Array(23877 * 3)
+  const data = new Float32Array(4 * 3)
   data.set([.1, 1, .1, 0, 1.54, .1, .5, .95, .08, .1, .05, .1])
   source.setAttribute('position', new Float32BufferAttribute(data, 3))
   const actor = new SkinnedMesh(source, new MeshStandardMaterial())
@@ -36,23 +35,4 @@ test('old looks keep fur and each new cloak persists independently of the dye', 
     const look = { ...original, cloak, cloth: 'Madder' }
     assert.deepEqual(readAppearance(JSON.stringify(look)), look)
   }
-})
-
-test('the three drapes have different hems and normalized skinning weights', () => {
-  const body = new SkinnedMesh()
-  body.bind(new Skeleton(['Hips','Spine','Spine1','Spine2'].map(name => {
-    const bone = new Bone()
-    bone.name = name
-    return bone
-  })))
-  const lengths = new Set<number>()
-  for (const style of ['Scout','Voyager','Herald'] as const) {
-    const cape = drape(body, style, 0)!
-    assert.equal(cape.skeleton, body.skeleton)
-    const w = cape.geometry.getAttribute('skinWeight')
-    for (let i=0; i<w.count; i++) assert.ok(Math.abs(w.getX(i)+w.getY(i)-1) < 1e-6)
-    cape.geometry.computeBoundingBox()
-    lengths.add(cape.geometry.boundingBox!.min.y)
-  }
-  assert.equal(lengths.size, 3)
 })

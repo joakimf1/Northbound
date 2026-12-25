@@ -23,7 +23,9 @@ import type { GameState } from '../save/session.ts'
 import { drawTime, practice } from '../simulation/skills.ts'
 import { dummyTarget } from '../world/dummy.ts'
 import { strawPuff } from '../world/straw-puff.ts'
-import { fillQuiver, grasp, retrieve } from '../character/quiver.ts'
+import { fillQuiver, retrieve, taken } from '../character/quiver.ts'
+import { arrowRest, bowRadius, bowTurn } from './bow-flex.ts'
+import { grasp, handleOf } from '../character/grasp.ts'
 import { Bow, type Vec } from './archery.ts'
 import type { loadArchery } from './archery-view.ts'
 import type { archeryContest } from './contest-session.ts'
@@ -134,7 +136,10 @@ export function arms(host: ArmsHost) {
     bowHand = new V3(),
     stringHand = new V3(),
     cheek = new V3(),
-    bodyRight = new V3()
+    bodyRight = new V3(),
+    bowSide = new Quaternion(),
+    bowUp = new V3(),
+    handleAt = new V3()
   // Hits stop the fighters for a moment and shake the view.
   const impact = new Impact()
   const straw = strawPuff(host.scene)
@@ -236,13 +241,15 @@ export function arms(host: ArmsHost) {
       strike.reset()
     },
     get lowFocus() { return !!focus?.head },
+    get shielded() { return bag.equipment.at('offHand/0')?.item === 'northbound:round-shield' },
     /** A fight within a few steps, weapon in hand: Space dodges instead of jumping. */
     engaged(at: { x: number; z: number }) {
       return blade.state === 'drawn' && bow.state === 'away' && targets.some((t) =>
         t.health && t.active() && Math.hypot(t.capsule.x - at.x, t.capsule.z - at.z) < 4.2 && t.health().engaged)
     },
-    /** Stay on the same nearby threat through a swing. Manual camera turns
-     * override this in view.follow, and backing away releases the camera. */
+    /** Who the view keeps in sight: the same nearby threat through a swing.
+     * Manual camera turns override this in view.follow, and backing away
+     * releases the camera, a little later than it takes hold. */
     follow(at:{x:number;z:number}){
       if(blade.state!=='drawn' || bow.state!=='away'){focus=undefined;return}
       let next:Target|undefined,best=Infinity
@@ -250,13 +257,13 @@ export function arms(host: ArmsHost) {
         if(!target.health || !target.active())continue
         const {x,z}=target.capsule
         const d=Math.hypot(at.x-x,at.z-z)
-        if(d>3.35||!target.health().engaged)continue
-        const off=Math.atan2(at.x-x,at.z-z)-view.yaw
+        if(d>(target.head ? 3.35 : target===focus ? 5.2 : 4.4)||!target.health().engaged)continue
+        const off=Math.atan2(at.x-x,at.z-z)-view.heading
         const score=d-.58*Math.cos(off)-(target===focus ? .48 : 0)-(strike.playing&&target===mark?1.1:0)
         if(score<best){next=target;best=score}
       }
       focus=next
-      if(next)return Math.atan2(at.x-next.capsule.x,at.z-next.capsule.z)
+      return next?.capsule
     },
     /** Fixed tick: a stroke, a drawn bow or a guard decides where the traveller faces. */
     steer(command: Command, at: { x: number; z: number }) {
@@ -301,16 +308,14 @@ export function arms(host: ArmsHost) {
         // Guarding: face the opponent (or the view) and step carefully.
         command.jump = false
         // Any opponent close by, even behind the view.
-        command.face = aimAt(at, view.yaw, Math.PI + 0.1)
+        command.face = aimAt(at, view.heading, Math.PI + 0.1)
         // Standing, turn at once; moving, strafe at a walk.
         command.pace = command.x || command.z ? 'walk' : 'jog'
       }
     },
     /**
      * The frame's weapon work: keys, hit-stop, the blade, stroke, guard and
-     * bow, and arrows in flight. Returns the fighters' slowed time step
-     * (`fight`), and whether the main hand holds a carried prop or a
-     * sheathable blade, for the grips.
+     * bow, and arrows in flight. Returns the fighters' slowed time step.
      */
     update({ pose, frame, onBoat, busy, evading, live: liveView, outside, input }: ArmsFrame) {
       const { meshy, worn } = host
@@ -318,7 +323,8 @@ export function arms(host: ArmsHost) {
       const contest = host.contest()
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
       const id = bag.equipment.mainHand()?.id
-      const shield = bag.equipment.at('offHand/0')?.item === 'northbound:round-shield'
+      const arm = bag.equipment.at('offHand/0')
+      const shield = !!arm && bag.equipment.registry.find(arm.item)?.equip?.family === 'shield'
       const shieldOnly = shield && !id
       const carried = !!meshy?.armed && !onBoat && (heldProps.has(id ?? '') || shieldOnly)
       if (!carried && !sheathable && !(strike.playing && strike.kind==='throw')) blade.reset()
@@ -341,17 +347,17 @@ export function arms(host: ArmsHost) {
       if (input.takeBow() && !onBoat && !busy && liveView) {
         if (bow.state !== 'away') bow.toggle()
         else if (blade.state !== 'sheathed')
-          host.say(sheathable ? 'Stow your weapon first (X).' : 'Put down what you hold first (X).')
+          host.say('[X] Put your weapon away first')
         else if (!readyBow()) host.say('You carry no bow.')
         else bow.toggle()
       }
       const bowOut = bow.state !== 'away'
       let throwing = false
       if (castKey && liveView && !busy && !onBoat && !bowOut && !strike.committed) {
-        if (!outside) host.say('Throw spears outdoors in Hrafnfjord.')
+        if (!outside) host.say('Not in here.')
         else if (!thrown.recover(pose)) {
           if (id===javelin) throwing=true
-          else host.say('Equip a throwing spear first.')
+          else host.say('No throwing spear in hand.')
         }
       }
       if (carried && live && !bowOut && (kick || attack || heavy || throwing || input.guarding) && blade.state === 'sheathed') {
@@ -441,19 +447,19 @@ export function arms(host: ArmsHost) {
         if (shot.kind === 'target')
           host.say(
             shot.score === 10
-              ? 'Bullseye! 10 points.'
-              : `Hit: ${shot.score} point${shot.score === 1 ? '' : 's'}.`,
+              ? 'Bullseye! 10'
+              : `${shot.score} point${shot.score === 1 ? '' : 's'}`,
           )
         else if (shot.kind === 'resident' && !host.roadArrow(shot.id))
-          host.say('The arrow glances off. "Watch where you shoot!"')
+          host.say('"Watch where you shoot!"')
       }
       archery?.near(pose.x, pose.z)
       contest.update(frame, pose)
       if (strike.count !== strikeCount) {
-        // A new stroke aims where the camera looks, or at a target close
+        // A new stroke aims where the view is headed, or at a target close
         // by and roughly ahead.
         strikeCount = strike.count
-        strikeFacing = aimAt(pose, view.yaw, 1.65, true)
+        strikeFacing = aimAt(pose, view.heading, 1.65, true)
         strike.focus(
           mark ? Math.hypot(mark.capsule.x - pose.x, mark.capsule.z - pose.z) : Infinity,
           !!mark?.head, mark?.health?.().hp,
@@ -465,7 +471,7 @@ export function arms(host: ArmsHost) {
         strike.time >= strike.stroke.hit[0]
       )
         host.play('swing', .55 + .55 * strike.force)
-      return { fight, carried, sheathable }
+      return fight
     },
     /** The bow on the back, or in hand: the bow arm toward the aim, the drawing hand to the cheek. */
     poseBow(pose: Pose) {
@@ -477,7 +483,7 @@ export function arms(host: ArmsHost) {
       const quiver = worn?.node('quiver')
       const phase = bow.retrieval
       const fetching = quiver && bow.inHand > 0 && phase < 1
-      const arrow = bow.inHand > 0 && phase >= grasp && arrowsLeft(bag) > 0
+      const arrow = bow.inHand > 0 && phase >= taken && arrowsLeft(bag) > 0
       if (quiver) fillQuiver(quiver, (bag.equipment.at('quiver/0')?.count ?? 0) - Number(arrow))
       if (bow.inHand > 0 && archery) {
         const { leftShoulder, head } = meshy.bones
@@ -494,12 +500,20 @@ export function arms(host: ArmsHost) {
         bowHand.copy(shoulder).addScaledVector(aimDir, 0.6)
         head.getWorldPosition(cheek)
         cheek.addScaledVector(bodyRight, 0.07).add(new V3(0, -0.06, 0))
+        // The arrow lies over the bow hand, so that is where the string is taken.
+        bowUp.set(0, 1, 0).applyQuaternion(bowTurn(aimDir, bowSide))
         stringHand
           .copy(bowHand)
+          .addScaledVector(bowUp, arrowRest.y)
           .addScaledVector(aimDir, -0.12)
           .lerp(cheek, Math.max(bow.draw, follow))
         const reach = fetching ? retrieve(quiver, phase, stringHand, bodyRight) : 0
-        meshy.aim(bowHand, stringHand, bow.inHand, Math.max(reach, bow.inHand))
+        const nocked = fetching ? Math.max(0, (phase - taken) / (1 - taken)) : 1
+        meshy.aim(bowHand, stringHand, bowUp, bowRadius, bow.inHand, Math.max(reach, bow.inHand), nocked * nocked * (3 - 2 * nocked) * bow.inHand)
+        const hands = grasp(meshy.model)
+        hands.take('Left', bowHand, bowUp, bowRadius, bow.inHand)
+        // It lets go to loose, and closes again on the next arrow.
+        hands.hook('Right', fetching && phase < taken - .07 ? 0 : 1)
       }
       archery?.pose(
         bow.inHand,
@@ -514,12 +528,11 @@ export function arms(host: ArmsHost) {
     /** Closes the hand on the sheathed grip as it draws or lets go. */
     closeGrip() {
       const { meshy, worn } = host
-      if (
-        meshy &&
-        blade.reach > 0 &&
-        worn?.gripTarget('mainHand', grip.position, grip.rotation)
-      )
-        meshy.reach(grip.position, grip.rotation, blade.reach)
+      const node = worn?.node('mainHand')
+      if (!meshy || !node || !blade.reach || !worn?.gripTarget('mainHand', grip.position, grip.rotation)) return
+      meshy.reach(grip.position, grip.rotation, blade.reach)
+      const { at, along, radius } = handleOf(node)
+      grasp(meshy.model).take('Right', node.localToWorld(handleAt.copy(at)), aimDir.copy(along).transformDirection(node.matrixWorld), radius, blade.reach)
     },
     /** The blade sweeps from last frame's place to this one's; each target is hit once a stroke. */
     sweep(pose: Pose) {

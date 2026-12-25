@@ -48,14 +48,7 @@ export function inspectTrail(herd: Quarry[]) {
           ...point,
           name: q.site.name,
           direction: direction[0]!.toUpperCase() + direction.slice(1),
-          report:
-            q.site.name +
-            ' · ' +
-            sign +
-            ' lead toward the ' +
-            direction +
-            '.' +
-            (q.site.danger ? ' Keep your guard up.' : ''),
+          report: sign + ' toward the ' + direction,
         }
       }
     }

@@ -1,0 +1,24 @@
+{
+ "columns": 8,
+ "rows": 3,
+ "names": [
+  "tunic-Travelling",
+  "tunic-Work",
+  "tunic-Jerkin",
+  "tunic-Hunter",
+  "tunic-Winter",
+  "tunic-Mail",
+  "tunic-Feast",
+  "trousers-Travelling",
+  "trousers-Work",
+  "trousers-Leather",
+  "trousers-Hunter",
+  "trousers-Woven",
+  "trousers-Feast",
+  "cloak-Fur",
+  "cloak-Leather",
+  "cloak-Scout",
+  "cloak-Voyager",
+  "cloak-Herald"
+ ]
+}

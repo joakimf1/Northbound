@@ -1,120 +1,111 @@
-import { rigCloth } from './cloth-motion.ts'
-import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MeshStandardMaterial,
-  SkinnedMesh, Uint16BufferAttribute, MathUtils,
-} from 'three'
+// What the traveller can have over his shoulders: the cut of every cloak, and
+// the cloth of it with the border round its edges. cloak-fall.ts hangs the long
+// part of it.
+import { Color, DoubleSide, MeshStandardMaterial, Vector4 } from 'three'
+import type { Cut } from './cloak-fall.ts'
 
-export const cloaks = { Fur: 0, Leather: 0x563324, Scout: 0x204638, Voyager: 0x233851, Herald: 0x7c2427 }
+export const cloaks = { None: 0, Fur: 0, Leather: 0x4b3625, Scout: 0x204638, Voyager: 0x233851, Herald: 0x7c2427 }
 /** The one in the bag goes over whichever he has chosen. */
 export const wool = 0x4a3b2c
 export type Cloak = keyof typeof cloaks | 'Wool'
 export const cloakColour = (style: Cloak) => (style === 'Wool' ? wool : cloaks[style])
 
-// The fur and tunic share one connected surface. Relax its spiky shoulder
-// vertices across UV seams while preserving the neckline, sleeves and clasp.
-export function shoulderShape(mesh: SkinnedMesh) {
-  const pos = mesh.geometry.getAttribute('position')
-  const index = mesh.geometry.index
-  if (!index) return
-  const welded = new Map<string, number>()
-  const ids: number[] = []
-  const adjacent = new Map<number, Set<number>>()
-  const points = new Map<number, number[]>()
-  const mask = new Float32Array(pos.count)
-  const smooth = MathUtils.smoothstep
-  for (let i=0; i<pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
-    const side = Math.abs(x)
-    if (y < 1.07 || y > 1.56) continue
-    const back = 1-smooth(z,-.09,.04)
-    const edge = 1.29 - back*.22 + side*side*1.2
-    const front = smooth(side,.095,.15) * smooth(y,1.27,1.36)
-    mask[i] = Math.max(front,back,smooth(side,.18,.25)) * smooth(y,edge-.04,edge+.035) *
-      (1-smooth(y,1.535,1.56)) * (1-smooth(side,.31,.36))
-    const key = [x,y,z].map(v=>v.toFixed(5)).join('/')
-    const id = welded.get(key) ?? i
-    welded.set(key,id)
-    ids[i] = id
-    if (id === i) {
-      points.set(i,[x,y,z])
-      adjacent.set(i,new Set())
-    }
-  }
-  mesh.geometry.setAttribute('yoke', new Float32BufferAttribute(mask,1))
-  for (let i=0; i<index.count; i+=3) {
-    for (let j=0; j<3; j++) {
-      const a = ids[index.getX(i+j)], b = ids[index.getX(i+(j+1)%3)]
-      if (a !== undefined && b !== undefined) {
-        adjacent.get(a)!.add(b)
-        adjacent.get(b)!.add(a)
-      }
-    }
-  }
-  for (let pass=0; pass<14; pass++) {
-    const next = new Map<number, number[]>()
-    for (const [id, neighbours] of adjacent) {
-      if (!neighbours.size || !mask[id]) continue
-      const mean = [0,0,0]
-      for (const other of neighbours) {
-        const p = points.get(other)!
-        for (let k=0;k<3;k++) mean[k] = mean[k]! + p[k]! / neighbours.size
-      }
-      next.set(id,points.get(id)!.map((v,k)=>v+(mean[k]!-v)*mask[id]!*.72))
-    }
-    next.forEach((p,id)=>points.set(id,p))
-  }
-  return (i: number) => points.get(ids[i]!)
+/** Those that hang down his back. The hem of a scout's slants, a herald's comes down in two points. */
+export const cuts: Partial<Record<Cloak, Cut>> = {
+  Leather: { hem: (u) => .9 + .08 * u ** 8, wide: .275, folds: .016 },
+  Scout: { hem: (u) => .84 + .16 * u + .06 * Math.abs(u), wide: .29, folds: .034, aslant: -.03 },
+  Voyager: { hem: (u) => .43 + .05 * u ** 8, wide: .31, folds: .048 },
+  Herald: { hem: (u) => .47 + .2 * (1 - Math.abs(u)), wide: .305, folds: .045 },
 }
 
-// A pleated back panel in the traveller's bind frame, weighted to the spine
-// and hips. The lower panel stays independent of the two swinging legs.
-export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
-  const bones = ['Spine2','Spine1','Spine','Hips'].map(name =>
-    mesh.skeleton.bones.findIndex(b => b.name.endsWith(name)))
-  if (bones.includes(-1)) return
-  const scout = style === 'Scout', herald = style === 'Herald'
-  const positions: number[] = [], colours: number[] = [], indices: number[] = []
-  const weights: number[] = [], joints: number[] = []
-  const base = new Color(cloakColour(style))
-  const trim = new Color(scout ? 0xb59a66 : herald ? 0xe3b963 : style === 'Wool' ? 0xa58d66 : 0xccad70)
-  const cols = 64, rows = 64
-  for (let j=0;j<=rows;j++) {
-    const t = j/rows
-    for (let i=0;i<=cols;i++) {
-      const u = i/cols*2-1, a = Math.abs(u)
-      const pleat = Math.cos(u*15 + .5*Math.sin(t*5))
-      const end = scout ? .96 + u*.175 + a*.07 : herald ? .59 + .22*(1-a) : .485 + a*a*.13
-      const y = (1.485-.066*a*a)*(1-t) + end*t
-      const width = (.246 + .048*t + .036*Math.sin(t*Math.PI))*(1+breadth*.38)
-      const x = u*width + (scout ? -.043*t : 0)
-      const z = -.204 + .079*a*a*(1-t) - .056*t*t - .021*pleat*(.25+t)
-        - breadth*.15 + .075*Math.exp(-t*26)
-      positions.push(x,y,z)
-      const border = Math.min(i,cols-i,rows-j)
-      const diamond = Math.abs((i%8)-4) + Math.abs(rows-j-5) === 3
-      const gold = border===1 || (border>=2 && diamond && !scout) || (herald && border===3)
-      const shade = (.88+.12*pleat) * (.94+.06*Math.sin(47*i+31*j))
-      colours.push(...(gold ? trim : base).clone().multiplyScalar(shade).toArray())
-      const joint = MathUtils.clamp((1.39-y)/.155,0,3)
-      const k = Math.min(2,Math.floor(joint))
-      joints.push(bones[k]!,bones[k+1]!,0,0)
-      weights.push(1-(joint-k),joint-k,0,0)
-      const v = j*(cols+1)+i
-      if (i && j) indices.push(v-cols-2,v-cols-1,v,v-cols-2,v,v-1)
-    }
+/** The thread of the border, and how it is made: metres to its inner edge, whether it is woven in lozenges, and whether the edge is hide with a seam. */
+interface Trim { thread: number; wide: number; woven?: boolean; hide?: boolean }
+const trims: Partial<Record<Cloak, Trim>> = {
+  Leather: { thread: 0x9a7f58, wide: .009, hide: true },
+  Scout: { thread: 0xa08c5c, wide: .012 },
+  Voyager: { thread: 0xc2a263, wide: .03, woven: true },
+  Herald: { thread: 0xd9b050, wide: .036, woven: true },
+}
+/** How long the lozenges of a border are (tools/garment-own.ts). */
+const repeat = .024
+
+const vertex = `
+  attribute vec4 sewn, made; varying vec4 seams, rests;
+`
+const fragment = `
+  uniform vec3 cloth, thread; uniform vec4 trim; varying vec4 seams, rests;
+  float speck(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+  float grain(vec3 p) {
+    vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(speck(i), speck(i + vec3(1,0,0)), f.x), mix(speck(i + vec3(0,1,0)), speck(i + vec3(1,1,0)), f.x), f.y),
+      mix(mix(speck(i + vec3(0,0,1)), speck(i + vec3(1,0,1)), f.x), mix(speck(i + vec3(0,1,1)), speck(i + vec3(1,1,1)), f.x), f.y), f.z);
   }
-  const geo = new BufferGeometry()
-  geo.setIndex(indices)
-  geo.setAttribute('position',new Float32BufferAttribute(positions,3))
-  geo.setAttribute('color',new Float32BufferAttribute(colours,3))
-  geo.setAttribute('skinIndex',new Uint16BufferAttribute(joints,4))
-  geo.setAttribute('skinWeight',new Float32BufferAttribute(weights,4))
-  geo.computeVertexNormals()
-  const panel = new SkinnedMesh(geo,new MeshStandardMaterial({vertexColors:true,side:DoubleSide,roughness:.94}))
-  panel.bind(mesh.skeleton,mesh.bindMatrix)
-  panel.castShadow = panel.receiveShadow = true
-  panel.name = 'traveller:cloak'
-  rigCloth(panel, rows, cols)
-  mesh.add(panel)
-  return panel
+  // 1 within half_ of nought, softened when it is too far off to see.
+  float stripe(float at, float half_, float blur) { return 1. - smoothstep(half_ - blur, half_ + blur, abs(at)); }
+  // Light on a surface that stands so many metres out.
+  vec3 raised(vec3 n, vec3 p, float high, float face) {
+    vec3 x = dFdx(p), y = dFdy(p), a = cross(y, n), b = cross(n, x);
+    float whole = dot(x, a) * face;
+    return normalize(abs(whole) * n - sign(whole) * (dFdx(high) * a + dFdy(high) * b));
+  }
+`
+/** `far` and `on`: from the nearest edge and along it. The inside is plain. */
+const pattern = `
+  vec3 at = rests.xyz;
+  vec2 edge = seams.x < seams.z ? seams.xy : seams.zw;
+  float far = edge.x, on = edge.y / ${repeat}, outer = gl_FrontFacing ? 1. : 0.;
+  float dot_ = max(length(dFdx(at)), length(dFdy(at))), fine = 1. - smoothstep(.0003, .0009, dot_), blur = max(dot_ * .7, .0004);
+  float soft = grain(at * 9.) * .6 + grain(at * 31.) * .4, fibre = grain(at * vec3(520., 190., 520.));
+  float high = 0., rough_ = 1.;
+  vec3 dyed;
+  if (trim.z > .5) {
+    // Hide: rubbed pale where it is worn, with a fine grain, dark at the cut edge.
+    float pores = grain(at * 310.) * .6 + grain(at * 620.) * .4;
+    float scuff = smoothstep(.4, .8, grain(at * vec3(15., 11., 15.)) * .45 + grain(at * 43.) * .33 + grain(at * 160.) * .22);
+    dyed = cloth * (.74 + .42 * soft) * (.9 + .2 * mix(.5, pores, fine));
+    dyed = mix(dyed, cloth * 1.5 + .01, .42 * scuff);
+    dyed *= .55 + .45 * smoothstep(.0005, .0045, far);
+    rough_ = mix(.92, .74, smoothstep(.4, .7, soft));
+    high = fine * .0003 * pores - .0012 * stripe(far - trim.x, .0011, blur);
+    float hole = stripe(fract(on * 2.6) - .5, .3, .08);
+    float stitch = hole * stripe(far - trim.x, .0011, blur);
+    dyed = mix(dyed, thread * (.7 + .5 * fibre), .85 * stitch);
+    high += .0009 * stitch;
+  } else {
+    // Fulled wool: a faint twill, and uneven where it has been worn.
+    float twill = sin((at.x + at.y * 1.05) * 2094.) * fine;
+    dyed = cloth * (.8 + .34 * soft) * (.93 + .14 * mix(.5, fibre, fine) + .06 * twill);
+    high = fine * .0004 * fibre;
+    float band = 0., gold = .8 + .35 * mix(.5, fibre, fine);
+    if (trim.y > .5) {
+      // Tablet-woven: a line on either side, and lozenges with a dot between them.
+      float half_ = trim.x * .5, middle = far - half_ - .003, wide = trim.x * .5 - .0062;
+      float lozenge = abs(fract(on) - .5) * 2. * wide + abs(middle) - wide * .8, step_ = max(blur, .0005);
+      band = max(stripe(middle - half_ + .0017, .0011, step_), stripe(middle + half_ - .0017, .0011, step_));
+      band = max(band, max(stripe(lozenge, .0011, step_), 1. - smoothstep(-wide * .42 - step_, -wide * .42 + step_, lozenge)));
+      float ribbon = stripe(middle, half_, step_);
+      dyed = mix(dyed, dyed * .62, ribbon * (1. - band));
+      high += .0011 * ribbon + .0004 * band;
+    } else band = stripe(far - trim.x, .0017, blur) * (.75 + .25 * stripe(fract(on * 4.) - .5, .32, .1));
+    dyed = mix(dyed, thread * gold, band * outer);
+    // Turned in and sewn down.
+    dyed *= .72 + .28 * smoothstep(.0, .003, far);
+  }
+  diffuseColor.rgb *= dyed * (1. - .42 * rests.w) * mix(.72, 1., outer);
+`
+
+/** The cloth of a cloak in the colour of `style` or a dye. Its geometry must have `sewn` and `made` (cloak-fall.ts). */
+export function cloakCloth(style: Cloak, dye = 0) {
+  const { thread, wide, woven = false, hide = false } = trims[style] ?? { thread: 0xccad70, wide: .012 }
+  const material = new MeshStandardMaterial({ side: DoubleSide, roughness: hide ? .8 : .95 })
+  const uniforms = { cloth: { value: new Color(dye || cloakColour(style)) }, thread: { value: new Color(thread) }, trim: { value: new Vector4(wide, +woven, +hide, 0) } }
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, uniforms)
+    shader.vertexShader = vertex + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nseams = sewn; rests = made;')
+    shader.fragmentShader = fragment + shader.fragmentShader
+      .replace('#include <map_fragment>', pattern)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= rough_;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = raised(normal, -vViewPosition, high, faceDirection);')
+  }
+  return material
 }

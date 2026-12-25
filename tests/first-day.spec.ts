@@ -33,8 +33,7 @@ test('a new player comes ashore with a letter and a first step', async ({ page }
 
   const line = page.locator('#objective')
   await expect(line).toBeVisible()
-  await expect(line).toContainText('1 of 5')
-  await expect(line).toContainText('Ask Ulf')
+  await expect(line).toHaveText(/^Ask Ulf .+ · \d+ m$/)
 
   await page.keyboard.press('KeyL')
   const journal = page.locator('#journal')

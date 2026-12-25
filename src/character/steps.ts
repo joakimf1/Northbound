@@ -2,6 +2,7 @@ import { dock,road } from '../world/hrafnfjord.ts'
 import { onHallFloor } from '../world/hall-layout.ts'
 import { creek } from '../world/cove.ts'
 import type { Pose } from './motor.ts'
+import { onSign } from '../ui/first-sign.ts'
 
 export function footing(x: number, z: number, course: boolean, wet=0, snow=false) {
   if (Math.abs(x) <= 1.325 && z >= -6.08 && z <= 4.15) return 'wood'
@@ -79,8 +80,7 @@ export function footsteps() {
       enabled.checked = false
     }
   }
-  window.addEventListener('keydown', unlock)
-  window.addEventListener('pointerdown', unlock)
+  onSign(unlock)
   enabled.addEventListener('change', unlock)
   return (pose: Pose, course: boolean, descent: number, wet = 0, snow = false) => {
     if (!enabled.checked || audio?.state !== 'running') return

@@ -473,7 +473,7 @@ export function soak(days: number, level: EconomyLevel = 'normal') {
       if (hour === 8 || hour === 16)
         for (const pier of piers) {
           const said = ferry.work(pier) ?? ''
-          if (/Earned six/.test(said)) freight++
+          if (/Freight delivered/.test(said)) freight++
         }
       if (!road && hour >= 9 && hour <= 15 && !weatherAt(game.clock.state.seconds).gale) {
         const fits = Math.min(catchPerHour, game.bag.inventory.room({ item: goods.cod, count: catchPerHour }))

@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 import { setWorldRotation, solveTwoBone } from './foot-ik.ts'
+import { fistOf } from './grasp.ts'
 
 type Arm = { arm: Object3D; fore: Object3D; hand: Object3D }
 
@@ -17,6 +18,8 @@ export function haftPose(arms: Arm[]) {
     fore,
     hand,
     shoulder: new Vector3(),
+    /** Where the haft lies in the hand. */
+    fist: new Vector3(),
     offset: new Vector3(),
     wrist: new Vector3(),
     palm: new Quaternion().setFromEuler(
@@ -26,7 +29,8 @@ export function haftPose(arms: Arm[]) {
     pole: new Vector3(),
     radius: 0,
   }))
-  return (basis: Quaternion, spear: boolean, guard: number, ready: number) => {
+  /** `thick` is the radius of the haft. */
+  return (basis: Quaternion, spear: boolean, guard: number, ready: number, thick?: number) => {
     // Keep the rear shaft below the jaw. On the move it is held
     // steeply across him, its butt outside the right leg.
     frame
@@ -39,6 +43,7 @@ export function haftPose(arms: Arm[]) {
     const space = spear ? 0.42 : 0.4
     for (const grip of reach) {
       grip.arm.getWorldPosition(grip.shoulder)
+      fistOf(grip.hand, thick, grip.fist)
       if (!grip.radius) {
         grip.fore.getWorldPosition(delta)
         grip.radius =
@@ -52,7 +57,8 @@ export function haftPose(arms: Arm[]) {
     reach.forEach((grip, i) => {
       grip.rotation.copy(frame).multiply(grip.palm)
       grip.offset
-        .set(0, -0.102, 0.035)
+        .copy(grip.fist)
+        .negate()
         .applyQuaternion(grip.rotation)
         .addScaledVector(axis, (i - 0.5) * space)
     })
@@ -74,7 +80,7 @@ export function haftPose(arms: Arm[]) {
         along.copy(g.hand.getWorldPosition(delta)).sub(elbow)
         along.addScaledVector(axis, -along.dot(axis)).normalize()
         g.rotation.setFromRotationMatrix(hold.makeBasis(axis, along, delta.crossVectors(axis, along)))
-        g.wrist.copy(centre).addScaledVector(axis, 0.5 * space).add(delta.set(0, -0.102, 0.035).applyQuaternion(g.rotation))
+        g.wrist.copy(centre).addScaledVector(axis, 0.5 * space).sub(delta.copy(g.fist).applyQuaternion(g.rotation))
         solveTwoBone(g.arm, g.fore, g.hand, g.wrist, g.pole)
       }
       setWorldRotation(g.hand, g.rotation)

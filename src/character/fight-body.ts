@@ -5,8 +5,11 @@
 // slants across the palm as the arm stretches, and the elbow finds its place.
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, type Object3D, type SkinnedMesh } from 'three'
 import { setWorldRotation, solveTwoBone } from './foot-ik.ts'
+import { sink, slantOf } from './fingers.ts'
+import { asideOf, fistOf, handleOf, tips } from './grasp.ts'
+import { lay, layHand } from './haft-hands.ts'
 import { itemBoard, layShield, type Board } from './shield-grip.ts'
-import { channel as at, channels, footing, strokePose, type StrokePose } from './stroke-poses.ts'
+import { channel as at, channels, footing, rests, strokePose, type StrokePose } from './stroke-poses.ts'
 
 /** How a weapon lies in the right hand, in the hand bone's own frame. */
 export interface Hold {
@@ -17,8 +20,8 @@ export interface Hold {
   mount: Quaternion
   /** Set when the weapon is part of the hand and cannot slant in it. */
   fixed?: boolean
-  /** The middle of the closed fist, in metres. */
-  palm: Vector3
+  /** The middle of a fist that is modelled closed, in metres. Others close round what they hold (grasp.ts). */
+  palm?: Vector3
   /** Where the thumb is, across the forearm. */
   thumb: Vector3
 }
@@ -28,7 +31,6 @@ export const itemHold: Hold = {
   haft: new Vector3(-1, 0, 0),
   edge: new Vector3(0, 1, 0),
   mount: new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, Math.PI / 2, 'ZYX')),
-  palm: new Vector3(0, 0.102, -0.035),
   thumb: new Vector3(-1, 0, 0),
 }
 
@@ -68,6 +70,8 @@ export interface Shown {
   cover?: number
   /** Metres the shield is driven ahead of its place. */
   drive?: number
+  /** From the middle of the shield to its rim, in metres; as the round shield without it. */
+  board?: number
   /** 0–1: the head is knocked away from whom it looks at. */
   dazed?: number
   /** 0–1: lower, for low prey. */
@@ -83,6 +87,10 @@ export interface Shown {
 }
 
 const deg = MathUtils.DEG2RAD
+/** The same angle within half a turn. */
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+/** What of a turn goes round a bone's own length. */
+const twistOf = (turn: Quaternion) => 2 * Math.atan2(turn.y, turn.w)
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0)
 const m = new Matrix4(), side = new Vector3(), deep = new Vector3()
 
@@ -96,8 +104,14 @@ function frame(x: Vector3, y: Vector3, out: Quaternion) {
 /** Metres ahead the fist goes on its way between two strokes, and by how far they are apart. */
 const roundAbout = { most: 0.3, share: 0.55 } as const
 const spineParts = ['Spine', 'Spine1', 'Spine2'] as const
+/** Degrees the chest turns from the hips in a stride. */
+const waist = 46
+/** Metres the hips go further ahead in a stroke for each share his arms are shorter than the traveller's. */
+const leansIn = 0.45
+/** Seconds the body goes on over a foot it has stepped onto. */
+const landsAhead = 0.12
 /** Behind the front foot and across, in metres for the traveller. */
-const stance = { lead: [0.12, 0.34], rear: [0.15, -0.3] } as const
+export const stance = { lead: [0.12, 0.34], rear: [0.15, -0.3] } as const
 
 export type FightBody = ReturnType<typeof fightBody>
 
@@ -113,7 +127,6 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   const trunk = 6
   if (!skin || moved.some((b) => !b)) throw new Error('A fighter needs the whole skeleton')
   const hinge = twin ? frostfangHinges : hinges
-  const { palm } = hold
 
   // The pose the figure was bound in, seen as the root sees it: x to the
   // right and −z ahead. It tells how every bone lies when standing straight.
@@ -157,8 +170,13 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   const arms = (['Left', 'Right'] as const).map((s, i) => ({
     side: i ? 1 : -1, collar: bone(s + 'Shoulder'), upper: bone(s + 'Arm'), lower: bone(s + 'ForeArm'), end: bone(s + 'Hand'),
     own: own(s + 'Shoulder', shoulderLine, upward('Spine2', 'Neck')),
-    /** Which way the fingers go round a haft held in both hands. */
-    knuckles: new Vector3(),
+    /** The hand is turned so far round the forearm when neither is wrung. */
+    neutral: twistOf(bind(s + 'ForeArm').q.invert().multiply(bind(s + 'Hand').q)),
+    /** How it lies on a haft held in both hands. */
+    lay: lay(),
+    /** Where what it holds lies in the hand when it runs level across the palm. */
+    palm: hold.palm ?? fistOf(bone(s + 'Hand')),
+    aside: hold.palm ? 0 : asideOf(bone(s + 'Hand')),
   }))
   const hips = bone('Hips'), spine = spineParts.map(bone), neck = bone('Neck'), head = bone('Head')
 
@@ -225,6 +243,16 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     return a2
   }
 
+  /** Where what an arm holds lies in the hand, when it slants so much toward the fingers. */
+  const palmAt = ({ palm, aside }: (typeof arms)[number], slant: number, to: Vector3) => sink(to.copy(palm), aside, slant)
+  /** Tells what is held, since a thick haft lies farther from the palm. */
+  function takes(weapon?: Object3D, shield?: Object3D) {
+    if (hold.palm) return
+    const [left, right] = arms as [(typeof arms)[number], (typeof arms)[number]]
+    if (weapon) fistOf(right.end, handleOf(weapon).radius, right.palm)
+    if (shield ?? weapon) fistOf(left.end, handleOf((shield ?? weapon)!).radius, left.palm)
+  }
+
   function restore() {
     if (!applied) return
     moved.forEach((b, i) => b.quaternion.copy(saved[i]!))
@@ -242,15 +270,21 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   const wasAt = new Vector3(), going = new Vector3()
   let speed = 0
   let front = 0, plan: { foot: number; from: number; to: number } | undefined
+  /** The moment the stroke had reached, and how much of it goes by in a second. */
+  let reached = 0, tempo = 1
   function walk(dt: number, s: Shown, floor: (x: number, z: number) => number) {
     if (s.step && s.step.count !== count) {
       count = s.step.count
       const told = footing(s.step.id)
       plan = told && { foot: told.foot === 'right' ? 1 : 0, from: told.from, to: told.to }
-    }
-    if (!s.step) plan = undefined
+      tempo = 1
+    } else if (s.step && dt > 0) tempo = Math.max(0.05, (s.step.time - reached) / dt)
+    if (s.step) reached = s.step.time
+    else plan = undefined
+    /** Seconds until the stroke's own step. */
+    const until = plan ? (plan.from - reached) / tempo : Infinity
     going.copy(rootAt).sub(wasAt).setY(0).divideScalar(Math.max(dt, 1e-4)).clampLength(0, 6)
-    const pushed = !s.step && going.length() > 0.8
+    const pushed = !s.step && going.length() > 0.35
     speed += (going.length() - speed) * Math.min(1, dt * 12)
     wasAt.copy(rootAt)
     if (plan && s.step!.time >= plan.from) {
@@ -262,7 +296,9 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       foot.start.copy(foot.at)
       foot.startYaw = foot.yaw
       foot.step = 0
-      foot.lasts = plan.to - plan.from
+      // It lands with the blow, however slowly that is wound up, unless the
+      // body is already on its way.
+      foot.lasts = (plan.to - plan.from) / MathUtils.clamp(tempo + speed * 0.5, 0.3, 1)
       plan = undefined
     }
     // Pushed or walking, the foot on that side goes first, and lands ahead
@@ -271,12 +307,14 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     for (const i of pushed ? [leads, 1 - leads] : [0, 1]) {
       const foot = feet[i]!
       home(i, front, target)
+      if (pushed) target.addScaledVector(going, landsAhead)
       const other = feet[1 - i]!
-      if (foot.step >= 1 && !plan && other.step >= 0.75) {
-        // Left behind by the body: a short step after it.
+      if (foot.step >= 1 && until > 0.2 && other.step >= 0.75) {
+        // Left behind by the body, or still where the last stride had it: a
+        // short step to where it belongs, unless the stroke's own is next.
         const off = Math.hypot(foot.at.x - target.x, foot.at.z - target.z)
-        const twist = Math.abs(Math.atan2(Math.sin(toes(i, front) - foot.yaw), Math.cos(toes(i, front) - foot.yaw)))
-        const far = pushed ? (i === leads ? 0.05 : 0.3) : 0.17
+        const twist = Math.abs(wrap(toes(i, front) - foot.yaw))
+        const far = pushed ? (i === leads ? 0.05 : 0.24) : 0.17
         if (off > far * size.scale || twist > 0.6) {
           foot.start.copy(foot.at)
           foot.startYaw = foot.yaw
@@ -288,7 +326,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         foot.step = Math.min(1, foot.step + dt / foot.lasts)
         const u = MathUtils.smootherstep(foot.step, 0, 1)
         foot.at.lerpVectors(foot.start, target, u)
-        foot.yaw = foot.startYaw + Math.atan2(Math.sin(toes(i, front) - foot.startYaw), Math.cos(toes(i, front) - foot.startYaw)) * u
+        foot.yaw = foot.startYaw + wrap(toes(i, front) - foot.startYaw) * u
       }
     }
     feet.forEach((foot) => {
@@ -300,9 +338,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   /** Stands the feet where the clip has them, as a fight begins. */
   function stand() {
     feet.forEach((foot) => {
-      foot.end.getWorldPosition(foot.at)
-      foot.toe.getWorldPosition(a1).sub(foot.at)
-      foot.yaw = Math.atan2(-a1.x, -a1.z)
+      foot.at.copy(foot.clip)
+      // From side to side, since a foot that pushes off points straight down.
+      a1.set(1, 0, 0).applyQuaternion(q.copy(foot.own).invert().premultiply(foot.clipTurn))
+      foot.yaw = Math.atan2(-a1.z, a1.x)
       foot.step = 1
       foot.heel = 0
     })
@@ -339,26 +378,38 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       foot.upper.getWorldPosition(from)
       foot.end.getWorldPosition(foot.clip)
       foot.end.getWorldQuaternion(foot.clipTurn)
-      foot.lower.getWorldPosition(foot.clipKnee).sub(a1.copy(from).lerp(foot.clip, 0.5)).normalize()
+      // Where the knee goes: from its hinge while the leg is all but straight.
+      along.copy(foot.clip).sub(from).normalize()
+      hingeAt.copy(hinge.legs[foot.side < 0 ? 0 : 1]![0]).applyQuaternion(foot.upper.getWorldQuaternion(qa))
+      foot.clipKnee.crossVectors(along, hingeAt).normalize()
+      foot.lower.getWorldPosition(joint).sub(from)
+      joint.addScaledVector(along, -joint.dot(along))
+      const bent = joint.length()
+      if (bent > 0.02) foot.clipKnee.lerp(joint.divideScalar(bent), MathUtils.smoothstep(bent, 0.02, 0.07))
     }
     if (!shown) {
       stand()
       boardShown = boardArmed = false
-      for (const arm of arms) arm.knuckles.set(0, 0, 0)
+      for (const arm of arms) arm.lay.fingers.set(0, 0, 0)
       last.set(0, 0, 0)
     }
     shown = share
     // The feet are told from where the stride has them until they stand.
     const strides = s.strides ?? 0
-    if (strides > 0.5) stand()
+    if (strides >= 1) stand()
     else walk(dt, s, floor)
-    if (share > 0.98) first = Number(feet[1]!.at.distanceToSquared(feet[1]!.clip) > feet[0]!.at.distanceToSquared(feet[0]!.clip))
+    // Into a stride the one goes first that is farther from its place in it,
+    // and out of it the one that is on the ground stays there.
+    if (strides >= 1) first = Number(feet[1]!.clip.y > feet[0]!.clip.y)
+    else if (share > 0.98 && !strides) first = Number(feet[1]!.at.distanceToSquared(feet[1]!.clip) > feet[0]!.at.distanceToSquared(feet[0]!.clip))
 
     const p = now
-    let over = 1
+    /** 0–1: how much of it is a movement of the arms. */
+    let over = 1, busy = 0
     for (const { id, time, weight } of s.layers) {
       if (!weight) continue
       over *= 1 - weight
+      busy = rests(id) ? busy * (1 - weight) : busy + (1 - busy) * weight
       const u = weight / (1 - over)
       strokePose(id, time, before)
       const far = Math.hypot(before[at.fist]! - p[at.fist]!, before[at.fist + 1]! - p[at.fist + 1]!, before[at.fist + 2]! - p[at.fist + 2]!)
@@ -367,14 +418,28 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       // straight past the face.
       p[at.fist + 2]! += 4 * u * (1 - u) * Math.min(roundAbout.most, far * roundAbout.share)
     }
-    if (s.aside) {
-      p[at.chest]! += 24 * s.aside
-      const cos = Math.cos(s.aside * 0.6), sin = Math.sin(s.aside * 0.6)
+    /** The weapon goes round to the left with the chest, in radians. */
+    const swing = (by: number) => {
+      const cos = Math.cos(by), sin = Math.sin(by)
       for (const c of [at.fist, at.point, at.edge]) {
         const [x, z] = [p[c]!, p[c + 2]!]
         p[c] = x * cos - z * sin
         p[c + 2] = x * sin + z * cos
       }
+    }
+    if (s.aside) {
+      p[at.chest]! += 24 * s.aside
+      swing(s.aside * 0.6)
+    }
+    if (strides) {
+      // The hips are busy walking: at ease the chest follows them, and in a
+      // stroke it turns as far from them as a waist does, and the arms too.
+      const told = p[at.chest]!
+      hips.getWorldQuaternion(qa).premultiply(q.copy(rootQ).invert()).multiply(q.copy(straight.Hips).invert())
+      const legs = MathUtils.lerp(p[at.turn]!, wrap(2 * Math.atan2(qa.y, qa.w)) / deg, strides)
+      const eased = told - p[at.turn]! * strides * 1.2 * (1 - busy)
+      p[at.chest] = legs + MathUtils.clamp(eased - legs, -waist, waist)
+      swing((p[at.chest]! - told) * busy * deg)
     }
     if (s.cover !== undefined) {
       // A shield on that side: the weapon does not go as far across.
@@ -387,15 +452,15 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     p[at.fist + 1]! += 0.04 * give
     p[at.fist + 2]! -= 0.07 * give
 
-    // The chest cannot turn as far when the hips are busy walking.
-    p[at.chest]! -= p[at.turn]! * strides * 1.2
-
     // Hips and spine.
     const height = size.leg + size.drop + size.ankle - 0.01
     lean(p[at.turn]!, p[at.lean]! * 0.4 + 14 * low, p[at.side]! * 0.4, pelvisQ)
     lean(p[at.chest]!, p[at.lean]! + 22 * low, p[at.side]!, chestQ)
     place(hips, pelvisQ, straight.Hips)
-    target.set(p[at.hips]! * k, height + (p[at.hips + 1]! - 0.2 * low + p[at.air]!) * k, -(p[at.hips + 2]! + 0.05 * low) * k)
+    // Short arms: he puts more of his weight behind a stroke. A long haft
+    // reaches far enough without.
+    const into = s.both ? 0 : leansIn * Math.max(0, 1 - k) * busy
+    target.set(p[at.hips]! * k, height + (p[at.hips + 1]! - 0.2 * low + p[at.air]!) * k, -(p[at.hips + 2]! + 0.05 * low + into) * k)
     // Over the feet, wherever they are.
     target.applyQuaternion(rootQ).add(rootAt)
     hips.parent!.worldToLocal(target)
@@ -437,11 +502,11 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     // A little lower for prey, with the arms.
     fist.y -= 0.1 * low
     fist.applyQuaternion(rootQ).add(middle)
-    if (s.both) bothArms(fist, p[at.apart]! * k)
+    if (s.both) bothArms(dt, fist, p[at.apart]! * k)
     else weaponArm(arms[1]!, fist, p[at.lead]!, p[at.arm]! * deg, p[at.arm + 1]! * deg, p[at.arm + 2]!)
     m.makeBasis(side.crossVectors(edge, point), point, a1.copy(edge).negate())
     lies.copy(arms[1]!.end.getWorldQuaternion(qb)).invert().multiply(qa.setFromRotationMatrix(m))
-    if (s.cover !== undefined && !s.both) boardArm(dt, p[at.chest]!, s.cover, s.aside ?? 0, s.drive ?? 0)
+    if (s.cover !== undefined && !s.both) boardArm(dt, p[at.chest]!, s.cover, s.aside ?? 0, s.drive ?? 0, s.board)
     else if (s.freeHand && !s.both) {
       const arm = arms[0]!
       read(p, at.free, target).multiplyScalar(k).applyQuaternion(rootQ).add(middle)
@@ -500,7 +565,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         raised(heel)
       }
       foot.heel = heel
-      pole.set(foot.side * 0.22, 0, -1).applyQuaternion(qb.setFromAxisAngle(Y, foot.yaw * 0.7 + facing.y * 0.3))
+      pole.set(foot.side * 0.22, 0, -1).applyQuaternion(qb.setFromAxisAngle(Y, facing.y + 0.7 * wrap(foot.yaw - facing.y)))
       pole.lerp(foot.clipKnee, 1 - mine)
       bendTo(foot.upper, foot.lower, foot.end, target, pole, hinge.legs[i]!)
       qa.setFromAxisAngle(Y, foot.yaw).multiply(qb.setFromAxisAngle(X, -heel)).multiply(foot.own)
@@ -518,11 +583,12 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   function keepHold(share: number) {
     const [left, right] = arms as [(typeof arms)[number], (typeof arms)[number]]
     right.end.getWorldQuaternion(handQ)
-    a2.copy(palm).applyQuaternion(handQ).add(right.end.getWorldPosition(a1))
-    along.copy(Y).applyQuaternion(qb.copy(hold.mount).slerp(lies, share)).applyQuaternion(handQ)
+    along.copy(Y).applyQuaternion(qb.copy(hold.mount).slerp(lies, share))
+    palmAt(right, slantOf(1, along), a2).applyQuaternion(handQ).add(right.end.getWorldPosition(a1))
+    along.applyQuaternion(handQ)
     left.end.getWorldQuaternion(foreQ)
     setWorldRotation(left.end, foreQ.premultiply(qa.setFromUnitVectors(a1.copy(X).applyQuaternion(foreQ), along)))
-    out.copy(palm).applyQuaternion(foreQ)
+    out.copy(left.palm).applyQuaternion(foreQ)
     left.end.getWorldPosition(target).add(out)
     const apart = MathUtils.clamp(a1.copy(target).sub(a2).dot(along), 0.16 * size.scale, 0.55 * size.scale)
     target.copy(a2).addScaledVector(along, apart).sub(out)
@@ -581,7 +647,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
    * Both hands on the haft. The hands roll round it to where their forearms
    * come from, so the wrists stay straight whatever the edge does.
    */
-  function bothArms(rear: Vector3, apart: number) {
+  function bothArms(dt: number, rear: Vector3, apart: number) {
     const fists = [front3.copy(rear).addScaledVector(point, apart), rear] as const
     for (const arm of arms) shrug(arm, fists[arm.side > 0 ? 1 : 0])
     const reach = size.arm * 0.97
@@ -600,46 +666,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       const to = fists[i]!
       arm.upper.getWorldPosition(shoulder)
       elbow(arm, to)
-      const l1 = shoulder.distanceTo(arm.lower.getWorldPosition(a2)), l2 = a2.distanceTo(arm.end.getWorldPosition(a1))
-      // The way the forearm comes in decides how the hand lies.
-      if (!arm.knuckles.lengthSq()) arm.knuckles.copy(edge)
-      wrist.copy(to)
-      let slant = 0, swivel = 0
-      const fore = (turn: number) => {
-        along.copy(wrist).sub(shoulder)
-        const d = Math.min(along.length(), (l1 + l2) * 0.998)
-        along.normalize()
-        out.copy(pole).addScaledVector(along, -pole.dot(along)).normalize()
-        out.applyQuaternion(qb.setFromAxisAngle(along, turn))
-        const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a))
-        joint.copy(shoulder).addScaledVector(along, a).addScaledVector(out, h)
-        return knuckle.copy(shoulder).addScaledVector(along, d).sub(joint).normalize()
-      }
-      for (let n = 0; n < 5; n++) {
-        if (n === 1 || n === 3) {
-          let sum = 0, best = 0
-          for (let t = -7; t <= 7; t++) {
-            const line = fore(t * 0.19), bend = strain(line)
-            const over = beyond(rollOf(arm.side as 1 | -1, line, thumbIn(line)))
-            const weight = Math.exp(-(bend * bend * 9 + (t * 0.19) ** 2 * 1.1 + over * over * 7))
-            sum += weight
-            best += weight * t * 0.19
-          }
-          swivel = best / sum
-        }
-        fore(swivel)
-        const lead = MathUtils.clamp(knuckle.dot(point), -1, 1)
-        slant = MathUtils.clamp(Math.asin(lead), -0.45, 0.9)
-        knuckle.addScaledVector(point, -lead).addScaledVector(arm.knuckles, 0.06)
-        arm.knuckles.copy(knuckle).addScaledVector(point, -knuckle.dot(point)).normalize()
-        handOn(arm.side, slant, arm.knuckles, handQ)
-        wrist.copy(to).sub(knuckles.copy(palm).applyQuaternion(handQ))
-      }
-      const hand = foreQ.copy(handQ)
-      fore(swivel)
-      target.copy(wrist)
-      bendTo(arm.upper, arm.lower, arm.end, target, pole.copy(out), hinge.arms[i]!)
-      roll(arm, hand)
+      const upper = shoulder.distanceTo(arm.lower.getWorldPosition(a2)), lower = a2.distanceTo(arm.end.getWorldPosition(a1))
+      layHand({ side: arm.side as 1 | -1, shoulder, upper, lower, palm: arm.palm, aside: arm.aside, pole }, to, point, arm.lay, dt, foreQ, target, a2)
+      bendTo(arm.upper, arm.lower, arm.end, target, pole.copy(a2), hinge.arms[i]!)
+      roll(arm, foreQ)
     }
   }
   const front3 = new Vector3()
@@ -647,9 +677,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   /** Half of the wrist's roll belongs to the forearm. */
   function roll(arm: (typeof arms)[number], hand: Quaternion) {
     arm.lower.getWorldQuaternion(qb)
-    q.copy(qb).invert().multiply(hand)
-    const turn = 2 * Math.atan2(q.y, q.w)
-    const near = Math.atan2(Math.sin(turn), Math.cos(turn))
+    const near = wrap(twistOf(q.copy(qb).invert().multiply(hand)) - arm.neutral)
     setWorldRotation(arm.lower, qb.multiply(q.setFromAxisAngle(Y, near * 0.5)))
     setWorldRotation(arm.end, hand)
   }
@@ -657,7 +685,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   /** The wrist's bend when the hand may roll round the weapon as it likes. */
   function strain(fore: Vector3) {
     const lies = Math.asin(MathUtils.clamp(fore.dot(point), -1, 1))
-    return Math.abs(lies - MathUtils.clamp(lies, -0.35, 0.85))
+    return Math.abs(lies - MathUtils.clamp(lies, tips.least, tips.most))
   }
 
   const easy = new Vector3(), toward = new Vector3(), last = new Vector3(), bent = Math.cos(0.72)
@@ -716,11 +744,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   }
   /**
    * Whether a haft from the fist at `hand` along `line` meets the board where
-   * it is meant to be: how far the board has to draw back, and in `aside`
-   * which way it slides to let the haft past its rim.
+   * it is meant to be, `wide` from its middle to its rim: how far the board
+   * has to draw back, and in `aside` which way it slides to let the haft past.
    */
-  function inTheWay(hand: Vector3, line: Vector3, k: number, aside: Vector3) {
-    const wide = 0.42 * k
+  function inTheWay(hand: Vector3, line: Vector3, k: number, wide: number, aside: Vector3) {
     let clear = 0, last = 0
     aside.set(0, 0, 0)
     foot.copy(hand).addScaledVector(line, -0.12 * k).sub(boardAt)
@@ -734,14 +761,14 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         // Here it crosses the plane of the board.
         out.addScaledVector(line, (-ahead / (ahead - last)) * -0.11 * k)
         const past = Math.min(Math.abs(ends[0]), Math.abs(ends[1])), off = out.length()
-        aside.copy(out).multiplyScalar(-Math.max(0, wide + 0.05 * k - off) / Math.max(off, 0.02) * MathUtils.smoothstep(past, 0, 0.1 * k))
+        aside.copy(out).multiplyScalar(-Math.max(0, wide + 0.08 * k - off) / Math.max(off, 0.02) * MathUtils.smoothstep(past, 0, 0.1 * k))
       }
       last = ahead
     }
     return clear
   }
 
-  function boardArm(dt: number, chest: number, cover: number, aside: number, drive: number) {
+  function boardArm(dt: number, chest: number, cover: number, aside: number, drive: number, radius = 0.42) {
     const arm = arms[0]!, k = size.scale
     const yaw = MathUtils.clamp(chest, -45, 45) * (1 - cover) * 0.55 * deg + aside * 0.7
     q.setFromAxisAngle(Y, yaw).premultiply(rootQ)
@@ -761,7 +788,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     // Behind the haft and the hand that holds it, or beside it where it
     // would go through the board, now or a moment later.
     arms[1]!.end.getWorldPosition(a1)
-    knuckles.copy(palm).applyQuaternion(arms[1]!.end.getWorldQuaternion(qa)).add(a1)
+    palmAt(arms[1]!, held, knuckles).applyQuaternion(arms[1]!.end.getWorldQuaternion(qa)).add(a1)
     qa.copy(rootQ).invert()
     haftNow[0].copy(knuckles).sub(middle).applyQuaternion(qa)
     haftNow[1].copy(point).applyQuaternion(qa)
@@ -771,7 +798,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     for (const later of early ? [0, early] : [0]) {
       swungAt.copy(haftNow[0]).addScaledVector(knuckle.copy(haftNow[0]).sub(were[0]), later).applyQuaternion(rootQ).add(middle)
       swung.copy(haftNow[1]).addScaledVector(knuckle.copy(haftNow[1]).sub(were[1]), later).normalize().applyQuaternion(rootQ)
-      clear = Math.max(clear, inTheWay(swungAt, swung, k, passes))
+      clear = Math.max(clear, inTheWay(swungAt, swung, k, radius * k, passes))
       if (passes.lengthSq() > a2.lengthSq()) a2.copy(passes)
     }
     were[0].copy(haftNow[0])
@@ -820,7 +847,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         best /= sum
       }
       lay(aim(best))
-      wrist.copy(boardAt).sub(knuckles.copy(board.at).applyQuaternion(handQ))
+      wrist.copy(boardAt).sub(knuckles.copy(board.at ?? arm.palm).applyQuaternion(handQ))
     }
     swivelled = best
     boardArmed = true
@@ -832,7 +859,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     roll(arm, hand)
   }
 
-  const told = new Vector3(), toldEdge = new Vector3()
+  const told = new Vector3(), toldEdge = new Vector3(), cameIn = new Vector3()
   let held = 0.5, side0 = 0
   /** `turn` and `cock` say how the arm holds the weapon, as much as `own`. */
   function weaponArm(arm: (typeof arms)[number], to: Vector3, leads: number, turn: number, cock: number, own: number) {
@@ -845,7 +872,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     // Try the elbow round its circle and take where the wrist is easiest.
     const aim = (swivel: number, slant: number, fingers = edge) => {
       handOn(1, slant, fingers, handQ)
-      wrist.copy(to).sub(knuckles.copy(palm).applyQuaternion(handQ))
+      wrist.copy(to).sub(palmAt(arm, slant, knuckles).applyQuaternion(handQ))
       along.copy(wrist).sub(shoulder)
       const d = Math.min(along.length(), (l1 + l2) * 0.998)
       along.normalize()
@@ -855,7 +882,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
       joint.copy(shoulder).addScaledVector(along, a).addScaledVector(out, h)
       return knuckle.copy(shoulder).addScaledVector(along, d).sub(joint).normalize()
     }
-    const best = (fore: Vector3) => hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(edge)), -0.35, 0.85)
+    const best = (fore: Vector3) => hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(edge)), tips.least, tips.most)
     let sum = 0, swivel = 0, slant = held
     for (let n = -7; n <= 7; n++) {
       const w = n * 0.19
@@ -872,8 +899,12 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     leads *= 1 - own
     if (!last.lengthSq()) last.copy(edge)
     toward.copy(last)
-    for (let n = 0; n < 5; n++) {
+    for (let n = 0; n < 6; n++) {
       const fore = aim(swivel, slant, toward)
+      // How the hand lies moves the wrist, and that turns the forearm: by
+      // halves, since a bent arm would else swing to and fro.
+      if (n) fore.lerp(cameIn, 0.45).normalize()
+      cameIn.copy(fore)
       if (own) {
         // The thumb from the shoulder's side round the forearm.
         a1.copy(shoulder).sub(joint)
@@ -893,7 +924,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
         edge.copy(toldEdge).lerp(a1, own)
         edge.addScaledVector(point, -edge.dot(point)).normalize()
       }
-      if (!hold.fixed && n < 4) {
+      if (!hold.fixed && n < 5) {
         // As far as the forearm turns, and no further: the weapon gives.
         const is = rollOf(1, fore, thumbIn(fore)), over = beyond(is)
         if (over > 0.001) {
@@ -904,7 +935,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
           toward.applyQuaternion(q)
         } else side0 = 0
       }
-      slant = hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(toward)), -0.35, 0.85)
+      slant = hold.fixed ? 0 : MathUtils.clamp(Math.atan2(fore.dot(point), fore.dot(toward)), tips.least, tips.most)
       rolled(fore, slant, leads)
     }
     held = slant
@@ -921,6 +952,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   return {
     update,
     restore,
+    takes,
     lies,
     boardFaces,
     /** For the tests: how a foot stands. */

@@ -22,6 +22,9 @@ const blades: Readonly<Record<string, readonly [number, number]>> = {
   'northbound:seax': [0.075, 0.375],
 }
 
+/** The bar behind the boss of the round shield, which a hand goes round: its middle, the way it runs and its radius (m). */
+export const shieldBar = { at: [-0.0115, 0.12, 0], along: [0, 0, 1], radius: 0.0132 }
+
 const assets = new Map<string, Object3D>()
 
 /** Uses the nodes of a loaded file for the model `id` from now on. */
@@ -51,9 +54,12 @@ function fromAsset(source: Object3D) {
 
 export function itemModel(item: Readonly<ItemDefinition>): Object3D | undefined {
   if (!item.model) return undefined
-  if (Object.hasOwn(armoury,item.model)) return forged(item.model as Arm)
   const asset = assets.get(item.model)
-  const node = asset ? fromAsset(asset) : builders[item.model]?.()
-  if (node && blades[item.model]) node.userData.blade = blades[item.model]
+  const node = Object.hasOwn(armoury,item.model) ? forged(item.model as Arm) :
+    asset ? fromAsset(asset) : builders[item.model]?.()
+  if (!node) return undefined
+  if (blades[item.model]) node.userData.blade = blades[item.model]
+  if (item.equip?.family === 'shield' || item.model === 'northbound:round-shield') node.userData.handle = shieldBar
+  if (item.equip?.twoHanded) node.userData.twoHanded = true
   return node
 }

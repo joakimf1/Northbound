@@ -1,10 +1,14 @@
-import { limbReach } from './limb-reach.ts'
-import { Matrix4, Quaternion, Vector3, type Object3D } from 'three'
+import { fistReach, limbReach } from './limb-reach.ts'
+import { Quaternion, Vector3, type Object3D } from 'three'
 import { setWorldRotation } from './foot-ik.ts'
+import { fistOf, grasp } from './grasp.ts'
 import type { Rig } from './rig.ts'
-import { oarGrip } from './oar-grip.ts'
+import { oarRadius } from '../seafaring/oar.ts'
 import type { skiffView } from '../seafaring/skiff-view.ts'
 import { seatHeight } from '../seafaring/clinker-hull.ts'
+
+/** Half the thickness of the fishing line where it is held. */
+export const lineRadius = 0.004
 
 /** Temporary seated pose for both traveller rigs. The oars supply the grips. */
 export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
@@ -32,16 +36,11 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
         }
       : fallback,
   )
-  const closed = oarGrip(model)
-  const frames = limbs.map(({ hand }, index) => closed?.boneFrame(index, hand))
+  const holds = model && (['Left', 'Right'] as const).map((side) => ({ side, take: fistReach(model, side) }))
   const joints = [chest, ...limbs.flatMap((limb) => Object.values(limb))]
   const original = joints.map(() => new Quaternion())
-  const anatomy = new Matrix4()
   const breadth = new Vector3(),
-    fingers = new Vector3(),
-    palm = new Vector3()
-  const palmWorld = new Quaternion(),
-    wrist = new Vector3()
+    place = new Vector3()
   const hip = new Vector3()
   const bend = new Vector3()
   const up = new Vector3(0, 1, 0)
@@ -63,12 +62,9 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
     > & { readonly lineGrip?: number },
     seated: number,
     gripWeight: number,
-    rightGrip = 0,
-    leftGrip = 0,
   ) => {
-    const grasp = gripWeight * view.onOars
-    const line = gripWeight * (view.lineGrip ?? 0) * (1 - grasp)
-    closed?.weight(Math.max(rightGrip, grasp), Math.max(leftGrip, grasp + .78 * line))
+    const onOars = gripWeight * view.onOars
+    const line = gripWeight * (view.lineGrip ?? 0) * (1 - onOars)
     if (seated <= 0) return
     if (seated < 1)
       joints.forEach((joint, i) => original[i]!.copy(joint.quaternion))
@@ -101,24 +97,17 @@ export function rowingPose(body: Object3D, rig: Rig, model?: Object3D) {
       // Elbows stay below and outside the ribs through the entire pull.
       bend.copy(up).negate().addScaledVector(view.right, i === 0 ? -.55 : .55)
         .addScaledVector(forward, -.35)
-      const frame = frames[i]
       const grip = view.handTargets[1 - i]!
-      const hold = grasp + (i === 0 ? line : 0)
-      if (frame && hold > .001) {
-        // The skiff line starts at the left palm. As the oar is laid down,
-        // turn the wrist toward the line without snapping the fingers open.
-        breadth.copy(view.shaftAxes[1 - i]!).lerp(view.right, 1 - grasp).normalize()
-        fingers.copy(forward).multiplyScalar(.72).addScaledVector(up, -.6)
-        fingers.addScaledVector(breadth, -fingers.dot(breadth)).normalize()
-        palm.crossVectors(breadth, fingers).normalize()
-        anatomy.makeBasis(breadth, fingers, palm)
-        wrist.copy(grip).addScaledVector(fingers, -.123 * hold)
-          .addScaledVector(palm, .04 * hold)
-        reach(arm, fore, hand, wrist, bend)
-        hand.getWorldQuaternion(foot)
-        palmWorld.setFromRotationMatrix(anatomy).multiply(frame)
-        setWorldRotation(hand, foot.slerp(palmWorld, hold))
-      } else reach(arm, fore, hand, grip, bend)
+      const hold = onOars + (i === 0 ? line : 0)
+      reach(arm, fore, hand, grip, bend)
+      if (!holds || hold <= .001) continue
+      // The thumbs are toward each other. The skiff line starts in the left
+      // fist: as the oar is laid down, the hand turns to the line.
+      const { side, take } = holds[i]!, radius = onOars >= line ? oarRadius : lineRadius
+      breadth.copy(view.shaftAxes[1 - i]!).lerp(view.right, 1 - onOars).normalize()
+      if (i) breadth.negate()
+      take(grip, breadth, fistOf(hand, radius, place), bend, hold)
+      grasp(model!).take(side, grip, breadth, radius, hold)
     }
     if (seated < 1) {
       joints.forEach((joint, i) =>

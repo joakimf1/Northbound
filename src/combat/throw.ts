@@ -67,13 +67,13 @@ export function throwingSpear(host:ArmsHost) {
     if(!stack || !node)return false
     if(flight)return true
     const distance=Math.hypot(node.position.x-at.x,node.position.z-at.z)
-    if(distance>3 && distance<50) host.say('Throwing spear · '+Math.round(distance)+' m away. Approach and press 4.')
-    else if(!game.bag.inventory.addAll(stack)) host.say('Make room for the spear first.')
+    if(distance>3 && distance<50) host.say('Your spear · '+Math.round(distance)+' m away')
+    else if(!game.bag.inventory.addAll(stack)) host.say('No room for the spear.')
     else {
       game.deltas.revert(key)
       clear()
       host.redrawBag()
-      host.say(distance>=50?'A traveller returned your spear.':'Throwing spear recovered.')
+      if(distance>=50)host.say('A traveller returned your spear.')
     }
     return true
   }
@@ -87,7 +87,7 @@ export function throwingSpear(host:ArmsHost) {
         const at=flight.position
         const message=hit?.kind==='animal' && hit.id ? host.hunting?.hit(hit.id,'spear') : undefined
         if(hit?.kind==='resident' && hit.id)host.roadArrow(hit.id)
-        host.say(message || 'Approach the spear and press 4 to retrieve it.')
+        host.say(message || '[4] Take the spear back')
         save(at)
         place(at)
         flight=undefined

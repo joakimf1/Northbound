@@ -2,7 +2,8 @@ import './ledger.css'
 import { complete, plans, stage } from '../economy/farm.ts'
 import { lots } from '../world/farm-layout.ts'
 import { farmBook, type FarmPage } from './farm.ts'
-import { barleyStatus, tendBarley } from '../world/barley-state.ts'
+import { prompt } from './hud.ts'
+import { barleyPrompt, tendBarley } from '../world/barley-state.ts'
 import type { GameState } from '../save/session.ts'
 import { holdingTargets } from '../world/homestead-layout.ts'
 import {
@@ -17,6 +18,7 @@ import {
   timberLeft,
   transfer,
   wood,
+  askFirst,
 } from '../world/holding-state.ts'
 
 function yardTarget(game: GameState, pos: { x: number; z: number }) {
@@ -36,15 +38,13 @@ export function holdingPanel(
   clearInput: () => void,
   onInventory: () => void,
 ) {
-  const hint = document.createElement('div')
-  hint.id = 'holding-hint'
-  hint.hidden = true
+  const hint = prompt('holding-hint')
   const panel = document.createElement('section')
   panel.id = 'holding-panel'
   panel.className = 'ledger'
   panel.hidden = true
   panel.setAttribute('aria-label', 'Smallholding')
-  document.body.append(hint, panel)
+  document.body.append(panel)
   let mode: 'chest' | 'bench' | 'yard' | undefined
   let page: FarmPage | undefined
   let near: (typeof holdingTargets)[number] | ReturnType<typeof yardTarget>
@@ -148,7 +148,7 @@ export function holdingPanel(
   }
   function act() {
     if (!near) return
-    if (!hasHolding(game)) note = 'Ask Hallvard about this smallholding first.'
+    if (!hasHolding(game)) note = askFirst
     else if (near.id === 'wood') note = collectWood(game)
     else if (near.id === 'roof') note = fixRoof(game)
     else if (near.id === 'barley') note = tendBarley(game)
@@ -156,7 +156,7 @@ export function holdingPanel(
       mode = near.id
       if (near.id === 'yard') page = near.page
       panel.hidden = false
-      hint.hidden = true
+      hint.show()
       clearInput()
       note = ''
       render()
@@ -203,19 +203,14 @@ export function holdingPanel(
         }
         near ??= yardTarget(game, pos)
       }
-      hint.hidden = !near
-      if (near) {
-        const label =
-          near.id === 'barley'
-            ? barleyStatus(game)
-            : near.id === 'roof' && roofFixed(game)
-              ? 'Inspect repaired roof'
-              : near.id === 'wood' && timberLeft(game) < 1
-                ? 'Inspect empty timber rack'
-                : near.label
-        const message = performance.now() < until ? note : 'F · ' + label
-        if (hint.textContent !== message) hint.textContent = message
-      }
+      if (!near) return hint.show()
+      const done = (near.id === 'roof' && roofFixed(game)) || (near.id === 'wood' && timberLeft(game) < 1)
+      hint.show(
+        performance.now() < until ? note :
+        !hasHolding(game) ? 'An empty smallholding' :
+        near.id === 'barley' ? barleyPrompt(game) :
+        done ? '' : '[F] ' + near.label,
+      )
     },
   }
 }

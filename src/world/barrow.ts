@@ -17,9 +17,9 @@ export function barrow(game:GameState) {
   }
   function claim(p:Spot){
     if(!near(p) || state()!=='open')return
-    if(!game.bag.inventory.addAll({item:ravenbite,count:1}))return 'Make room for the axe, then try again.'
+    if(!game.bag.inventory.addAll({item:ravenbite,count:1}))return 'No room for the axe.'
     game.deltas.set(relic,'claimed')
-    return 'Ravnebitt · The silver ravens on the axe catch the light. Your parry lasts a little longer.'
+    return 'Ravnebitt is yours.'
   }
   return {
     state, claim,
@@ -28,9 +28,9 @@ export function barrow(game:GameState) {
       if(!near(p))return ''
       switch(state()){
         case 'claimed':return ''
-        case 'open':return 'N · Take Ravnebitt from the memorial stone'
-        case 'awake':return 'The draug guards Ravnebitt · Draw a blade and guard with B'
-        case 'asleep':return 'Two ravens cut into the stone · Return between 21:00 and 05:00'
+        case 'open':return '[N] Take Ravnebitt'
+        case 'awake':return 'The draug guards Ravnebitt'
+        case 'asleep':return 'Two ravens in the stone · Come at night'
       }
     },
   }

@@ -69,9 +69,9 @@ export function archeryContest(deps: Deps) {
   function show() {
     if (round.phase === 'off') return deps.display(undefined)
     if (round.phase === 'waiting')
-      return deps.display('Archery · Go to the shooting mark')
+      return deps.display('To the shooting mark')
     deps.display(
-      `Archery · You ${shown.mine} · Ketil ${shown.his} · ` +
+      `You ${shown.mine} · Ketil ${shown.his} · ` +
         `${Math.min(arrowsEach, shown.n + 1)} of ${arrowsEach}`,
     )
   }
@@ -94,20 +94,19 @@ export function archeryContest(deps: Deps) {
     if (mine > number(bestId)) game.deltas.set(bestId, mine)
     let line =
       result === 'win'
-        ? `You win, ${mine} to ${his}.`
+        ? `You win, ${mine} to ${his}`
         : result === 'lose'
-          ? `Ketil wins, ${his} to ${mine}. "Again, if you like."`
-          : `A draw at ${mine}. "Once more, then."`
+          ? `Ketil wins, ${his} to ${mine}`
+          : `A draw at ${mine}`
     if (prize.silver > 0) {
       game.bag.inventory.add({ item: silver, count: prize.silver })
-      line += ` ${prize.silver} silver pennies from the pot.`
+      line += ` · ${prize.silver} silver`
     }
     if (prize.friendship)
       game.standing.apply(hunter, { kind: 'friendship', delta: prize.friendship })
     if (prize.done) {
       game.standing.apply(hunter, { kind: 'flag', id: beatenFlag })
       game.standing.apply(hunter, { kind: 'quest', id: contestQuest, state: 'done' })
-      line += ' Ketil nods. "You can shoot. Take what you have won."'
     } else if (result !== 'win' && !beaten()) {
       game.standing.apply(hunter, { kind: 'quest', id: contestQuest, state: 'offered' })
     }
@@ -168,7 +167,7 @@ export function archeryContest(deps: Deps) {
       if (!this.active) return
       const mark = archeryRange.mark
       const distance = Math.hypot(pose.x - mark.x, pose.z - mark.z)
-      if (deps.hour() >= light.to) return end('The light is going. Ketil shrugs, and heads home.')
+      if (deps.hour() >= light.to) return end('Too dark. Ketil heads home.')
       if (round.phase === 'waiting') {
         const agent = deps.village()?.get(hunter)
         const there =
@@ -176,17 +175,17 @@ export function archeryContest(deps: Deps) {
           Math.hypot(agent.current.x - place.x, agent.current.z - place.z) < 1.5
         waited += dt
         if (waited > patience)
-          return end('Ketil gets tired of waiting and goes back to his tracking.')
+          return end('Ketil is tired of waiting.')
         if (there && distance < atMark) {
           round.ready()
           show()
-          deps.say('Ketil: "Six arrows each. You first. Go."')
+          deps.say('Ketil: "Six arrows each. Go."')
         }
         return
       }
       // Under way: walking off is giving up.
       away = distance > 40 ? away + dt : 0
-      if (away > 20) end('You walked away from the contest. Ketil takes his arrows and goes.')
+      if (away > 20) end('You walked away. The contest is off.')
     },
 
     /**
@@ -197,7 +196,7 @@ export function archeryContest(deps: Deps) {
       if (round.phase !== 'shooting') return false
       const mark = archeryRange.mark
       if (Math.hypot(pose.x - mark.x, pose.z - mark.z) > atMark) {
-        deps.say('That one does not count. Shoot from the mark.')
+        deps.say('Shoot from the mark.')
         return false
       }
       return round.loose(arrow)

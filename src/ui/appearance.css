@@ -1,0 +1,48 @@
+/* Choosing the traveller's looks: three pages of rows, colours as dots. The rest is in style.css and inventory.css. */
+/* `--edge` is the padding of what scrolls. */
+#menu .appearance { --back: #0b1a22; --edge: 18px; }
+#inventory .appearance { --back: #050b0f; --edge: 14px; }
+.appearance .pages { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 10px; padding: 0 0 8px; border-bottom: 1px solid #ffffff24; }
+:is(#inventory, #menu) .appearance .pages h2 { margin: 0 auto 0 0; }
+.appearance .rows fieldset { margin-bottom: 9px; }
+.appearance .rows legend { padding-bottom: 3px; }
+.appearance .rows small { display: block; opacity: .8; }
+.appearance .rows fieldset[hidden] { display: none; }
+.appearance legend span { margin-left: 6px; color: #f2ead8; }
+
+/* What is chosen stays in sight, and so do the buttons, where there is more than fits. */
+.appearance-preview { position: sticky; top: 0; align-self: start; }
+.appearance-preview canvas { max-width: 100%; }
+.appearance .actions { position: sticky; z-index: 1; bottom: calc(-1 * var(--edge)); margin: 6px -6px 0; padding: 8px 6px; background: var(--back); }
+@media (min-width: 900px) {
+  .appearance .rows { min-height: min(490px, 54vh); }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .appearance-preview { z-index: 1; top: calc(-1 * var(--edge)); margin: 0 -6px; padding: 8px 6px 4px; text-align: center; background: var(--back); }
+  .appearance .pages h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-height: 560px) {
+  .appearance .appearance-preview canvas { width: auto; max-height: calc(88vh - 104px); margin-inline: auto; }
+  .appearance-preview { text-align: center; }
+}
+
+:is(#inventory, #menu) .appearance .dots button[aria-pressed] {
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  margin: 3px 10px 4px 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dot);
+  box-shadow: 0 0 0 1px #000, 0 0 0 2px #ffffff38;
+}
+@media (pointer: coarse) {
+  :is(#inventory, #menu) .appearance .dots button[aria-pressed] { width: 34px; height: 34px; margin: 4px 9px 6px 4px; }
+}
+/* The cloth's own colour, whatever that is. */
+:is(#inventory, #menu) .appearance .dots .made[aria-pressed] { background: linear-gradient(135deg, #8d8472 0 47%, #2b2620 47% 53%, #8d8472 53%); }
+:is(#inventory, #menu) .appearance .dots button[aria-pressed=false]:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px #000, 0 0 0 3px #ffffff8c; }
+#menu .appearance .dots button[aria-pressed=true] { box-shadow: 0 0 0 2px #050d11, 0 0 0 4px #e3c98f; }
+#inventory .appearance .dots button[aria-pressed=true] { box-shadow: 0 0 0 2px #050d11, 0 0 0 4px var(--aurora); }

@@ -1,6 +1,7 @@
 import { deck } from '../world/course.ts'
 import type { Pose } from '../character/motor.ts'
 import type { BoatPose } from '../seafaring/sailing-trip.ts'
+import { prompt } from './hud.ts'
 
 interface BoatControl {
   landing: Pick<Pose, 'x' | 'z'> & { y?: number }
@@ -9,9 +10,13 @@ interface BoatControl {
   canApproach?(pose: Pose): boolean
   interact(pose: Pose): string | undefined
   prompt(pose: Pose): string
+  /** What came of the work, '' when there is nothing to tell, or undefined when there was none. */
   work?(pose: Pose): string | undefined
-  toggleSail?(): string
+  toggleSail?(): void
 }
+
+/** Seconds the keys of a boat under way stay up; one that asks for an answer stays. */
+const known = 7
 
 export function boatControls(
   boats: readonly BoatControl[],
@@ -20,10 +25,7 @@ export function boatControls(
   changeSeat: (boat: BoatControl, previous: BoatPose) => void,
   say: (message: string) => void,
 ) {
-  const hint = document.createElement('div')
-  hint.id = 'boat-hint'
-  hint.hidden = true
-  document.body.append(hint)
+  const hint = prompt('boat-hint')
 
   const available = (pose: Pose) =>
     boats.find((boat) => boat.aboard) ??
@@ -57,15 +59,15 @@ export function boatControls(
       if (boat.aboard && event.code === 'KeyJ' && boat.toggleSail) {
         event.preventDefault()
         event.stopImmediatePropagation()
-        say(boat.toggleSail())
+        boat.toggleSail()
         return
       }
       if (event.code === 'KeyK' && boat.work) {
         const message = boat.work(pose)
-        if (message) {
+        if (message !== undefined) {
           event.preventDefault()
           event.stopImmediatePropagation()
-          say(message)
+          if (message) say(message)
         }
         return
       }
@@ -81,12 +83,16 @@ export function boatControls(
     { capture: true },
   )
 
+  let told = '',
+    since = 0
   return {
     update(pose: Pose) {
       const boat = enabled() ? available(pose) : undefined
-      const prompt = boat?.prompt(pose) ?? ''
-      if (hint.textContent !== prompt) hint.textContent = prompt
-      hint.hidden = !boat
+      const text = boat?.prompt(pose) ?? ''
+      if (text !== told) since = performance.now()
+      told = text
+      const old = boat?.aboard && !text.includes('[F]') && performance.now() - since > known * 1000
+      hint.show(old ? '' : text)
       return !!boat
     },
   }

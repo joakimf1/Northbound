@@ -126,7 +126,7 @@ test('the Thing is announced once as it opens, and the journal says when it meet
   assert.equal(thingIdea(game), 'The Thing meets in Hallvard’s hall on Day 10 of Spring, from midday. Landholders may speak in a dispute.')
   assert.ok(journal(game).ideas.includes(thingIdea(game)!))
   at(game, day(thingDay, 12.5))
-  assert.equal(thingCall(game), 'The Thing gathers in Hallvard’s hall until evening: Ottar against Eirik.')
+  assert.equal(thingCall(game), 'The Thing meets: Ottar against Eirik')
   assert.equal(thingCall(game), undefined)
   assert.equal(game.deltas.get(calledId), 0)
   assert.match(thingIdea(game)!, /^Hallvard · The Thing is gathered in his hall until 18:00/)
@@ -142,7 +142,7 @@ test('the play tick announces the Thing', () => {
   const said: string[] = []
   const hooks = { tick() {}, say: (t: string) => said.push(t), refresh() {} }
   for (let i = 0; i < 3; i++) playTick(game, 1, hooks)
-  assert.ok(said.some((t) => /The Thing gathers/.test(t)), said.join(' | '))
+  assert.ok(said.some((t) => /The Thing meets/.test(t)), said.join(' | '))
 })
 
 test('the hall’s company take their seats for the Thing', () => {

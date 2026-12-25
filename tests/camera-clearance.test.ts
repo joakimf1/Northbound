@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { cameraReach, blocksCamera, pillarGap } from '../src/character/camera-clearance.ts'
+import { cameraReach, blocksCamera, coversTraveller, pillarGap } from '../src/character/camera-clearance.ts'
 
 const radius = 0.28
 const npc = { x: 0, y: 0, z: 0, stature: 1.8 }
@@ -38,4 +38,13 @@ test('camera shortens immediately and waits at a doorway before extending', () =
   const eased = reach(4, 4, .11)
   assert.ok(eased > .9 && eased < 4)
   assert.equal(reach(2, 2, 1 / 60, true), 2)
+})
+
+test('someone right before the camera is hidden only while they cover the traveller', () => {
+  const eye = { x: 0, y: 1.9, z: 4 }, traveller = { x: 0, y: 0, z: 0 }
+  const at = (x: number, z: number) => coversTraveller(eye, traveller, { x, y: 0, z, stature: 1.8 }, 0.28)
+  assert.equal(at(0, 2.8), true, 'a foe who came round behind')
+  assert.equal(at(0.7, 2.8), false, 'one to the side')
+  assert.equal(at(0, 1.2), false, 'one well away from the camera')
+  assert.equal(at(0, 4.6), false, 'one behind the camera')
 })

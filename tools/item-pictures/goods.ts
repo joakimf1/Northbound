@@ -15,7 +15,7 @@ import { ironHelmet } from '/src/items/helmet.ts'
 import { itemModel } from '/src/items/item-models.ts'
 import type { Lay } from '/src/items/picture-light.ts'
 
-const loader = new GLTFLoader()
+export const loader = new GLTFLoader()
 loader.setMeshoptDecoder(MeshoptDecoder)
 const v = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const mixed = (a: number, b: number, t: number) => a + (b - a) * t
@@ -504,7 +504,8 @@ export async function cutOut(file: string, keep: Keep, light = 1, leave = '') {
     const good = (i: number) => (passes[i] ??= (() => {
       const w = new Map<string, number>()
       for (let k = 0; k < 4; k++) {
-        const name = mesh.skeleton.bones[skinIndex!.getComponent(i, k)]!.name.replace('mixamorig', '')
+        // Fingers count as the hand they are on.
+        const name = mesh.skeleton.bones[skinIndex!.getComponent(i, k)]!.name.replace('mixamorig', '').replace(/Hand[A-Z].*/, 'Hand')
         w.set(name, (w.get(name) ?? 0) + skinWeight!.getComponent(i, k))
       }
       return keep(w, mesh.getVertexPosition(i, v()).applyMatrix4(mesh.matrixWorld))
@@ -759,7 +760,7 @@ export const goods: Record<string, Good> = {
   arrow: async () => {
     const quiver = itemModel({ id: 'x:x', name: 'x', category: 'ammunition', weight: 0, stack: 1, model: 'northbound:quiver' })!
     fillQuiver(quiver, 18)
-    return { item: quiver, turn: [14, 60, 0], tilt: -32, zoom: 1.04, at: [0.02, 0.06] }
+    return { item: quiver, turn: [14, 214, 0], tilt: -32, zoom: 1.04, at: [0.02, 0.06] }
   },
   // Clothes and armour.
   'iron-helmet': async () => ({ item: ironHelmet(), turn: [6, 240, 0] }),

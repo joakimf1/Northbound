@@ -139,7 +139,7 @@ export function settleEstate(game: GameState): string[] {
         hungry++
         fodder = 'no barley for the flock'
         if (lean === leanLimit) {
-          const line = 'The ewes have gone hungry too long this winter. There will be no fleece in spring.'
+          const line = 'The ewes went hungry too long: no fleece in spring.'
           write(game, day, line)
           news.push(line)
         }
@@ -170,18 +170,18 @@ export function settleEstate(game: GameState): string[] {
   game.deltas.set(settledId, last)
   const lines: string[] = []
   const got = Object.entries(brought).map(([item, count]) => said(item, count))
-  if (got.length) lines.push(`Your smallholding: ${list(got)} into the chest.`)
+  if (got.length) lines.push(`Home · ${list(got)}`)
   const missed = Object.entries(lost).map(([item, count]) => said(item, count))
   if (missed.length) {
     const why = holding ? 'Your chest is full' : 'You have no chest to keep them in'
-    lines.push(`${why}: ${list(missed)} went to waste.`)
+    lines.push(`${holding ? 'Your chest is full' : 'You have no chest'} · ${list(missed)} wasted`)
     write(game, last, `${why}: ${list(missed)} went to waste.`)
   }
   if (ended) {
-    lines.push('Arne’s paid days are over. Gunnar can take him on again.')
+    lines.push('Arne’s paid days are over.')
     write(game, last, 'Arne’s paid days ended.')
   }
-  if (hungry) lines.push('There is no barley in your chest for the flock. Lean days make thin ewes.')
+  if (hungry) lines.push('No barley left for the flock.')
   return [...news, ...lines].slice(0, 2)
 }
 

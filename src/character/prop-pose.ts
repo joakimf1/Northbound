@@ -1,7 +1,6 @@
 import { haftPose } from './haft.ts'
 import { twoHands, javelin, ravenbite } from '../items/armoury.ts'
 import { applyFinish } from '../items/finishes.ts'
-import { residentGrip } from './resident-grip.ts'
 import { Box3, Euler, MathUtils, Matrix4, Quaternion, Vector3, type Mesh, type Object3D } from 'three'
 import { heldProps } from '../items/ravnhavn-set.ts'
 import { registry } from '../items/kit.ts'
@@ -9,10 +8,9 @@ import { Equipment } from '../items/equipment.ts'
 import { itemModel } from '../items/item-models.ts'
 import { gear } from './gear.ts'
 import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
+import { handleOf, seatIn } from './grasp.ts'
 import { itemBoard, layShield, seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
-
-const shieldId = 'northbound:round-shield'
 
 // How a weapon lies in the fist at rest, in the hand's own frame.
 const across = new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, Math.PI / 2, 'ZYX'))
@@ -25,6 +23,10 @@ export function reachOf(node?: Object3D): number {
 /** What is in the right hand: an item that is held, or the seax. */
 export const inHand = (hand: Object3D) => hand.children.find((node) =>
   node.visible && (node.name === 'gear:northbound:seax' || (node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))))
+
+/** The shield on the left arm, whichever it is. */
+export const onArm = (hand: Object3D) => hand.children.find((node) =>
+  node.visible && node.name.startsWith('gear:') && registry.find(node.name.slice(5))?.equip?.family === 'shield')
 
 /** The ends of a weapon along its length, in its own frame. */
 function span(prop: Object3D): readonly [number, number] {
@@ -118,7 +120,7 @@ export function propPose(root: Object3D) {
     if (joints.some((joint) => !joint)) return
     const prop = right.hand.children.find((node) =>
       node.visible && node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))
-    const shield = left.hand.children.find((node) => node.visible && node.name === 'gear:' + shieldId)
+    const shield = onArm(left.hand)
     const hilt = !prop && rests ? hung() : undefined
     if (!prop && !shield && !hilt) return
     joints.forEach((joint, i) => saved[i]!.copy(joint.quaternion))
@@ -146,11 +148,11 @@ export function propPose(root: Object3D) {
       const spear = id === 'northbound:spear' || id===javelin
       const axe = id===ravenbite || id==='northbound:bearded-axe' || id === 'northbound:broad-axe' || id === 'northbound:hand-axe'
       const scale = right.hand.getWorldScale(axis).x
-      prop.position.set(0, .102, -.035).divideScalar(scale)
+      seatIn(right.hand, prop, across, prop.position).divideScalar(scale)
       prop.quaternion.copy(across)
       prop.userData.blade ??= [spear ? 1 : axe ? .32 : .1, heldProps.get(id)]
       if (twoHands(id)) {
-        haft(basis,id==='northbound:hunting-spear',guard,ready)
+        haft(basis,id==='northbound:hunting-spear',guard,ready,handleOf(prop).radius)
         return
       }
       let tilt = spear ? -.14 : -.52
@@ -208,10 +210,9 @@ export function residentProps(group: Object3D) {
   const actors = outfits.flatMap(([role, item, shield]) => {
     const root = group.getObjectByName('ravnhavn:npc/' + role)
     if (!root) return []
-    residentGrip(root, shield)
     const equipment = Equipment.from(registry, {
       'mainHand/0': { item: 'northbound:' + item, count: 1 },
-      ...(shield && { 'offHand/0': { item: shieldId, count: 1 } }),
+      ...(shield && { 'offHand/0': { item: 'northbound:round-shield', count: 1 } }),
     })
     gear(root, 'meshy-humanoid-v1', definition => {
       const model = itemModel(definition)

@@ -33,7 +33,7 @@ test('a sparring bout runs without errors', async ({ page }) => {
   await page.mouse.move(540, 340)
   await page.keyboard.press('x')
   await frames(12)
-  expect(toasts.join(' | ')).toContain('Three touches wins')
+  expect(toasts.join(' | ')).toContain('First to three')
   await expect(page.locator('#bout')).toBeVisible()
   // Guard a moment, then stab a few times.
   await page.mouse.down({ button: 'right' })
@@ -46,9 +46,8 @@ test('a sparring bout runs without errors', async ({ page }) => {
     await frames(3)
     await expect(page.locator('.stroke-string')).toBeVisible()
     await frames(11)
-    if (toasts.some((t) => /Touch!|touches you/.test(t))) break
+    if ((await page.locator('#bout').textContent())?.includes('●')) break
   }
-  expect(toasts.join(' | ')).toMatch(/Touch!|touches you/)
   await expect(page.locator('#bout')).toContainText('●')
   // Sheathing ends the bout. X is ignored while a stab is still playing or
   // the player reels from a touch, and Brand's moves are random, so press it

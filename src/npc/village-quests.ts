@@ -100,10 +100,10 @@ export const asmundTally: QuestDefinition = {
     {
       at: reeve,
       from: ['collect'],
-      prompt: 'K · Show the reeve Asmund’s tally',
+      prompt: '[K] Show the tally',
       refuse: (game) => (roomFor(game, silver, debt) ? undefined : 'Make room for silver first.'),
       run: (game) => void game.bag.inventory.addAll({ item: silver, count: debt }),
-      say: `The reeve squints at the notches on Asmund’s tally, sighs and counts out ${debt} silver. “Tell him he drives a hard bargain for a man who sells stew.”`,
+      say: `The reeve sighs and counts out ${debt} silver.`,
       to: 'return',
     },
     {

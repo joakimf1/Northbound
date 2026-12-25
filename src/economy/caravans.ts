@@ -67,7 +67,7 @@ export function run(game:GameState,line:Line):Run|undefined {
 const save=(game:GameState,l:Line,r:Run)=>game.deltas.set(l.key,{...r})
 const clock=(g:GameState)=>g.clock.state.seconds
 const date=(g:GameState)=>Math.floor(clock(g)/day)
-const safeId=(l:Line)=>'hrafnfjord:watch/'+l.id
+export const safeId=(l:Line)=>'hrafnfjord:watch/'+l.id
 export const safe=(game:GameState,l:Line)=>
   Number(game.deltas.get(safeId(l))??-1)>clock(game)
 export function bounty(game:GameState,l:Line){
@@ -201,7 +201,7 @@ export function advance(g:GameState,l:Line,player?:Spot) {
       // or have cleared this camp before the wagon leaves the danger zone.
       if(!watched && !plan.guarded){
         loss(g,l,s,when,false)
-        message=l.name+' raided. A nine-silver bounty is posted.'
+        message=l.name+' raided · 9 silver bounty'
         return
       }
       s.passed=true
@@ -217,7 +217,7 @@ export function advance(g:GameState,l:Line,player?:Spot) {
       s.status=n?'delivered':'empty'
       if(n && s.escort && s.walked>=120 && player && distance(player,along(l,l.total))<16){
         credit(g,12)
-        message=l.name+' delivered. Escort pay: 12 silver.'
+        message='Load delivered · 12 silver'
       }
     }
     if(changed)save(g,l,s)

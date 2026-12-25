@@ -28,7 +28,7 @@ test('meeting Hallvard’s need sets a feast; walking into the hall that evening
   game.clock.state.seconds = day * SECONDS_PER_DAY + 19 * 3600
   assert.equal(joinFeast(game, { x: hall.x + 30, z: hall.z }), undefined, 'not outside')
   const before = residents.map((r) => game.standing.friendshipWith(r.id))
-  assert.match(joinFeast(game, inside)!, /Hallvard raises his horn/)
+  assert.match(joinFeast(game, inside)!, /^Hallvard: “To the one who filled our table!”/)
   residents.forEach((r, i) => assert.equal(game.standing.friendshipWith(r.id), before[i]! + toast))
   assert.equal(joinFeast(game, inside), undefined, 'once per feast')
   assert.equal(feastNote(game), undefined)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, InstancedMesh, Vector3 } from 'three'
 import { FieldActions, streamAt } from '../src/character/field-actions.ts'
-import { fillQuiver, retrieve, grasp } from '../src/character/quiver.ts'
+import { fillQuiver, retrieve, taken } from '../src/character/quiver.ts'
 import { Bow, bowTiming } from '../src/combat/archery.ts'
 import type { Command, Pose } from '../src/character/motor.ts'
 import { newGame } from '../src/save/session.ts'
@@ -103,11 +103,11 @@ test('the string hand reaches the worn quiver, then brings one shaft to the bow'
   const batch = node.children[0] as InstancedMesh
   assert.equal(batch.count, 20)
   bow.toggle()
-  bow.time = bowTiming.ready * grasp
+  bow.time = bowTiming.ready * taken
   const hand = new Vector3(),
     right = new Vector3(1, 0, 0)
   retrieve(node, bow.retrieval, hand, right)
-  assert.ok(hand.distanceTo(new Vector3(0.25, 1.69, 0.06)) < 1e-6)
+  assert.ok(hand.distanceTo(new Vector3(0.25, 1.735, 0.06)) < 1e-6)
   fillQuiver(node, 19)
   assert.equal(batch.count, 19)
   bow.state = 'ready'

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { manners } from '../src/combat/manners.ts'
 import { nextTip, seenTips, tipGap, tips, type TipContext } from '../src/npc/tips.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
+import { plain } from '../src/ui/keys.ts'
 
 const quiet: TipContext = {
   hour: 10,
@@ -32,6 +34,16 @@ test('each tip once, never within the gap of the last', () => {
   assert.equal(nextTip(game, night, Infinity), undefined, 'once only')
 })
 
+test('how a raider fights is told as he is met, whatever was said before', () => {
+  const game = newGame()
+  assert.equal(nextTip(game, { ...quiet, hour: 22 }, Infinity)?.id, 'night')
+  const met = nextTip(game, { ...quiet, hour: 22, facing: 'spear' }, 1)
+  assert.equal(met?.id, 'raider-spear', 'it is of no use after the fight')
+  assert.equal(met?.text, manners.spear.advice)
+  assert.equal(nextTip(game, { ...quiet, facing: 'spear' }, Infinity), undefined, 'once only')
+  assert.equal(nextTip(game, { ...quiet, facing: 'shield' }, 1)?.id, 'raider-shield')
+})
+
 test('danger comes first, then the rest in turn', () => {
   const game = newGame()
   const busy = { ...quiet, hour: 23, hunted: true, drawn: true, wet: true }
@@ -60,7 +72,7 @@ test('tips seen are kept in a save, and a damaged list reads as none', () => {
   assert.deepEqual(seenTips(copy), [])
 })
 
-test('every tip has its own id and reads as a sentence', () => {
+test('every tip has its own id and is short enough to read while playing', () => {
   assert.equal(new Set(tips.map((t) => t.id)).size, tips.length)
-  for (const t of tips) assert.match(t.text, /^[A-Z].*\.$/, t.id)
+  for (const t of tips) assert.ok(plain(t.text).length <= 66, t.id + ': ' + plain(t.text))
 })

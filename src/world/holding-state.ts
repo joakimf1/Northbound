@@ -21,6 +21,8 @@ export function claimReply(game: GameState, speaker: string, topic: string) {
 }
 
 export const hasHolding = (game: GameState) => game.standing.has(ownHolding)
+/** Said at the smallholding before it is the player's. */
+export const askFirst = 'Ask Hallvard about this place.'
 export const roofFixed = (game: GameState) =>
   game.deltas.get(fixedRoof) === true
 export function timberLeft(game: GameState) {
@@ -29,32 +31,32 @@ export function timberLeft(game: GameState) {
 }
 
 export function collectWood(game: GameState) {
-  if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
+  if (!hasHolding(game)) return askFirst
   const left = timberLeft(game)
-  if (left < 1) return 'The usable timber has been collected.'
+  if (left < 1) return 'No timber left.'
   if (!game.bag.inventory.addAll({ item: wood, count: 1 }))
     return 'Your bag is full.'
   game.deltas.set(woodStock, left - 1)
-  return 'Collected one pine timber.'
+  return 'Pine timber ×1'
 }
 
 export function planeBoards(game: GameState) {
-  if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
+  if (!hasHolding(game)) return askFirst
   const bag = game.bag.inventory.clone()
-  if (!bag.take(wood, 1)) return 'You need one pine timber to make boards.'
+  if (!bag.take(wood, 1)) return 'Needs a pine timber.'
   if (!bag.addAll({ item: board, count: 2 }))
-    return 'Your bag has no room for the boards.'
+    return 'No room for the boards.'
   game.bag.inventory.adopt(bag)
-  return 'Made two pine boards.'
+  return 'Pine boards ×2'
 }
 
 export function fixRoof(game: GameState) {
-  if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
+  if (!hasHolding(game)) return askFirst
   if (roofFixed(game)) return 'The shed roof is sound.'
   if (!game.bag.inventory.take(board, roofCost))
-    return 'You need six pine boards to repair the roof.'
+    return 'Needs 6 pine boards.'
   game.deltas.set(fixedRoof, true)
-  return 'Repaired the shed roof.'
+  return 'The roof is mended.'
 }
 
 /**
@@ -93,7 +95,7 @@ export function transfer(
   slot: number,
   all = false,
 ) {
-  if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
+  if (!hasHolding(game)) return askFirst
   let chest: Inventory
   try {
     chest = chestInventory(game)

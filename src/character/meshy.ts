@@ -1,4 +1,6 @@
-import { palmReach } from './limb-reach.ts'
+import { handOf } from './fingers.ts'
+import { fistOf } from './grasp.ts'
+import { fistReach, palmReach } from './limb-reach.ts'
 import type { Blow } from './reactions.ts'
 import { settled } from './stances.ts'
 import { fieldPose } from './field-pose.ts'
@@ -28,6 +30,7 @@ import {
 } from './foot-ik.ts'
 import type { Sheath } from './draw.ts'
 import type { Strike } from './strike.ts'
+import { carried } from './foe-legs.ts'
 import { forms, stepped, type Form, type FormId } from './forms.ts'
 import type { HitZone } from '../combat/contact.ts'
 import type { Guard } from './guard.ts'
@@ -108,6 +111,12 @@ const up = new Vector3(0, 1, 0),
   ahead = new Vector3(),
   spineWorld = new Quaternion(),
   bend = new Quaternion()
+
+/** His strides for others on the same skeleton (foe-legs.ts), from the file he is loaded from. */
+export async function travellerStrides(own: Object3D) {
+  const { asset } = await models.source(id)
+  return carried(asset.animations, asset.scene, own)
+}
 
 export async function loadMeshyTraveller() {
   const { root: model, clips: supplied, rigId } = await models.instantiate(id)
@@ -447,31 +456,33 @@ export async function loadMeshyTraveller() {
     setWorldRotation(arm.hand, handWorld.slerp(rotation, weight))
   }
 
-  const takeGrip = palmReach()
-  const aimTo = new Vector3(),
-    aimHint = new Vector3()
+  const takeBow = fistReach(model, 'Left'), takeString = fistReach(model, 'Right'), fetch = palmReach()
+  const aimHint = new Vector3(), place = new Vector3()
   /**
-   * After `update`: the archer's pose, blended by `weight`. The left hand
-   * goes to `bowHand` and the right to `stringHand` (world space), elbows
-   * out to the sides. Return actual palm positions through the targets.
+   * After `update`: the archer's pose, blended by `weight`. The left hand goes
+   * round a grip as thick as `radius` at `bowHand` on a bow that stands along
+   * `stands`. The right one goes to `stringHand` (world space), as far as
+   * `retrieving` and with the string between its fingers as far as `nocked`.
+   * Returns where the hands really hold through the targets.
    */
-  function aim(bowHand: Vector3, stringHand: Vector3, weight: number, retrieving = weight) {
+  function aim(bowHand: Vector3, stringHand: Vector3, stands: Vector3, radius: number, weight: number, retrieving = weight, nocked = weight) {
     if (weight <= 0.001) return
     const yaw = root.rotation.y
-    for (const [limb, target, side] of [
-      [leftArm, bowHand, -1],
-      [rightArm, stringHand, 1],
-    ] as const) {
-      const blend = side === 1 ? retrieving : weight
-      limb.hand.getWorldQuaternion(handWorld)
-      aimTo.set(0,.087,0).applyQuaternion(handWorld)
-      limb.hand.getWorldPosition(reachTo)
-      aimTo.add(reachTo).lerp(target, blend)
-      // The bow arm's elbow turns out and down; the drawing elbow out and up.
-      aimHint.set(side * Math.cos(yaw), side > 0 ? 0.3 : -0.6, -side * Math.sin(yaw))
-      const palm = takeGrip(limb, aimTo, aimHint, blend)
-      limb.hand.getWorldPosition(target).addScaledVector(palm,.087)
-    }
+    // The bow arm's elbow turns out and down; the drawing elbow out and up.
+    aimHint.set(-Math.cos(yaw), -0.6, Math.sin(yaw))
+    fistOf(leftArm.hand, radius, place)
+    takeBow(bowHand, stands, place, aimHint, weight)
+    place.applyQuaternion(leftArm.hand.getWorldQuaternion(handWorld))
+    bowHand.copy(leftArm.hand.getWorldPosition(reachTo)).add(place)
+
+    aimHint.set(Math.cos(yaw), 0.3, -Math.sin(yaw))
+    handOf(rightArm.hand)?.onString(place)
+    const held = reachHint.copy(place)
+    reachTo.copy(held).applyQuaternion(rightArm.hand.getWorldQuaternion(handWorld)).add(rightArm.hand.getWorldPosition(place))
+    fetch(rightArm, reachTo.lerp(stringHand, retrieving), aimHint, retrieving, held)
+    takeString(stringHand, stands, held, aimHint, nocked, undefined, true)
+    held.applyQuaternion(rightArm.hand.getWorldQuaternion(handWorld))
+    stringHand.copy(rightArm.hand.getWorldPosition(reachTo)).add(held)
   }
 
   /** Bones the archery view reads: the hands and the head. */

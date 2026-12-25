@@ -4,6 +4,7 @@
 // using the same levels as the sound mix (world/soundscape.ts), and again
 // only after they have faded. Lines stack at the lower left and fade.
 import type { Mix } from '../world/soundscape.ts'
+import { hud } from './hud.ts'
 
 /** What each place sounds like, in a few words. */
 export const placeCaptions: Partial<Record<keyof Mix, string>> = {
@@ -48,7 +49,7 @@ export function captionBar(enabled: () => boolean) {
   const bar = document.createElement('div')
   bar.id = 'captions'
   bar.setAttribute('aria-live', 'polite')
-  document.body.append(bar)
+  hud('side').append(bar)
   const lines = new Map<string, { node: HTMLElement; timer: number }>()
   return {
     /** Shows `text` for a few seconds; the same text again only renews it. */

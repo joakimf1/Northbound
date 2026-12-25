@@ -39,20 +39,20 @@ export const timberPile = { x: -1.45, z: 64.3, w: 2.04, d: 0.8, h: 0.69 }
 export const repairPoint = { x: -3.2, z: 66.15 }
 export const barleyPlot = { x: -13.55, z: 63.5, w: 3.05, d: 3.4 }
 export const holdingTargets = [
-  { id: 'chest', x: chest.x, z: chest.z - 0.52, label: 'Open chest' },
-  { id: 'bench', x: bench.x, z: bench.z - 0.49, label: 'Use workbench' },
+  { id: 'chest', x: chest.x, z: chest.z - 0.52, label: 'Chest' },
+  { id: 'bench', x: bench.x, z: bench.z - 0.49, label: 'Workbench' },
   {
     id: 'barley',
     x: barleyPlot.x + barleyPlot.w / 2 + 0.52,
     z: barleyPlot.z,
     label: 'Barley plot',
   },
-  { id: 'roof', ...repairPoint, label: 'Repair shed roof' },
+  { id: 'roof', ...repairPoint, label: 'Mend the roof · 6 boards' },
   {
     id: 'wood',
     x: timberPile.x - 1.42,
     z: timberPile.z,
-    label: 'Collect storm-felled timber',
+    label: 'Take timber',
   },
 ] as const
 
