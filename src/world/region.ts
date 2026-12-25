@@ -115,10 +115,10 @@ export function tileGrowth(key: string) {
       })
   }
   // Newer routes (routes.ts) clear what lies on them without changing the
-  // tile's random sequence.
+  // tile's random sequence. Nothing grows or comes to rest on a rock wall.
   return {
     trees: trees.filter((t) => routeDistance(t.x, t.z) >= 2 && uprightness(regionHeight, t.x, t.z) > 0.64),
-    rocks: rocks.filter((r) => routeDistance(r.x, r.z) >= 1.4),
+    rocks: rocks.filter((r) => routeDistance(r.x, r.z) >= 1.4 && uprightness(regionHeight, r.x, r.z) > 0.64),
   }
 }
 export type Tile = ReturnType<typeof buildTile>

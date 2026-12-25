@@ -5,6 +5,7 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { stone } from './fjord-forms.ts'
 import type { Yard } from './fjord-carpentry.ts'
+import { projectTimber } from './grain.ts'
 
 type Point = readonly [number, number, number]
 
@@ -12,6 +13,9 @@ type Point = readonly [number, number, number]
 export function worn(w: number, h: number, d: number, radius = 0.012) {
   return new RoundedBoxGeometry(w, h, d, 1, Math.min(radius, Math.min(w, h, d) * 0.3))
 }
+
+/** The same as a board, with the grain along it; `seed` tells one from the next. */
+const lath = (w: number, h: number, d: number, radius?: number, seed = w * 7 + h * 3 + d * 5) => projectTimber(worn(w, h, d, radius), seed)
 
 /**
  * A skin through rows of points. Every row has as many points; `closed` rows
@@ -177,14 +181,14 @@ export function boatOnStocks(b: Yard) {
     }), 0.026, 0x6d4f34)
   for (const t of [-0.48, 0, 0.48]) {
     const [x, y, z] = boatSkin(t, 0.72)
-    b.part(worn(x * 2 - 0.02, 0.036, 0.2).translate(0, y, z), 0x8c6a47)
+    b.part(lath(x * 2 - 0.02, 0.036, 0.2).translate(0, y, z), 0x8c6a47, 'wood', true)
   }
   // Wooden clamps hold the new strake until it is riveted.
   for (const t of [-0.1, 0.12, 0.36, 0.6]) {
     const [x, y, z] = boatSkin(t, 0.97)
     for (const [dx, tilt] of [[0.052, 0.07], [-0.052, -0.07]] as const)
-      b.part(worn(0.034, 0.3, 0.044, 0.008).rotateZ(tilt).translate(-(x + dx), y + 0.04, z), 0xa37c51)
-    b.part(worn(0.13, 0.026, 0.03, 0.006).translate(-x, y + 0.13, z), 0x7a5a3b)
+      b.part(lath(0.034, 0.3, 0.044, 0.008).rotateZ(tilt).translate(-(x + dx), y + 0.04, z), 0xa37c51, 'wood', true)
+    b.part(lath(0.13, 0.026, 0.03, 0.006).translate(-x, y + 0.13, z), 0x7a5a3b, 'wood', true)
   }
 }
 
@@ -194,12 +198,12 @@ export function oreBin(b: Yard, x: number, z: number) {
   for (let i = 0; i < 3; i++) {
     const y = 0.15 + 0.245 * i, tone = [0x7a5638, 0x8a6240, 0x80593a][i]!
     for (const side of [-1, 1]) {
-      b.part(worn(w, 0.225, 0.055).rotateZ(0.006 * Math.sin(i * 5 + side)).translate(x, y, z + (side * d) / 2), tone)
-      b.part(worn(0.055, 0.225, d - 0.05).rotateX(0.008 * Math.sin(i * 3 + side)).translate(x + side * (w / 2 - 0.05), y, z), tone)
+      b.part(lath(w, 0.225, 0.055).rotateZ(0.006 * Math.sin(i * 5 + side)).translate(x, y, z + (side * d) / 2), tone, 'wood', true)
+      b.part(lath(0.055, 0.225, d - 0.05).rotateX(0.008 * Math.sin(i * 3 + side)).translate(x + side * (w / 2 - 0.05), y, z), tone, 'wood', true)
     }
   }
   for (const i of [-1, 0, 1]) for (const side of [-1, 1])
-    b.part(worn(0.085, 0.82, 0.075, 0.016).translate(x + i * (w / 2 - 0.16), 0.4, z + side * (d / 2 + 0.058)), 0x5b4029)
+    b.part(lath(0.085, 0.82, 0.075, 0.016).translate(x + i * (w / 2 - 0.16), 0.4, z + side * (d / 2 + 0.058)), 0x5b4029, 'wood', true)
   for (let i = 0; i < 48; i++) {
     const u = (i % 8) / 7 - 0.5, v = Math.floor(i / 8) / 5 - 0.5, size = 0.125 + 0.04 * Math.sin(i * 7.3)
     const heap = 0.17 * (1 - (2 * u) ** 2) * (1 - (2 * v) ** 2)

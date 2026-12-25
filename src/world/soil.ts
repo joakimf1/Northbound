@@ -1,5 +1,5 @@
 import type { BufferGeometry, Material } from 'three'
-import { creek } from './cove.ts'
+import { creek, smooth } from './cove.ts'
 
 // Which ground needs which shader. Bare rock and the washed stones of the
 // stream take far more work than grass, and a graphics card may well do that
@@ -12,6 +12,12 @@ export type Soil = (typeof soils)[number]
 
 /** Ground flatter than this (its normal's y) shows no rock (seasons.ts). */
 export const cragFrom = 0.86
+/** Between these heights rock takes over ever flatter ground, by `more`, until
+ * all of it is rock. No road climbs that high, and the top of a ridge counts as
+ * flat: earth would hang down its steep sides in pointed patches. */
+export const bareTops = { from: 118, to: 136, more: 0.35 } as const
+/** How much flatter ground may be at height `y` and still be rock. */
+export const barer = (y: number) => bareTops.more * smooth((y - bareTops.from) / (bareTops.to - bareTops.from))
 /** The washed stones end this far from the middle of the stream. */
 export const bankReach = 3.5
 
@@ -31,7 +37,8 @@ export function soilOf(p: Position, normal: Position, a: number, b: number, c: n
   }
   // The shader goes by the smoothed slope, which is never steeper inside a
   // triangle than at the steepest of its corners.
-  return Math.min(normal.getY(a), normal.getY(b), normal.getY(c)) < cragFrom ? 'crag' : 'plain'
+  const top = Math.max(p.getY(a), p.getY(b), p.getY(c))
+  return Math.min(normal.getY(a), normal.getY(b), normal.getY(c)) < cragFrom + barer(top) ? 'crag' : 'plain'
 }
 
 /**

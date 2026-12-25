@@ -40,7 +40,7 @@ export function addVale(scene: Scene, time: { value: number }, renderer: WebGLRe
   const quay = waterfront(land)
   const fauna = wildlife(time)
   const evening = nightLights(land, time)
-  const holding = homestead(land)
+  const holding = homestead(land, time)
   const barley = makeBarleyPlot(land)
   const vale = new Group(),
     lab = new Group()

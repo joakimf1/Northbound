@@ -8,6 +8,7 @@ import { WorldDeltas } from '../src/save/world-deltas.ts'
 import { captureSave, restoreSave, type SaveFile } from '../src/save/format.ts'
 
 export { IndexedDbSaveStore } from '../src/save/store.ts'
+export { Saver, newGame, snapshot } from '../src/save/session.ts'
 
 const registry = new ItemRegistry(starterItems)
 

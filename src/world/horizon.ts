@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { earthGrain } from './grain.ts'
 import { span, sample, keysAt, tileGrowth } from './region.ts'
 import { broadleaf } from './ecology.ts'
 import type { Species } from './grove.ts'
@@ -79,8 +80,7 @@ export function farTile(key: string, tint: Tint) {
         .normalize()
         .toArray(normal, at * 3)
       tint(X, Z, y, up.y, tone).toArray(color, at * 3)
-      // As project() in grain.ts, so the soil's grain carries on.
-      uv.set([(X + Z * 0.56) * 0.56, Z * 0.68 + y * 0.25], at * 2)
+      uv.set(earthGrain(X, y, Z), at * 2)
     }
   edges().forEach((from, n) => {
     const to = row * row + n

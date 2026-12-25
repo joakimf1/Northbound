@@ -44,6 +44,10 @@ export function habitat(x: number, z: number, y: number) {
     return 'marsh'
   return n(x * 0.015, z * 0.018) > 0.065 ? 'grove' : 'pine'
 }
+/** How much grows on the fell: 0 where the wind has left bare gravel, 1 under
+ * heath. The ground's colour, the turf and the loose stones all follow it. */
+export const fellCover = (x: number, z: number) =>
+  smooth(0.8 + 1.3 * n(x * 0.052 + 3, z * 0.057) + 0.75 * n(x * 0.21, z * 0.19 + 8))
 /** Birch grows here; elsewhere the trees are spruce. */
 export function broadleaf(x: number, z: number, y: number) {
   const kind = habitat(x, z, y)
