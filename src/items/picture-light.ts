@@ -18,6 +18,7 @@ export interface Lay {
   at?: [number, number]
 }
 
+const shield: Lay = { turn: [4, 68, 0], zoom: 0.96 }, helmet: Lay = { turn: [8, -32, 0] }
 const longHaft: Lay = { turn: [0, -72, 0], tilt: -45 }
 /** By the item's name without its namespace. */
 export const lays: Record<string, Lay> = {
@@ -31,7 +32,21 @@ export const lays: Record<string, Lay> = {
   spear: { ...longHaft, zoom: 1.9, at: [0.5, 0.5] },
   'hunting-spear': { ...longHaft, zoom: 1.9, at: [0.5, 0.5] },
   javelin: { ...longHaft, zoom: 1.6, at: [0.4, 0.4] },
-  'round-shield': { turn: [4, 68, 0], zoom: 0.96 },
+  'round-shield': shield,
+  'hide-targe': shield,
+  'ship-shield': shield,
+  'battered-shield': shield,
+  'gilded-shield': shield,
+  'iron-bound-shield': shield,
+  'fur-hat': helmet,
+  'leather-cap': helmet,
+  'mail-coif': helmet,
+  'nasal-helmet': helmet,
+  'spectacle-helmet': helmet,
+  'crested-helmet': helmet,
+  'leather-bracers': { turn: [180, 180, 0] },
+  'splinted-bracers': { turn: [180, 180, 0] },
+  'splinted-greaves': { turn: [180, 0, 0] },
   'hunting-bow': { turn: [0, 90, 0], tilt: -38, zoom: 1.02 },
 }
 

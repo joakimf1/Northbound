@@ -24,7 +24,7 @@ import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
 import { heldProps } from '../items/ravnhavn-set.ts'
 import { haftGrip, findBone, grips, holsters, sockets, type Socket } from './sockets.ts'
 import { ironHelmet } from '../items/helmet.ts'
-import { tuckHair, type HairShell } from './tuck.ts'
+import { tuckCloth, tuckHair, type HairShell, type Tube } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
 const brass = new MeshStandardMaterial({ color: 0x8a6c3a, metalness: 0.35, roughness: 0.5, side: DoubleSide })
@@ -158,13 +158,27 @@ export function visibleGear(equipment: Equipment, rigId: string) {
   const out = new Map<SlotKind, Readonly<ItemDefinition>>()
   const slots = sockets[rigId]
   if (!slots) return out
+  const outermost = new Map<SlotKind, number>()
   for (const { position, stack } of equipment.entries()) {
-    const slot = position.split('/')[0] as SlotKind
+    const [slot, layer] = position.split('/') as [SlotKind, string]
     // The outermost layer wins where several share a slot.
-    if (slots[slot] && !out.has(slot)) out.set(slot, equipment.registry.get(stack.item))
+    if (!slots[slot] || +layer < (outermost.get(slot) ?? 0)) continue
+    outermost.set(slot, +layer)
+    out.set(slot, equipment.registry.get(stack.item))
   }
   return out
 }
+
+/** The left and the right one of a model worn in pairs, taken apart. */
+function sides(node: Object3D) {
+  return (['_left', '_right'] as const).map((end) => {
+    const one = node.children.find((child) => child.name.endsWith(end))
+    one?.position.set(0, 0, 0)
+    return one && new Group().add(one)
+  })
+}
+const mirrored = ({ position: [x, y, z], rotation: [a, b, c] }: Socket, bone: string): Socket =>
+  ({ bone, position: [-x, y, z], rotation: [a, -b, -c] })
 
 const degrees = Math.PI / 180
 const held = new Matrix4(),
@@ -210,13 +224,14 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
   const names = [...bones.keys()]
   const shown = new Map<
     SlotKind,
-    { id: string; node: Object3D; untuck?: () => void; sheathed?: Sheathed }
+    { id: string; node: Object3D; standIn: boolean; other?: Object3D; untuck?: () => void; sheathed?: Sheathed }
   >()
   const scale = new Vector3()
 
   function clear(slot: SlotKind) {
     const entry = shown.get(slot)
     entry?.node.removeFromParent()
+    entry?.other?.removeFromParent()
     entry?.sheathed?.sheath.removeFromParent()
     entry?.untuck?.()
     shown.delete(slot)
@@ -239,7 +254,14 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
       for (const slot of [...shown.keys()])
         if (wanted.get(slot)?.id !== shown.get(slot)!.id) clear(slot)
       for (const [slot, item] of wanted) {
-        if (shown.has(slot)) continue
+        const old = shown.get(slot)
+        if (old && !old.standIn) continue
+        // Real models must be fitted to this rig; blockouts fit any.
+        const fitted = !item.rigs || item.rigs.includes(rigId)
+        const made = item.model && fitted ? resolve?.(item, rigId) : undefined
+        // A stand-in goes when the file with the model has come.
+        if (old && !made) continue
+        if (old) clear(slot)
         const family = item.equip?.family ?? ''
         const carry = carryWeapons && slot==='mainHand' && heldProps.has(item.id)
         const socket = carry ? haftGrip :
@@ -247,28 +269,31 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
           sockets[rigId]![slot]!
         const bone = bones.get(findBone(socket, names) ?? '')
         if (!bone) continue
-        // Real models must be fitted to this rig; blockouts fit any.
-        const fitted = !item.rigs || item.rigs.includes(rigId)
-        const node = (item.model && fitted ? resolve?.(item, rigId) : undefined) ?? blockout(item)
-        if (!node) continue
+        const whole = made ?? blockout(item)
+        if (!whole) continue
+        const [left, right] = socket.pair ? sides(whole) : []
+        const node = left ?? whole
         // Cancel the bone's scale so the item is in metres.
         bone.getWorldScale(scale)
-        node.scale.setScalar(1 / (scale.x || 1))
-        node.position.set(...socket.position).divideScalar(scale.x || 1)
-        node.rotation.set(
-          (socket.rotation[0] * Math.PI) / 180,
-          (socket.rotation[1] * Math.PI) / 180,
-          (socket.rotation[2] * Math.PI) / 180,
-        )
-        node.name = 'gear:' + item.id
-        node.traverse((n) => {
-          n.castShadow = true
-        })
-        bone.add(node)
-        const shell = node.userData.hairShell as HairShell | undefined
-        const untuck = shell
-          ? tuckHair(model, bone.name, shell, scale.x || 1, node)
-          : undefined
+        const dress = (part: Object3D, on: Object3D, at: Socket) => {
+          part.name = 'gear:' + item.id
+          part.traverse((n) => {
+            n.castShadow = true
+          })
+          mount(part, on, at)
+        }
+        dress(node, bone, socket)
+        const undo: (() => void)[] = []
+        const shell = whole.userData.hairShell as HairShell | undefined
+        if (shell) undo.push(tuckHair(model, bone.name, shell, scale.x || 1, node))
+        const tube = whole.userData.tube as Tube | undefined
+        if (tube) undo.push(tuckCloth(model, bone.name, tube, node))
+        const far = right && bones.get(findBone({ ...socket, bone: socket.pair! }, names) ?? '')
+        if (far) {
+          dress(right, far, mirrored(socket, socket.pair!))
+          if (tube) undo.push(tuckCloth(model, far.name, tube.map(([y, x, z, w, d]) => [y, -x, z, w, d]), right))
+        }
+        const untuck = () => undo.forEach((back) => back())
         // A sheath goes on its holster; the item starts sheathed.
         const sheath = (node.userData.sheath as Object3D | undefined) ?? (carry ? hanger(family) : undefined)
         if (carry && sheath) sheath.name = 'carry:'+family
@@ -290,7 +315,7 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
             stowed: true,
           }
         }
-        const entry = { id: item.id, node, untuck, sheathed }
+        const entry = { id: item.id, node, standIn: !!item.model && fitted && !made, other: far && right, untuck, sheathed }
         place(entry)
         shown.set(slot, entry)
       }

@@ -68,6 +68,8 @@ export interface Shown {
   cover?: number
   /** Metres the shield is driven ahead of its place. */
   drive?: number
+  /** From the middle of the shield to its rim, in metres; as the round shield without it. */
+  board?: number
   /** 0–1: the head is knocked away from whom it looks at. */
   dazed?: number
   /** 0–1: lower, for low prey. */
@@ -441,7 +443,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     else weaponArm(arms[1]!, fist, p[at.lead]!, p[at.arm]! * deg, p[at.arm + 1]! * deg, p[at.arm + 2]!)
     m.makeBasis(side.crossVectors(edge, point), point, a1.copy(edge).negate())
     lies.copy(arms[1]!.end.getWorldQuaternion(qb)).invert().multiply(qa.setFromRotationMatrix(m))
-    if (s.cover !== undefined && !s.both) boardArm(dt, p[at.chest]!, s.cover, s.aside ?? 0, s.drive ?? 0)
+    if (s.cover !== undefined && !s.both) boardArm(dt, p[at.chest]!, s.cover, s.aside ?? 0, s.drive ?? 0, s.board)
     else if (s.freeHand && !s.both) {
       const arm = arms[0]!
       read(p, at.free, target).multiplyScalar(k).applyQuaternion(rootQ).add(middle)
@@ -716,11 +718,10 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
   }
   /**
    * Whether a haft from the fist at `hand` along `line` meets the board where
-   * it is meant to be: how far the board has to draw back, and in `aside`
-   * which way it slides to let the haft past its rim.
+   * it is meant to be, `wide` from its middle to its rim: how far the board
+   * has to draw back, and in `aside` which way it slides to let the haft past.
    */
-  function inTheWay(hand: Vector3, line: Vector3, k: number, aside: Vector3) {
-    const wide = 0.42 * k
+  function inTheWay(hand: Vector3, line: Vector3, k: number, wide: number, aside: Vector3) {
     let clear = 0, last = 0
     aside.set(0, 0, 0)
     foot.copy(hand).addScaledVector(line, -0.12 * k).sub(boardAt)
@@ -741,7 +742,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     return clear
   }
 
-  function boardArm(dt: number, chest: number, cover: number, aside: number, drive: number) {
+  function boardArm(dt: number, chest: number, cover: number, aside: number, drive: number, radius = 0.42) {
     const arm = arms[0]!, k = size.scale
     const yaw = MathUtils.clamp(chest, -45, 45) * (1 - cover) * 0.55 * deg + aside * 0.7
     q.setFromAxisAngle(Y, yaw).premultiply(rootQ)
@@ -771,7 +772,7 @@ export function fightBody(root: Object3D, model: Object3D, hold: Hold = itemHold
     for (const later of early ? [0, early] : [0]) {
       swungAt.copy(haftNow[0]).addScaledVector(knuckle.copy(haftNow[0]).sub(were[0]), later).applyQuaternion(rootQ).add(middle)
       swung.copy(haftNow[1]).addScaledVector(knuckle.copy(haftNow[1]).sub(were[1]), later).normalize().applyQuaternion(rootQ)
-      clear = Math.max(clear, inTheWay(swungAt, swung, k, passes))
+      clear = Math.max(clear, inTheWay(swungAt, swung, k, radius * k, passes))
       if (passes.lengthSq() > a2.lengthSq()) a2.copy(passes)
     }
     were[0].copy(haftNow[0])

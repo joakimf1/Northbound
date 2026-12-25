@@ -16,6 +16,7 @@ import { sweepHit, type Capsule } from '../src/combat/sweep.ts'
 import { Equipment } from '../src/items/equipment.ts'
 import { itemModel, useItemAsset } from '../src/items/item-models.ts'
 import { registry } from '../src/items/kit.ts'
+import { warGear } from '../src/items/war-gear.ts'
 
 /** A character file with only its image references removed. */
 export const rigAsset = (name: string) => bare('characters/' + name)
@@ -40,16 +41,20 @@ export const melee = ['seax', 'sword', 'hand-axe', 'broad-axe', 'bearded-axe', '
 let arms: Promise<unknown> | undefined
 export const loadArms = () => arms ??= Promise.all(['seax', 'sword', 'hand-axe', 'broad-axe', 'spear', 'round-shield'].map(async (name) =>
   useItemAsset('northbound:' + name, (await bare('items/' + name)).scene)))
+/** Helmets, shields and guards. */
+let more: Promise<unknown> | undefined
+export const loadWarGear = () => more ??= bare('items/war-gear').then(({ scene }) => warGear.forEach(({ id }) => useItemAsset(id, scene)))
 
 /** Needs `GLTFLoader.prototype.loadAsync` mocked with `traveller`. */
-export async function fighter(weapon: string, shield = false) {
+export async function fighter(weapon: string, shield: boolean | string = false) {
   await loadArms()
+  if (typeof shield === 'string') await loadWarGear()
   const spec = registry.get('northbound:' + weapon).equip
   const actor = await loadMeshyTraveller()
   const held = gear(actor.model, actor.rigId!, itemModel, true)
   held.sync(Equipment.from(registry, {
     'mainHand/0': { item: 'northbound:' + weapon, count: 1 },
-    ...(shield ? { 'offHand/0': { item: 'northbound:round-shield', count: 1 } } : {}),
+    ...(shield ? { 'offHand/0': { item: 'northbound:' + (shield === true ? 'round-shield' : shield), count: 1 } } : {}),
   }))
   held.stow('mainHand', false)
   const layer = propPose(actor.root), strokes = playerStrokes(actor.root, actor.model)

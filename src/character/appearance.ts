@@ -135,6 +135,9 @@ export function travellerAppearance(model: Object3D) {
     const y = pos.getY(i)
     if (y > .43 && y < 1.596) indices.push(i)
   }
+  // Where these looks last had each vertex. Only the change is added, so that
+  // hair and cloth drawn in under gear (tuck.ts) stay there.
+  const last = indices.flatMap((i) => [rest.getX(i), rest.getY(i), rest.getZ(i)])
   return (style: Appearance) => {
     const cut = style.cloak + style.build
     if (cut !== lastCut) {
@@ -151,7 +154,7 @@ export function travellerAppearance(model: Object3D) {
     mantle.value.setHex(cloakColour(style.cloak))
     hairTint.value.setHex(hair[style.hair])
     clothTint.value.setHex(cloth[style.cloth])
-    for (const i of indices) {
+    for (const [n, i] of indices.entries()) {
       const fit = style.cloak === 'Fur' ? undefined : fitted?.(i)
       const x = fit?.[0] ?? rest.getX(i), y = fit?.[1] ?? rest.getY(i), z = fit?.[2] ?? rest.getZ(i)
       const side = Math.abs(x)
@@ -161,7 +164,9 @@ export function travellerAppearance(model: Object3D) {
       const torso = smooth(y,.43,.78) * (1-smooth(y,1.27,1.51)) * (1-smooth(side,.19,.34))
       const width = build[style.build] * torso
       const length = beard[style.beard] * jaw
-      pos.setXYZ(i, x*(1+width), y-length, z*(1+width*.78)+length*.35)
+      const to = [x*(1+width), y-length, z*(1+width*.78)+length*.35] as const, was = n * 3
+      pos.setXYZ(i, pos.getX(i)+to[0]-last[was]!, pos.getY(i)+to[1]-last[was+1]!, pos.getZ(i)+to[2]-last[was+2]!)
+      to.forEach((value, k) => { last[was+k] = value })
     }
     pos.needsUpdate = true
   }

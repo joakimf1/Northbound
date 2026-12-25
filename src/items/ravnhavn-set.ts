@@ -1,6 +1,7 @@
 import { armoury, twoHands } from './armoury.ts'
 import { finishNames } from './palettes.ts'
 import type { ItemDefinition } from './definitions.ts'
+import { warGear } from './war-gear.ts'
 
 const rigs = ['meshy-humanoid-v1', 'meshy-humanoid-hands-v1']
 
@@ -32,8 +33,9 @@ export function ravnhavnSet(items: ItemDefinition[]): ItemDefinition[] {
     : item)
 }
 
+const shields = warGear.filter((item) => item.category === 'shield').map((item) => item.id)
 export function supportsFinish(id: string) {
-  return heldProps.has(id) || ['northbound:round-shield', 'northbound:hand-axe', 'northbound:seax'].includes(id)
+  return heldProps.has(id) || ['northbound:round-shield', 'northbound:hand-axe', 'northbound:seax', ...shields].includes(id)
 }
 
 export const heldProps = new Map([

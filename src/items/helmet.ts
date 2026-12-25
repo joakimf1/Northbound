@@ -176,7 +176,7 @@ export function ironHelmet() {
   rivet(nose(0.5, 0.91))
   const shell: HairShell = {
     centre: [0, rim, centre],
-    radii: { x: 0.092, up: 0.118, front: 0.095, back: 0.114 },
+    radii: { x: 0.092, up: 0.118, front: 0.095, back: 0.111 },
     above: rim - 0.006,
     drop: 0.029,
     dropAt: 0.12,

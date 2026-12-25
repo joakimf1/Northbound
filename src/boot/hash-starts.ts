@@ -12,6 +12,7 @@ import { sailingLanding } from '../seafaring/sailing-trip.ts'
 import { SECONDS_PER_DAY } from '../simulation/calendar.ts'
 import { deck } from '../world/course.ts'
 import { regionHeight } from '../world/region.ts'
+import { warGear } from '../items/war-gear.ts'
 import { beginElkHunt, elkGround } from '../npc/elk-hunt.ts'
 import { thingDay } from '../npc/thing-time.ts'
 import { chief, claimReply } from '../world/holding-state.ts'
@@ -124,6 +125,14 @@ export const starts: Record<string, (host: StartHost) => void> = {
   yard: ({ place, height }) =>
     place({ x: yard.x, z: yard.z - 3.2 }, height(yard.x, yard.z - 3.2), Math.PI),
   forge: ({ place, height }) => place({ x: -11.4, z: 25 }, height(-11.4, 25)),
+  // Every helmet, shield and guard in the bag, by the forge. What they are not tried with makes room.
+  'war-gear': ({ game, place, height }) => {
+    const { inventory } = game.bag
+    for (const name of ['dried-fish', 'iron-bar', 'fishing-line', 'hunting-bow', 'arrow', 'broad-axe'])
+      inventory.take('northbound:' + name, inventory.count('northbound:' + name))
+    for (const { id } of warGear) inventory.addAll({ item: id, count: 1 })
+    place({ x: -11.4, z: 25 }, height(-11.4, 25))
+  },
   // At the fork below the holding lane, 21:00 on a night the outlaw is out.
   outlaw: ({ game, place, aim, height }) => {
     game.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
