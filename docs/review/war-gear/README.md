@@ -14,7 +14,7 @@ From the left: hide targe, ship shield, battered shield, gilded shield, iron-bou
 
 ![Three outfits](outfits.jpg)
 
-These are the game's own models on the traveller, drawn alone in Chromium with software WebGL. Below is the inventory in the game.
+These are the game's own models on the traveller, drawn alone in Chromium with software WebGL. Below is the inventory in the game. The figure there is blurred because the inventory lowers its own resolution when drawn in software.
 
 ![The inventory with helmet, shield, bracers and sword](inventory.jpg)
 
