@@ -55,7 +55,7 @@ export class Encounters {
         if (!this.fight.hp) {
           this.yieldTime = 1.85
           remember(game, victory)
-          events.say('The troll yields. Take his pledged silver at the ledge with N.')
+          events.say('The troll yields. [N] Take the silver at the ledge.')
         }
       },
     }

@@ -66,6 +66,7 @@ test('helmets, shields and guards are worn from the bag', async ({ page }, testI
   await fjord.click()
   await expect(fjord).toHaveAttribute('aria-pressed', 'true')
 
+  await page.getByRole('button', { name: 'Close Off hand' }).click()
   // Greaves lie over the shoes, which show again without them.
   await frame(page, 'Feet: Splinted greaves').click()
   await page.getByRole('button', { name: 'Unequip', exact: true }).click()

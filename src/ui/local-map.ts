@@ -262,9 +262,9 @@ export function localMap(options: MapOptions) {
     const lines = (chart.country ? [
       selection,
       ...(here() ? options.notes() : []),
-      goal ? `Red ring · ${goal.label}: your next step.` : '',
-      target ? `Following ${target.name}. ${distanceLabel(Math.hypot(target.x - at.x, target.z - at.z))} away.` : '',
-      here() && !list.length ? 'Ask anyone “Who else should I know here?” and the people they name appear here.' : '',
+      goal ? `Red ring: ${goal.label}.` : '',
+      target ? `${target.name} is ${distanceLabel(Math.hypot(target.x - at.x, target.z - at.z))} away.` : '',
+      here() && !list.length ? 'The people you hear of appear here.' : '',
     ] : [
       selection,
       'The lands as the shipmasters tell of them. No two of them agree on the edges.',

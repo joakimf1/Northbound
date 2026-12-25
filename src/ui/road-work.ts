@@ -76,9 +76,8 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     update(at:{x:number;z:number},outdoors:boolean,seconds:number) {
       const land=away()
       const nearby=towns.find(t=>Math.hypot(at.x-t.x,at.z-t.z)<59)
-      if(enabled() || !outdoors)
-        place.update(land ? land.name(at) : outdoors && below(pose()) ? 'The Drowned Halls' :
-          outdoors ? (nearby?.name ?? (Math.hypot(at.x,at.z)<120?'Ravnhavn':'Hrafnfjord')) : 'Training course',seconds)
+      place.update(land ? land.name(at) : outdoors && below(pose()) ? 'The Drowned Halls' :
+          outdoors ? (nearby?.name ?? (Math.hypot(at.x,at.z)<120?'Ravnhavn':'Hrafnfjord')) : 'Training course',seconds,enabled() || !outdoors)
       if(!enabled())return hint.show()
       const j=current()
       const left=j && remaining(game,j)

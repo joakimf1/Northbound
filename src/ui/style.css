@@ -566,9 +566,8 @@ body.touch #settings input[type='range'] {
   }
 }
 
-#road-work.press {
-  top: auto;
-  bottom: calc(258px + env(safe-area-inset-bottom));
+#road-work.press:not([hidden]) {
+  display: block;
   z-index: 5;
   box-sizing: border-box;
   max-width: calc(100vw - 24px);
@@ -586,8 +585,6 @@ body.touch #settings input[type='range'] {
 #road-work.press:active { background: #c9a46a; color: #10181b; text-shadow: none; }
 @media (max-height: 520px) {
   #road-work.press {
-    left: calc(50% - 60px);
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    max-width: calc(100vw - 430px);
+    max-width: max(12em, calc(100vw - 430px));
   }
 }

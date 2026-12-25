@@ -990,7 +990,7 @@ async function start() {
         // Fell off the world and was put back: stand, without the fall's pose.
         if (motor === outside && iceOn(cycle.clock.state.seconds) !== 'none' && calmed(before.x, before.z) > .5)
           menu.say('The ice gave way. Ottar hauled you out.')
-        if (west.motor) menu.say('The water was stronger than you. Finn pulled you out by the collar, back at the jetty.')
+        if (west.motor) menu.say('Finn hauled you out of the water and back to the jetty.')
         input.clear()
         airborne = false
         if (meshy) meshy.reset()
