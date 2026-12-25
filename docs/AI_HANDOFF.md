@@ -8,6 +8,10 @@ This is a permanent workflow rule, not a new gameplay milestone or a change to t
 
 ## Resume here
 
+**Light and water in the Drowned Halls** (Codex, `codex/drops-in-the-halls`, 2026-12-25). Stacked on #142 at 94cbb1e.
+- `hollows/damp-air.ts` and `cavern.ts` place dust in light shafts, link flame motion to existing lamps and start ripples when drops hit water. Shared cave time stops during pauses and outside the halls. No new collision or save state.
+- See [views and controls](review/drowned-light/README.md). Checked typecheck, build (existing chunk warning), five targeted test files, Chromium shaft round trip and separate cave renders. No hardware frame timings. Next check the light shafts at grazing angles on hardware.
+
 **Huldra of the grove** (Codex, `codex/huldra-of-the-grove`, 2026-12-25). Stacked on #141 at 7ad9a66, after #140.
 - `tools/huldra/build.mjs` creates the original skinned character in `public/assets/characters/huldra.glb`. `hollows/huldra.ts` drives her gaze, blinking, gestures, turning steps, hair and tail. `spirits.ts` now lets her finish the turn after the first gift. The same encounter, offering, ring and save rules apply.
 - Typecheck, build (existing chunk warning), seven targeted unit files and the Chromium grove walkthrough passed. Checked approach, drawing the bow, return, speaking and departure. See [close views and game frames](review/huldra/README.md).

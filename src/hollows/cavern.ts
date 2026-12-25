@@ -1,4 +1,5 @@
 import type { GameState } from '../save/session.ts'
+import { dust, impacts, seepage, torchlight } from './damp-air.ts'
 import { locks } from './locks.ts'
 import * as T from 'three'
 import { random, n } from '../world/cove.ts'
@@ -27,6 +28,7 @@ export function vault() {
 }
 
 export function masonry(j: Joinery) {
+  const tips: T.Vector3[] = []
   const rng = random(533)
   for (const { x, z, nx, nz } of walls) {
     j.board(x, 6, z, nx ? 0.56 : 6.48, 7, nz ? 0.56 : 6.48, 0x2c302f, 'stone')
@@ -64,6 +66,7 @@ export function masonry(j: Joinery) {
       const x = bay.x + (rng() - 0.5) * 5.6,
         z = bay.z + (rng() - 0.5) * 5.6,
         h = 0.5 + rng() * 1.63
+      tips.push(v(x, 8.8 - h, z))
       j.turned(
         'stone',
         x,
@@ -85,6 +88,13 @@ export function masonry(j: Joinery) {
   } of doors) {
     for (const sign of [-1, 1]) {
       j.log(v(x + sign * 0.5, 3.93, z), v(x + sign * 0.5, 9.4, z - 0.7), 0.085, j.tone(palette.dark))
+      j.log(
+        v(x + sign * 1.49, 5.75, z + 0.11),
+        v(x + sign * 1.49, 6.2, z + 0.32),
+        0.065,
+        j.tone(palette.dark),
+        { joints: 1, crook: 0, sides: 14 },
+      )
       j.stack(x + sign * 1.49, z - 0.16, 0.69, 0.81, 3.86, 6.32)
     }
     for (let i = 0; i < 16; i++) j.board(x, 4.18 + i * 0.32, z - 0.041 * i, 1.12, 0.079, 0.13, palette.warm)
@@ -114,30 +124,47 @@ export function masonry(j: Joinery) {
     }
   for (let k = -3; k <= 3; k++) j.board(x, 4.18, z + 0.53 * k, 1.16, 0.09, 0.14, palette.grey)
   j.shield(v(x, 4.31, z), v(0, 1, 0), v(0, 0, 1), 0.43, 0x58322a, 0x976c32, 0.5)
+  return tips
 }
 
 function pool() {
   // The uneven stone bed cuts the waterline. Two scales of drifting normals
   // pick out the cold ceiling light and warm reflections from the shaft.
-  const clock = { value: 0 }
+  const clock = { value: 0 },
+    waves = impacts()
   const material = new T.ShaderMaterial({
-    uniforms: { clock, grain: { value: surface('rock').normalMap } },
+    uniforms: { clock, waves: { value: waves }, grain: { value: surface('rock').normalMap } },
     transparent: true,
     depthWrite: false,
     vertexShader: `varying vec3 at;
       void main(){ at=(modelMatrix*vec4(position,1.)).xyz;
       gl_Position=projectionMatrix*viewMatrix*vec4(at,1.); }`,
-    fragmentShader: `uniform sampler2D grain; uniform float clock; varying vec3 at;
+    fragmentShader: `uniform vec3 waves[${waves.length}]; uniform sampler2D grain; uniform float clock; varying vec3 at;
     void main(){
       vec2 uv=at.xz;
       vec2 slope=texture2D(grain,uv*.26+vec2(.013,.018)*clock).xy
         +texture2D(grain,uv.yx*.49-vec2(.031,.011)*clock).xy-1.;
+      float crest=0.;
+      for(int i=0;i<${waves.length};i++){
+        float age=waves[i].z;
+        if(age<0.||age>1.38) continue;
+        vec2 d=uv-waves[i].xy;
+        float r=length(d);
+        float front=r-.53*age;
+        float width=clamp(fwidth(r),.016,.05);
+        if(abs(front)>.24) continue;
+        float envelope=1.-smoothstep(.12,1.38,age);
+        float ring=exp(-pow(abs(front)/width,2.))+.55*exp(-pow(abs(front+.105)/width,2.));
+        crest+=ring*envelope;
+        slope+=d/max(.01,r)*ring*envelope*.77;
+      }
       vec3 normal=normalize(vec3(slope.x*.36,1.,slope.y*.36));
       vec3 ray=reflect(normalize(at-cameraPosition),normal);
       float rim=pow(1.-clamp(ray.y,0.,1.),3.);
       vec3 c=mix(vec3(.009,.061,.074),vec3(.12,.33,.35),rim);
       float spark=pow(max(0.,dot(ray,normalize(vec3(.08,.3,1.)))),48.);
       c+=vec3(.33,.77,.88)*spark;
+      c+=vec3(.19,.39,.43)*crest;
       gl_FragColor=vec4(c,.68+.26*rim);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -145,7 +172,7 @@ function pool() {
   })
   const water = new T.Mesh(new T.PlaneGeometry(36, 30).rotateX(-Math.PI / 2), material)
   water.position.set(96, waterline, 45)
-  return { water, clock }
+  return { water, clock, waves }
 }
 
 // Register point lights with the existing lamplight pool before play. Heavy
@@ -154,25 +181,20 @@ export function cavern() {
   const root = new T.Group()
   root.name = 'ravnhavn:hollows/underground'
   root.visible = false
-  const { water, clock } = pool()
+  const { water, clock, waves } = pool()
+  const effects: ((t: number) => void)[] = []
   root.add(water)
   const addLight = (x: number, y: number, z: number, c: number, i: number, r: number) => {
     const lamp = new T.PointLight(c, i, r, 1.6)
     lamp.position.set(x, y, z)
     root.add(lamp)
+    return lamp
   }
   for (const {
     foot: { x, z },
   } of doors) {
-    addLight(x, 5.96, z + 0.93, 0xff9748, 17, 8)
-    for (const s of [-1, 1]) {
-      const ember = new T.Mesh(
-        new T.SphereGeometry(0.106, 14, 10),
-        new T.MeshBasicMaterial({ color: 0xffbe69 }),
-      )
-      ember.position.set(x + s * 1.49, 6.24, z + 0.25)
-      root.add(ember)
-    }
+    const lamp = addLight(x, 5.96, z + 0.93, 0xff9748, 17, 8)
+    effects.push(torchlight(root, lamp, x, z))
   }
   addLight(95, 5.5, 41, 0x4ecae8, 36, 17)
   addLight(97.46, 6.48, 49.1, 0xffb871, 14, 9)
@@ -198,7 +220,8 @@ export function cavern() {
     })
     root.add(new T.Mesh(project(geo), rock), new T.Mesh(vault(), rock))
     const j = new Joinery(172)
-    masonry(j)
+    const tips = masonry(j)
+    effects.push(seepage(root, tips, waves), dust(root))
     const materials = villageMaterials()
     const stone = new T.MeshStandardMaterial({
       ...surface('rock'),
@@ -214,9 +237,12 @@ export function cavern() {
     root,
     show(visible: boolean, time: number, game: GameState, dt: number) {
       if (visible && !ready) prepare()
-      if (visible) drawLocks?.(game, dt, time)
+      if (visible) {
+        clock.value += dt
+        for (const update of effects) update(clock.value)
+        drawLocks?.(game, dt, time)
+      }
       root.visible = visible
-      clock.value = time
     },
   }
 }
