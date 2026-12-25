@@ -91,6 +91,10 @@ export const outfits = {
     charcoal: { main: soot, second: walnut, hair: black, skin: 0.8, mud: 0.7, build: 0.98 },
     pedlar: { main: moss, second: weld, weave: 'checks', thread: walnut, hair: copper, mud: 0.2 },
     farmhand: { main: madder, second: ash, hair: brown, skin: 0.9, mud: 0.5, build: 0.97 },
+    // On the roads behind a shield (brigands.ts).
+    reaver: { main: heather, second: soot, hair: fair, skin: 0.94, mud: 0.55, build: 1.01 },
+    housecarl: { main: bark, second: madder, weave: 'bands', thread: soot, hair: brown, mud: 0.3, build: 1.03 },
+    wrecker: { main: pine, second: ash, weave: 'stripes', thread: walnut, hair: grey, skin: 0.86, mud: 0.6, build: 0.99 },
   },
   'raider-chief': {
     own: { mud: 0.3 },

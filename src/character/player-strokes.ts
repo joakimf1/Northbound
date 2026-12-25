@@ -2,11 +2,12 @@
 // (fight-body.ts), with the weapon turned in the fist to match. It comes last,
 // over the clips and the carried pose (prop-pose.ts), and is taken off again
 // before the next frame.
-import { Quaternion, type Object3D } from 'three'
+import { Quaternion, Vector3, type Object3D } from 'three'
 import { javelin, twoHands } from '../items/armoury.ts'
 import { fightBody, type Shown } from './fight-body.ts'
 import type { Floor } from './foot-ik.ts'
 import { inHand, onArm } from './prop-pose.ts'
+import { reseat } from './grasp.ts'
 import { reactions, type Blow } from './reactions.ts'
 import { boardRadius, seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
@@ -42,7 +43,7 @@ export function strokeLayers(strike: Strike, grip: Grip = 'one'): Shown['layers'
 export function playerStrokes(root: Object3D, model: Object3D) {
   const body = fightBody(root, model)
   const hands = ['Right', 'Left'].map((side) => model.getObjectByName(`mixamorig${side}Hand`)!)
-  const seat = new Quaternion()
+  const seat = new Quaternion(), at = new Vector3()
   let seax: Object3D | undefined
   let breath = 0
   const hurt = reactions()
@@ -52,7 +53,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       body.restore()
       // The seax stays in the grip it was drawn with; carried items are laid
       // in the hand anew every frame.
-      seax?.quaternion.copy(seat)
+      seax?.quaternion.copy(seat), seax?.position.copy(at)
       seax = undefined
     },
     update(dt: number, strike: Strike, floor: Floor, { still, guard, struck = 0, blow }: Stance = { still: 0 }) {
@@ -61,6 +62,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       const shield = onArm(hands[1]!)
       const both = twoHands(id)
       const grip = !both ? 'one' : id === 'northbound:hunting-spear' ? 'shaft' : 'haft'
+      body.takes(held, shield)
       const { form } = strike
       // A recorded stroke has the body to itself.
       const rest = still * (1 - strike.recorded)
@@ -95,10 +97,11 @@ export function playerStrokes(root: Object3D, model: Object3D) {
       }
       if (!share) return
       if (id === 'northbound:seax') {
-        seat.copy(held.quaternion)
+        seat.copy(held.quaternion), at.copy(held.position)
         seax = held
       }
       held.quaternion.slerp(body.lies, share)
+      reseat(held)
       if (back) held.translateY((-back * strike.shortGrip) / held.parent!.getWorldScale(held.scale.clone()).x)
       held.updateMatrixWorld(true)
     },

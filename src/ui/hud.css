@@ -1,0 +1,289 @@
+/* What lies over the world in play (src/ui/hud.ts): small, short, without
+   boxes. Sizes are in em of one size that follows the height of the window
+   and Settings → Interface size, so it all grows and shrinks together. */
+.hud,
+#combat-health,
+body > header {
+  --ink: #fbf3e2;
+  --brass: #e6c583;
+  font:
+    500 calc(clamp(11px, 1.62vh, 14px) * var(--ui-scale, 1)) / 1.4 system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  /* Readable on snow and on a dark wood without a box behind it. */
+  text-shadow:
+    0 0 2px #0a1216b3,
+    0 1px 3px #0a1216d9,
+    0 0 12px #0a121680;
+  pointer-events: none;
+}
+.hud {
+  position: fixed;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+}
+.hud [hidden],
+#combat-health [hidden] {
+  display: none;
+}
+.hud-top {
+  top: calc(0.9em + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  text-align: center;
+  width: min(34em, 92vw);
+}
+.hud-foot {
+  bottom: calc(max(1.5em, 3vh) + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.55em 1.5em;
+  width: min(44em, 92vw);
+}
+.hud-side {
+  left: calc(1.7em + env(safe-area-inset-left));
+  bottom: calc(max(1.5em, 3vh) + env(safe-area-inset-bottom));
+  /* No wider than its words: bars over foes keep off it (combat-health.ts). */
+  width: fit-content;
+  max-width: min(22em, 36vw);
+  align-items: flex-start;
+}
+
+/* A key, and what it does. */
+.hud kbd {
+  display: inline-block;
+  min-width: 1.65em;
+  box-sizing: border-box;
+  padding: 0 0.42em;
+  margin-right: 0.22em;
+  border: 1px solid #fbf3e28c;
+  border-radius: 0.32em;
+  background: #0a12164d;
+  font: 600 0.86em/1.55 system-ui, sans-serif;
+  letter-spacing: 0;
+  text-align: center;
+}
+.prompt {
+  display: contents;
+}
+.prompt[hidden] {
+  display: none;
+}
+.prompt .part {
+  white-space: nowrap;
+}
+:is(.hud-top, .hud-side) .part {
+  display: inline-block;
+}
+.hud-top .part + .part {
+  margin-left: 1.1em;
+}
+.hud-side .part {
+  margin-right: 1.1em;
+}
+
+/* The compass strip and what it points at. */
+#compass {
+  order: 0;
+}
+#compass canvas {
+  display: block;
+  width: 19em;
+  height: auto;
+  cursor: default;
+  z-index: auto;
+}
+#objective {
+  order: 1;
+  margin-top: -0.35em;
+}
+#heading {
+  order: 2;
+  margin-top: -0.35em;
+  color: var(--brass);
+}
+#toast {
+  order: 5;
+  margin-top: 0.4em;
+  font-size: 1.06em;
+}
+#bout,
+#contest {
+  order: 3;
+  letter-spacing: 0.08em;
+  opacity: 0.92;
+}
+#toast,
+#tip,
+.prompt .part,
+#captions p {
+  animation: hud-in 0.22s ease-out;
+}
+@keyframes hud-in {
+  from {
+    opacity: 0;
+  }
+}
+.leaving {
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+/* Low on the left: a tip the first time, and captions for sounds. */
+#tip {
+  padding-left: 0.75em;
+  border-left: 2px solid var(--brass);
+}
+#captions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  font-style: italic;
+  opacity: 0.9;
+}
+#captions p {
+  position: static;
+  width: auto;
+  margin: 0;
+  text-align: left;
+}
+
+/* The name of a place, for a moment, as you come to it (place-name.ts). */
+body > header {
+  position: fixed;
+  z-index: 1;
+  inset: 15vh 0 auto;
+  text-align: center;
+  opacity: 0;
+}
+body > header h1 {
+  margin: 0;
+  font: 400 2em/1.2 Georgia, serif;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+}
+
+/* The one button left on the screen. */
+#menu-button {
+  position: fixed;
+  z-index: 6;
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(14px + env(safe-area-inset-right));
+  width: 32px;
+  height: 32px;
+  padding: 8px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: #fbf3e2;
+  opacity: 0.5;
+  filter: drop-shadow(0 0 2px #0a1216) drop-shadow(0 1px 2px #0a1216b3);
+  transition: opacity 0.2s;
+}
+#menu-button:hover,
+#menu-button:focus-visible {
+  opacity: 1;
+  background: #0a121680;
+  color: #fbf3e2;
+}
+#menu-button[hidden] {
+  display: none;
+}
+#menu-button svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  fill: none;
+}
+
+/* With fingers a letter names a key nobody has. A tip shows the button's
+   picture instead; a prompt, and what no button does, is itself the button
+   (touch.ts). All of it keeps clear of the thumbs. */
+.hud kbd svg {
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  vertical-align: -0.35em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hud kbd:has(svg) {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+body.touch .hud-foot kbd {
+  display: none;
+}
+body.touch .hud .part[data-code]:not(:is(.hud-top, .hud-side) :has(kbd)) {
+  pointer-events: auto;
+  touch-action: none;
+  padding: 0.5em 1.1em;
+  border: 1px solid #fbf3e266;
+  border-radius: 2em;
+  background: #0a12164d;
+}
+body.touch .hud-foot {
+  width: min(44em, calc(100vw - 420px));
+}
+body.touch .hud-side {
+  top: calc(4.6em + env(safe-area-inset-top));
+  bottom: auto;
+}
+body.touch #menu-button {
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  padding: 14px;
+  opacity: 0.75;
+}
+/* On a narrow screen the buttons need the whole top row. */
+@media (max-width: 700px) {
+  body.touch .hud-top {
+    top: calc(56px + env(safe-area-inset-top));
+  }
+  body.touch > header {
+    top: calc(56px + 6.5em + env(safe-area-inset-top));
+  }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  body.touch .hud-foot {
+    bottom: calc(250px + env(safe-area-inset-bottom));
+    width: 94vw;
+  }
+  body.touch .hud-side {
+    top: calc(56px + 8em + env(safe-area-inset-top));
+    max-width: 62vw;
+  }
+}
+
+/* Hidden with U, in a conversation and behind a sheet. */
+body.clean :is(.hud, #menu-button, body > header, #combat-health),
+body.touch-panel .hud > :not(#toast),
+body:has(
+    :is(#inventory, #journal, #local-map, #trade-panel, #holding-panel, #dialogue, #arrival, #menu):not(
+        [hidden]
+      )
+  )
+  :is(.hud > :not(#toast, #captions), #menu-button, #combat-health) {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud * {
+    animation: none !important;
+  }
+}

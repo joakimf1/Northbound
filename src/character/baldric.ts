@@ -5,14 +5,14 @@ import { CatmullRomCurve3, CylinderGeometry, Euler, MathUtils, Matrix4, Quaterni
 import type { Held } from './cloak-held.ts'
 import type { Outside, Weights } from './outside.ts'
 import { turned } from './sling.ts'
-import type { Carried, Socket } from './sockets.ts'
+import type { Carried, Socket, Place } from './sockets.ts'
 import { between, Straps, thick, type Picture } from './straps.ts'
 
 const { lerp, smoothstep } = MathUtils
 const back = new Vector3(0, 0, -1), front = new Vector3(0, 0, 1)
 
 /** Where `carried` goes: moved and leaned until it lies on his back in two places, with `room` for a cloak in between. */
-export function lay({ bone, position, rotation, touches }: Carried, { reach }: Outside, room = 0): Socket {
+export function lay({ bone, position, rotation, touches }: Carried, { reach }: Outside, room = 0): Socket<Place> {
   const turn = turned(rotation), at = new Vector3(position[0], position[1], 0), p = new Vector3()
   const lie: [along: number, deep: number][] = []
   for (const [along, half, inner] of touches) {
@@ -72,7 +72,7 @@ export interface Slung {
 }
 
 /** The strap for what is at `place`, lying on all he wears. `under`: how thick a cloak is that goes in under it. */
-export function baldric({ rings, touches, shoulder, side }: Carried, place: Socket, outside: Outside, leather: Material, pictured: boolean, under = 0): Slung {
+export function baldric({ rings, touches, shoulder, side }: Carried, place: Socket<Place>, outside: Outside, leather: Material, pictured: boolean, under = 0): Slung {
   const { body, bone, made } = outside
   if (!body) return { held: [] }
   const turn = turned(place.rotation), at = new Vector3(...place.position), on = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(turn).add(at)

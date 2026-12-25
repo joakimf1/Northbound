@@ -10,7 +10,7 @@ function armed(worn?: Parameters<typeof arms>[0]['worn']) {
   const game = newGame()
   const scene = new Scene()
   const log: string[] = []
-  const view = { yaw: 0, shook: 0, shake(n: number) { this.shook = n }, zoom() {} }
+  const view = { yaw: 0, get heading() { return this.yaw }, shook: 0, shake(n: number) { this.shook = n }, zoom() {} }
   const them = arms({
     game,
     scene,
@@ -91,8 +91,7 @@ test('the straw dummy is a target on the course: struck, it sways, puffs and sha
   assert.deepEqual(pushes, [[0, -0.5, 1]])
   assert.ok(log.includes('play straw'))
   // Hit-stop: the fighters' step is slowed and the view shakes.
-  const { fight } = frame()
-  assert.ok(fight < 1 / 60)
+  assert.ok(frame() < 1 / 60)
   assert.ok(view.shook > 0)
 })
 
@@ -176,14 +175,20 @@ test('a drawn weapon follows the nearby opponent and leaves room for lateral foo
   })
   assert.equal(them.follow(at), undefined)
   blade.setDrawn()
-  assert.equal(them.follow(at), -Math.PI / 4)
+  assert.equal(them.follow(at), capsule)
   strike.press(blade, 'light', 1, 'sword')
   strike.update(0, blade)
   const step = { x: 1, z: 0, jump: true, pace: 'jog' as const }
   them.steer(step, at)
   assert.ok(step.x > 0 && step.x < 1)
   assert.equal(step.jump, false)
-  capsule.z = -4
+  // Held a little longer than it takes to catch the eye, so one who steps in
+  // and out does not make the view waver.
+  capsule.z = -4.7
+  assert.equal(them.follow(at), capsule)
+  capsule.z = -5.4
+  assert.equal(them.follow(at), undefined)
+  capsule.z = -4.7
   assert.equal(them.follow(at), undefined)
 })
 

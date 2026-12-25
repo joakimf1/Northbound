@@ -25,25 +25,36 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
   glow.visible=false
   scene.add(draug.root,axe,glow)
   // The dead do not tire: more than any raider can take.
-  const wake=()=>new Ambush(barrowHome,8)
+  const wake=()=>new Ambush(barrowHome,'axe',{health:8})
   let fight=wake()
   let collapse: ReturnType<typeof fallRig>
   let linger = 0
   let loaded=game.deltas, tinted=false, awake=false
+  /** Where the player stood last, and so where the blows come from. */
+  let last={x:0,z:0}
   const capsule={x:0,z:0,y0:0,y1:0,radius:.36}
   const active=()=>awake && draug.ready && draug.root.visible && fight.health>0
   function struck(contact:Contact){
-    if(!active() || !fight.strike(strike.mighty ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y),strike.force))return
+    if(!active())return
+    const {mighty,force,opens}=strike.blow
+    const told=fight.strike(mighty ? 2 : 1,hitZone(contact.point[1]-draug.root.position.y),force,{from:last,opens})
+    if(!told)return
+    if(told==='caught'){
+      strike.contact(true)
+      feedback('block')
+      return
+    }
     feedback('hit')
     if (!fight.health) {
       stone.defeat()
       collapse = fallRig(draug.root, ground)
       linger = 1.65
-      say('The draug fades. Return to the stone and press N.')
+      say('The draug fades.')
     }
   }
   function update(dt:number,at:{x:number;z:number},outside:boolean,defence:Defence,guardYaw?:number){
     collapse?.restore()
+    last={x:at.x,z:at.z}
     if(loaded!==game.deltas){
       linger = 0
       loaded=game.deltas
@@ -103,21 +114,20 @@ export function barrowWatch(scene:Scene,game:GameState,strike:Strike,ground:(x:n
         feedback('hurt')
         if(result==='defeat'){
           game.clock.skip(8*3600)
-          say('The draug drives you away. Eight hours pass before you recover.')
+          say('The draug drives you off. Eight hours lost.')
           draug.root.visible=false
           return
         }
-        say('Draug · '+(3-fight.hits)+' hits before defeat')
       }
     }
     const p=fight.at
     const y=ground(p.x,p.z)
     draug.root.position.set(p.x,y,p.z)
-    draug.root.rotation.y=fight.bearing??Math.atan2(p.x-at.x,p.z-at.z)
+    draug.root.rotation.y=fight.facing
     glow.visible=draug.ready
     glow.position.set(p.x+.95*Math.sin(draug.root.rotation.y+Math.PI+.65),y+2,
       p.z+.95*Math.cos(draug.root.rotation.y+Math.PI+.65))
-    draug.show(dt,fight.clip,1,ground,fight.blows)
+    draug.show(dt,fight.clip,{floor:ground,blows:fight.blows,tempo:fight.tempo,covers:fight.covers,caught:fight.caught})
     Object.assign(capsule,{...p,y0:y+.36,y1:y+1.5})
   }
   const health=()=>({name:'Draug',hp:fight.health,max:fight.max,player:3-fight.hits,warning:fight.attacking,engaged:active()})

@@ -170,6 +170,7 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     }
     return closest
   }
+  /** What to tell of a hit ('' when its health bar tells it), or undefined when there was none. */
   function hit(id: string, weapon: 'arrow' | 'spear' | 'blade' | 'snare' = 'arrow') {
     sync()
     const q = herd.find(a => a.site.id === id)
@@ -181,14 +182,14 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
       // Wounded prey bolts, within its clearing.
       if (!q.site.danger) q.escape = 2
       save(q)
-      return q.site.name+' · '+q.health+' hits left'
+      return q.site.danger ? '' : q.site.name+' hit'
     }
     q.chasing=false
     q.state = 'down'
     q.speed = 0
     save(q)
     if (weapon==='arrow') practice(game, 'archery', 2)
-    return q.site.name + ' down. Approach and press N to dress it before midnight.'
+    return q.site.name + ' down'
   }
   function nearby(p: Walker) {
     return herd.find(q => q.state === 'down' && !absent(q) && Math.hypot(q.x-p.x,q.z-p.z) < 2.6)
@@ -201,37 +202,35 @@ export function hunt(game: GameState, ground: Ground, cover?: Cover) {
     const pack = game.bag.inventory.clone()
     if ((q.site.portions && !pack.addAll({ item: q.site.meat, count: q.site.portions })) ||
         !pack.addAll({ item: 'northbound:game-hide', count: 1 }))
-      return 'Make room for both meat and hide, then try again.'
+      return 'No room for the meat and hide.'
     if(q.site.kind==='stag' && !pack.addAll({item:'northbound:stag-antlers',count:1}))
-      return 'Make room for the antlers as well, then try again.'
+      return 'No room for the antlers.'
     game.bag.inventory.adopt(pack)
     q.state = 'taken'
     save(q)
     if (q.site.kind === 'elk') {
       takeElk(game)
       q.away = true
-      return 'Venison ×' + q.site.portions + ' and a hide from the bull. Go and tell Ketil.'
+      return 'Venison ×' + q.site.portions + ' and a hide · Tell Ketil'
     }
-    if(q.site.kind==='stag')return 'Venison ×'+q.site.portions+' and a hide · Stag antlers ×1. Ketil buys both hide and antlers.'
-    if (!q.site.portions) return 'Game hide ×1 · Tan it or sell to Ketil.'
-    return pack.registry.get(q.site.meat).name + ' ×' + q.site.portions + ' and a hide. Asmund buys meat, Ketil buys hides.'
+    if(q.site.kind==='stag')return 'Venison ×'+q.site.portions+' and a hide · Stag antlers ×1'
+    if (!q.site.portions) return 'Game hide ×1'
+    return pack.registry.get(q.site.meat).name + ' ×' + q.site.portions + ' and a hide'
   }
   function hint(p: Walker) {
-    const foe = herd.find(q=>q.chasing && q.windup) ?? herd.find(q=>q.chasing)
-    if (foe) return (foe.windup ? 'Guard now! ' : '') + foe.site.name +
-      ' · B to guard · 8 to dodge'
+    // One that attacks has its name and health over it (src/ui/combat-health.ts).
+    if (herd.some(q=>q.chasing)) return ''
     const down = nearby(p)
-    if (down) return 'N · Dress ' + down.site.name.toLowerCase()
+    if (down) return '[N] Dress ' + down.site.name.toLowerCase()
     const job = camp.work(p,false)
     if (job) return job
     const sign=trace(p)
-    if(sign)return sign.name+' tracks · '+sign.direction+' · N to inspect'
+    if(sign)return '[N] '+sign.name+' tracks'
     // The elk first: it is what the player came for.
     for (const q of [...herd].sort((a, b) => +(b.site.kind === 'elk') - +(a.site.kind === 'elk'))) {
       if (q.state === 'taken' || absent(q) || Math.abs(p.z-q.z)>6 || p.x < q.site.low-3 || p.x > 3) continue
-      if (q.state === 'down') return q.site.name + ' down · Approach to collect'
-      if (q.site.danger) return q.site.name + ' tracks · Beware of predators west of the trail'
-      return q.site.name + ' tracks · ' + (p.x > q.x ? 'West' : 'East') + ' · C to walk quietly'
+      if (q.state === 'down') return q.site.name + ' down · ' + Math.round(Math.hypot(p.x-q.x,p.z-q.z)) + ' m'
+      return q.site.name + ' tracks · ' + (p.x > q.x ? 'west' : 'east')
     }
     return ''
   }

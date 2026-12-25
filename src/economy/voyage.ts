@@ -121,7 +121,7 @@ export function voyageHome(game: GameState) {
   game.deltas.revert(voyageId)
   const p = ports[v.p]
   const end = outcome(v)
-  if (end.lost) return `Your knarr limps home from ${p.name} after ${end.storms === 1 ? 'a storm' : `${end.storms} storm days`}. The cargo went over the side; the crew are alive.`
+  if (end.lost) return 'Your knarr limps home. The cargo is lost.'
   const chest = hasHolding(game) ? chestInventory(game) : undefined
   const brought: string[] = []
   const put = (item: string, count: number) => {
@@ -132,11 +132,10 @@ export function voyageHome(game: GameState) {
   if (end.silver) put(silver, end.silver)
   for (const [item, count] of p.returns) {
     put(item, count)
-    brought.push(`${count} ${game.bag.inventory.registry.get(item).name.toLowerCase()}`)
+    brought.push(`${game.bag.inventory.registry.get(item).name.toLowerCase()} ×${count}`)
   }
   if (chest) saveChest(game, chest)
-  const hold = brought.length ? `, and ${brought.join(' and ')} from the hold` : ''
-  return `Your knarr is home from ${p.name}: ${end.silver} silver${hold}, in your chest.`
+  return ['Your knarr is home', `${end.silver} silver`, ...brought].join(' · ')
 }
 
 // Dialogue with Asmund: voyage-south, voyage-north.

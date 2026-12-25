@@ -86,7 +86,7 @@ export class Encounters {
     }
     if (distance(p, den) > 2.85) return
     if (remembered(game, victory) && !remembered(game, prize)) {
-      if (!use) return 'N · Take the troll’s pledged silver'
+      if (!use) return '[N] Take the troll’s pledged silver'
       if (!game.bag.inventory.addAll({ item: 'northbound:silver-penny', count: 47 }))
         return 'Make room for the pledged silver.'
       remember(game, prize)
@@ -96,8 +96,8 @@ export class Encounters {
     if (!this.available()) return
     if (remembered(game, victory)) return
     if (!armed && remembered(game, 'troll')) return 'Stone troll · Draw steel to challenge him.'
-    if (!armed) return use ? undefined : 'N · Hear the troll · Draw steel for a duel'
-    if (!use) return 'N · Challenge the stone troll · Three hits and you fall'
+    if (!armed) return use ? undefined : '[N] Hear the troll · Draw steel for a duel'
+    if (!use) return '[N] Challenge the stone troll · Three hits and you fall'
     if (!this.ready) return 'Footsteps in the dark…'
     this.fight = new StoneDuel()
     this.fight.start()

@@ -52,14 +52,14 @@ test('he is out after dark on about half the nights, never the first', () => {
 
 test('his toll is a fifth of the purse, at least 5 or all of it, at most 30', () => {
   assert.deepEqual([0, 3, 20, 100, 500].map((n) => toll(carrying(n))), [0, 3, 5, 20, 30])
-  assert.match(demand(carrying(100)), /“20 silver, and you walk on/)
+  assert.match(demand(carrying(100)), /“20 silver, or we dance/)
   assert.match(demand(carrying(0)), /Empty purse/)
 })
 
 test('paying settles the night', () => {
   const game = carrying(100)
   at(game, outNight(), 22)
-  assert.match(pay(game), /You hand over 20 silver/)
+  assert.match(pay(game), /He takes 20 silver/)
   assert.equal(purseOf(game), 80)
   assert.equal(lurks(game), false)
   const later = outNight(outNight() + 1)
@@ -101,7 +101,7 @@ test('beating him returns what he took, with his purse, and Ulf pays a bounty on
 
   const next = outNight(n + 1)
   at(game, next, 22)
-  assert.match(beaten(game), /He leaves 6 silver, fresh cod ×6, 20 silver\. Tell Ulf\./)
+  assert.match(beaten(game), /leaves 6 silver, fresh cod ×6, 20 silver\. Tell Ulf\./)
   assert.equal(purseOf(game), 20 + purse + 20)
   assert.equal(game.bag.inventory.count(cod), 6)
   assert.deepEqual(outlawNotes(game), ['Ulf owes you a bounty for the outlaw.'])

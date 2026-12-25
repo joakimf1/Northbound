@@ -57,7 +57,8 @@ test('the skiff rows and steers in deep water and stops at the pier and the cove
 
 test('a bite lands one cod; movement cancels the cast and the rest period survives Continue', () => {
   const { game, trip } = fishingStart()
-  assert.match(trip.interact()!, /cast/)
+  assert.equal(trip.interact(), undefined)
+  assert.equal(trip.stage, 'waiting')
   run(trip, 4, 1)
   assert.equal(trip.stage, 'idle')
   run(trip, 140)
@@ -112,10 +113,11 @@ test('a missed bite gives no fish and a full bag holds the catch on the line', (
   assert.equal(trip.stage, 'landed')
   assert.equal(bag.count(freshCod), 0)
   bag.takeAt(bag.capacity - 1, 1)
-  assert.match(trip.interact()!, /Caught/)
+  assert.match(trip.interact()!, /fresh cod/)
   assert.equal(bag.count(freshCod), 1)
   trip.restore([mooring.x, mooring.z, mooring.yaw])
-  assert.match(trip.interact()!, /tied up/)
+  assert.equal(trip.interact(), '')
+  assert.equal(trip.aboard, false)
   trip.save()
   assert.equal(game.deltas.get(skiffId), undefined)
 })

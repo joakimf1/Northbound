@@ -244,3 +244,12 @@ test('the recovery lets go for someone who walks on, and the string is remembere
   strike.update(0, blade)
   assert.equal(strike.id, weapons.sword.light[1])
 })
+
+test('only a kick or a shield throws a guard aside', () => {
+  for (const [kind, opens] of [['light', false], ['heavy', false], ['kick', true], ['bash', true]] as const) {
+    const blade = drawn(), strike = new Strike()
+    strike.press(blade, kind, 1, 'sword')
+    strike.update(0, blade)
+    assert.equal(strike.blow.opens, opens, kind)
+  }
+})

@@ -16,6 +16,8 @@ const archeryData = archeryUrls.map((url) => readFileSync('dist' + url).toString
 const dummy = readFileSync('dist' + dummyUrl).toString('base64')
 const sheetUrls = ['/assets/items/pictures.webp', '/assets/items/clothes.webp']
 const sheets = sheetUrls.map((url) => readFileSync('dist' + url).toString('base64'))
+const musicUrl = '/assets/music/players.bin'
+const music = readFileSync('dist' + musicUrl).toString('base64')
 const page = html
   .replace(
     /<link rel="stylesheet"[^>]*href="\/([^"]+)"[^>]*>/,
@@ -32,6 +34,7 @@ const page = html
         .replace(meshyUrl, 'data:model/gltf-binary;base64,' + meshy)
         .replace(seaxUrl, 'data:model/gltf-binary;base64,' + seax)
         .replace(dummyUrl, 'data:model/gltf-binary;base64,' + dummy)
+        .replace(musicUrl, 'data:application/octet-stream;base64,' + music)
         // The residents and his other clothes stay separate files (31 MB),
         // fetched by relative path.
         // Hosts that serve dist/assets beside the page (an artifact published
@@ -50,7 +53,7 @@ const page = html
       if (archeryData.some((data) => !code.includes(data)))
         throw new Error('Archery URL not found')
       if (!code.includes(asset) || !code.includes(meshy) || !code.includes(seax) ||
-        !code.includes(dummy) || [...sheets, ...arms].some((data) => !code.includes(data)))
+        !code.includes(dummy) || !code.includes(music) || [...sheets, ...arms].some((data) => !code.includes(data)))
         throw new Error('Model URL not found')
       if (!code.includes('"assets/characters/"'))
         throw new Error('Residents path not found')

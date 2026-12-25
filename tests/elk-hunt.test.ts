@@ -63,16 +63,16 @@ test('the bull is wary, takes three arrows and dresses into venison and a hide',
   h.step(1 / 60, { x: elk.x + 7, z: elk.z, speed: 1.5 })
   assert.equal(elk.away, false)
   assert.ok(elk.speed > 2)
-  assert.match(h.hint({ x: -2, z: elk.z, speed: 0 }), /^Bull elk tracks/)
+  assert.match(h.hint({ x: -2, z: elk.z, speed: 0 }), /Bull elk tracks/)
   const from = { x: elk.x, y: elk.y + elk.site.chest, z: elk.z - 5 }
   assert.equal(h.cast(from, { ...from, z: elk.z + 5 })?.animal, elk.site.id)
-  assert.match(h.hit(elk.site.id)!, /2 hits left/)
+  assert.equal(h.hit(elk.site.id), 'Bull elk hit')
   // Wounded, he bolts.
   assert.ok(elk.escape > 0)
-  assert.match(h.hit(elk.site.id)!, /1 hits left/)
+  assert.equal(h.hit(elk.site.id), 'Bull elk hit')
   assert.match(h.hit(elk.site.id)!, /^Bull elk down/)
   const before = experience(game).archery
-  assert.match(h.dress({ x: elk.x, z: elk.z, speed: 0 })!, /^Venison ×5 and a hide from the bull/)
+  assert.match(h.dress({ x: elk.x, z: elk.z, speed: 0 })!, /^Venison ×5 and a hide · Tell Ketil/)
   assert.equal(game.bag.inventory.count('northbound:venison'), 5)
   assert.equal(game.bag.inventory.count('northbound:game-hide'), 1)
   assert.equal(elkAbroad(game), false)

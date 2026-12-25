@@ -3,13 +3,14 @@
 // an entry here; items declare the rigs they are fitted to (`rigs`).
 import type { SlotKind } from '../items/definitions.ts'
 
-export interface Socket {
+export type Place = readonly [number, number, number]
+export interface Socket<P = Place | 'fist'> {
   /** Regular expression source matched against bone names. */
   bone: string
-  /** Offset from the bone in metres, in the bone's own frame. */
-  position: readonly [number, number, number]
+  /** Offset from the bone in metres, in the bone's own frame, or in the closed hand by its handle. */
+  position: P
   /** Euler XYZ in degrees. */
-  rotation: readonly [number, number, number]
+  rotation: Place
   /**
    * The same bone of the other side, for what is worn in pairs. A model for
    * such a socket holds two nodes, `<name>_left` for `bone` and `<name>_right`
@@ -23,11 +24,11 @@ export interface Socket {
  * and in under the left arm. It stands in its own frame with +Y up and +Z
  * toward him, is moved in until it lies on what he wears, and leans with that.
  */
-export interface Carried extends Socket {
+export interface Carried extends Socket<Place> {
   /** What lies against him: places along it, half its breadth there and how far that is from its middle. */
   touches: readonly (readonly [along: number, half: number, inner: number])[]
   /** What the strap is fast to, over his shoulder and by the other side of him. */
-  rings: readonly [over: Socket['position'], under: Socket['position']]
+  rings: readonly [over: Place, under: Place]
   /** Where the strap goes over his shoulder and under his arm, metres from the bone. */
   shoulder: readonly [x: number, y: number]
   side: readonly [x: number, y: number]
@@ -36,10 +37,11 @@ export interface Carried extends Socket {
 export type Sockets = Partial<Record<Exclude<SlotKind, 'quiver'>, Socket>> & { quiver?: Carried }
 
 // Mixamo naming, shared by both Meshy rigs. Values tuned by eye against the
-// Meshy traveller; held items point their long axis along the bone's +Y.
+// Meshy traveller. What is held lies across the palm: a haft with its head on
+// the thumb's side and its edge over the knuckles, a shield before them.
 const mixamo: Sockets = {
-  mainHand: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [75, 0, 0] },
-  offHand: { bone: 'LeftHand$', position: [0, 0.09, 0.02], rotation: [0, 0, 0] },
+  mainHand: { bone: 'RightHand$', position: 'fist', rotation: [90, 0, 90] },
+  offHand: { bone: 'LeftHand$', position: 'fist', rotation: [0, 90, 0] },
   // Inverse head bind rotation. The joint sits 3 mm to one side of the nose.
   head: { bone: 'Head$', position: [-.003, 0, 0], rotation: [-6.78, 3.4, 3.82] },
   // Across the back, string outward, from the left hip to the right shoulder.
@@ -57,22 +59,15 @@ const mixamo: Sockets = {
   feet: { bone: 'LeftLeg$', pair: 'RightLeg$', position: [0, 0, 0], rotation: [0, 0, 0] },
 }
 
-/** The bow in the left hand while it is out (long axis up, string toward the archer). */
-export const bowGrip: Socket = {
-  bone: 'LeftHand$',
-  position: [0, 0.08, 0.02],
-  rotation: [0, 90, 0],
-}
-
 /**
  * Where a weapon family's sheath hangs while worn, per rig. The sheath is
  * built in the weapon's own frame (grip at the origin, blade along +Y), so
  * this places the sheathed weapon itself. Mixamo hips: +X is the
  * character's left, +Y up, +Z forward.
  */
-export interface Holster extends Socket {
+export interface Holster extends Socket<Place> {
   /** The way out from his body there, a unit vector: the sheath is moved along it until it lies against what he wears. */
-  out?: Socket['position']
+  out?: Place
   /** What must clear his clothes: places along the sheath, with half its breadth and half its thickness there. */
   touches?: readonly (readonly [along: number, half: number, thick: number])[]
   /** The straps it hangs in: from where on the sheath, to which side of his belt (degrees from the right toward the back), and the edges of that. */
@@ -112,14 +107,11 @@ const mixamoHolsters: Holsters = {
 }
 
 /**
- * Per weapon family, a grip that replaces the main-hand socket. The general
- * socket suits a hanging hand; a seax in the fighting stance points its
- * blade forward and slightly up, edge down (solved against Fight_Idle).
+ * Per weapon family, a grip that replaces the main-hand socket. A seax slants
+ * across the palm, so that its point is ahead of a hand that is held low.
  */
-// Matches the grip used by prop-pose, expressed as XYZ socket angles.
-export const haftGrip: Socket = {bone:'RightHand$',position:[0,.102,-.035],rotation:[90,0,90]}
 const mixamoGrips: Partial<Record<string, Socket>> = {
-  seax: { bone: 'RightHand$', position: [0, 0.07, 0.01], rotation: [43.7, -21.1, -30.3] },
+  seax: { bone: 'RightHand$', position: 'fist', rotation: [90, -40, 90] },
 }
 
 export const grips: Readonly<Record<string, typeof mixamoGrips>> = {

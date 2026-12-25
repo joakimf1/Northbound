@@ -18,11 +18,13 @@ import {
 import type { Equipment } from '../items/equipment.ts'
 import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
 import { heldProps } from '../items/ravnhavn-set.ts'
-import { haftGrip, findBone, grips, holsters, sockets, type Carried, type Holster, type Socket } from './sockets.ts'
+import { findBone, grips, holsters, sockets, type Carried, type Holster, type Socket } from './sockets.ts'
 import { baldric, lay } from './baldric.ts'
 import { against, hanger, suspend, underneath } from './sling.ts'
 import { overCloak, underCloak } from './cloth-motion.ts'
 import { hipsAndThighs, outside, trunk } from './outside.ts'
+import { shieldBar } from '../items/item-models.ts'
+import { seatIn } from './grasp.ts'
 import { ironHelmet } from '../items/helmet.ts'
 import { tuckCloth, tuckHair, type HairShell, type Tube } from './tuck.ts'
 
@@ -72,15 +74,16 @@ function weapon(family: string | undefined, twoHanded: boolean) {
   return g
 }
 
-/** A shield held on the forearm: face outward along the hand's +X. */
+/** A shield held by its bar, facing −x like the authored one. */
 function shield() {
   const g = new Group()
+  g.userData.handle = shieldBar
   const disc = new Mesh(new CylinderGeometry(0.4, 0.4, 0.035, 20), paint)
   disc.rotation.z = Math.PI / 2
-  disc.position.set(0.04, 0.12, 0)
+  disc.position.set(-0.04, 0.12, 0)
   disc.castShadow = true
   const boss = new Mesh(new SphereGeometry(0.07, 10, 8), steel)
-  boss.position.set(0.075, 0.12, 0)
+  boss.position.set(-0.075, 0.12, 0)
   g.add(disc, boss)
   return g
 }
@@ -126,8 +129,11 @@ function sides(node: Object3D) {
     return one && new Group().add(one)
   })
 }
-const mirrored = ({ position: [x, y, z], rotation: [a, b, c] }: Socket, bone: string): Socket =>
-  ({ bone, position: [-x, y, z], rotation: [a, -b, -c] })
+const mirrored = ({ position, rotation: [a, b, c] }: Socket, bone: string): Socket => ({
+  bone,
+  position: position === 'fist' ? position : [-position[0], position[1], position[2]],
+  rotation: [a, -b, -c],
+})
 
 const degrees = Math.PI / 180
 const held = new Matrix4(),
@@ -135,16 +141,21 @@ const held = new Matrix4(),
   turn = new Quaternion(),
   euler = new Euler()
 
+/** How `node` is turned on `bone`, and where it is, in the bone's own frame and in metres. */
+function lies(node: Object3D, bone: Object3D, { position, rotation }: Socket, at: Vector3, to: Quaternion) {
+  const [x, y, z] = rotation
+  to.setFromEuler(euler.set(x * degrees, y * degrees, z * degrees))
+  if (position === 'fist') seatIn(bone, node, to, at)
+  else at.set(...position)
+}
+
 /** Places `node` on `bone` at `socket`, in metres whatever the bone's scale. */
-function mount(node: Object3D, bone: Object3D, socket: Socket) {
+export function mount(node: Object3D, bone: Object3D, socket: Socket) {
   const scale = bone.getWorldScale(new Vector3()).x || 1
+  lies(node, bone, socket, node.position, turn)
+  node.position.divideScalar(scale)
+  node.quaternion.copy(turn)
   node.scale.setScalar(1 / scale)
-  node.position.set(...socket.position).divideScalar(scale)
-  node.rotation.set(
-    socket.rotation[0] * degrees,
-    socket.rotation[1] * degrees,
-    socket.rotation[2] * degrees,
-  )
   bone.add(node)
 }
 
@@ -253,8 +264,7 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
         if (old) clear(slot)
         const family = item.equip?.family ?? ''
         const carry = carryWeapons && slot==='mainHand' && heldProps.has(item.id)
-        const socket = carry ? haftGrip :
-          (slot === 'mainHand' ? grips[rigId]?.[family] : undefined) ??
+        const socket = (slot === 'mainHand' ? grips[rigId]?.[family] : undefined) ??
           sockets[rigId]![slot]!
         const bone = bones.get(findBone(socket, names) ?? '')
         if (!bone) continue
@@ -350,23 +360,13 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
      * Returns false when the slot has nothing sheathable.
      */
     gripTarget(slot: SlotKind, position: Vector3, quaternion: Quaternion) {
-      const s = shown.get(slot)?.sheathed
-      if (!s) return false
+      const { node, sheathed: s } = shown.get(slot) ?? {}
+      if (!node || !s) return false
       s.seat.updateWorldMatrix(true, false)
       const size = s.hand.getWorldScale(scale).x || 1
-      turn.setFromEuler(
-        euler.set(
-          s.socket.rotation[0] * degrees,
-          s.socket.rotation[1] * degrees,
-          s.socket.rotation[2] * degrees,
-        ),
-      )
+      lies(node, s.hand, s.socket, position, turn)
       held
-        .compose(
-          position.set(...s.socket.position).divideScalar(size),
-          turn,
-          unit.setScalar(1 / size),
-        )
+        .compose(position.divideScalar(size), turn, unit.setScalar(1 / size))
         .invert()
         .premultiply(s.seat.matrixWorld)
         .decompose(position, quaternion, scale)

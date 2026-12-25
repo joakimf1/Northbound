@@ -102,8 +102,8 @@ export function toll(game: GameState) {
 export function demand(game: GameState) {
   const t = toll(game)
   return t
-    ? `A man with an axe steps out of the trees: “${t} silver, and you walk on. Or we dance.”`
-    : 'A man with an axe steps out of the trees, looks you over and spits. “Empty purse? Then run along.”'
+    ? `“${t} silver, or we dance.”`
+    : '“Empty purse? Run along.”'
 }
 
 function settle(game: GameState, change: (s: Saved) => void) {
@@ -119,14 +119,14 @@ export function pay(game: GameState) {
   if (t) game.bag.inventory.take(silver, t)
   settle(game, () => {})
   return t
-    ? `You hand over ${t} silver. He weighs it, grins and steps back among the trees.`
+    ? `He takes ${t} silver and lets you pass.`
     : 'He waves you on.'
 }
 
 /** The player got far enough away. */
 export function escaped(game: GameState) {
   settle(game, () => {})
-  return 'You have outrun him. He does not follow past the fork.'
+  return 'You have outrun him.'
 }
 
 /** An item's worth to a robber: the best reference value any trader lists. */
@@ -170,7 +170,7 @@ export function robbed(game: GameState) {
   if (hostage) return releasedLine(heldForRansom(game))
   const name = goodsTaken ? game.bag.inventory.registry.get(goodsTaken[0]).name.toLowerCase() : ''
   const what = [taken ? `${taken} silver` : '', goodsTaken ? `${name} ×${goodsTaken[1]}` : ''].filter(Boolean).join(' and ')
-  return `You come to at the foot of the village trail, aching all over. ${what ? `The outlaw took ${what}.` : 'He found nothing worth taking.'} Ulf will want to hear of it.`
+  return what ? `The outlaw took ${what}. Tell Ulf.` : 'He found nothing worth taking. Tell Ulf.'
 }
 
 /** The player won the bout: he runs, dropping his purse and his loot. */
@@ -190,7 +190,7 @@ export function beaten(game: GameState) {
     after.owed = 1
   })
   tell(game, 'outlaw', guard)
-  return `The outlaw throws down his axe and runs for the trees. He leaves ${dropped.length ? dropped.join(', ') : 'nothing you can carry'}. Tell Ulf.`
+  return `The outlaw runs${dropped.length ? ' and leaves ' + dropped.join(', ') : ''}. Tell Ulf.`
 }
 
 /** Ulf's topic, offered while there is something to say about the outlaw. */

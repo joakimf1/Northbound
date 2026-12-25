@@ -83,7 +83,7 @@ function atStone(game: GameState, s: Spirit, name: string, use: boolean) {
   const day = dayNumber + Number(hour >= s.hour + 2)
   const key = prefix + 'gift/' + s.id
   const free = ringCalls(game, s) || day % 3 === 0 || remembered(game, s.id) || game.deltas.get(key) === day
-  if (!use) return 'N · ' + (free ? 'Read ' : 'Offer 1 dried fish · ') + name
+  if (!use) return '[N] ' + (free ? 'Read ' : 'Offer 1 dried fish · ') + name
   if (remembered(game, s.id)) return 'The carving has gone pale. The oath is kept.'
   remember(game, 'sign/' + s.id)
   if (!free) {
@@ -99,7 +99,7 @@ export type Passage = (to: Point, yaw: number) => void
 export function mystery(game: GameState, p: Point, ground: Ground, travel: Passage, use = false) {
   const inside = below(p)
   if (!inside && (p.x < 59 || p.x > 123 || p.z < 10 || p.z > 52)) return
-  const action = (label: string, run: () => string) => (use ? run() : 'N · ' + label)
+  const action = (label: string, run: () => string) => (use ? run() : '[N] ' + label)
   for (const s of spirits)
     if (inside === s.under && distance(s.at, p) < 2.85 && manifests(game, s))
       return action('Hear ' + s.name, () => accept(game, s))

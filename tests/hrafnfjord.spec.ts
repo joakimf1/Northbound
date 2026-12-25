@@ -22,7 +22,7 @@ for(const view of ['view-pier','ironwood'])test('Hrafnfjord from '+view,async({p
     await expect(hint).toContainText('to Ravnhavn')
   }else {
     await frames(7)
-    await expect(hint).toContainText('Ironwood')
+    await expect(page.locator('body > header h1')).toHaveText('Ironwood')
   }
   await page.screenshot({path:info.outputPath(view+'.png')})
   await page.keyboard.press('m')

@@ -76,5 +76,5 @@ test('local production and trade consume inputs, settle in silver and reset dail
   run('curing');run('curing')
   assert.equal(run('curing'),'Come back tomorrow.')
   game.clock.skip(86400)
-  assert.match(run('curing'),/Eydis/)
+  assert.equal(run('curing'),'+2 dried fish')
 })

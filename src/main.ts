@@ -3,7 +3,7 @@ import { below } from './hollows/layout.ts'
 import { motion as travelMotion } from './character/traversal.ts'
 import { wading } from './world/wading.ts'
 import { barrowWatch } from './world/barrow-view.ts'
-import { ravenbite, twoHands } from './items/armoury.ts'
+import { ravenbite } from './items/armoury.ts'
 import { footprints } from './world/footprints.ts'
 import { sprayBudget } from './world/watercourse.ts'
 
@@ -26,6 +26,7 @@ import { heldProps } from './items/ravnhavn-set.ts'
 import { appearanceEditor } from './ui/appearance.ts'
 import { boardingMotion } from './seafaring/boarding-motion.ts'
 import { boatControls } from './ui/boat-controls.ts'
+import { grasp } from './character/grasp.ts'
 import { rowingPose } from './character/rowing.ts'
 import { fishingTrip } from './seafaring/fishing.ts'
 import { sailingTrip } from './seafaring/sailing-trip.ts'
@@ -50,7 +51,7 @@ import { requestNotes } from './economy/requests.ts'
 import { topics } from './npc/topics.ts'
 import { playTick } from './simulation/play-tick.ts'
 import { roofFixed, timberLeft } from './world/holding-state.ts'
-import { roadTraffic, roadMarks } from './world/road-traffic.ts'
+import { roadTraffic, roadMarks, type Feedback } from './world/road-traffic.ts'
 import { localMap } from './ui/local-map.ts'
 import { fieldController } from './character/field-controller.ts'
 import { rainfall } from './world/seasons.ts'
@@ -70,9 +71,9 @@ import { contact, footsteps, footing } from './character/steps.ts'
 import { outfit } from './character/outfit.ts'
 import { lighting } from './core/lighting.ts'
 import './ui/style.css'
-// Kept out of the pure settings and captions modules, which tests import.
+// Kept out of the pure settings and screen modules, which tests import.
 import './ui/ui-scale.css'
-import './ui/captions.css'
+import './ui/hud.css'
 import { MathUtils, WebGLRenderer, PCFShadowMap } from 'three'
 import { createView } from './core/view.ts'
 import { FixedClock } from './core/clock.ts'
@@ -86,7 +87,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { mantle } from './character/mantle.ts'
 import { Animator } from './character/animation.ts'
 import { Motor, residentRadius } from './character/motor.ts'
-import { blocksCamera } from './character/camera-clearance.ts'
+import { blocksCamera, coversTraveller } from './character/camera-clearance.ts'
 import { nearestFirst } from './core/draw-order.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import './core/shadow-filter.ts'
@@ -134,11 +135,15 @@ import { manoeuvrePose } from './character/manoeuvre-pose.ts'
 import { foes as foesOf } from './combat/foes.ts'
 import { loadSparringPartner } from './character/sparring-partner.ts'
 import { encounterHint } from './ui/encounter-hint.ts'
-import { installKeymap } from './ui/keymap.ts'
+import { actions as keyActions, installKeymap, keyOf } from './ui/keymap.ts'
+import { movedKeys } from './ui/keys.ts'
+import { line } from './ui/hud.ts'
 import { applyScale, loadSettings } from './ui/settings.ts'
 import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
 import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
+import { music } from './music/music.ts'
+import { dangerFrom, moodAt } from './music/scene.ts'
 import { itemModel } from './items/item-models.ts'
 import { loadItemAssets, loadWarGear } from './items/item-assets.ts'
 import { packView } from './ui/pack-view.ts'
@@ -146,7 +151,7 @@ import './ui/fieldbook.css'
 import './ui/inventory.css'
 import { inventoryPanel } from './ui/inventory.ts'
 import { groundFor, hashStart as startAt, isStart } from './boot/hash-starts.ts'
-import { arrive, finishGuide, objective, skipGuide, steps as guideSteps } from './npc/first-day.ts'
+import { arrive, finishGuide, objective, skipGuide } from './npc/first-day.ts'
 import { known } from './npc/whereabouts.ts'
 import { chooseBackground } from './npc/backgrounds.ts'
 import { questMarks } from './npc/quest-marks.ts'
@@ -170,7 +175,21 @@ const access: SettingsHost = {
   settings: loadSettings(),
   keymap: { capture() {}, cancel() {}, refresh() {} },
 }
-access.keymap = installKeymap(() => access.settings.keys)
+const layer = installKeymap(() => access.settings.keys)
+/** The key an action's usual code is on now, for the keys drawn on screen. */
+const tellKeys = () =>
+  movedKeys((code) => {
+    const action = keyActions.find((a) => a.code === code)
+    return action ? keyOf(access.settings.keys, action) : code
+  })
+access.keymap = {
+  ...layer,
+  refresh() {
+    layer.refresh()
+    tellKeys()
+  },
+}
+tellKeys()
 applyScale(access.settings.scale)
 
 async function start() {
@@ -361,7 +380,7 @@ async function start() {
     if (!n) return
     bag.inventory.add({ item: arrowItem, count: n })
     belongings.refresh()
-    menu.say(`You pull ${n} arrow${n === 1 ? '' : 's'} from the straw.`)
+    menu.say(`${n} arrow${n === 1 ? '' : 's'} back`)
   })
     .then((loaded) => (archery = loaded))
     .catch((error) => console.warn('Archery unavailable', error))
@@ -386,11 +405,7 @@ async function start() {
   let talking: ReturnType<typeof talk> | undefined
   panels.register('talking', () => !!talking?.active)
   // Ketil's challenge at the archery range.
-  const contestBoard = document.createElement('div')
-  contestBoard.id = 'contest'
-  contestBoard.hidden = true
-  contestBoard.setAttribute('aria-live', 'polite')
-  document.body.append(contestBoard)
+  const contestBoard = line('contest', 'top')
   const contest = archeryContest({
     game,
     village: () => residents?.village,
@@ -400,10 +415,7 @@ async function start() {
     arrows: () => arrowsLeft(bag),
     hour: () => (cycle.clock.state.seconds % 86400) / 3600,
     twang: () => playCombat('swing', 0.3),
-    display: (text) => {
-      contestBoard.hidden = text === undefined
-      contestBoard.textContent = text ?? ''
-    },
+    display: contestBoard.show,
   })
   if (location.hash !== '#procedural')
     loadResidents(scene, vale.land.height)
@@ -511,17 +523,16 @@ async function start() {
   }
   function travel(place: 'course' | 'pier' | 'trail') {
     if (aboard() || boarding.active) {
-      menu.say('Tie up at the pier before going ashore.')
+      menu.say('Tie up at the pier first.')
       return
     }
     reset(place, true)
   }
   const input = keyboard(travel)
   // The first day (src/npc/first-day.ts): the arrival card of a plain new
-  // game, the objective line under the compass and a toast for each step.
+  // game and the goal under the compass.
   const arrival = arrivalCard(input.clear)
   const goalLine = objectiveLine()
-  let goalStep = 0
   // Where people are (src/npc/whereabouts.ts): live on the map, and the one
   // the player chose to follow points the compass until they reach them.
   let following: string | undefined
@@ -581,6 +592,7 @@ async function start() {
         resetGame(game)
         contest.reset()
         tip.hide()
+        work.begin()
         following = undefined
         // A plain start (no test or review hash) comes ashore at the pier with Ragnar's letter.
         const plain = !isStart(location.hash)
@@ -588,7 +600,6 @@ async function start() {
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
         hashStart()
         refreshBelongings()
-        goalStep = 0
         if (plain) {
           // Off the boat, looking up at the village.
           startFrom('#view-pier')
@@ -603,8 +614,8 @@ async function start() {
       },
       async continueGame(file) {
         setFlying(false)
-        goalStep = 0
         tip.hide()
+        work.begin()
         following = undefined
         try {
           const at = restoreGame(game, file, {
@@ -659,10 +670,11 @@ async function start() {
             input.clear()
             airborne = false
             menu.close()
-            menu.say(`Travelled to ${to.name}.`)
             return undefined
           },
+          meetRaiders: (band) => traffic.meet(band),
         }) : undefined),
+      view: () => panel.open(),
       economy: {
         label: () => levelNames[economyLevel(game)],
         cycle: () => levelNames[cycleEconomyLevel(game)],
@@ -676,7 +688,7 @@ async function start() {
     window.addEventListener('keydown', (e) => {
       if (e.code !== 'KeyO' || e.repeat || panels.anyOpen() || aboard() || boarding.active) return
       setFlying(!flight)
-      menu.say(flight ? 'Flying: Space rises, C sinks, Shift is fast. O lands.' : 'Landed.')
+      menu.say(flight ? '[Space] Up  [C] Down  [O] Land' : '')
     })
   const holding = holdingPanel(game, input.clear, refreshBelongings)
   panels.register('holding', () => holding.active)
@@ -684,7 +696,7 @@ async function start() {
   const trading = tradePanel(game, input.clear, refreshBelongings)
   panels.register('trading', () => trading.active)
   onImprove((skill, title) =>
-    menu.say(`${skillNames[skill]} improved: you are now ${title.toLowerCase()}.`),
+    menu.say(`${skillNames[skill]} · ${title}`),
   )
   const notebook = journalPanel(game, () => !panels.anyOpen('notebook'), input.clear)
   panels.register('notebook', () => notebook.active)
@@ -757,10 +769,17 @@ async function start() {
     },
     menu.say,
   )
-  const combatFeedback = (sound:'hurt'|'hit'|'swing'|'block'|'parry')=>{
+  const combatFeedback:Feedback = (sound,from)=>{
     if (sound==='parry') guard.parried()
-    playCombat(sound==='hurt'?'hit':sound==='parry'?'block':sound)
-    if(sound!=='swing')impact.hit(sound==='hit'?strike.force:.35)
+    playCombat(sound==='hurt'?'hit':sound==='parry'||sound==='opened'?'block':sound)
+    if(sound!=='swing')impact.hit(sound==='hit'?strike.force:sound==='opened'?.6:.35)
+    if(sound==='opened'){
+      guard.broken()
+      if (strike.playing && !strike.committed) strike.reset()
+      field.stop()
+      if (from && !immortal) moves.driveBack(from,outside.current)
+      meshy?.flinch()
+    }
     if(sound==='hurt') {
       if (meshy) stainCloth(meshy.model, .58)
       motor.injure('body')
@@ -796,7 +815,7 @@ async function start() {
     at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
     panel.preview==='Live' && !panels.anyOpen(),()=>outside.current,trading.open,
-    menu.say,()=>belongings.refresh(),combatFeedback,()=>strike.blow)
+    menu.say,()=>belongings.refresh(),combatFeedback,strike)
   arms.targets.push(...traffic.targets)
   for (const q of hunting.herd.filter(q => q.site.danger)) {
     arms.targets.push({
@@ -820,7 +839,7 @@ async function start() {
       },
       struck: () => {
         const result = hunting.hit(q.site.id, 'blade')
-        if (result) {
+        if (result !== undefined) {
           playCombat('hit', .8)
           impact.hit(strike.force)
           if (q.state === 'down') menu.say(result)
@@ -829,6 +848,7 @@ async function start() {
     })
   }
   const health = combatHealth(camera,arms.targets)
+  const orchestra = music((line) => captions.say(line))
   const autosaveNow = () => {
     if (!menu.active) void saver.autosave()
   }
@@ -853,7 +873,7 @@ async function start() {
       const held = panels.anyOpen()
       if (held) input.clear()
       else playTick(game, step, { tick: (s) => saver.tick(s), say: menu.say, refresh: refreshBelongings })
-      const command = input.read(aboard() ? 0 : view.yaw)
+      const command = input.read(aboard() ? 0 : view.heading)
       // A stroke, a drawn bow or a guard decides where the traveller faces.
       if(strike.committed || guard.held || bow.aiming) command.stance='stand'
       arms.steer(command, motor.current)
@@ -905,7 +925,7 @@ async function start() {
       ) {
         // Fell off the world and was put back: stand, without the fall's pose.
         if (motor === outside && iceOn(cycle.clock.state.seconds) !== 'none' && calmed(before.x, before.z) > .5)
-          menu.say('The ice gave way. Ottar hauled you out and back to the pier.')
+          menu.say('The ice gave way. Ottar hauled you out.')
         input.clear()
         airborne = false
         if (meshy) meshy.reset()
@@ -942,7 +962,7 @@ async function start() {
             game.clock.skip(1800)
             outside.reset(trailhead, vale.land.height(trailhead.x, trailhead.z))
             view.reset()
-            menu.say('Hunters brought you back to Ravnhavn. Half an hour has passed.')
+            menu.say('Hunters brought you back to Ravnhavn.')
           }
         }
         outside.setResidents([...solidBodies(), ...vales.bodies, ...hunting.bodies(outside.current)])
@@ -1011,8 +1031,9 @@ async function start() {
       armed:armedInHills(),speed:pose.speed,guard:defence(),guardYaw:immortal?undefined:pose.yaw+guard.angle,
       evading:moves.active?.kind==='step'||moves.active?.kind==='roll'
     })
-    work(pose,outsideVisible)
-    if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
+    work.update(pose,outsideVisible,game.playSeconds)
+    if(!menu.active)traffic.update(trading.active?0:frame,{x:pose.x,z:pose.z,yaw:pose.yaw,swings:strike.committed,
+      mighty:strike.committed && strike.mighty},outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
     {
       camera.getWorldDirection(listenDir)
       const targets: Target[] = markers
@@ -1021,15 +1042,12 @@ async function start() {
       if (standing.quest(deliveryId) === 'active')
         targets.push({ x: 3.6, z: 14, kind: 'quest', label: 'Delivery' })
       if (standing.has(ownHolding))
-        targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Your smallholding' })
+        targets.push({ x: house.x, z: house.z, kind: 'home', label: 'Home' })
       const goal = objective(game)
-      if (goal) {
-        if (goalStep && goal.number > goalStep)
-          menu.say(`Done: ${guideSteps[goalStep - 1]!.title}. Next: ${goal.step.title}.`)
-        goalStep = goal.number
-        const at = goalSpot()
-        if (at) targets.push({ x: at.x, z: at.z, kind: 'quest', label: at.label })
-      }
+      const told = goal && access.settings.objectives && !panels.anyOpen() && motor === outside
+      const goalAt = goal && goalSpot()
+      // The goal line names it and tells how far; the compass shows the way.
+      if (goalAt) targets.push({ x: goalAt.x, z: goalAt.z, kind: 'quest', label: told ? '' : goalAt.label })
       // Ketil's elk: the bull's ground while he is abroad, then Ketil.
       if (elkAbroad(game)) targets.push({ ...elkGround, kind: 'quest', label: 'Elk' })
       else if (stageOf(game, elkQuest) === 'tracking') {
@@ -1042,12 +1060,10 @@ async function start() {
         if (!at) following = undefined
         else if (Math.hypot(at.x - pose.x, at.z - pose.z) < 3) {
           following = undefined
-          menu.say(`You have found ${name}.`)
         } else targets.push({ x: at.x, z: at.z, kind: 'marker', label: name })
       }
       if (finishGuide(game)) {
-        goalStep = 0
-        menu.say('Ravnhavn is your home now. The journal (L) has ideas for what to do next.')
+        menu.say('Ravnhavn is your home now  [L] Ideas')
       }
       if (game.playSeconds - tipChecked >= 1 || game.playSeconds < tipChecked) {
         tipChecked = game.playSeconds
@@ -1070,6 +1086,7 @@ async function start() {
                 drawn: blade.state === 'drawn',
                 aiming: bow.aiming,
                 hunted: hunting.herd.some((q) => q.chasing),
+                facing: traffic.facing,
                 played: game.playSeconds,
               }, game.playSeconds - tipAt)
             : undefined
@@ -1078,11 +1095,7 @@ async function start() {
           tip.show(shown.text, tipShown)
         }
       }
-      goalLine.show(
-        goal?.number,
-        guideSteps.length,
-        goal && access.settings.objectives && !panels.anyOpen() && motor === outside ? goal.text : undefined,
-      )
+      goalLine.show(told ? goal.short : undefined, goalAt && Math.hypot(goalAt.x - pose.x, goalAt.z - pose.z))
       compass.update(
         headingOf(Math.atan2(-listenDir.x, -listenDir.z)),
         pose,
@@ -1114,6 +1127,7 @@ async function start() {
         frame,
         market,
       )
+      orchestra(dt, { mood: moodAt(pose, hour, aboard()), danger: dangerFrom(arms.targets, pose) })
     }
     // The shadow box follows the traveller in whole shadow-map texels, so
     // the shadows of houses and trees stay still while walking.
@@ -1192,7 +1206,7 @@ async function start() {
       // (src/combat/foes.ts), which lock the view on the foe.
       const handsDown=field.busy || !!pose.travel?.climb || (pose.travel?.crawl ?? 0)>.06
       if(handsDown) arms.stow()
-      const { fight, carried, sheathable } = arms.update({
+      const fight = arms.update({
         pose,
         frame,
         onBoat,
@@ -1231,18 +1245,13 @@ async function start() {
           motor.floor(x, y, z),
         )
       // A weapon clash can stop the stroke before either blade reaches a body.
-      const duelYaw = foes.update(pose, fight, bladeOut, onBoat, motor === outside)
-      const focus = duelYaw ?? (outsideVisible && !onBoat ? arms.follow(pose) : undefined)
-      view.lock(focus, duelYaw === undefined && focus !== undefined && arms.lowFocus)
+      const rival = foes.update(pose, fight, bladeOut, onBoat, motor === outside)
+      const focus = rival ?? (outsideVisible && !onBoat ? arms.follow(pose) : undefined)
+      view.watch(focus, bow.state !== 'away' ? 'behind' : !rival && arms.lowFocus ? 'above' : 'beside', arms.shielded)
       if (meshy) arms.sweep(pose)
-      const rightGrip = sheathable ? Math.max(blade.inHand ? 1 : 0, blade.reach) : Number(carried && !!bag.equipment.mainHand())
-      const supporting = carried && blade.inHand && twoHands(bag.equipment.mainHand()?.id)
-      const leftGrip = worn?.node('offHand')?.visible || supporting ? 1 : bow.inHand
-      const action = field.active
-      const grip = action && ['dress','horn','skin','stew','fish','meat','chisel','angle'].includes(action.kind) ? action.weight * .8 : 0
-      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands,
-        onBoat || handsDown || freeHands ? grip : rightGrip * (1 - bow.inHand) + .65 * bow.inHand,
-        onBoat || handsDown || freeHands ? (action?.kind === 'stew' || action?.kind === 'chisel' ? grip : 0) : leftGrip)
+      sit(boatView, atFerry ? 0 : seat, atFerry ? 0 : hands)
+      // Everything is where it should be: the hands close round what they hold.
+      if (meshy) grasp(meshy.model).update(frame)
       if (meshy) moveCloth(meshy.model, fight, pose, windStrength.value, atFerry ? 0 : seat, travelWear(meshy.model).x)
       const next = meshy ? meshy.phase : animation.phase
       if (
@@ -1313,7 +1322,7 @@ async function start() {
     // hidden for this frame instead (camera-clearance.ts).
     if (motor === outside)
       for (const body of solidBodies()) {
-        const hidden = blocksCamera(camera.position, body, residentRadius)
+        const hidden = blocksCamera(camera.position, body, residentRadius) || coversTraveller(camera.position, pose, body, residentRadius)
         // Brand, like the residents, is not drawn far away (90 m).
         const brand = body.id === 'sparring-partner'
         if (!hidden && !brand) continue

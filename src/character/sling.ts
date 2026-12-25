@@ -3,7 +3,7 @@
 // until it lies against what he wears (outside.ts), and the straps follow that.
 import { CylinderGeometry, DoubleSide, Euler, Group, LatheGeometry, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3, type SkinnedMesh } from 'three'
 import type { Outside, Weights } from './outside.ts'
-import type { Holster, Socket } from './sockets.ts'
+import type { Holster, Socket, Place } from './sockets.ts'
 import { between, Straps } from './straps.ts'
 
 const brass = new MeshStandardMaterial({ color: 0x8a6c3a, metalness: 0.35, roughness: 0.5, side: DoubleSide })
@@ -42,7 +42,7 @@ const degrees = Math.PI / 180
 export const turned = ([x, y, z]: Socket['rotation']) => new Quaternion().setFromEuler(new Euler(x * degrees, y * degrees, z * degrees))
 
 /** Where the sheath goes on him: `holster`, moved along its `out` until none of it is in his clothes. */
-export function against({ bone, position, rotation, out, touches }: Holster, body: Outside): Socket {
+export function against({ bone, position, rotation, out, touches }: Holster, body: Outside): Socket<Place> {
   if (!out || !touches) return { bone, position, rotation }
   const at = new Vector3(...position), turn = turned(rotation), way = new Vector3(...out), p = new Vector3()
   let slide = -Infinity
@@ -58,7 +58,7 @@ export function against({ bone, position, rotation, out, touches }: Holster, bod
 const width = .027
 
 /** What a sheath at `place` hangs from his belt in: a strap for each of the holster's, up over the belt and held by a stud below it. */
-export function suspend({ straps }: Holster, place: Socket, { hit, body, bone, made }: Outside): SkinnedMesh | undefined {
+export function suspend({ straps }: Holster, place: Socket<Place>, { hit, body, bone, made }: Outside): SkinnedMesh | undefined {
   if (!straps || !body) return
   const all = new Straps(), at = new Vector3(...place.position), turn = turned(place.rotation), from = new Vector3(), out = new Vector3()
   const hips: Weights = new Map([[bone, 1]])
@@ -120,7 +120,7 @@ export function suspend({ straps }: Holster, place: Socket, { hit, body, bone, m
 }
 
 /** The line a cloak falls over when the sheath is at `place`, where his skin is made. */
-export function underneath({ under }: Holster, place: Socket, { made }: Outside) {
+export function underneath({ under }: Holster, place: Socket<Place>, { made }: Outside) {
   const turn = turned(place.rotation), at = new Vector3(...place.position)
   return under?.map(([along, edge]) => new Vector3(0, along, -edge).applyQuaternion(turn).add(at).applyMatrix4(made))
 }

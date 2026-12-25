@@ -17,8 +17,9 @@ export const wayposts=sites.filter(s=>s.kind==='sign').map(s=>({
     :[arm(salt,815,true),arm(fish,815,true),arm(salt,815,false)],
 }))
 export function directions(x:number,z:number){
-  const p=wayposts.find(p=>Math.hypot(x-p.x,z-p.z)<12)
-  return p?.arms.map(a=>a.name+' '+a.distance+' m').join('   ·   ')
+  // The boards can be read from the road; close up, the text helps.
+  const p=wayposts.find(p=>Math.hypot(x-p.x,z-p.z)<5)
+  return p?.arms.map(a=>a.name+' '+a.distance+' m').join(' · ')
 }
 
 // Each vane points down the actual first road segment. A shared texture

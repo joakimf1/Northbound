@@ -97,7 +97,7 @@ test('the reckoning day cools Hallvard, starts talk and stops his sales until pa
   // The reckoning comes as the day is settled.
   setDay(game, 45)
   const lines = settleEstate(game)
-  assert.equal(lines[0], 'The hall’s reckoning day has passed and you have not paid. Hallvard waits for 10 silver.')
+  assert.equal(lines[0], 'Reckoning day is past. You owe the hall 10 silver.')
   assert.equal(friendship(game), 26)
   const talk = game.deltas.get(rumoursId) as { k: string }[]
   assert.equal(talk.at(-1)!.k, 'levy')
@@ -321,11 +321,11 @@ test('the flock eats a barley a day in winter; a hungry winter means no fleece i
   stock(game, goods.barley, 3)
   setDay(game, 95) // days 85–94: five of autumn, five of winter
   const lines = settleEstate(game)
-  assert.deepEqual(lines, ['Your smallholding: 5 wool into the chest.', 'There is no barley in your chest for the flock. Lean days make thin ewes.'])
+  assert.deepEqual(lines, ['Home · 5 wool', 'No barley left for the flock.'])
   assert.equal(chestInventory(game).count(goods.barley), 0)
   assert.deepEqual(leanWinter(game), { year: 1, lean: 2 })
   setDay(game, 110)
-  assert.deepEqual(settleEstate(game)[0], 'The ewes have gone hungry too long this winter. There will be no fleece in spring.')
+  assert.deepEqual(settleEstate(game)[0], 'The ewes went hungry too long: no fleece in spring.')
   setDay(game, 125)
   settleEstate(game)
   assert.ok(thinSpring(game, 124))

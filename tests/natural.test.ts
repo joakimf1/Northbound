@@ -8,7 +8,9 @@ import { Box3, Vector3, type Mesh, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { brigands, type Brigand } from '../src/character/brigands.ts'
 import { forms, weapons, type FormId } from '../src/character/forms.ts'
-import { foeAttacks } from '../src/combat/foe-attacks.ts'
+import { foeAttacks, type FoeAttack } from '../src/combat/foe-attacks.ts'
+import type { Manner } from '../src/combat/manners.ts'
+import { roadBands } from '../src/npc/raiders.ts'
 import { fighter, loadArms, melee, traveller } from './fighter.ts'
 import { itemModel } from '../src/items/item-models.ts'
 import { registry } from '../src/items/kit.ts'
@@ -116,7 +118,8 @@ for (const name of melee) for (const shield of [false, true]) {
       if (doing === 'striking') f.strike.press(f.blade, 'light', 1, f.style)
       for (let i = 0; i < 100; i++) {
         if (at.some((when) => Math.round(when * 60) === i)) f.actor.flinch(zone)
-        step(doing === 'on guard' ? 1 : 0)
+        // Raised as fast as src/character/guard.ts does.
+        step(doing === 'on guard' ? Math.min(1, (i + 1) / 60 / 0.16) : 0)
         see((i / 60).toFixed(2))
       }
       wrong.push(...eye.faults().map((fault) => `${doing}, struck in the ${zone} at ${at.join(' and ')}: ${fault}`))
@@ -125,19 +128,32 @@ for (const name of melee) for (const shield of [false, true]) {
   })
 }
 
-for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
-  test(`${id ?? 'Brand'}: every attack is one a body can do`, async () => {
-    const who = await opponent(id)
+/** What each of them strikes with, by how he fights (src/combat/manners.ts). */
+const strikesWith = {
+  axe: ['chop', 'cut', 'reap', 'combo'], spear: ['jab', 'jabs', 'drive', 'staff'], shield: ['cut', 'reap', 'shove'], knife: ['stab', 'slash'],
+} as const satisfies Record<Manner, readonly FoeAttack[]>
+const armed = new Map<string, [Brigand | undefined, Manner]>([['Brand', [undefined, 'axe']]])
+for (const id of Object.keys(brigands) as Brigand[]) armed.set(id, [id, 'axe'])
+for (const { person, manner } of Object.values(roadBands).flat(2)) {
+  const id = person.split('/')[0] as Brigand
+  armed.set(manner === 'axe' ? id : `${id} with ${manner === 'spear' ? 'a spear' : manner === 'shield' ? 'a shield' : 'a knife'}`, [id, manner])
+}
+for (const [name, [id, manner]] of armed) {
+  test(`${name}: every attack is one a body can do`, async () => {
+    const who = await opponent(id, manner)
     // Brand's shield is strapped to his arm.
-    const eye = watch(who.root, who.scene, id ? undefined : frostfangHands, id ? {} : { elbow: [-0.02, Infinity], forearm: [-Infinity, Infinity] })
+    // The rim passes the blade as the board comes up between two blows.
+    const own = !id ? { elbow: [-0.02, Infinity], forearm: [-Infinity, Infinity] } as const : manner === 'shield' ? { board: [-0.07, Infinity] } as const : {}
+    const eye = watch(who.root, who.scene, id ? undefined : frostfangHands, own)
     const wrong: string[] = []
     let count = 0
-    const attacks = ['chop', 'cut', 'reap', 'combo'] as const
-    for (const attack of attacks) for (const ahead of [false, true]) {
+    // Behind his shield whenever he does not strike.
+    const waits = { blocks: manner === 'shield' }
+    for (const attack of strikesWith[manner]) for (const ahead of [false, true]) {
       const { hits, length } = foeAttacks[attack]
       count++
       who.root.position.set(0, 0, 0)
-      for (let i = 0; i < 60; i++) who.step()
+      for (let i = 0; i < 60; i++) who.step(undefined, undefined, 1, waits)
       eye.see(who.held(), 'rest', { jumps: false })
       for (let t = 0; t < length; t += 1 / 60) {
         if (ahead && who.root.position.z > -0.6 && hits.some(([from]) => t >= from - 0.21 && t <= from + 0.14)) who.root.position.z -= 1 / 60
@@ -146,7 +162,7 @@ for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
       }
       // And back in his guard.
       for (let i = 0; i < 30; i++) {
-        who.step()
+        who.step(undefined, undefined, 1, waits)
         eye.see(who.held(), `${(i / 60).toFixed(2)} after`)
       }
       wrong.push(...eye.faults().map((fault) => `${attack}${ahead ? ' stepping in' : ''}: ${fault}`))
@@ -155,9 +171,9 @@ for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
   })
 }
 
-for (const id of [...(Object.keys(brigands) as Brigand[]), undefined]) {
-  test(`${id ?? 'Brand'}: takes a blow and covers himself as a body can`, async () => {
-    const who = await opponent(id)
+for (const [name, [id, manner]] of armed) {
+  test(`${name}: takes a blow and covers himself as a body can`, async () => {
+    const who = await opponent(id, manner)
     const eye = watch(who.root, who.scene, id ? undefined : frostfangHands, id ? {} : { elbow: [-0.02, Infinity], forearm: [-Infinity, Infinity] })
     const wrong: string[] = []
     let count = 0

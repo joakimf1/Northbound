@@ -32,12 +32,12 @@ async function start(page: Page) {
 test('a hole in the ice gives a cod', async ({ page }) => {
   const { frames, errors } = await start(page)
   const prompt = page.locator('#boat-hint')
-  await expect(prompt).toContainText('N · Cut a hole with Ottar’s chisel')
+  await expect(prompt).toContainText('N Cut a hole')
   await page.keyboard.press('n')
   await frames(3)
   await expect(prompt).toContainText('Cutting a hole')
   await frames(76)
-  await expect(prompt).toContainText('F · ')
+  await expect(prompt).toContainText('F Lower the line')
   await page.keyboard.press('f')
   await frames(3)
   await expect(prompt).toContainText('Watch the line')
@@ -45,7 +45,7 @@ test('a hole in the ice gives a cod', async ({ page }) => {
   let bitten = false
   for (let i = 0; i < 160 && !bitten; i++) {
     await frames(1)
-    bitten = /Pull up the cod/.test((await prompt.textContent()) ?? '')
+    bitten = /Pull it up/.test((await prompt.textContent()) ?? '')
   }
   expect(bitten).toBe(true)
   await page.keyboard.press('f')

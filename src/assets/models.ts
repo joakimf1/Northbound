@@ -37,6 +37,14 @@ export class Models {
   }
 
   async instantiate(id: string) {
+    const { spec, asset } = await this.source(id)
+    const root = clone(asset.scene)
+    root.scale.multiplyScalar(spec.metersPerUnit)
+    return { root, clips: asset.animations, rigId: spec.rigId }
+  }
+
+  /** The shared original, to read and never to change. */
+  async source(id: string) {
     const spec = this.manifest.get(id)
     if (!spec) throw new Error('Unregistered model: ' + id)
     if (!(spec.metersPerUnit > 0 && Number.isFinite(spec.metersPerUnit))) {
@@ -56,10 +64,7 @@ export class Models {
       )
       this.cache.set(id, source)
     }
-    const asset = await source
-    const root = clone(asset.scene)
-    root.scale.multiplyScalar(spec.metersPerUnit)
-    return { root, clips: asset.animations, rigId: spec.rigId }
+    return { spec, asset: await source }
   }
 
   // The portable export inlines models as base64 data URLs. Decode them here

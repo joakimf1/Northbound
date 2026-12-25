@@ -1,5 +1,5 @@
 import type { GameState } from '../save/session.ts'
-import { hasHolding } from './holding-state.ts'
+import { askFirst, hasHolding } from './holding-state.ts'
 import { sigrid } from './market-day.ts'
 import { dateOf } from '../simulation/calendar.ts'
 import { extraYield, practice } from '../simulation/skills.ts'
@@ -60,28 +60,36 @@ export function barleyStatus(game: GameState) {
   }
 }
 
+/** What F does at the plot, or how long there is to wait. */
+export function barleyPrompt(game: GameState) {
+  switch (barleyStage(game)) {
+    case 'sown':
+    case 'sprout':
+      return 'Barley · ripe in ' + remainingTime(game)
+    case 'ripe':
+      return '[F] Harvest barley'
+    default:
+      return frozen(game) ? 'Frozen until spring' : '[F] Sow barley'
+  }
+}
+
 /** Barley cannot be sown in frozen ground. */
 export const frozen = (game: GameState) =>
   dateOf(game.clock.state.seconds).season === 'winter'
 
 export function tendBarley(game: GameState) {
-  if (!hasHolding(game)) return 'Ask Hallvard about the smallholding first.'
+  if (!hasHolding(game)) return askFirst
   const stage = barleyStage(game)
   const inventory = game.bag.inventory
   if (stage === 'empty' || stage === 'cut') {
-    if (frozen(game)) return 'The ground is frozen. Sow again in spring.'
+    if (frozen(game)) return 'The ground is frozen.'
     if (!inventory.take(seed, 1))
-      return 'You need seed barley. Ask Sigrid at her farm or the market.'
+      return 'No seed. Ask Sigrid for some.'
     game.deltas.set(field, game.clock.state.seconds)
-    return 'Sown. The barley will be ready in six game hours.'
+    return 'Sown · ripe in 6 h'
   }
   if (stage !== 'ripe') {
-    return (
-      (stage === 'sown' ? 'Still under the soil. ' : 'Green shoots are up. ') +
-      'Harvest in ' +
-      remainingTime(game) +
-      ' game time.'
-    )
+    return 'Ripe in ' + remainingTime(game)
   }
 
   // Only commit the crop and reserve seed if the complete harvest fits.
@@ -91,11 +99,11 @@ export function tendBarley(game: GameState) {
     !next.addAll({ item: grain, count: crop }) ||
     !next.addAll({ item: seed, count: 1 })
   )
-    return 'Make room for the barley and the next sowing’s seed.'
+    return 'No room for the harvest.'
   inventory.adopt(next)
   game.deltas.set(field, 'cut')
   practice(game, 'farming', 1)
-  return `Harvested ${crop === 3 ? 'three' : crop === 4 ? 'four' : crop} barley and kept enough seed to sow again.`
+  return `Barley ×${crop} · seed kept`
 }
 
 export function barleyReply(game: GameState, speaker: string, topic: string) {

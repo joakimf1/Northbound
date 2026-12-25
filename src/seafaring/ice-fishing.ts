@@ -117,11 +117,11 @@ export function iceFishing(
 
   /** Why no hole can be cut here, or undefined where one can. */
   function refusal(w: Walker, x: number, z: number) {
-    if (iceInside(x, z) < thinRim + 0.35) return 'Too near the edge. The ice is thin beyond the spruce twigs.'
-    if (hooks.bed(x, z) > -hole.depth) return 'Too shallow here. Go further out for cod.'
+    if (iceInside(x, z) < thinRim + 0.35) return 'Too near the thin ice.'
+    if (hooks.bed(x, z) > -hole.depth) return 'Too shallow. Go further out.'
     const holes = holesIn(game)
-    if (holes.some((h) => Math.hypot(h.x - x, h.z - z) < hole.apart)) return 'Too close to the other hole. It would crack across.'
-    if (holes.length >= hole.most) return 'Enough holes for one day. The ice has to carry you home.'
+    if (holes.some((h) => Math.hypot(h.x - x, h.z - z) < hole.apart)) return 'Too close to the other hole.'
+    if (holes.length >= hole.most) return 'Enough holes for one day.'
   }
 
   /** The rod dips and jerks while a cod is on (field-pose.ts). */
@@ -136,7 +136,7 @@ export function iceFishing(
     get at() {
       return at
     },
-    /** N: cuts a hole in front of the traveller. */
+    /** N: cuts a hole in front of the traveller; '' once under way. */
     cut(w: Walker) {
       if (field.busy || !onIce(now(), w) || near(w)) return
       const x = w.x - Math.sin(w.yaw) * hole.reach, z = w.z - Math.cos(w.yaw) * hole.reach
@@ -149,10 +149,9 @@ export function iceFishing(
         finish() {
           if (iceOn(now()) !== 'firm') return
           store(game, [...holesIn(game), { x, z, cut: now(), taken: 0 }])
-          hooks.say('The chisel goes through, and dark water wells up.')
         },
       })
-      return 'Cutting a hole · Move to stop'
+      return ''
     },
     /** F by an open hole: lowers the line, or strikes. */
     use(w: Walker) {
@@ -160,7 +159,7 @@ export function iceFishing(
         const caught = at
         if (!game.bag.inventory.addAll({ item: freshCod, count: 1 })) {
           remaining = Math.max(remaining, 2)
-          return 'Your bag is full. Make room to land the cod.'
+          return 'Your bag is full.'
         }
         store(game, holesIn(game).map((h) => (h.x === caught.x && h.z === caught.z ? { ...h, taken: h.taken + 1 } : h)))
         rested = game.playSeconds + castRest(game)
@@ -169,25 +168,24 @@ export function iceFishing(
         tug()
         field.rise()
         hooks.refresh()
-        return 'You pull a cod up through the ice.'
+        return 'A fresh cod'
       }
       if (stage === 'waiting') {
         stop()
         field.rise()
-        return 'Line drawn up.'
+        return
       }
       if (field.busy || !onIce(now(), w)) return
       const h = near(w)
       if (!h) return
-      if (!game.bag.inventory.count(line)) return 'You need a fishing line. Ask Ottar on the pier.'
-      if (h.taken >= hole.cod) return 'The cod have moved on from this hole. Cut another.'
+      if (!game.bag.inventory.count(line)) return 'No line. Ottar on the pier lends one.'
+      if (h.taken >= hole.cod) return 'No more cod here. Cut another hole.'
       if (settling()) return
       hooks.ready()
       if (!field.start('angle', { target: target(h) })) return
       at = h
       stage = 'waiting'
       remaining = (4.6 + (casts++ % 3) * 1.3) * biteFactor(weatherAt(now()))
-      return 'Line lowered.'
     },
     step(dt: number) {
       if (stage === 'idle') return
@@ -208,21 +206,21 @@ export function iceFishing(
     },
     /** What the keys do here, if anything. */
     prompt(w: Walker) {
-      if (stage === 'bite') return 'F · Pull up the cod'
-      if (stage === 'waiting') return 'Watch the line · F to draw it up'
+      if (stage === 'bite') return '[F] Pull it up!'
+      if (stage === 'waiting') return 'Watch the line'
       if (!onIce(now(), w)) return
-      if (field.active?.kind === 'chisel') return 'Cutting a hole · Move to stop'
+      if (field.active?.kind === 'chisel') return 'Cutting a hole'
       if (field.busy) return
       const h = near(w)
       if (h) {
-        if (!game.bag.inventory.count(line)) return 'Fishing line required'
-        if (h.taken >= hole.cod) return 'The cod have moved on · Cut another hole'
-        return settling() ? 'Let the hole settle' : 'F · Lower the line'
+        if (!game.bag.inventory.count(line)) return 'No fishing line'
+        if (h.taken >= hole.cod) return 'No more cod here'
+        return settling() ? 'Let the hole settle' : '[F] Lower the line'
       }
       const inside = iceInside(w.x, w.z)
       if (inside < thinRim + 0.9) return 'The ice creaks · Turn back'
       const x = w.x - Math.sin(w.yaw) * hole.reach, z = w.z - Math.cos(w.yaw) * hole.reach
-      return refusal(w, x, z) ? undefined : 'N · Cut a hole with Ottar’s chisel'
+      return refusal(w, x, z) ? undefined : '[N] Cut a hole'
     },
     stop,
   }

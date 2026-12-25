@@ -45,7 +45,8 @@ export function fillQuiver(node: Object3D, count: number) {
 }
 
 const grip = new Vector3()
-export const grasp = 0.31
+/** How far into the time for a new arrow the hand has it. */
+export const taken = 0.31
 /** Reach behind the shoulder, pull clear of the rim, then bring the nock forward. */
 export function retrieve(
   node: Object3D,
@@ -53,8 +54,8 @@ export function retrieve(
   hand: Vector3,
   right: Vector3,
 ) {
-  const reach = smoothStep(phase / grasp)
-  const carry = smoothStep((phase - grasp) / (1 - grasp))
+  const reach = smoothStep(phase / taken)
+  const carry = smoothStep((phase - taken) / (1 - taken))
   node.localToWorld(grip.set(0, nock - 0.01, 0))
   grip.y += 0.23 * Math.sin(Math.PI * carry)
   grip.addScaledVector(right, 0.34 * Math.sin(Math.PI * carry))

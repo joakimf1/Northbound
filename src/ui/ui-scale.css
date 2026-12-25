@@ -15,30 +15,12 @@
   max-height: calc((100vh - 2rem) / var(--s));
 }
 
-/* Centred lines along the top and bottom. */
-:root.ui-scaled :is(#toast, #compass, #contest) {
-  transform: translateX(-50%) scale(var(--s));
-  transform-origin: 50% 0;
-  max-width: calc((100vw - 2rem) / var(--s));
-}
-:root.ui-scaled :is(#dialogue, #talk-hint, #boat-hint, #holding-hint, #range-hint, #encounter-hint) {
+/* The conversation, at the foot of the view. What lies over the world in play
+   takes the size into its letters instead (hud.css). */
+:root.ui-scaled #dialogue {
   transform: translateX(-50%) scale(var(--s));
   transform-origin: 50% 100%;
   max-width: calc((100vw - 2rem) / var(--s));
-}
-
-/* Corners. */
-:root.ui-scaled #bout {
-  transform: scale(var(--s));
-  transform-origin: 100% 0;
-}
-:root.ui-scaled #captions {
-  transform: scale(var(--s));
-  transform-origin: 0 100%;
-}
-:root.ui-scaled body > header {
-  transform: scale(var(--s));
-  transform-origin: 0 0;
 }
 
 /* The menus and the inventory fill the screen, so zoom serves there. */

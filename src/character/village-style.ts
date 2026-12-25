@@ -1,7 +1,7 @@
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, SkinnedMesh, Vector3, Vector4, type Object3D } from 'three'
 import { Models } from '../assets/models.ts'
 import { solveTwoBone } from './foot-ik.ts'
-import { residentGrip } from './resident-grip.ts'
+import { fistOf, grasp } from './grasp.ts'
 import { expression } from './expression.ts'
 
 // Measured eye midpoint, height, half separation and complexion per packed
@@ -71,30 +71,28 @@ function dress(actor: Object3D, role: Role, index: number) {
   return face
 }
 
+/** Half the thickness of the willow basket's handle. */
+const handleRadius = .0085
+
 function attach(actor: Object3D, role: Role, source: Object3D) {
   if (role === 'farmer-woman') {
     // Keep the existing carrier and its walking/kneeling visibility rules.
     const carrier = actor.children.find(c => c.children.some(n => n instanceof Mesh && n.geometry?.type === 'TorusGeometry'))
     const basket = source.getObjectByName('willow-basket')
     const hand = actor.getObjectByName('mixamorigRightHand')
-    const skin = actor.getObjectByProperty('isSkinnedMesh', true)
-    if (!carrier || !basket || !hand || !(skin instanceof SkinnedMesh)) return
-    const open = skin.geometry
-    residentGrip(actor, false)
-    const closed = skin.geometry
+    if (!carrier || !basket || !hand) return
     carrier.clear()
     const load = basket.clone()
     load.traverse(child => { child.castShadow = child.receiveShadow = true })
     carrier.add(load)
     // The old carrier is centred at the wrist. Move the handle into the
-    // curled palm while letting the basket hang upright as the arm swings.
-    const scale = hand.getWorldScale(new Vector3()).x
+    // closed hand while letting the basket hang upright as the arm swings.
+    const hands = grasp(actor)
     const upper = actor.getObjectByName('mixamorigRightArm')
     const lower = actor.getObjectByName('mixamorigRightForeArm')
     const wrist = new Vector3(), axis = new Vector3(), axisUp = new Vector3(0, 1, 0)
-    const grip = new Vector3(0, .102, -.035).divideScalar(scale)
+    const grip = fistOf(hand, handleRadius).divideScalar(hand.getWorldScale(new Vector3()).x)
     return () => {
-      skin.geometry = carrier.visible ? closed : open
       if (!carrier.visible || !actor.visible) return
       // Leave room for the rim alongside the skirt and lift the load clear
       // of the ground when kneeling. Keep the clip's fore/aft arm swing.
@@ -119,6 +117,7 @@ function attach(actor: Object3D, role: Role, source: Object3D) {
       load.rotation.y = Math.atan2(-axis.z, axis.x)
       load.position.copy(grip)
       hand.localToWorld(load.position)
+      hands.take('Right', load.position, axis.set(1, 0, 0).transformDirection(hand.matrixWorld), handleRadius)
       carrier.worldToLocal(load.position)
     }
   }

@@ -37,6 +37,7 @@ import { figure } from './figure-models.ts'
 import type { Person } from './figures.ts'
 import { groundWorkOf } from './ground-work.ts'
 import { footPlanter, setWorldRotation, type Floor } from './foot-ik.ts'
+import { grasp } from './grasp.ts'
 import type { ResidentBody } from './motor.ts'
 import { Village } from '../npc/village.ts'
 import type { AgentSample } from '../npc/agent.ts'
@@ -291,6 +292,7 @@ export async function spawnResident(resident: Resident, settler?: Settler) {
         planter!.plant(floor!, s.y, scratch.right, dt, 1, s.walking ? s.speed : 0)
       } else planter?.reset()
       work?.update(s, dt, talking)
+      grasp(root).update(dt)
       root.updateMatrixWorld(true)
       if (basket && rightHand) {
         basket.visible = s.walking || s.clip === 'Kneel'

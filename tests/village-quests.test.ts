@@ -69,7 +69,7 @@ test('Asmund’s tally: collect at the reeve, and Asmund knows if you kept some'
   assert.equal(quests.placePrompt(game, reeve), undefined)
   assert.match(talk.respond(asmund, 'tally')!, /harbour reeve at East Landing/)
   assert.equal(talk.offers(asmund, 'tally-back'), false)
-  assert.equal(quests.placePrompt(game, reeve), 'K · Show the reeve Asmund’s tally')
+  assert.equal(quests.placePrompt(game, reeve), '[K] Show the tally')
   assert.match(quests.placeWork(game, reeve)!, /counts out 10 silver/)
   assert.equal(stageOf(game, asmundTally), 'return')
   assert.equal(purse(game), debt)
@@ -87,9 +87,9 @@ test('at the reeve, Asmund’s one-step tally comes before the new boat', () => 
   const { game, talk } = settled()
   talk.respond(asmund, 'tally')
   game.deltas.set(missingBoat.state, 'found')
-  assert.equal(quests.placePrompt(game, reeve), 'K · Show the reeve Asmund’s tally')
+  assert.equal(quests.placePrompt(game, reeve), '[K] Show the tally')
   quests.placeWork(game, reeve)
-  assert.equal(quests.placePrompt(game, reeve), 'K · Buy back the boat (10 silver)')
+  assert.equal(quests.placePrompt(game, reeve), '[K] Buy back the boat · 10 silver')
 })
 
 test('Gunnar’s trade: Eirik takes him on for boards', () => {

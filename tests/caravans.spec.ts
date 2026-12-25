@@ -20,7 +20,7 @@ for(const view of ['caravan','ambush'])test('Hrafnfjord road · '+view,async({pa
     await expect(hint).toContainText('Escort')
     await page.keyboard.press('p')
     await frames(1)
-    await expect(hint).toContainText('Escorted')
+    await expect(hint).toHaveText(/^Escort · \d+ of \d+ m/)
     await page.keyboard.press('y')
     await expect(page.locator('#trade-panel')).toContainText('Salt road')
     await page.keyboard.press('Escape')
@@ -29,7 +29,9 @@ for(const view of ['caravan','ambush'])test('Hrafnfjord road · '+view,async({pa
     await page.keyboard.press('l')
     await expect(page.locator('#journal')).toContainText('Wanted for robbery')
   }else{
-    await expect(hint).toContainText('bounty')
+    // The raider's name and health stand over him, and nothing is said.
+    await expect(page.locator('.combat-meter:visible').first()).toBeVisible()
+    await expect(hint).toBeHidden()
   }
   expect(errors).toEqual([])
 })

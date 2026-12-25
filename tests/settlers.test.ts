@@ -1,11 +1,10 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { AnimationMixer, Group, SkinnedMesh, Vector3, type BufferAttribute, type BufferGeometry } from 'three'
-import { fists, type Side } from '../src/character/fist.ts'
 import { figures } from '../src/character/figures.ts'
 import { groundWork, groundWorkTimes } from '../src/character/ground-work.ts'
 import { outfits, wardrobe, type Figure } from '../src/character/outfits.ts'
-import { palmOf, stances } from '../src/character/stances.ts'
+import { stances } from '../src/character/stances.ts'
 import { visitors } from '../src/world/fair-folk.ts'
 import { locals } from '../src/world/outpost-roster.ts'
 import { anvil, hammerHead, malletHead, shaft, worn } from '../src/world/workpieces.ts'
@@ -86,47 +85,6 @@ for (const file of kneelers)
       reach = Math.max(reach, now.hands[0]!.distanceTo(low.hands[0]!), now.hands[1]!.distanceTo(low.hands[1]!))
     }
     assert.ok(reach > 0.1, 'the hands work')
-  })
-
-for (const file of ['npc-smith.glb', 'npc-shipwright.glb', 'npc-fisherman.glb', 'npc-settler-smith.glb', 'npc-settler-woodsman.glb'])
-  test(file + ' closes the hand round a shaft', async () => {
-    const { scene } = await bodyOf(file)
-    const root = new Group()
-    root.add(scene)
-    root.updateMatrixWorld(true)
-    const skin = root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh
-    // Where the thumbs are, found another way: at rest the palms face the thighs.
-    const thumbs = { Right: 1, Left: -1 }, toThumb = (side: Side) =>
-      new Vector3(thumbs[side], 0, 0).applyQuaternion(palmOf(skin, root.getObjectByName(`mixamorig${side}Hand`)!, thumbs[side], new Vector3(-1, 0, 0)))
-    const radius = 0.016, { holds, closed } = fists(root, { Right: radius, Left: radius })
-    const mesh = root.getObjectByProperty('isSkinnedMesh', true) as SkinnedMesh, open = mesh.geometry
-    closed(true)
-    assert.notEqual(mesh.geometry, open)
-    const point = new Vector3()
-    for (const side of ['Right', 'Left'] as Side[]) {
-      const { centre, along, ahead } = holds[side]!, bone = mesh.skeleton.bones.findIndex((b) => b.name === `mixamorig${side}Hand`)
-      assert.ok(Math.abs(along.dot(ahead)) < 1e-6 && Math.abs(along.length() - 1) < 1e-6)
-      assert.ok(along.dot(toThumb(side)) > 0.7, `${side}: the shaft comes out by the thumb, ${along.dot(toThumb(side)).toFixed(2)}`)
-      const size = mesh.skeleton.bones[bone]!.getWorldScale(new Vector3()).x, across = along.clone().cross(ahead)
-      const { position, skinIndex, skinWeight } = mesh.geometry.attributes, round = new Set<number>()
-      let inside = 0, near = 0
-      for (let i = 0; i < position!.count; i++) {
-        if (skinIndex!.getX(i) !== bone || skinWeight!.getX(i) < 0.9) continue
-        point.fromBufferAttribute(position!, i).applyMatrix4(mesh.bindMatrix).applyMatrix4(mesh.skeleton.boneInverses[bone]!).multiplyScalar(size).sub(centre)
-        assert.ok(point.length() < 0.22, 'nothing is flung out')
-        if (Math.abs(point.dot(along)) > 0.035) continue
-        const [x, y] = [point.dot(ahead), point.dot(across)], far = Math.hypot(x, y)
-        if (far > radius + 0.03) continue
-        near++
-        if (far < radius * 0.6) inside++
-        round.add(Math.floor(((Math.atan2(y, x) / Math.PI + 1) * 4) % 8))
-      }
-      assert.ok(round.size >= 7, `${side}: flesh on ${round.size} of 8 sides`)
-      // What sinks into the wood is hidden by it; most of the hand must not.
-      assert.ok(inside < near * 0.15, `${side}: ${inside} of ${near} points in the shaft`)
-    }
-    closed(false)
-    assert.equal(mesh.geometry, open)
   })
 
 test('tools and anvil are closed, smooth and turned outward', () => {

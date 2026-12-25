@@ -6,6 +6,7 @@ export function preferences() {
   const profile = document.querySelector<HTMLSelectElement>('#quality')!
   const framing = document.querySelector<HTMLSelectElement>('#framing')!
   const fov = document.querySelector<HTMLInputElement>('#fov')!
+  const music = document.querySelector<HTMLInputElement>('#music')!
   const flags = ['effects', 'sway', 'sound', 'ambience'].map((id) =>
     document.querySelector<HTMLInputElement>('#' + id)!,
   )
@@ -40,6 +41,7 @@ export function preferences() {
       profile.value = saved.quality
     if (['0', '1', '-1'].includes(saved?.framing)) framing.value = saved.framing
     if (Number.isFinite(saved?.fov)) fov.valueAsNumber = saved.fov
+    if (Number.isFinite(saved?.music)) music.valueAsNumber = saved.music
     for (const flag of flags)
       if (
         typeof saved?.[flag.id] === 'boolean' &&
@@ -57,6 +59,7 @@ export function preferences() {
           quality: profile.value,
           framing: framing.value,
           fov: fov.valueAsNumber,
+          music: music.valueAsNumber,
           chosen,
           tuned,
           ...Object.fromEntries(flags.map((f) => [f.id, f.checked])),
@@ -66,7 +69,7 @@ export function preferences() {
       /* Keep the current session usable in private browsing. */
     }
   }
-  for (const input of [profile, framing, fov, ...flags])
+  for (const input of [profile, framing, fov, music, ...flags])
     input.addEventListener('change', () => {
       if (!programmatic && (input === profile || input === effects)) {
         chosen = true
@@ -108,12 +111,8 @@ export function preferences() {
   })
   const hide = document.querySelector<HTMLButtonElement>('#hide')!
   function toggle() {
-    if (!document.body.classList.contains('clean')) {
-      if (!document.querySelector<HTMLElement>('#help')!.hidden)
-        document.querySelector<HTMLButtonElement>('#guide')!.click()
-      if (!document.querySelector<HTMLElement>('#settings')!.hidden)
-        document.querySelector<HTMLButtonElement>('#view')!.click()
-    }
+    if (!document.body.classList.contains('clean') && !document.querySelector<HTMLElement>('#settings')!.hidden)
+      document.querySelector<HTMLButtonElement>('#view-close')!.click()
     document.body.classList.toggle('clean')
   }
   hide.onclick = toggle

@@ -1,28 +1,16 @@
-// The objective line under the compass while the first day's guide runs
-// (src/npc/first-day.ts): the step number and what to do now. Quiet, never
-// a button; hidden with the interface, in panels and when turned off.
-import './objective.css'
+// The goal under the compass while the first day's guide runs
+// (src/npc/first-day.ts): what to do now, in a few words, and how far off it
+// is. Never a button; hidden with the interface, in panels and when turned off.
+import { line } from './hud.ts'
+import { distanceLabel } from './navigation.ts'
 
 export function objectiveLine() {
-  const line = document.createElement('div')
-  line.id = 'objective'
-  line.hidden = true
-  line.setAttribute('role', 'status')
-  line.setAttribute('aria-live', 'polite')
-  const step = document.createElement('b')
-  const text = document.createElement('span')
-  line.append(step, text)
-  document.body.append(line)
-  let shown = ''
+  const goal = line('objective', 'top')
+  goal.node.setAttribute('aria-live', 'polite')
   return {
-    /** Shows step `number` of `total` with `say`, or hides the line with undefined. */
-    show(number?: number, total?: number, say?: string) {
-      const key = say ? `${number}/${total} ${say}` : ''
-      if (key === shown) return
-      shown = key
-      line.hidden = !say
-      step.textContent = say ? `${number} of ${total}` : ''
-      text.textContent = say ?? ''
+    /** Shows the goal and the way left to it in metres, or hides the line. */
+    show(say?: string, metres?: number) {
+      goal.show(say && metres !== undefined && metres > 3 ? `${say} · ${distanceLabel(metres)}` : say)
     },
   }
 }

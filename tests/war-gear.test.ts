@@ -45,6 +45,8 @@ test('the war gear file holds a model of a sensible size for every item', async 
       assert.ok((model.userData.hairShell as HairShell).above > 0, name)
     } else if (slot === 'offHand') {
       assert.equal(family, 'shield')
+      assert.deepEqual(model.userData.handle.at, [-0.0115, 0.12, 0], name)
+      assert.deepEqual(model.userData.handle.along, [0, 0, 1], name)
       // The number the arm steers by is the board that is seen.
       const radius = boardRadius(model)
       assert.notEqual(model.userData.board, undefined, name)

@@ -41,7 +41,7 @@ test('fresh cod is checked on the two-second beat, whatever the step', () => {
     game.clock.state.seconds += 4 * SECONDS_PER_DAY
     while (game.playSeconds < 4.1) playTick(game, step, h)
     assert.equal(game.bag.inventory.count(goods.cod), 0)
-    assert.deepEqual(log.said, ['4 fresh cod have spoiled. Dried or sold, it keeps.'])
+    assert.deepEqual(log.said, ['4 fresh cod spoiled'])
     assert.equal(log.refreshed, 1)
   }
 })

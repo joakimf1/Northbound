@@ -9,39 +9,10 @@
   <body>
     <canvas aria-label="Hrafnfjord at sunrise"></canvas>
     <header>
-      <small>NORTHBOUND</small>
       <h1>Ravnhavn</h1>
-      <button id="journal-shortcut" type="button" aria-controls="journal" aria-expanded="false"
-        aria-keyshortcuts="L" hidden>Journal <kbd aria-hidden="true">L</kbd></button>
     </header>
-    <aside>
-      <div id="motion">Loading traveller…</div>
-      <div id="help" hidden>
-        <small>Temporary rig</small><br />WASD &nbsp; Move<br />F &nbsp; Talk<br />I &nbsp; Belongings<br />M &nbsp; Map of Ravnhavn<br />L &nbsp; Journal<br />C &nbsp; Walk /
-        jog<br />Shift &nbsp; Sprint<br />1 &nbsp; Sneak / crawl / stand<br />Space &nbsp; Jump / climb<br />8 / Shift+8 &nbsp; Dodge / roll<br />9 / Shift+9 &nbsp; Shove / takedown<br />0 &nbsp; Disarm<br />6 &nbsp; Sit / rise<br />7 &nbsp; Drink (Shift: waterskin)<br />N &nbsp; Inspect tracks / dress game<br />X &nbsp; Draw / sheathe seax<br />Click / Z &nbsp; Stab (draws first)<br />Right mouse / B &nbsp; Guard (just in time: parry)<br />2 &nbsp; Bow: hold right mouse to draw, click to loose<br />G &nbsp;
-        Auto-run<br />Q / E &nbsp; Turn camera<br />R &nbsp; Return to pier<br />H &nbsp; Cabin trail<br />
-        <label
-          >Inspect pose
-          <select id="pose"></select
-        ></label>
-        <button id="freeze">Pause pose</button>
-      </div>
-      <button id="guide" aria-expanded="false" aria-controls="help">
-        Controls &amp; poses
-      </button>
-    </aside>
-    <footer>
-      <span></span>
-      <nav aria-label="View controls">
-        <button id="view" aria-controls="settings" aria-expanded="false">
-          View
-        </button>
-        <button id="lab">Course (T)</button
-        ><button id="reset">Reset view</button>
-        <button id="stats" aria-pressed="false">Stats (F3)</button>
-      </nav>
-    </footer>
     <section id="settings" hidden aria-label="Camera and lighting">
+      <button id="view-close" type="button" aria-label="Close">×</button>
       <small>VIEW</small>
       <label
         >Time <b id="hour-label"></b
@@ -103,12 +74,25 @@
         glow</label
       >
       <label><input type="checkbox" id="sound" checked /> Footsteps</label>
+      <label
+        >Music <b id="loudness">60%</b
+        ><input id="music" type="range" min="0" max="100" step="5" value="60"
+      /></label>
       <div class="actions">
         <button id="fullscreen">Fullscreen</button>
         <button id="hide">Hide UI (U)</button>
+        <button id="reset">Reset view</button>
+        <button id="stats" aria-pressed="false">Stats (F3)</button>
+        <button id="lab">Course (T)</button>
       </div>
+      <label
+        >Pose
+        <select id="pose"></select
+      ></label>
+      <button id="freeze">Pause pose</button>
     </section>
     <output hidden></output>
+    <div id="motion">Loading traveller…</div>
     <p role="alert" hidden></p>
     <script type="module" src="/src/main.ts"></script>
   </body>

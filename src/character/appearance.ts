@@ -108,8 +108,7 @@ const complexion = `
 // `changed` is told when he has it on, for clothes may have to be fetched.
 export function travellerAppearance(model: Object3D, changed?: () => void) {
   const node = model.getObjectByName('char1')
-  if (!(node instanceof SkinnedMesh) || !(node.material instanceof MeshStandardMaterial)
-    || node.geometry.getAttribute('position').count !== 23877) return
+  if (!(node instanceof SkinnedMesh) || !(node.material instanceof MeshStandardMaterial)) return
   if (!node.userData.ownGeometry) {
     node.geometry = node.geometry.clone()
     node.userData.ownGeometry = true

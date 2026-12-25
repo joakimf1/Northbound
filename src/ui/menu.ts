@@ -2,6 +2,8 @@
 // game, Main menu). Both hold the player still while open. A small toast
 // confirms saves. DOM is built with textContent only.
 import { formatPlayTime } from '../save/session.ts'
+import { line } from './hud.ts'
+import { nameOf, tap } from './keys.ts'
 import type { SaveFile } from '../save/format.ts'
 
 export interface MenuActions {
@@ -28,6 +30,8 @@ export interface MenuActions {
    * `paused` is true in the pause menu (a game is running).
    */
   settings?: (panel: HTMLElement, back: () => void, paused: boolean) => void
+  /** Opens the View panel beside the running world (src/ui/lab.ts). */
+  view?: () => void
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(
@@ -45,19 +49,29 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
   const screen = make('section', '', 'menu')
   screen.id = 'menu'
   screen.setAttribute('role', 'dialog')
-  const toast = make('div', '', 'toast')
-  toast.id = 'toast'
-  toast.hidden = true
-  document.body.append(screen, toast)
+  document.body.append(screen)
+  const toast = line('toast', 'top')
+  // The one button on the screen: everything else is behind it.
+  const opener = make('button')
+  opener.id = 'menu-button'
+  opener.type = 'button'
+  opener.title = 'Menu (Esc)'
+  opener.setAttribute('aria-label', 'Menu')
+  opener.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg>'
+  opener.addEventListener('click', () => {
+    opener.blur()
+    if (mode === 'closed' && options.canPause()) pause()
+  })
+  document.body.append(opener)
 
   let mode: 'main' | 'pause' | 'closed' = 'main'
   let toastTimer = 0
 
+  /** A message under the compass: longer up the more there is to read. */
   function say(text: string) {
-    toast.textContent = text
-    toast.hidden = false
+    toast.show(text)
     clearTimeout(toastTimer)
-    toastTimer = window.setTimeout(() => (toast.hidden = true), 2500)
+    toastTimer = window.setTimeout(() => toast.show(), Math.max(2200, 900 + 48 * text.length))
   }
 
   function button(label: string, run: () => void | Promise<void>, disabled = false) {
@@ -183,8 +197,19 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
       make('div', '', 'choices'),
       saved,
     )
+    // The sheets, for whoever would rather point than remember a key.
+    const sheets = make('div', '', 'sheets')
+    for (const [label, code] of [['Map', 'KeyM'], ['Journal', 'KeyL'], ['Bag', 'KeyI']] as const) {
+      const sheet = button(label, () => {
+        close()
+        tap(code)
+      })
+      sheet.title = `${label} (${nameOf(code)})`
+      sheets.append(sheet)
+    }
     screen.children[1]!.append(
       button('Resume', close),
+      sheets,
       button('Save game', async () => {
         const ok = await actions.save()
         saved.textContent = ok ? 'Game saved.' : 'Saving failed.'
@@ -203,6 +228,12 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
           })]
         : []),
       ...(actions.settings ? [settingsButton(pause)] : []),
+      ...(actions.view
+        ? [button('View', () => {
+            close()
+            actions.view!()
+          })]
+        : []),
       button('Main menu', async () => {
         await actions.toMain()
         void main()

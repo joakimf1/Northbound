@@ -17,7 +17,7 @@ To find people, ask anyone **“Who else should I know here?”**: they name two
 
 ## Pack, journal and map
 
-Press I to see the traveller and carried items. Filter by Gear or Supplies, then select an item for its actions. The Journal button in the upper right or L opens Tasks. Choose People or Skills & estate for other records. On the local map (M), expand Follow on compass to choose a person. Select the same person again to stop following.
+Press I to see the traveller and carried items. Filter by Gear or Supplies, then select an item for its actions. L opens the journal at Tasks; choose People or Skills & estate for the other records. On the local map (M), expand Follow on compass to choose a person. Select the same person again to stop following.
 
 ## Weather on the road
 
@@ -57,7 +57,7 @@ Helmets, shields and guards for forearms and shins are for sale too. Torstein ha
 
 Use I to open the inventory and equip a weapon. X draws or stows it. Short weapons hang at the belt, while the Dane axe and spears travel on the back. Press 5 with melee gear equipped for a close front kick. Hold B or the right mouse button to guard. A and D angle the guard toward the sidestep. Face the incoming blow and raise the guard just before impact to parry and press Z within 0.72 seconds for a fast counter. B plus Z with a shield bashes unless a counter is available. A shield alone can guard and bash.
 
-The traveller tracks a nearby opponent during the wind-up and lowers the weapon against predators. Long points draw back for close thrusts. With a blade out the camera follows a nearby threat. Drag to adjust the view. Watch for an amber warning above an opponent winding up. A flash and a damage number mark a lost segment. The green meter shows how many hits you can still take in this encounter. In a friendly bout the meters count touches remaining. See [helmet and combat review](docs/review/combat-spacing/README.md).
+The traveller tracks a nearby opponent during the wind-up and lowers the weapon against predators. Long points draw back for close thrusts. With a blade out the camera keeps a nearby opponent in sight from the side, W goes toward them and A and D go round them. Drag to adjust the view. Watch for the exclamation mark over an opponent who is winding up. The bar over his head and your own at the foot of the view show how much each can still take in this encounter; in a friendly bout they count touches, and yours is only there while it matters. See [helmet and combat review](docs/review/combat-spacing/README.md).
 
 Blood on clothing and steel fades faster in rain. Practising with Brand leaves no stains. See [strike poses](docs/review/combat-weight/README.md).
 
@@ -67,7 +67,7 @@ Blood on clothing and steel fades faster in rain. Practising with Brand leaves n
 
 **Feet.** Holding A or D, running in or coming out of a dodge changes the opening stroke. With a weapon out and an opponent within a few steps, Space steps aside instead of jumping, and an attack pressed during the step follows straight out of it. You can walk out of a stroke once the blade is through.
 
-**Opponents** answer with a chop, a quick cut, a double stroke that comes back the same way, a string from low and high, and a kick that opens your guard if you only hide behind it. Brand, struck, is held there by the rest of your string, but then lifts his shield at the next one; a heavy blow or a kick goes through. The outlaws on the roads take five wounds and the draug eight. When he catches a weapon in guard it recoils, and that stroke can no longer hit anyone behind the guard. All of these numbers are proposed balance.
+**Opponents** answer with a chop, a quick cut, a double stroke that comes back the same way, a string from low and high, and a kick that opens your guard if you only hide behind it. Brand, struck, is held there by the rest of your string, but then lifts his shield at the next one; a heavy blow or a kick goes through. The raiders on the roads take five wounds and the draug eight. When he catches a weapon in guard it recoils, and that stroke can no longer hit anyone behind the guard. All of these numbers are proposed balance.
 
 Away from a fight, hold a direction and press 8 to sidestep or Shift + 8 to roll. With no direction the traveller retreats. Both moves use normal terrain collision. Rolling lowers the target for incoming axe blows. A low cut can still connect.
 
@@ -116,17 +116,17 @@ You can take Sigrid’s barley to Ravnhavn’s market. Use F to speak with resid
 
 M3.1 extends Ravnhavn with three houses, two farmsteads and a walk-in smithy. Follow the signs from the harbour or see [the layout](docs/RAVNHAVN_LAYOUT.md).
 
-M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.
+M2.9 adds wildlife around Ravnhavn. Press R to visit the pier in clear daylight and watch either side of the deck for fish rising and leaving ripples. The woodland has small flying insects in mild daylight. Esc → View → Nature and weather controls the ambient sound, including birds, shore and stream. Audio starts after interaction.
 
 The game autosaves every minute of play. Every ten minutes the previous autosave is also kept as a backup. If the newest save will not load, Continue uses the next one and says so. In the pause menu (Esc), Export save downloads the game as a JSON file. Import save on the main menu loads such a file, including saves from earlier versions, and keeps it as your manual save.
 
-M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
+M2.5 opens on a spring morning at 07:45. One day takes 48 minutes at normal speed. Use Esc → View → Clock to pause the calendar, then drag Time or switch Season. Try 23:00 with Clear weather and press R for the pier. Look up across the fjord. Weather and movement continue while the calendar is paused. Reloading resets the clock.
 
 The watch covers one or two crossings each day. The calendar fixes the patrol route and ambush timing, including on reload. Ask Ulf or Asmund for road news, or check the counters at Vikstrand and Ironwood. The Three Oars and Wind Gate show distances along the wagon roads. Use #waypost or #harbour-dusk with New Game to review the signs and dusk lights. Nature and weather controls woodland birds, leaves, the quay and forge. The separate footsteps setting covers wood, earth, stone, gravel, mud and snow.
 
 Three daily handcarts link the settlements. Salt leaves Ravnhavn at 07:45, dried fish leaves Vikstrand at 08:15 and iron leaves Ironwood at 09:30. L lists road conditions. On the regional chart green marks a wagon, blue a patrol and red an unguarded camp. Approach within four metres. Press Y to trade, P to escort or Shift+P to rob. Escort pay requires walking within 13 m for at least 120 m and arriving within 16 m of the destination with goods remaining. A robbery costs standing at the source and the watch pursues the player near crossings for one day. Press Y to claim deferred pay with space in the pack.
 
-Use a blade or arrows against raiders. B guards with a drawn blade. On the High road between Vikstrand and Ironwood two raiders take turns attacking and circling. A wounded survivor may surrender. Clearing the camp earns nine silver once and protects the road for a day. Three hits cost the traveller up to six silver. A lost fish shipment cuts Ironwood's smelting allowance from five to two. Sell dried fish to Runa until there are six in stock to restore the full shift. Review starts: #caravan and #ambush with New Game.
+Use a blade or arrows against raiders. B guards with a drawn blade. They do not all fight the same way: one presses with an axe, a spearman keeps you at the end of his point, one waits behind a shield and strikes from it, and one with a knife goes round for your back. The first time you meet each, one line says what gets past him: get inside the spear, open the shield with a kick, a shove or a heavy blow, and turn with the knife or sweep wide. Who waits at a camp changes from day to day, and on the High road between Vikstrand and Ironwood there are two at a time. A wounded survivor may surrender. Clearing the camp earns nine silver once and protects the road for a day. Three hits cost the traveller up to six silver. A lost fish shipment cuts Ironwood's smelting allowance from five to two. Sell dried fish to Runa until there are six in stock to restore the full shift. Review starts: #caravan and #ambush with New Game.
 
 Hrafnfjord now covers 4 × 4 km including sea. Open M and select Hrafnfjord · Routes to pin a stop on the compass, or 4 × 4 km for the whole region. Follow the trail past the falls to the fork. The higher road links the two new settlements.
 
@@ -137,7 +137,7 @@ Approach a local and press F when their name appears to hear a short remark. Wat
 Use N at the drying racks, market counters, sawyers, mine and furnace. Carry dried fish to Ironwood and iron bars back to Vikstrand. Work resets daily. Prices follow inventory, season and reputation. Roadside finds can be searched once. For review, start a new game at `#vikstrand`, `#ironwood` or `#iron-mine`.
 
 The original cove remains at the centre. Append #uplands to the page URL and reload for a forest start 260 m inland. H returns to Ravnhavn.
-M2.3 and M2.4 add woodland, upper falls and weather. Select View → Weather for manual previews. Auto now follows the world clock: each game day has its own weather, fair, misty, changeable, wet or a gale, changing every three game hours. A gale stops the ferry, Ottar’s skiff and the sailboat. Rain brings the cod to the line sooner. Ask Ottar whether the weather will hold, or look at the journal (L) for tomorrow’s outlook. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
+M2.3 and M2.4 add woodland, upper falls and weather. Select Esc → View → Weather for manual previews. Auto now follows the world clock: each game day has its own weather, fair, misty, changeable, wet or a gale, changing every three game hours. A gale stops the ferry, Ottar’s skiff and the sailboat. Rain brings the cod to the line sooner. Ask Ottar whether the weather will hold, or look at the journal (L) for tomorrow’s outlook. Reload with #market or #forge for the first M3 work sites. H returns to the trail. The new structures are exterior fixtures.
 M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier or follow the stream inland. The traveller is a temporary Meshy-generated character (add #procedural to the URL for the original fixture); the exterior-only cabin and horizon are visual development fixtures. The main settlement and streaming region come later.
 
 | Control | Action |
@@ -149,23 +149,24 @@ M1.7 opens on the cabin trail in a 300 × 300 m cove. Walk downhill to the pier 
 | N at a trail or carcass | Inspect tracks or dress game |
 | Space / G | Jump or climb while moving into an obstacle / toggle auto-run (W, S or Escape cancels) |
 | Drag / wheel | Orbit / zoom |
-| V / View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
-| View → Graphics | Low, Medium, High or Ultra. Desktop starts on High, a phone on Low and a tablet on Medium, with post-processing off on both; a frame-rate watchdog steps down once if a device stays under about 24 fps until you pick a setting yourself. Camera and sound settings remain independent. |
-| U / Escape | Toggle interface / restore it |
-| View | Toggle footsteps or enter fullscreen where supported |
+| V / Esc → View | Cycle centred and shoulder cameras / change field of view, motion and post-processing |
+| Esc → View → Graphics | Low, Medium, High or Ultra. Desktop starts on High, a phone on Low and a tablet on Medium, with post-processing off on both; a frame-rate watchdog steps down once if a device stays under about 24 fps until you pick a setting yourself. Camera and sound settings remain independent. |
+| U / Escape | Hide everything that lies over the world / show it again |
+| Esc → View | Toggle footsteps or enter fullscreen where supported |
+| Esc → View → Music | How loud the music is, from Off to 100%. Calm tunes come and go in the villages, on the road and at sea, with long silences; a fight brings drums and horns. |
 | Create character | Open it from the main menu before a new game. Hair and beard: 14 cuts of each and ten colours, the beard as his hair or in a colour of its own. Face and build: skin, eyes and four builds. Clothes: seven tunics, six pairs of trousers with their shoes, and a fur or leather mantle, one of three long cloaks or nothing over his shoulders, as they were made or in one of ten dyes. The cloaks fall over what he wears and carries, and move with the wind, your stride and your rowing pose. |
 | I | Equip a spear, sword, broad axe or round shield from a new game’s bag. Select a worn item and choose one of 15 styles under Finish. Each copy keeps its own appearance in the save. |
 | X / Z or click / B | Draw or stow / attack / guard. Press attack again during a stroke to chain a diagonal sword cut, overhead axe blow or high spear thrust. Press 5 to kick. B and Z together use the shield when equipped, unless a counter is ready. |
 | I → Appearance | The same choices while you play, in portrait or full view. Turn the figure, then Apply or Cancel. The browser remembers one look across saves. |
-| Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and View at the top, Sail and Cargo on a boat, Back closes a panel. Tap a conversation to move it on. |
+| Touch screen | A thumb on the left half moves (a light push walks); drag elsewhere to turn the view, pinch to zoom. Buttons: Jump, Strike, Guard (hold), Use (F), Draw (X), Bow (2), Run (toggle); Map, Bag and Journal at the top, Back closes a panel. What else you can do where you stand is written at the foot of the view, and the words are the button. Hold Strike for a heavy blow. Tap a conversation to move it on. |
 | X / click | Draw or sheathe the seax when it is equipped (I opens the inventory) / stab with it (a click while sheathed draws first). The straw dummy on the course (T) is for practice; Brand, west of the trailhead, spars to three touches when you come close with the seax drawn (append #yard to start beside him). |
 | M, then click | Local map: click the sheet to set or remove a gold marker (up to 5), or click a person (or their name under the map) to follow them; the compass strip at the top of the view shows markers, the person you follow, the active barley delivery and your smallholding with distances. |
 | 2, right button, Z | Bow. At the range (#view-range) ask Ketil to "test your aim" for a six-arrow contest from the mark; arrows stay in the straw until you pull them with F. |
 | T / R / H | Training course / reset to pier / return to cabin trail |
-| Controls & poses | Inspect or freeze a gait in place. Choose Live or close to resume |
+| Esc → View → Pose | Inspect or freeze a gait in place. Choose Live or close the panel to resume |
 | F3 | Frame and renderer counters |
-| Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls). The browser keeps these across saves. Camera shake follows View → Camera motion. |
-| Esc → Settings → Developer | Developer tools, only in `npm run dev`, in a Codespace or with `?dev` in the address, and only from the pause menu: flight, speed ×1 to ×10 for walking and flying, immortality (wolves, the bear, the draug, road raiders and the outlaw cannot wound you; Brand's bouts stay fair), silver, any item, time skips, a jump to the next market day or to the winter ice, travel to 18 places, befriend everyone, own every improvement, a finished longhouse and the hersir oath. Changes are real game state; a save keeps them. |
+| Settings (main or pause menu) | Rebind any game key (a key in use swaps places; Esc, Tab, Enter and F-keys stay fixed), set the interface size from 85% to 150%, and turn on captions for sounds (blows, the forge, the falls, gulls, music). The browser keeps these across saves. Camera shake follows Esc → View → Camera motion. |
+| Esc → Settings → Developer | Developer tools, only in `npm run dev`, in a Codespace or with `?dev` in the address, and only from the pause menu: flight, speed ×1 to ×10 for walking and flying, immortality (wolves, the bear, the draug, road raiders and the outlaw cannot wound you; Brand's bouts stay fair), silver, any item, time skips, a jump to the next market day or to the winter ice, travel to 18 places, a fight with any of the road raiders, befriend everyone, own every improvement, a finished longhouse and the hersir oath. Changes are real game state; a save keeps them. |
 | O (developer) | Fly or land. In flight Space rises, C sinks and Shift is fast; you pass through anything. Landing drops you onto the ground below. |
 
 From T, the left lane is a 22° incline, the center lane has eight steps, and the right lane is a 50° slope that should block ascent. Walk off the deck to test automatic recovery. Swimming comes later.
@@ -189,6 +190,10 @@ The smoke test serves the production build on port 4173. Set CHROMIUM_PATH to an
 Choose one path. For Git integration, connect the repository to Cloudflare Pages, use the repository root, set NODE_VERSION to 24, build with `npm run build` and publish only `dist`. Use a branch preview first. Verify the sky, water, camera and F3 panel before promoting main. No server functions or secrets are needed by the game.
 
 Alternatively, the checks workflow can publish a verified main push to an existing Cloudflare Pages Direct Upload project. Configure GitHub Actions secrets CLOUDFLARE_API_TOKEN (Pages edit access) and CLOUDFLARE_ACCOUNT_ID, then set the repository variable NORTHBOUND_PAGES_PROJECT to the project name. Leave it unset for Git integration. Pull requests never run the publish step. See [Cloudflare CI guide](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+## Credits
+
+The music is Northbound's own, played by recordings from two free libraries (CC0 1.0): the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) by Versilian Studios, and [VSCO 2: Community Edition](https://github.com/sgossner/VSCO-2-CE), recorded by Sam Gossner (Versilian Studios) and Simon Dalzell (Ivy Audio). Where everything else comes from is written in docs/ASSET_INTAKE.md.
 
 ## Read first
 - [AGENTS.md](AGENTS.md): development rules and workflow.

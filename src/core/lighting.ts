@@ -1,3 +1,4 @@
+import './brightest.ts'
 import { day, rays } from '../world/daylight.ts'
 import type { MirrorPass } from '../world/sea.ts'
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js'

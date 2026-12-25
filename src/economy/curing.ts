@@ -205,5 +205,5 @@ export function spoil(game: GameState) {
   }
   if (log.length) game.deltas.set(catchId, log)
   else game.deltas.revert(catchId)
-  if (rotten) return `${rotten} fresh cod ${rotten === 1 ? 'has' : 'have'} spoiled. Dried or sold, it keeps.`
+  if (rotten) return `${rotten} fresh cod spoiled`
 }

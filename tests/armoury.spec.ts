@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-test('journal shortcut and pack work with the armoury', async ({ page }, testInfo) => {
+test('the journal and the pack work with the armoury', async ({ page }, testInfo) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => {
@@ -24,11 +24,12 @@ test('journal shortcut and pack work with the armoury', async ({ page }, testInf
   await page.getByRole('button', { name: 'New Game' }).click()
   await expect(page.locator('#menu')).toBeHidden()
   await frames(2)
-  const shortcut = page.getByRole('button', { name: 'Journal', exact: true })
   const journal = page.getByRole('region', { name: 'Journal' })
-  await shortcut.click()
+  // One small button lies over the world; the pages are behind it.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.locator('#menu').getByRole('button', { name: 'Journal', exact: true }).click()
+  await expect(page.locator('#menu')).toBeHidden()
   await expect(journal).toBeVisible()
-  await expect(shortcut).toHaveAttribute('aria-expanded', 'true')
   await journal.getByRole('button', { name: 'People' }).click()
   await expect(journal.locator('.journal-jobs')).toBeHidden()
   await journal.getByRole('button', { name: 'Skills & estate' }).click()
@@ -37,12 +38,10 @@ test('journal shortcut and pack work with the armoury', async ({ page }, testInf
   await expect(journal.getByText('On hand')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(journal).toBeHidden()
-  await expect(shortcut).toBeFocused()
   await page.keyboard.press('l')
   await expect(journal).toBeVisible()
   await page.keyboard.press('l')
   await expect(journal).toBeHidden()
-  await expect(shortcut).toHaveAttribute('aria-expanded', 'false')
   async function equip(name: string) {
     await page.locator('.slot[title="'+name+'"]').click()
     await page.getByRole('button',{ name:'Equip', exact:true }).click()

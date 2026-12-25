@@ -1,107 +1,122 @@
+/* A hairline of health over each foe, and the player's own at the foot of the
+   view (hud.css has the letters). */
 #combat-health {
   position: fixed;
   inset: 0;
   z-index: 5;
-  pointer-events: none;
-  color: #fff1cf;
-  text-shadow:
-    0 1px 3px #000,
-    0 0 6px #120e0a;
-}
-body.clean #combat-health,
-#combat-health [hidden] {
-  display: none;
 }
 .combat-meter {
   position: absolute;
-  width: 106px;
+  width: 5.2em;
   text-align: center;
-  transform: translate(-50%, -100%) scale(var(--s, 1));
-  transform-origin: bottom center;
-  font:
-    600 13px/1.6 Georgia,
-    serif;
-  letter-spacing: 0.045em;
-  background: linear-gradient(90deg, transparent, #161410b8 26%, #161410b8 74%, transparent);
+  transform: translate(-50%, -100%);
+}
+.combat-meter span {
+  display: block;
+  margin: 0 -6em 0.15em;
+  font-size: 0.94em;
+  transition: opacity 0.5s;
+}
+.combat-meter.known:not(.threat) span {
+  opacity: 0;
 }
 .combat-meter[data-actor='player'] {
-  left: 3vw;
-  bottom: 62px;
-  width: 154px;
-  transform: scale(var(--s, 1));
-  transform-origin: bottom left;
+  position: static;
+  order: 9;
+  flex: none;
+  /* A row of its own under the prompts. */
+  width: 8.4em;
+  margin: 0 calc(50% - 4.2em);
+  transform: none;
+}
+.combat-meter[data-actor='player'] span {
+  display: none;
 }
 .health-track {
-  height: 7px;
   position: relative;
-  background: #241c19;
-  border: 1px solid #ceb886;
-  box-shadow: 0 1px 4px #000;
+  height: 3px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #0a12168c;
+  box-shadow: 0 0 0 1px #0a121673;
 }
 .health-track i {
   position: absolute;
   inset: 0;
-  background: #f6d99d;
+  background: #fff3cf;
 }
 .health-track i + i {
-  background: linear-gradient(#da7859, #982e24);
+  background: #d8644c;
 }
 .combat-meter[data-actor='player'] i + i {
-  background: linear-gradient(#aad0ba, #397269);
+  background: #e9f1e4;
 }
+/* One gap between each wound. */
 .health-track::after {
   content: '';
   position: absolute;
   inset: 0;
   background: repeating-linear-gradient(
     90deg,
-    transparent 0 calc(100% / var(--parts, 3) - 1px),
-    #30271fcc 0 calc(100% / var(--parts, 3))
+    transparent 0 calc(100% / var(--parts, 3) - 2px),
+    #0a1216 0 calc(100% / var(--parts, 3))
   );
 }
-.stroke-string {
-  position: absolute;
-  left: 50%;
-  bottom: 17vh;
-  margin: 0;
-  max-width: 92vw;
-  transform: translateX(-50%) scale(var(--s, 1));
-  transform-origin: bottom center;
-  white-space: nowrap;
-  font:
-    600 14px/1.6 Georgia,
-    serif;
-  letter-spacing: 0.05em;
+.combat-meter.threat span {
+  color: #ffc861;
+  font-size: 1.7em;
+  font-weight: 700;
+  line-height: 0.95;
 }
-.stroke-string span {
-  opacity: 0.62;
-}
-.stroke-string span + span::before {
-  content: '·';
-  margin: 0 0.55em;
-}
-.stroke-string span:last-child {
-  opacity: 1;
-  font-size: 17px;
-}
-.stroke-string span.mighty {
-  color: #ffce75;
-}
-.combat-meter b {
-  position: absolute;
-  left: 100%;
-  top: 2px;
-  color: #ffdf9b;
-  font-size: 18px;
-}
-.combat-meter.threat {
-  color: #ffce75;
-}
-.combat-meter.threat .health-track {
-  border-color: #ffbd64;
-  box-shadow: 0 0 7px #d76a26;
+.combat-meter.threat i + i {
+  background: #ffb84d;
 }
 .combat-meter.hit .health-track {
-  box-shadow: 0 0 7px #ffe4bc;
-  border-color: white;
+  box-shadow: 0 0 6px #ffe4bc;
+}
+/* Strikes from outside the picture: an arrow toward him. */
+.combat-meter[data-side='left']::before,
+.combat-meter[data-side='right']::before {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border: solid #ffc861;
+  border-width: 2px 0 0 2px;
+  filter: drop-shadow(0 1px 2px #000);
+}
+.combat-meter[data-side='left']::before {
+  left: -13px;
+  transform: rotate(-45deg);
+}
+.combat-meter[data-side='right']::before {
+  right: -13px;
+  transform: rotate(135deg);
+}
+
+/* A mark for each stroke of a string, and the name of the one that ends it. */
+.stroke-string {
+  order: 8;
+  flex: 0 0 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+  height: 1em;
+}
+.stroke-string i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fbf3e2;
+  box-shadow: 0 0 3px #0a1216;
+}
+.stroke-string i.mighty {
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  color: #ffce75;
+  font-style: normal;
 }

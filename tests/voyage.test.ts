@@ -113,7 +113,7 @@ test('a calm voyage south brings silver, salt and iron home to the chest', () =>
   assert.equal(end.lost, false)
   assert.equal(end.silver, Math.round(v.v * ports.south.rate))
   const name = (item: string) => game.bag.inventory.registry.get(item).name.toLowerCase()
-  assert.equal(voyageHome(game), `Your knarr is home from Kaupang: ${end.silver} silver, and 6 ${name(goods.salt)} and 3 ${name(goods.iron)} from the hold, in your chest.`)
+  assert.equal(voyageHome(game), `Your knarr is home · ${end.silver} silver · ${name(goods.salt)} ×6 · ${name(goods.iron)} ×3`)
   const chest = chestInventory(game)
   assert.equal(chest.count(silver), end.silver)
   assert.equal(chest.count(goods.salt), 6)
@@ -158,7 +158,7 @@ test('the play tick brings her home with a line', () => {
   let refreshed = 0
   const hooks = { tick() {}, say: (t: string) => said.push(t), refresh: () => refreshed++ }
   for (let i = 0; i < 3; i++) playTick(game, 1, hooks)
-  assert.ok(said.some((t) => /Your knarr is home from the northern fairs: \d+ silver, in your chest\./.test(t)), said.join(' | '))
+  assert.ok(said.some((t) => /Your knarr is home · \d+ silver$/.test(t)), said.join(' | '))
   assert.ok(refreshed > 0)
 })
 

@@ -46,7 +46,7 @@ export function trialAction(game: GameState, p: Point, use: boolean) {
     if (Math.hypot(p.x - x, p.z - z) > 1.55) continue
     const n = progress(game, t)
     if (n === 4) return
-    if (!use) return 'N · ' + (n === 3 ? 'Open ' : 'Read the lock of ') + t.name
+    if (!use) return '[N] ' + (n === 3 ? 'Open ' : 'Read the lock of ') + t.name
     if (n < 3) {
       game.deltas.set(prefix + t.id, n)
       return t.line + ' · ' + n + '/3'
@@ -61,7 +61,7 @@ export function trialAction(game: GameState, p: Point, use: boolean) {
     const { trial: t, mark, i } = pillar,
       n = progress(game, t)
     if (n >= 3) return
-    if (!use) return 'N · Press ' + mark + ' · ' + n + '/3'
+    if (!use) return '[N] Press ' + mark + ' · ' + n + '/3'
     const next = t.order[n] === i ? n + 1 : 0
     game.deltas.set(prefix + t.id, next)
     if (next === 3) return t.name + ' · Three stones burn. The bronze lock opens.'

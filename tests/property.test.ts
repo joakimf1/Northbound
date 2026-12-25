@@ -68,7 +68,7 @@ test('the lower field is Hallvard’s to sell once you hold the smallholding, an
   barleyReply(game, sigrid, 'seed-barley')
   assert.match(tendBarley(game), /Sown/)
   game.clock.state.seconds += harvestAfter
-  assert.match(tendBarley(game), /Harvested 7 barley/)
+  assert.match(tendBarley(game), /Barley ×7/)
   assert.equal(game.bag.inventory.count(grain), 7)
 })
 
@@ -184,7 +184,7 @@ test('a share is bought from Hallvard, sails from the next voyage and is paid on
   assert.deepEqual(shares(game), [1, 1])
   const earned = Math.round(payout(1))
   assert.equal(fate(1), 'home')
-  assert.equal(voyageEnds(game, 1), `The Raven is home. Hallvard holds ${earned * 2} silver for you.`)
+  assert.equal(voyageEnds(game, 1), `The Raven is home. Hallvard holds ${earned * 2} silver.`)
   assert.equal(owed(game), earned * 2)
   assert.equal(knarrPrompt(game, hallvard, 'knarr-pay'), `What did the Raven bring home for me? (${earned * 2} silver)`)
   assert.match(collectOwed(game), new RegExp(`^${earned * 2} silver, counted out`))
@@ -230,7 +230,7 @@ test('a sinking takes the shares aboard, not one bought after she sailed', () =>
   setDay(game, 92)
   buyShare(game) // bought while voyage 15 is at sea: sails from 16
   assert.deepEqual(shares(game), [14, 16])
-  assert.match(voyageEnds(game, 15)!, /went down with her cargo\. Your share is lost\./)
+  assert.match(voyageEnds(game, 15)!, /went down\. Your share is lost\./)
   assert.deepEqual(shares(game), [16])
   // The rebuild: voyages 16–20 do not sail, and the share waits for 21.
   for (let n = 16; n <= 20; n++) assert.equal(voyageEnds(game, n), undefined)
@@ -402,12 +402,12 @@ test('Arne’s ten days of work end up in the chest, with a line and a ledger', 
   give(game, coin, 60)
   hire(game)
   setDay(game, 1)
-  assert.deepEqual(settleEstate(game), ['Your smallholding: 3 barley into the chest.'])
+  assert.deepEqual(settleEstate(game), ['Home · 3 barley'])
   assert.equal(chestCount(game, goods.barley), 3)
   setDay(game, 10)
   assert.deepEqual(settleEstate(game), [
-    'Your smallholding: 27 barley into the chest.',
-    'Arne’s paid days are over. Gunnar can take him on again.',
+    'Home · 27 barley',
+    'Arne’s paid days are over.',
   ])
   assert.equal(chestCount(game, goods.barley), 30)
   setDay(game, 14)
@@ -427,7 +427,7 @@ test('the flock gives wool from spring to autumn, and a full chest wastes it', (
   // Rent paid far ahead, so only the flock speaks (tests/long-road.test.ts has the rent).
   game.deltas.set(levyId, [100, 0])
   setDay(game, 5)
-  assert.deepEqual(settleEstate(game), ['Your smallholding: 5 wool into the chest.'])
+  assert.deepEqual(settleEstate(game), ['Home · 5 wool'])
   assert.equal(ledger(game).at(-1)![1], '1 wool into the chest.')
   setDay(game, 89)
   settleEstate(game)
@@ -438,7 +438,7 @@ test('the flock gives wool from spring to autumn, and a full chest wastes it', (
   fodder.add({ item: goods.barley, count: 40 })
   saveChest(game, fodder)
   setDay(game, 119)
-  assert.deepEqual(settleEstate(game), ['Your smallholding: 1 wool into the chest.'], 'the last of autumn, then none in winter')
+  assert.deepEqual(settleEstate(game), ['Home · 1 wool'], 'the last of autumn, then none in winter')
   assert.equal(chestCount(game, goods.wool), 90)
   // A chest full of other things: the spring wool goes to waste, and says so.
   const chest = chestInventory(game)
@@ -446,12 +446,12 @@ test('the flock gives wool from spring to autumn, and a full chest wastes it', (
   for (let i = 0; i < chest.capacity; i++) if (!chest.at(i)) chest.placeAt(i, { item: 'northbound:seax', count: 1 })
   saveChest(game, chest)
   setDay(game, 123)
-  assert.deepEqual(settleEstate(game), ['Your chest is full: 3 wool went to waste.'])
+  assert.deepEqual(settleEstate(game), ['Your chest is full · 3 wool wasted'])
   assert.match(ledgerNotes(game)[0]!, /^Day \d+ of Spring · Your chest is full: 3 wool went to waste\.$/)
   // The storehouse makes room.
   ownAll(game, 'flock', 'storehouse')
   setDay(game, 126)
-  assert.deepEqual(settleEstate(game), ['Your smallholding: 3 wool into the chest.'])
+  assert.deepEqual(settleEstate(game), ['Home · 3 wool'])
 })
 
 test('without the smallholding, work has nowhere to go', () => {
@@ -461,7 +461,7 @@ test('without the smallholding, work has nowhere to go', () => {
   setDay(stripped, 0)
   settleEstate(stripped)
   setDay(stripped, 2)
-  assert.deepEqual(settleEstate(stripped), ['You have no chest to keep them in: 6 pine timber went to waste.'])
+  assert.deepEqual(settleEstate(stripped), ['You have no chest · 6 pine timber wasted'])
 })
 
 test('the Raven’s homecoming is news, and comes first', () => {
@@ -474,8 +474,8 @@ test('the Raven’s homecoming is news, and comes first', () => {
   setDay(game, 6)
   const lines = settleEstate(game)
   assert.equal(lines.length, 2)
-  assert.equal(lines[0], `The Raven is home. Hallvard holds ${Math.round(payout(0))} silver for you.`)
-  assert.match(lines[1]!, /^Your smallholding: 18 barley into the chest\.$/)
+  assert.equal(lines[0], `The Raven is home. Hallvard holds ${Math.round(payout(0))} silver.`)
+  assert.match(lines[1]!, /^Home · 18 barley$/)
   assert.match(ledgerNotes(game)[0]!, /^Day 6 of Spring · The Raven is home/)
 })
 
@@ -514,7 +514,7 @@ test('the play tick says what the estate brought in', () => {
   assert.deepEqual(said, [])
   game.clock.state.seconds += SECONDS_PER_DAY
   while (game.playSeconds < 4.1) playTick(game, 1 / 30, hooks)
-  assert.deepEqual(said, ['Your smallholding: 3 barley into the chest.'])
+  assert.deepEqual(said, ['Home · 3 barley'])
 })
 
 test('the journal’s estate section and ideas', () => {
@@ -554,7 +554,8 @@ function wellTrip() {
 }
 function bite(game: GameState, trip: ReturnType<typeof fishingTrip>) {
   game.playSeconds += 1000
-  assert.match(trip.interact()!, /cast/)
+  trip.interact()
+  assert.equal(trip.stage as string, 'waiting')
   for (let i = 0; i < 2000 && trip.stage !== 'bite'; i++) trip.step(STEP, 0, 0)
   assert.equal(trip.stage, 'bite')
 }
@@ -562,22 +563,22 @@ function bite(game: GameState, trip: ReturnType<typeof fishingTrip>) {
 test('with the bag full, the cod go into the well and come out when you tie up', () => {
   const { game, trip, bag } = wellTrip()
   bite(game, trip)
-  assert.equal(trip.interact(), 'Your bag is full: the cod goes into the well (1 of 36).')
+  assert.equal(trip.interact(), 'Cod in the well · 1 of 36')
   assert.equal(inWell(game), 1)
   assert.equal(bag.count(freshCod), 0)
   game.deltas.set(wellId, 36)
   bite(game, trip)
-  assert.equal(trip.interact(), 'Your bag and the well are full. Make room to land the cod.')
+  assert.equal(trip.interact(), 'Your bag and the well are full.')
   assert.equal(trip.stage, 'landed')
   assert.equal(inWell(game), 36)
   bag.takeAt(0, 1)
   bag.takeAt(1, 1)
   trip.restore([mooring.x, mooring.z, mooring.yaw])
-  assert.equal(trip.interact(), 'Skiff tied up. 24 cod from the well into your bag; 12 still swim in it.')
+  assert.equal(trip.interact(), '24 cod from the well · 12 still in it')
   assert.equal(bag.count(freshCod), 24)
   assert.equal(inWell(game), 12)
   bag.takeAt(0, 12)
-  assert.equal(trip.interact(), 'Skiff untied. W/S row forward or back. A/D steer. 12 cod from the well into your bag.')
+  assert.equal(trip.interact(), '12 cod from the well')
   assert.equal(inWell(game), 0)
   assert.equal(game.deltas.get(wellId), undefined)
 })

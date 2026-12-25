@@ -105,7 +105,7 @@ export function reckonDay(game: GameState, day: number) {
   game.deltas.set(levyId, [a.from, season])
   game.standing.apply(hallvard, { kind: 'friendship', delta: -cooling })
   tell(game, 'levy', hallvard)
-  return `The hall’s reckoning day has passed and you have not paid. Hallvard waits for ${levyDue(game, day)} silver.`
+  return `Reckoning day is past. You owe the hall ${levyDue(game, day)} silver.`
 }
 
 /** The journal's line while something is owed. */
