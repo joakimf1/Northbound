@@ -88,7 +88,29 @@ test('his skin is told apart by where it is, whatever the order of its triangles
   const order = partsOf(geometry, rest, map.scene), count = (part: string) => order.filter((one) => one === part).length
   assert.equal(order.length, geometry.index!.count / 3)
   for (const part of ['head', 'crown', 'jaw', 'bib', 'top', 'collar', 'legs', 'cape', 'clasp']) {
-    const size = (map.scene.getObjectByName('own-' + part) as Mesh).geometry.index!.count / 3
+    const source = map.scene.getObjectByName('own-' + part) as Mesh
+    if (part === 'top') {
+      // rig-hands splits the cuffs into smaller triangles. Compare their
+      // coverage in bind space, independent of the new wrist tessellation.
+      const area = (mesh: BufferGeometry, reference: boolean) => {
+        const index = mesh.index!, p = mesh.getAttribute('position')
+        const a = new Vector3(), b = new Vector3(), c = new Vector3()
+        let sum = 0
+        for (let t = 0; t < index.count; t += 3) {
+          if (!reference && order[t / 3] !== part) continue
+          a.fromBufferAttribute(p, index.getX(t))
+          b.fromBufferAttribute(p, index.getX(t + 1))
+          c.fromBufferAttribute(p, index.getX(t + 2))
+          if (reference) for (const point of [a, b, c]) point.applyMatrix4(source.matrixWorld)
+          sum += b.sub(a).cross(c.sub(a)).length() / 2
+        }
+        return sum
+      }
+      const expected = area(source.geometry, true)
+      assert.ok(Math.abs(area(geometry, false) - expected) < expected * 0.001, 'tunic coverage')
+      continue
+    }
+    const size = source.geometry.index!.count / 3
     assert.ok(Math.abs(count(part) - size) <= size * 0.02, `${part}: ${count(part)} of ${size}`)
   }
   const back: number[] = []
