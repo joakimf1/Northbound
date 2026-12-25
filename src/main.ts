@@ -306,7 +306,7 @@ async function start() {
     sound(kind, strength)
     captions.say(blowCaptions[kind] ?? '')
   }
-  const appearance = meshy && appearanceEditor(meshy.model, () => underRoof(body))
+  const appearance = meshy && appearanceEditor(meshy.model, () => { worn?.refit(); underRoof(body) })
   const outside = new Motor(withEastDeck(vale.land)),
     training = new Motor()
   const moves = new Manoeuvres()

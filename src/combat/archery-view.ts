@@ -5,6 +5,7 @@
 import * as T from 'three'
 import { workingBow } from './bow-flex.ts'
 import { grasp } from '../character/quiver.ts'
+import { arrow } from '../items/arrow.ts'
 import { smoothStep } from '../character/traversal.ts'
 import { Models } from '../assets/models.ts'
 import {
@@ -77,9 +78,12 @@ export async function loadArchery(
     models.instantiate('bow'),
     models.instantiate('archery-target'),
   ])
+  const theirs = kit.getObjectByName('arrow')!
   const source = {
     bow: kit.getObjectByName('hunting-bow')!,
-    arrow: kit.getObjectByName('arrow')!,
+    arrow: arrow(theirs.getObjectByName('arrow_head')?.clone()),
+    /** The other archer's are fletched in plain grey. */
+    theirs,
   }
   const prepare = (node: T.Object3D) => {
     const copy = node.clone()
@@ -208,7 +212,7 @@ export async function loadArchery(
      * centre (0 to 1) at a given angle.
      */
     stick(share: number, angle: number) {
-      const node = prepare(source.arrow)
+      const node = prepare(source.theirs)
       scene.add(node)
       const reach = share * face.radius
       // The face's own axes: right along the plane, up.

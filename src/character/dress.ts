@@ -21,6 +21,15 @@ export function dyed(dye: number, [, , , dark, light]: Cloth) {
   return c.multiplyScalar(Math.pow(depth / own, depth < own ? 0.8 : 0.4) / depth)
 }
 
+/** In a shader: how much of a cloth there is in a colour's `thread` and `light`, `y` metres up. */
+export const worn = `
+      float worn(vec3 thread, float light, float y, vec4 cloth, vec3 span) {
+        float on = 1. - smoothstep(cloth.z, cloth.z * 1.7, length(thread.rg - cloth.xy));
+        on *= smoothstep(span.x * .4, span.x, light) * (1. - smoothstep(span.y, span.y * 1.4, light));
+        return on * smoothstep(cloth.w - .03, cloth.w + .03, y) * (1. - smoothstep(span.z - .03, span.z + .03, y));
+      }
+`
+
 /** Sets one apart from the next, so nobody blinks together. */
 let faces = 0
 
@@ -71,11 +80,7 @@ export function dress(root: Object3D, figure: Figure, outfit: Outfit) {
     shader.fragmentShader = `
       uniform vec4 clothA, clothB, use, beard, bib; uniform vec3 spanA, spanB, dyeA, dyeB, threadA, strand; uniform vec2 looks;
       varying vec3 bodyPoint;
-      float worn(vec3 thread, float light, float y, vec4 cloth, vec3 span) {
-        float on = 1. - smoothstep(cloth.z, cloth.z * 1.7, length(thread.rg - cloth.xy));
-        on *= smoothstep(span.x * .4, span.x, light) * (1. - smoothstep(span.y, span.y * 1.4, light));
-        return on * smoothstep(cloth.w - .03, cloth.w + .03, y) * (1. - smoothstep(span.z - .03, span.z + .03, y));
-      }
+      ${worn}
       // One woven stripe per step, softened when it is too far off to resolve.
       float woven(float at, float width) {
         float blur = max(fwidth(at), .02);

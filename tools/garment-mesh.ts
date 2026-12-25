@@ -91,6 +91,20 @@ export async function readSkin(file: string): Promise<Skin> {
   return out
 }
 
+/** One mesh of a file tools/garments.ts has written: its places, in metres, what each follows of which joint, and its triangles. */
+export async function readPlaces(file: string, name: string) {
+  const root = (await (await reader()).read(file)).getRoot(), node = root.listNodes().find((n) => n.getName() === name)
+  const part = node?.getMesh()?.listPrimitives()[0], names = root.listScenes()[0]!.getExtras().joints as string[]
+  if (!node || !part) throw new Error(`No ${name} in ${file}`)
+  const stands = new Matrix4().fromArray(node.getWorldMatrix()), at = part.getAttribute('POSITION')!, joint = part.getAttribute('JOINTS_0')!, weight = part.getAttribute('WEIGHTS_0')!
+  const each = <T>(make: (i: number) => T) => Array.from({ length: at.getCount() }, (_, i) => make(i))
+  return {
+    at: each((i) => new Vector3().fromArray(at.getElement(i, [])).applyMatrix4(stands)),
+    follows: each((i) => { const shares = weight.getElement(i, []); return joint.getElement(i, []).map((j, k) => [names[j]!, shares[k]!] as const) }),
+    index: [...part.getIndices()!.getArray()!],
+  }
+}
+
 /** gltfpack writes quantized texture coordinates with a transform of their own. */
 function uvPlace(info: unknown): { offset: [number, number]; scale: [number, number] } {
   const transform = (info as { getExtension(name: string): { getOffset(): [number, number]; getScale(): [number, number] } | null } | null)

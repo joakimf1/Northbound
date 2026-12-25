@@ -1,7 +1,7 @@
 // Pictures of the clothes he can choose (src/character/clothes.ts), taken off
-// him as he stands at rest. His own tunic has one for every dye.
+// him as he stands at rest, before they are dyed.
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial, SkinnedMesh, type BufferAttribute, type Object3D } from 'three'
-import { cloth, original, travellerAppearance, type Appearance } from '/src/character/appearance.ts'
+import { original, travellerAppearance, type Appearance } from '/src/character/appearance.ts'
 import { mantles, trousers, tunics } from '/src/character/clothes.ts'
 import { partsOf } from '/src/character/garments.ts'
 import type { Lay } from '/src/items/picture-light.ts'
@@ -44,10 +44,8 @@ async function wearing(look: Partial<Appearance>, take: () => Object3D[]) {
 }
 
 export const clothes: Record<string, () => Promise<Lay & { item: Object3D }>> = {}
-for (const dye of Object.keys(cloth) as Appearance['cloth'][])
-  clothes['tunic-Travelling-' + dye] = async () => ({ item: await wearing({ cloth: dye }, () => [skin('top', 'bib'), worn('worn:top')]) })
-for (const tunic of Object.keys(tunics) as Appearance['tunic'][]) if (tunic !== 'Travelling')
-  clothes['tunic-' + tunic] = async () => ({ item: await wearing({ tunic }, () => [worn('worn:top')]) })
+for (const tunic of Object.keys(tunics) as Appearance['tunic'][])
+  clothes['tunic-' + tunic] = async () => ({ item: await wearing({ tunic }, () => [...(tunic === 'Travelling' ? [skin('top', 'bib')] : []), worn('worn:top')]) })
 for (const choice of Object.keys(trousers) as Appearance['trousers'][])
   clothes['trousers-' + choice] = async () => ({ turn: [4, 20, 0], item: await wearing({ tunic: 'Mail', trousers: choice },
     () => choice === 'Travelling' ? [skin('legs'), worn('worn:thighs')] : [worn('worn:legs')]) })

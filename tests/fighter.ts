@@ -33,13 +33,15 @@ async function bare(path: string) {
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(file).buffer, '')
 }
 export const traveller = () => rigAsset('meshy-traveller-male')
+/** The model of an item, in the same way. */
+export const itemAsset = (name: string) => bare('items/' + name)
 
 export const melee = ['seax', 'sword', 'hand-axe', 'broad-axe', 'bearded-axe', 'ravenbite', 'dane-axe', 'spear', 'hunting-spear', 'javelin'] as const
 
 /** The game's own files. Without them the stand-ins would be measured. */
 let arms: Promise<unknown> | undefined
 export const loadArms = () => arms ??= Promise.all(['seax', 'sword', 'hand-axe', 'broad-axe', 'spear', 'round-shield'].map(async (name) =>
-  useItemAsset('northbound:' + name, (await bare('items/' + name)).scene)))
+  useItemAsset('northbound:' + name, (await itemAsset(name)).scene)))
 
 /** Needs `GLTFLoader.prototype.loadAsync` mocked with `traveller`. */
 export async function fighter(weapon: string, shield = false) {

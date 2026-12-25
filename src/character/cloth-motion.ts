@@ -1,4 +1,4 @@
-import { MathUtils, MeshStandardMaterial, type SkinnedMesh, type Object3D } from 'three'
+import { Float32BufferAttribute, MathUtils, MeshStandardMaterial, type BufferAttribute, type SkinnedMesh, type Object3D, type Vector3 } from 'three'
 import type { Pose } from './motor.ts'
 
 type Motion = Pick<Pose, 'forward' | 'side' | 'yaw' | 'turn' | 'vy'>
@@ -43,18 +43,73 @@ export function clothMotion(rows: number) {
   return { advance, pitch, roll }
 }
 
-const panels = new WeakMap<Object3D, ReturnType<typeof clothMotion>['advance']>()
+type Advance = ReturnType<typeof clothMotion>['advance']
+const panels = new WeakMap<Object3D, (...of: [...Parameters<Advance>, under?: readonly Vector3[], held?: readonly Held[]]) => void>()
+
+/** Metres: how thick what is under a cloak is, and how far to the side of it the cloth is lifted. */
+const bulk = .026, tent = .15
+/**
+ * How far back the cloth must be at `x`, `y` to go over `line`, through what
+ * hangs at his belt; it comes down gently to the sides. All at rest.
+ */
+export function over(line: readonly Vector3[], x: number, y: number, free: number) {
+  let z = free
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1]!, b = line[i]!, [dx, dy] = [b.x - a.x, b.y - a.y]
+    // The nearest place on it as one sees it from behind.
+    const t = MathUtils.clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
+    const beside = Math.hypot(x - a.x - t * dx, y - a.y - t * dy)
+    if (beside >= tent) continue
+    const lift = free - (a.z + t * (b.z - a.z) - bulk)
+    if (lift > 0) z = Math.min(z, free - lift * (1 - MathUtils.smoothstep(beside, bulk * .7, tent)))
+  }
+  return z
+}
+
+/** A place on a cloak as it hangs free behind him, and where that is held in to him. */
+export interface Held { x: number; y: number; to: Vector3 }
+/** Metres from where it is held to where it hangs free: to the sides, above and below. */
+const eases = { aside: .12, above: .2, below: .3 }
+/** The shape of a cloak that hangs like `free` but is held in places, and how fast it is there: 1 where it is held. */
+export function gathered(free: Pick<BufferAttribute, 'count' | 'getX' | 'getY' | 'getZ'>, held: readonly Held[]) {
+  const shape = new Float32Array(free.count * 3), fast = new Float32Array(free.count)
+  for (let i = 0; i < free.count; i++) {
+    const [x, y, z] = [free.getX(i), free.getY(i), free.getZ(i)]
+    let sum = 0, near = 1, dx = 0, dy = 0, dz = 0
+    for (const h of held) {
+      const far = Math.hypot((x - h.x) / eases.aside, (y - h.y) / (y < h.y ? eases.below : eases.above))
+      if (far >= 1) continue
+      const share = (1 - far) ** 4
+      sum += share
+      near = Math.min(near, far)
+      dx += share * (h.to.x - h.x)
+      dy += share * (h.to.y - h.y)
+      dz += share * h.to.z
+    }
+    const by = 1 - MathUtils.smoothstep(near, .12, 1)
+    fast[i] = by
+    // In to him, never out.
+    shape.set(sum ? [x + by * dx / sum, y + by * dy / sum, Math.max(z, z + by * (dz / sum - z))] : [x, y, z], i * 3)
+  }
+  return { shape, fast }
+}
 
 export function rigCloth(panel: SkinnedMesh, rows: number, cols: number) {
   const motion = clothMotion(rows)
   const pos = panel.geometry.getAttribute('position')
-  const rest = pos.clone()
-  const stride = cols + 1
+  const free = pos.clone(), stride = cols + 1
+  let rest = free, fast: Float32Array | undefined, by: readonly Held[] | undefined
   // Transport each row from the previous one. Preserve the tailored pleats,
   // asymmetric lengths and material coordinates of the original panel.
   let clock = 0
-  panels.set(panel, (dt, pose, wind, seated, wet = 0) => {
+  panels.set(panel, (dt, pose, wind, seated, wet = 0, under, held) => {
     motion.advance(dt, pose, wind, seated, wet)
+    if (held !== by) {
+      const now = held && gathered(free, held)
+      by = held
+      fast = now?.fast
+      rest = now ? new Float32BufferAttribute(now.shape, 3) : free
+    }
     const mat = panel.material
     if (mat instanceof MeshStandardMaterial) {
       mat.roughness = .94 - .3*wet
@@ -78,10 +133,21 @@ export function rigCloth(panel: SkinnedMesh, rows: number, cols: number) {
         const depth = pos.getZ(above)+rest.getZ(i)-rest.getZ(above)-length*dz
         // Up on his shoulders it lies closer than that.
         const clearance = Math.max(-.145-.055*t, rest.getZ(i))
-        pos.setXYZ(i,
-          pos.getX(above) + rest.getX(i) - rest.getX(above) + length * dx,
-          pos.getY(above) - length * dy,
-          Math.min(clearance,depth+fold/rows*4))
+        let x = pos.getX(above) + rest.getX(i) - rest.getX(above) + length * dx
+        let y = pos.getY(above) - length * dy, z = Math.min(clearance,depth+fold/rows*4)
+        const still = fast?.[i] ?? 0
+        if (still) {
+          x = MathUtils.lerp(x, rest.getX(i), still)
+          y = MathUtils.lerp(y, rest.getY(i), still)
+          z = MathUtils.lerp(z, rest.getZ(i), still)
+        }
+        const lifted = under ? over(under, x, y, z) : z
+        // What goes back over something does not reach as far down.
+        if (lifted < z) {
+          z = lifted
+          y = pos.getY(above) - Math.sqrt(Math.max(.16 * length*length, length*length - (z - pos.getZ(above)) ** 2))
+        }
+        pos.setXYZ(i, x, y, z)
       }
     }
     pos.needsUpdate = true
@@ -90,7 +156,21 @@ export function rigCloth(panel: SkinnedMesh, rows: number, cols: number) {
   panel.frustumCulled = false
 }
 
+const lines = new WeakMap<Object3D, readonly Vector3[]>()
+/** What hangs at the belt of `model` for his cloak to fall over: a line through it, where that is at rest. */
+export function underCloak(model: Object3D, line: readonly Vector3[] | undefined) {
+  if (line) lines.set(model, line)
+  else lines.delete(model)
+}
+
+const holds = new WeakMap<Object3D, readonly Held[]>()
+/** What `model` has on his back over his cloak holds that in these places. */
+export function overCloak(model: Object3D, held: readonly Held[] | undefined) {
+  if (held?.length) holds.set(model, held)
+  else holds.delete(model)
+}
+
 export function moveCloth(model: Object3D, dt: number, pose: Motion, wind: number, seated: number, wet = 0) {
   const panel = model.getObjectByName('traveller:cloak')
-  if (panel && dt > 0) panels.get(panel)?.(dt, pose, wind, seated, wet)
+  if (panel && dt > 0) panels.get(panel)?.(dt, pose, wind, seated, wet, lines.get(model), holds.get(model))
 }

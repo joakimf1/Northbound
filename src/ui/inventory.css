@@ -251,6 +251,7 @@
   color: #fff;
   text-shadow: 0 1px 3px #000, 0 0 5px #000;
 }
+#inventory .dye { position: absolute; z-index: 1; right: 15%; bottom: 15%; width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1px #000, 0 0 0 2px #ffffff48; }
 #inventory .also { display: grid; grid-template-columns: repeat(3, auto); gap: 5px; --f: calc(clamp(54px, var(--vh) * .117, 134px) * .56); }
 #inventory .diamond { --d: calc(var(--f) * 1.06); width: calc(var(--d) * 1.42); height: calc(var(--d) * 1.42); }
 #inventory .diamond::before, #inventory .diamond::after {

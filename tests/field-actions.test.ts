@@ -107,7 +107,7 @@ test('the string hand reaches the worn quiver, then brings one shaft to the bow'
   const hand = new Vector3(),
     right = new Vector3(1, 0, 0)
   retrieve(node, bow.retrieval, hand, right)
-  assert.ok(hand.distanceTo(new Vector3(0.25, 1.69, 0.06)) < 1e-6)
+  assert.ok(hand.distanceTo(new Vector3(0.25, 1.735, 0.06)) < 1e-6)
   fillQuiver(node, 19)
   assert.equal(batch.count, 19)
   bow.state = 'ready'

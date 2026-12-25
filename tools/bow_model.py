@@ -1,5 +1,5 @@
-# Builds the hunting bow, its arrow and quiver (public/assets/items/bow.glb)
-# and a straw archery target (public/assets/props/archery-target.glb) in
+# Builds the hunting bow and an arrow (public/assets/items/bow.glb) and a
+# straw archery target (public/assets/props/archery-target.glb) in
 # Blender. Original models made from code; no outside art. Usage (Blender as
 # a module, see tools/seax_model.py):
 #   python3 tools/bow_model.py public/assets
@@ -7,8 +7,8 @@
 # Item frame (src/character/sockets.ts): metres, grip at the origin, long
 # axis along +Y. The bow is a 1.5 m self bow of yew, its limbs curving away
 # from the archer (−Z) and the string on the archer's side (+Z). The arrow's
-# nock is at the origin and its point along +Y (0.78 m). The quiver is a
-# leather tube with fletchings showing, its mouth up (+Y).
+# nock is at the origin and its point along +Y (0.78 m). The quiver is made by
+# tools/quiver-model.mjs.
 # The target: a straw boss of 1.2 m on a timber stand, painted face toward +Z,
 # the centre of the face 1.25 m above the origin on the ground.
 # Each file holds nodes named after the item ids without their namespace.
@@ -91,20 +91,6 @@ for o in (shaft, head, *fletches):
     o.parent = arrow
 arrow.location = (0.3, 0, 0)  # beside the bow in the file; the game re-places it
 
-# ------------------------------------------------------------------ quiver
-leather = material('quiver_leather', color=(0.33, 0.21, 0.13), rough=0.85)
-q_rings = [ring(0, y, 0, r, r * 0.8, 12) for y, r in ((0.0, 0.045), (0.05, 0.055), (0.5, 0.06), (0.56, 0.062))]
-quiver_body = loft('quiver_body', q_rings, leather, cap_start=(0, 0.0, 0))
-tops = []
-for k in range(7):
-    a = k * 0.9
-    x, z = 0.025 * math.cos(a), 0.022 * math.sin(a)
-    t = loft('quiver_fletch%d' % k, [ring(x, 0.5, z, 0.008, 0.003, 4), ring(x, 0.66, z, 0.008, 0.003, 4)], feather)
-    tops.append(t)
-quiver = empty('quiver')
-for o in (quiver_body, *tops):
-    o.parent = quiver
-quiver.location = (-0.3, 0, 0)
 export(os.path.join(out_dir, 'items', 'bow.glb'))
 
 # ------------------------------------------------------------------ target

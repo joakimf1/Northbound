@@ -11,7 +11,7 @@ export interface Garment {
 }
 
 export const tunics = {
-  Travelling: { name: 'Travelling tunic', about: 'Dyed wool with a woven border. It takes the dye you choose.' },
+  Travelling: { name: 'Travelling tunic', about: 'Dyed wool with a woven border.' },
   Work: { name: 'Work tunic', about: 'Torn brown wool over a linen shirt.', file: 'work-tunic' },
   Jerkin: { name: 'Leather jerkin', about: 'A woodsman’s jerkin, linen sleeves and bound forearms.', file: 'jerkin' },
   Hunter: { name: 'Hunter’s jacket', about: 'Sheepskin with a hood, over a green tunic.', file: 'hunter' },

@@ -6,14 +6,10 @@ import {
   BoxGeometry,
   CylinderGeometry,
   Group,
-  LatheGeometry,
-  MathUtils,
   Mesh,
   MeshStandardMaterial,
   SphereGeometry,
-  Vector2,
   Vector3,
-  DoubleSide,
   Euler,
   Matrix4,
   Quaternion,
@@ -22,15 +18,17 @@ import {
 import type { Equipment } from '../items/equipment.ts'
 import type { ItemDefinition, SlotKind } from '../items/definitions.ts'
 import { heldProps } from '../items/ravnhavn-set.ts'
-import { haftGrip, findBone, grips, holsters, sockets, type Socket } from './sockets.ts'
+import { haftGrip, findBone, grips, holsters, sockets, type Carried, type Holster, type Socket } from './sockets.ts'
+import { baldric, lay } from './baldric.ts'
+import { against, hanger, suspend, underneath } from './sling.ts'
+import { overCloak, underCloak } from './cloth-motion.ts'
+import { hipsAndThighs, outside, trunk } from './outside.ts'
 import { ironHelmet } from '../items/helmet.ts'
 import { tuckHair, type HairShell } from './tuck.ts'
 
 const steel = new MeshStandardMaterial({ color: 0xb9bec4, metalness: 0.8, roughness: 0.4 })
-const brass = new MeshStandardMaterial({ color: 0x8a6c3a, metalness: 0.35, roughness: 0.5, side: DoubleSide })
 const wood = new MeshStandardMaterial({ color: 0x6b4f36, roughness: 0.9 })
 const leather = new MeshStandardMaterial({ color: 0x4a3626, roughness: 0.95 })
-const sheathed = new MeshStandardMaterial({ color: 0x3d2516, roughness: 0.62 })
 const paint = new MeshStandardMaterial({ color: 0x8c2f2a, roughness: 0.8 })
 
 function part(mesh: Mesh, x: number, y: number, z: number) {
@@ -42,55 +40,6 @@ const box = (w: number, h: number, d: number, m = steel) =>
   new Mesh(new BoxGeometry(w, h, d), m)
 const rod = (r: number, h: number, m = wood) =>
   new Mesh(new CylinderGeometry(r, r, h, 8), m)
-
-// Reuse fittings across equipment swaps. The scabbard and sling remain
-// attached to the body as the weapon itself transfers to the hand.
-const collar = new CylinderGeometry(.037,.037,.046,28,1,true)
-// Two thin boards under leather, as wide and as thick as the blade needs.
-const flat = .42
-const sleeve = (from: number, to: number, more = 0) => {
-  const wide = (y: number) => .0335 - .0085 * (y - .098) / .82
-  const profile = Array.from({ length: 9 }, (_, i) => MathUtils.lerp(from, to, i / 8)).map((y) => new Vector2(wide(y) + more, y))
-  // The end is round, the mouth and the edges of the bands turn in.
-  if (to > .9) profile.push(...[.35, .7, .95, 1].map((t) => new Vector2((wide(to) + more) * Math.sqrt(1 - t * t), to + .022 * t)))
-  else profile.push(new Vector2(wide(to) - .003, to + .0008))
-  profile.unshift(new Vector2(wide(from) - .004, from - .0008))
-  return new LatheGeometry(profile, 40).scale(flat, 1, 1)
-}
-const scabbard = sleeve(.098, .905)
-const fittings = [sleeve(.096, .136, .0018), sleeve(.196, .216, .0022), sleeve(.838, .907, .0022)]
-// Anchor the suspended fittings to the belt or back harness on the same
-// bone as the sheath, so they stay taut through a lunge and a torso turn.
-const strap = new CylinderGeometry(.018,.017,1,16).scale(1,1,.28)
-function suspend(sheath: Group, family:string, holster: Socket) {
-  // The sling of a long haft goes in under the cloak.
-  if (family === 'spear' || family === 'twoHandedAxe') return
-  const inverse = sheath.quaternion.clone().invert()
-  for(const sign of [-1,1]) {
-    const from = new Vector3(0,family==='sword' && sign>0 ? .19 : .13,0)
-    const to = new Vector3(-.12,.19,.025+.075*sign)
-    to.sub(new Vector3(...holster.position)).applyQuaternion(inverse)
-    const band = new Mesh(strap,leather)
-    band.position.lerpVectors(from,to,.5)
-    band.scale.y=from.distanceTo(to)
-    band.quaternion.setFromUnitVectors(new Vector3(0,1,0),to.sub(from).normalize())
-    sheath.add(band)
-  }
-}
-function hanger(family:string) {
-  const g = new Group()
-  if (family==='sword') {
-    g.add(part(new Mesh(scabbard,sheathed),0,0,0))
-    for (const fitting of fittings) g.add(part(new Mesh(fitting,brass),0,0,0))
-  } else {
-    // Nothing is left on the back when a long haft is in the hands.
-    if (family==='spear' || family==='twoHandedAxe') return g
-    const loop=part(new Mesh(collar,leather),0,.135,0)
-    loop.scale.setScalar(.86)
-    g.add(loop)
-  }
-  return g
-}
 
 /** A held weapon: grip at the origin, long axis along +Y. */
 function weapon(family: string | undefined, twoHanded: boolean) {
@@ -195,8 +144,18 @@ interface Sheathed {
   seat: Object3D
   hand: Object3D
   socket: Socket
+  holster: Holster
+  belt: Object3D
+  /** That it hangs from his belt, and what in. */
+  slung: boolean
+  straps?: Mesh
   stowed: boolean
 }
+/** What is on his back in a strap. */
+interface Slung { node: Object3D; bone: Object3D; socket: Carried; straps?: Mesh }
+interface Shown { id: string; node: Object3D; untuck?: () => void; sheathed?: Sheathed; slung?: Slung }
+/** How thick a cloak is under what is on his back, in metres. */
+const cloth = .014
 
 /**
  * Keeps `model`'s sockets in step with worn equipment. Call `sync` whenever
@@ -208,18 +167,54 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
     if ((node as { isBone?: boolean }).isBone) bones.set(node.name, node)
   })
   const names = [...bones.keys()]
-  const shown = new Map<
-    SlotKind,
-    { id: string; node: Object3D; untuck?: () => void; sheathed?: Sheathed }
-  >()
+  const shown = new Map<SlotKind, Shown>()
   const scale = new Vector3()
 
   function clear(slot: SlotKind) {
     const entry = shown.get(slot)
     entry?.node.removeFromParent()
     entry?.sheathed?.sheath.removeFromParent()
+    if (entry?.sheathed) {
+      unstrap(entry.sheathed)
+      underCloak(model, undefined)
+    }
+    if (entry?.slung) {
+      unstrap(entry.slung)
+      overCloak(model, undefined)
+    }
     entry?.untuck?.()
     shown.delete(slot)
+  }
+
+  /** Hair goes in under `node`, if that is a helmet; what comes back puts it out again. */
+  function tuck(node: Object3D) {
+    const shell = node.userData.hairShell as HairShell | undefined, bone = node.parent
+    return shell && bone ? tuckHair(model, bone.name, shell, bone.getWorldScale(scale).x || 1, node) : undefined
+  }
+
+  /** Puts a sheath on its holster, against what he wears. */
+  function hang(it: Sheathed) {
+    const body = outside(model, it.belt, hipsAndThighs), at = against(it.holster, body)
+    mount(it.sheath, it.belt, at)
+    unstrap(it)
+    if (it.slung) it.straps = suspend(it.holster, at, body)
+    underCloak(model, underneath(it.holster, at, body))
+  }
+  /** Lays what he carries on his back against what he wears, over his cloak. */
+  function sling(it: Slung) {
+    const body = outside(model, it.bone, trunk), room = model.getObjectByName('traveller:cloak') ? cloth : 0
+    const at = lay(it.socket, body, room)
+    mount(it.node, it.bone, at)
+    unstrap(it)
+    let skin: MeshStandardMaterial | undefined
+    it.node.traverse((n) => { if (n instanceof Mesh && n.material instanceof MeshStandardMaterial && n.material.map) skin ??= n.material })
+    const { strap, held } = baldric(it.socket, at, body, skin ?? leather, !!skin, room)
+    it.straps = strap
+    overCloak(model, held)
+  }
+  function unstrap({ straps }: Sheathed | Slung) {
+    straps?.removeFromParent()
+    straps?.geometry.dispose()
   }
 
   function place(entry: { node: Object3D; sheathed?: Sheathed }) {
@@ -265,10 +260,7 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
           n.castShadow = true
         })
         bone.add(node)
-        const shell = node.userData.hairShell as HairShell | undefined
-        const untuck = shell
-          ? tuckHair(model, bone.name, shell, scale.x || 1, node)
-          : undefined
+        const untuck = tuck(node)
         // A sheath goes on its holster; the item starts sheathed.
         const sheath = (node.userData.sheath as Object3D | undefined) ?? (carry ? hanger(family) : undefined)
         if (carry && sheath) sheath.name = 'carry:'+family
@@ -279,20 +271,32 @@ export function gear(model: Object3D, rigId: string, resolve?: ModelResolver, ca
           sheath.traverse((n) => {
             n.castShadow = true
           })
-          mount(sheath, belt, holster)
-          if (carry && !node.userData.sheath && sheath instanceof Group)
-            suspend(sheath, family, holster)
           sheathed = {
             sheath,
             seat: (sheath.userData.seat as Object3D | undefined) ?? sheath,
             hand: bone,
             socket,
+            holster,
+            belt,
+            slung: carry && !node.userData.sheath,
             stowed: true,
           }
+          hang(sheathed)
         }
-        const entry = { id: item.id, node, untuck, sheathed }
+        const slung = 'rings' in socket ? { node, bone, socket: socket as Carried } : undefined
+        if (slung) sling(slung)
+        const entry: Shown = { id: item.id, node, untuck, sheathed, slung }
         place(entry)
         shown.set(slot, entry)
+      }
+    },
+    /** After he has got other hair or clothes: hair goes in under his helmet, and what he carries at the belt and on his back lies against his clothes. */
+    refit() {
+      for (const entry of shown.values()) {
+        entry.untuck?.()
+        entry.untuck = tuck(entry.node)
+        if (entry.sheathed) hang(entry.sheathed)
+        if (entry.slung) sling(entry.slung)
       }
     },
     /** The model shown for `slot`, if any (to hide a bow taken in hand). */

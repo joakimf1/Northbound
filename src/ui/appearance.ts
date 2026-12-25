@@ -1,9 +1,56 @@
-import { garment, mantles, trousers, tunics, wardrobe, type Part } from '../character/clothes.ts'
+import './appearance.css'
+import { garment, wardrobe, type Part } from '../character/clothes.ts'
 import { stancesOf } from '../character/stances.ts'
 import { AnimationMixer, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, WebGLRenderer, type Object3D } from 'three'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { appearanceKey, beard, build, cloth, hair, original, readAppearance,
-  travellerAppearance, type Appearance } from '../character/appearance.ts'
+import { appearanceKey, choices, original, readAppearance, travellerAppearance, type Appearance } from '../character/appearance.ts'
+import { dyes } from '../character/dyes.ts'
+import { beards, complexions, eyeColours, hairColours, hairstyles } from '../character/looks.ts'
+
+type Key = keyof Appearance
+/** How the preview shows what a row changes. */
+interface View { close?: boolean; angle?: number }
+interface Row extends View {
+  key: Key
+  label: string
+  /** Not what the choice is called in the save. */
+  name?: (choice: string) => string
+  /** Colours are chosen by dots: css, or none for the cloth as it was made. */
+  dot?: (choice: string, look: Appearance) => string | undefined
+  /** Only while this is so. */
+  when?: (look: Appearance) => boolean
+}
+
+const css = (hex: number) => '#' + hex.toString(16).padStart(6, '0')
+/** His own skin in the middle of his cheek, as a complexion makes it. */
+const skin = ([r, g, b]: readonly [number, number, number]) => `color(srgb-linear ${[0.68 * r, 0.34 * g, 0.21 * b].join(' ')})`
+const named = (of: Record<string, { name: string }>) => (choice: string) => of[choice]!.name
+const worn = (part: Part) => (choice: string) => garment(part, choice).name
+const dyed = { name: (choice: string) => choice === 'Made' ? 'As it was made' : choice, dot: (choice: string) => dyes[choice as keyof typeof dyes] ? css(dyes[choice as keyof typeof dyes]) : undefined }
+const hair = (choice: string) => css(hairColours[choice as keyof typeof hairColours])
+const front = -.32, behind = Math.PI + .34
+const pages = {
+  'Hair and beard': [
+    { key: 'hairstyle', label: 'Hair', name: named(hairstyles), close: true, angle: -.55 },
+    { key: 'hair', label: 'Hair colour', dot: hair, close: true, angle: -.55 },
+    { key: 'beard', label: 'Beard', name: named(beards), close: true },
+    { key: 'beardColour', label: 'Beard colour', name: (choice) => choice === 'Same' ? 'As his hair' : choice, dot: (choice, look) => hair(choice === 'Same' ? look.hair : choice), close: true },
+  ],
+  'Face and build': [
+    { key: 'complexion', label: 'Skin', dot: (choice) => skin(complexions[choice as keyof typeof complexions]), close: true },
+    { key: 'eyes', label: 'Eyes', dot: (choice) => css(eyeColours[choice as keyof typeof eyeColours] || 0x838a88), close: true, angle: 0 },
+    { key: 'build', label: 'Build' },
+  ],
+  Clothes: [
+    { key: 'tunic', label: 'Tunic', name: worn('tunic') },
+    { key: 'cloth', label: 'Dye of the tunic', ...dyed },
+    { key: 'trousers', label: 'Trousers and shoes', name: worn('trousers') },
+    { key: 'trouserDye', label: 'Dye of the trousers', ...dyed },
+    { key: 'cloak', label: 'Shoulders and cloak', name: worn('cloak'), angle: behind },
+    { key: 'cloakDye', label: 'Dye of the cloak', ...dyed, angle: behind, when: (look) => look.cloak !== 'None' },
+  ],
+} satisfies Record<string, readonly Row[]>
+type Page = keyof typeof pages
 
 /** `dressed` is told when clothes that had to be fetched are on him. */
 export function appearanceEditor(model: Object3D, dressed?: () => void) {
@@ -15,7 +62,7 @@ export function appearanceEditor(model: Object3D, dressed?: () => void) {
   try { saved = readAppearance(localStorage.getItem(appearanceKey)) } catch { /* session only */ }
   // A cloak from the bag, over the shoulders he has chosen.
   let cloaked = false
-  const wear = () => apply(cloaked ? { ...saved, cloak: 'Wool' } : saved)
+  const wear = () => apply(cloaked ? { ...saved, cloak: 'Wool', cloakDye: 'Made' } : saved)
   wear()
   const save = () => {
     wear()
@@ -23,61 +70,65 @@ export function appearanceEditor(model: Object3D, dressed?: () => void) {
   }
   let preview: ReturnType<typeof createPreview> | undefined
 
-  const open = (panel: HTMLElement, back: () => void) => {
+  const open = (panel: HTMLElement, back: () => void, first: Page = 'Hair and beard') => {
     const view = preview ??= createPreview(portrait)
     const draft = { ...saved }
-    let closeUp = false
-    let angle = -.32
+    let closeUp = true
+    let angle = front
     function draw() { view.render(draft, closeUp, angle) }
-    const layout = document.createElement('div')
-    layout.className = 'appearance'
-    const controls = document.createElement('div')
-    const title = document.createElement('h2')
-    title.textContent = 'Traveller'
-    controls.append(title)
+    const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '', kind = '') => {
+      const it = document.createElement(tag)
+      it.textContent = text
+      it.className = kind
+      return it
+    }
     const button = (text: string, click: () => void) => {
-      const b = document.createElement('button')
-      b.textContent = text
+      const b = make('button', text)
       b.onclick = click
       return b
     }
-    const groups: (() => void)[] = []
-    function row<K extends keyof Appearance>(label: string, key: K, values: Partial<Record<Appearance[K], unknown>>) {
-      const field = document.createElement('fieldset')
-      const legend = document.createElement('legend')
-      legend.textContent = label
+    let updates: (() => void)[] = []
+    function row({ key, label, name = (choice) => choice, dot, when, close = false, angle: from = front }: Row) {
+      const field = make('fieldset'), legend = make('legend', label), which = make('span')
       field.append(legend)
-      for (const choice of Object.keys(values) as Appearance[K][]) {
-        const b = button(key in wardrobe ? garment(key as Part, choice).name : choice, () => {
-          draft[key] = choice
-          if (key === 'cloak') angle = Math.PI + .34
-          else angle = -.32
-          closeUp = key === 'hair' || key === 'beard'
+      if (dot) { legend.append(' ', which); field.className = 'dots' }
+      for (const choice of Object.keys(key === 'cloak' ? wardrobe.cloak : choices[key])) {
+        const b = button(dot ? '' : name(choice), () => {
+          Object.assign(draft, { [key]: choice })
+          angle = key === 'hairstyle' && (choice === 'Tail' || choice === 'Tied') ? -2.2 : key === 'cloak' && choice === 'None' ? front : from
+          closeUp = close
           refresh()
         })
-        groups.push(() => b.setAttribute('aria-pressed', String(choice === draft[key])))
+        if (dot) { b.setAttribute('aria-label', name(choice)); b.title = name(choice) }
+        updates.push(() => {
+          const on = choice === draft[key], colour = dot?.(choice, draft)
+          b.setAttribute('aria-pressed', String(on))
+          b.classList.toggle('made', !!dot && !colour)
+          if (colour) b.style.setProperty('--dot', colour)
+          if (dot && on) which.textContent = name(choice)
+        })
         field.append(b)
       }
-      controls.append(field)
+      if (when) updates.push(() => { field.hidden = !when(draft) })
+      return field
     }
-    row('Hair and beard colour', 'hair', hair)
-    row('Beard', 'beard', beard)
-    row('Build', 'build', build)
-    row('Tunic', 'tunic', tunics)
-    row('Dye of the travelling tunic', 'cloth', cloth)
-    row('Trousers and shoes', 'trousers', trousers)
-    row('Shoulders and cloak', 'cloak', mantles)
-    if (cloaked) {
-      const note = document.createElement('small')
-      note.textContent = 'You wear the wool cloak over these.'
-      controls.append(note)
+    const layout = make('div', '', 'appearance'), controls = make('div'), rows = make('div', '', 'rows'), tabs = make('div', '', 'pages')
+    const buttons = (Object.keys(pages) as Page[]).map((page) => button(page, () => show(page)))
+    const show = (page: Page) => {
+      updates = []
+      rows.replaceChildren(...pages[page].map(row))
+      if (page === 'Clothes' && cloaked) rows.append(make('small', 'You wear the wool cloak over these.'))
+      for (const tab of buttons) tab.setAttribute('aria-pressed', String(tab.textContent === page))
+      closeUp = page !== 'Clothes'
+      angle = front
+      refresh()
     }
-    const actions = document.createElement('div')
-    actions.className = 'actions'
+    tabs.append(make('h2', 'Traveller'), ...buttons)
+    const actions = make('div', '', 'actions')
     actions.append(button('Reset', () => {
       Object.assign(draft, original)
       closeUp = false
-      angle = -.32
+      angle = front
       refresh()
     }),
       button('Cancel', back), button('Apply', () => {
@@ -85,21 +136,20 @@ export function appearanceEditor(model: Object3D, dressed?: () => void) {
         save()
         back()
       }))
-    controls.append(actions)
-    const figure = document.createElement('div')
+    controls.append(tabs, rows, actions)
+    const figure = make('div', '', 'appearance-preview')
     const zoom = button('Portrait', () => { closeUp = !closeUp; refresh() })
-    figure.className = 'appearance-preview'
     view.canvas.setAttribute('aria-label', 'Traveller preview')
     figure.append(view.canvas, button('Turn left', () => { angle -= .65; draw() }), zoom,
       button('Turn right', () => { angle += .65; draw() }))
     layout.append(figure, controls)
     panel.replaceChildren(layout)
     function refresh() {
-      groups.forEach(update => update())
+      updates.forEach(update => update())
       zoom.textContent = closeUp ? 'Full view' : 'Portrait'
       draw()
     }
-    refresh()
+    show(first)
   }
   return {
     open,

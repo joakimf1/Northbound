@@ -5,6 +5,7 @@ import { Vector3 } from 'three'
 import { cut, neighbours } from './garment-cut.ts'
 import { borders, clip, Cloth, core, fewer, finer, longer, paint, piece, relax, slice, solid, split, under, type Body } from './garment-fit.ts'
 import { colourAt, readSkin } from './garment-mesh.ts'
+import { cutHead } from './head-cut.ts'
 import { mirrored, swatch } from './garment-swatch.ts'
 
 const his = 'meshy-traveller-male'
@@ -178,10 +179,22 @@ function wool(fill: Cloth) {
   return paint(plain, woolen).append(paint(slice(trim, along, braid.long), (p) => braided((far(p) - braid.from) / braid.wide, along(p))))
 }
 
-/** The skin of his nape, on down inside whatever he has on. */
+const place = (p: Vector3) => p.toArray().map((v) => v.toFixed(5)).join()
+/** What of the skin of his own head stays whatever hair he has: its edge holds the skin beside it. */
+const headed = cutHead(own, (t) => ownParts[t] === 'head'), stays = new Set(piece(own, (t) => ownParts[t] === 'head' && headed.get(t) !== 'crown').at.map(place))
+/** The skin of his nape, on down inside whatever he has on, and up under his hair rather than out to its tips. */
 function nape(fill: Cloth) {
   const bare = clip(clip(fill, (p) => 0.06 - 0.03 * ramp(p.z, -0.05, 0) - beyond(p)), (p) => 0.02 - p.z)
-  return swollen(bare, (p) => -(0.004 * ramp(beyond(p), -0.004, 0.012) + 0.015 * ramp(beyond(p), 0.012, 0.055)))
+  const cloth = swollen(bare, (p) => -(0.004 * ramp(beyond(p), -0.004, 0.012) + 0.015 * ramp(beyond(p), 0.012, 0.055)))
+  const neck = solid(cloth), weld = cloth.weld(), edge = new Set(borders(cloth).flat().map((i) => weld[i]!)), middle = new Vector3(0, 0, 0.02), low = 1.572, out = new Vector3()
+  const wide = (round: number) => neck.hits(middle.clone().setY(low), out.set(Math.sin(round), 0, Math.cos(round)), 0.12).at(-1)
+  cloth.at = cloth.at.map((p, i) => {
+    if (p.y < low + 0.008 || stays.has(place(p))) return p
+    const round = Math.atan2(p.x - middle.x, p.z - middle.z), near = [-0.3, -0.15, 0, 0.15, 0.3].flatMap((by) => wide(round + by) ?? []), rises = edge.has(weld[i]!)
+    const far = Math.min(Math.hypot(p.x - middle.x, p.z - middle.z), near.reduce((sum, v) => sum + v / near.length, 0) - (rises ? 0.002 : 0))
+    return new Vector3(middle.x + Math.sin(round) * far, rises ? 1.614 : p.y, middle.z + Math.cos(round) * far)
+  })
+  return cloth
 }
 
 /** Rings on from an open edge of `from`, each laid by `on`. */

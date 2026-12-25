@@ -759,7 +759,7 @@ export const goods: Record<string, Good> = {
   arrow: async () => {
     const quiver = itemModel({ id: 'x:x', name: 'x', category: 'ammunition', weight: 0, stack: 1, model: 'northbound:quiver' })!
     fillQuiver(quiver, 18)
-    return { item: quiver, turn: [14, 60, 0], tilt: -32, zoom: 1.04, at: [0.02, 0.06] }
+    return { item: quiver, turn: [14, 214, 0], tilt: -32, zoom: 1.04, at: [0.02, 0.06] }
   },
   // Clothes and armour.
   'iron-helmet': async () => ({ item: ironHelmet(), turn: [6, 240, 0] }),

@@ -164,12 +164,33 @@ export function fewer(cloth: Cloth, error: number) {
   return out.tidy()
 }
 
-/** Halves edges longer than `size` where `zone` holds both their ends. */
-export function finer(cloth: Cloth, size: number, zone: (at: Vector3) => boolean) {
-  const out = cloth.copy(), made = new Map<string, number>()
+/**
+ * Halves edges longer than `size` where `zone` holds both their ends. Without
+ * one it is everywhere but along the open edges, and less near a long one.
+ */
+export function finer(cloth: Cloth, size: number, zone?: (at: Vector3) => boolean) {
+  const out = cloth.copy(), made = new Map<string, number>(), middle = new Vector3()
+  const rim = zone ? [] : openEdges(cloth).map(([i, j]) => {
+    const a = cloth.at[i]!, b = cloth.at[j]!
+    return { a, way: b.clone().sub(a), long: a.distanceTo(b) }
+  })
+  const most = (a: Vector3, b: Vector3) => {
+    middle.copy(a).add(b).multiplyScalar(0.5)
+    let limit = size
+    for (const { a: from, way, long } of rim) {
+      if (long * 0.9 <= limit) continue
+      const x = middle.x - from.x, y = middle.y - from.y, z = middle.z - from.z, on = Math.min(1, Math.max(0, (x * way.x + y * way.y + z * way.z) / (long * long)))
+      limit = Math.max(limit, long * 0.9 - Math.hypot(x - way.x * on, y - way.y * on, z - way.z * on))
+      if (on > 0 && on < 1 && x * x + y * y + z * z - (on * long) ** 2 < 1e-10) return Infinity
+    }
+    return limit
+  }
   for (let again = true; again;) {
     again = false
-    const long = (a: number, b: number) => out.at[a]!.distanceTo(out.at[b]!) > size && zone(out.at[a]!) && zone(out.at[b]!)
+    const long = (a: number, b: number) => {
+      const [p, q] = [out.at[a]!, out.at[b]!], far = p.distanceTo(q)
+      return far > size && (zone ? zone(p) && zone(q) : far > most(p, q))
+    }
     const half = (a: number, b: number) => {
       const key = a < b ? a + ',' + b : b + ',' + a
       if (!made.has(key)) made.set(key, out.between(Math.min(a, b), Math.max(a, b), 0.5))
@@ -207,17 +228,21 @@ export function paint(cloth: Cloth, uv: (at: Vector3, middle: Vector3) => [numbe
   return out
 }
 
-/** Loops of welded vertices along the open edges, each in order. */
-export function borders(cloth: Cloth) {
-  const weld = cloth.weld(), edges = new Map<string, [number, number]>()
+/** Edges, as they stand in the index, that have a triangle on one side only. */
+export function openEdges(cloth: Cloth) {
+  const weld = cloth.weld(), edges = new Map<string, string>()
   for (let t = 0; t < cloth.index.length; t += 3) for (let k = 0; k < 3; k++) {
-    const a = weld[cloth.index[t + k]!]!, b = weld[cloth.index[t + ((k + 1) % 3)]!]!
+    const i = cloth.index[t + k]!, j = cloth.index[t + ((k + 1) % 3)]!, a = weld[i]!, b = weld[j]!
     if (a === b) continue
     if (edges.has(b + ',' + a)) edges.delete(b + ',' + a)
-    else edges.set(a + ',' + b, [a, b])
+    else edges.set(a + ',' + b, i + ',' + j)
   }
-  const next = new Map<number, number[]>()
-  for (const [a, b] of edges.values()) next.set(a, [...(next.get(a) ?? []), b])
+  return Array.from(edges.values(), (edge) => edge.split(',').map(Number) as [number, number])
+}
+/** Loops of welded vertices along the open edges, each in order. */
+export function borders(cloth: Cloth) {
+  const weld = cloth.weld(), next = new Map<number, number[]>()
+  for (const [a, b] of openEdges(cloth)) next.set(weld[a]!, [...(next.get(weld[a]!) ?? []), weld[b]!])
   const loops: number[][] = []
   for (const start of next.keys()) {
     while (next.get(start)?.length) {

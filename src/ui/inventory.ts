@@ -7,6 +7,7 @@
 // keyboard belongs to it and the player stands still. DOM is built with
 // textContent only.
 import { garment, wardrobe, type Part } from '../character/clothes.ts'
+import { dyes } from '../character/dyes.ts'
 import { forms, weapons } from '../character/forms.ts'
 import { styleFor } from '../character/weapon-motion.ts'
 import { SLOT_KINDS, type ItemDefinition, type SlotKind } from '../items/definitions.ts'
@@ -74,6 +75,7 @@ const shadows: Record<SlotKind, string> = {
 }
 /** Where nothing from the bag is worn over them, the clothes he has chosen show. */
 const own: Partial<Record<SlotKind, Part>> = { torso: 'tunic', legs: 'trousers', cloak: 'cloak' }
+const dyeOf = { tunic: 'cloth', trousers: 'trouserDye', cloak: 'cloakDye' } as const
 /** Counted under the bag. */
 const stores = ['northbound:silver-penny', 'northbound:iron-bar', 'northbound:pine-board', 'northbound:tanned-leather']
 const filters = {
@@ -120,7 +122,7 @@ export function inventoryPanel(
   options: {
     /** The figure and its sky; without it the frames stand on plain dark. */
     view?: PackView
-    appearance?: (panel: HTMLElement, back: () => void) => void
+    appearance?: (panel: HTMLElement, back: () => void, page?: 'Clothes') => void
     wardrobe?: Wardrobe
     changed: () => void
     canOpen: () => boolean
@@ -183,10 +185,15 @@ export function inventoryPanel(
   }
   const dressedIn = ({ part, choice }: Extract<Selection, { kind: 'own' }>) => options.wardrobe?.look[part] === choice
     && !(part === 'cloak' && bag.equipment.at('cloak/0'))
-  /** His own tunic shows its dye; no cloak shows as a shadow of one. */
+  /** As it was made, with a dot of its dye on what he has chosen; no cloak shows as a shadow of one. */
   function clothing(part: Part, choice: string) {
-    if (choice === 'None') return picture(shadows.cloak)
-    return clothesPicture(part + '-' + choice + (part === 'tunic' && choice === 'Travelling' ? '-' + options.wardrobe!.look.cloth : ''))
+    if (choice === 'None') return [picture(shadows.cloak)]
+    const look = options.wardrobe!.look, dye = look[part] === choice && look[dyeOf[part]]
+    if (!dye || dye === 'Made') return [clothesPicture(part + '-' + choice)]
+    const dot = make('i', 'dye')
+    dot.title = dye
+    dot.style.background = '#' + dyes[dye].toString(16).padStart(6, '0')
+    return [clothesPicture(part + '-' + choice), dot]
   }
   const bothHands = () => !!bag.equipment.mainHand()?.equip?.twoHanded
 
@@ -267,7 +274,7 @@ export function inventoryPanel(
       const mine = chosenFor(slot), bare = !mine || mine.choice === 'None'
       if (mine) name = garment(mine.part, mine.choice).name
       if (bare) b.classList.add('empty')
-      b.append(bare ? picture(shadows[slot]) : clothing(mine.part, mine.choice))
+      b.append(...(bare ? [picture(shadows[slot])] : clothing(mine.part, mine.choice)))
     }
     b.title = `${label}: ${name}`
     b.append(make('span', 'caption', make('small', '', label), name))
@@ -332,11 +339,11 @@ export function inventoryPanel(
   // --- The drawer ----------------------------------------------------------
 
   function tile(key: string, stack: Readonly<ItemStack>, choice: NonNullable<Selection>, act?: () => void) {
-    const b = thing(key, pictureOf(stack), defined(stack).name, choice, choice.kind === 'worn', act)
+    const b = thing(key, [pictureOf(stack)], defined(stack).name, choice, choice.kind === 'worn', act)
     if (stack.count > 1) b.append(make('span', 'count', String(stack.count)))
     return b
   }
-  function thing(key: string, shown: Node, name: string, choice: NonNullable<Selection>, worn: boolean, act?: () => void) {
+  function thing(key: string, shown: readonly Node[], name: string, choice: NonNullable<Selection>, worn: boolean, act?: () => void) {
     const chosen = () => JSON.stringify(selected) === JSON.stringify(choice)
     const b = button(key, 'slot filled', (event) => {
       // Enter on what is chosen already does what its button says.
@@ -347,7 +354,7 @@ export function inventoryPanel(
       for (const other of ui.querySelectorAll('.grid [aria-pressed=true]')) other.setAttribute('aria-pressed', 'false')
       b.setAttribute('aria-pressed', 'true')
       ui.querySelector('.detail')?.replaceWith(describe())
-    }, shown, make('span', 'name', name))
+    }, ...shown, make('span', 'name', name))
     if (worn) b.append(make('span', 'tag', 'Worn'))
     b.title = name
     b.setAttribute('aria-pressed', String(chosen()))
@@ -363,8 +370,7 @@ export function inventoryPanel(
       box.append(make('div', 'about', make('h3', '', name), make('span', 'facts', about)))
       if (!on && selected.part === 'cloak' && equipment.at('cloak/0')) box.append(make('p', 'hint', 'The cloak you wear goes back in the bag.'))
       if (message) box.append(make('p', 'hint', message))
-      // His own tunic can be dyed there.
-      if (on && options.appearance && selected.choice === 'Travelling' && selected.part === 'tunic') box.append(button('dress', 'act', openAppearance, 'Choose dye'))
+      if (on && options.appearance && selected.choice !== 'None') box.append(button('dress', 'act', () => openAppearance('Clothes'), 'Choose dye'))
       else if (!on) box.append(button('act', 'act', dress, selected.choice === 'None' ? 'Take off' : 'Wear'))
       return box
     }
@@ -467,13 +473,13 @@ export function inventoryPanel(
     const inside = [make('kbd', '', name), label]
     return act ? button('key:' + name, 'key', act, ...inside) : make('span', 'key', ...inside)
   }
-  function openAppearance() {
+  function openAppearance(page?: 'Clothes') {
     drawer = selected = undefined
     panel.classList.remove('open')
     panel.classList.add('dressing')
     if (view) view.alone = true
     const room = make('div', 'dress')
-    options.appearance?.(room, shut)
+    options.appearance?.(room, shut, page)
     ui.replaceChildren(top('Appearance'), room)
     measure()
   }
@@ -494,7 +500,7 @@ export function inventoryPanel(
       tabs.append(b)
     }
     tab('Inventory', shut)
-    if (options.appearance) tab('Appearance', openAppearance)
+    if (options.appearance) tab('Appearance', () => openAppearance())
     if (options.go) {
       tab('Map', () => leave('KeyM'), 'M')
       tab('Journal', () => leave('KeyL'), 'L')

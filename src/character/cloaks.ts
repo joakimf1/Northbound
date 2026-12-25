@@ -14,10 +14,10 @@ export const cloakColour = (style: Cloak) => (style === 'Wool' ? wool : cloaks[s
 const thread = { Scout: 0xb59a66, Herald: 0xe3b963, Leather: 0x9a7448 }
 const threadOf = (style: Cloak) => new Color(thread[style as keyof typeof thread] ?? 0xccad70)
 
-/** The cloth over his shoulders (`yoke` in garment-traveller.glb), in the colour of `style`. */
-export function yokeCloth(style: Cloak) {
+/** The cloth over his shoulders (`yoke` in garment-traveller.glb), in the colour of `style` or a dye. */
+export function yokeCloth(style: Cloak, dye = 0) {
   const material = new MeshStandardMaterial({ side: DoubleSide, roughness: style === 'Leather' ? .72 : .94 })
-  const uniforms = { cloth: { value: new Color(cloakColour(style)) }, thread: { value: threadOf(style) }, hide: { value: +(style === 'Leather') } }
+  const uniforms = { cloth: { value: new Color(dye || cloakColour(style)) }, thread: { value: threadOf(style) }, hide: { value: +(style === 'Leather') } }
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = 'varying vec2 sewn; varying vec3 bindPoint;\n' + shader.vertexShader.replace('#include <begin_vertex>',
@@ -54,14 +54,14 @@ export function girth(breadth: number, x: number, y: number) {
 
 // A pleated back panel in the traveller's bind frame, weighted to the spine
 // and hips. The lower panel stays independent of the two swinging legs.
-export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
+export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number, dye = 0) {
   const bones = ['Spine2','Spine1','Spine','Hips'].map(name =>
     mesh.skeleton.bones.findIndex(b => b.name.endsWith(name)))
   if (bones.includes(-1)) return
   const scout = style === 'Scout', herald = style === 'Herald'
   const positions: number[] = [], colours: number[] = [], indices: number[] = []
   const weights: number[] = [], joints: number[] = []
-  const base = new Color(cloakColour(style))
+  const base = new Color(dye || cloakColour(style))
   const trim = threadOf(style)
   const cols = 64, rows = 64
   for (let j=0;j<=rows;j++) {
