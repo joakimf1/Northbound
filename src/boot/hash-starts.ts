@@ -16,6 +16,8 @@ import { regionHeight } from '../world/region.ts'
 import { warGear } from '../items/war-gear.ts'
 import { beginElkHunt, elkGround } from '../npc/elk-hunt.ts'
 import { thingDay } from '../npc/thing-time.ts'
+import { goAshore } from '../westreach/passage.ts'
+import { ashore } from '../westreach/spots.ts'
 import { chief, claimReply } from '../world/holding-state.ts'
 
 export interface StartHost {
@@ -163,6 +165,16 @@ export const starts: Record<string, (host: StartHost) => void> = {
     game.clock.state.seconds = nextNightOut(1) * SECONDS_PER_DAY + 21 * 3600
     place({ x: 0.3, z: 54 }, height(0.3, 54), 2.61)
     aim(2.61, 0.12)
+  },
+  // By the skipper on the beach, and ashore on the jetty in Westreach
+  // (src/westreach/stay.ts reads where the save puts the traveller).
+  hjalti: ({ place, aim }) => {
+    place(ashore, regionHeight(ashore.x, ashore.z), 0.85)
+    aim(0.85, 0.08)
+  },
+  westreach: ({ game }) => {
+    game.clock.state.seconds = 3 * SECONDS_PER_DAY + 9.5 * 3600
+    goAshore(game)
   },
 }
 

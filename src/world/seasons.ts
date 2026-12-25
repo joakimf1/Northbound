@@ -114,9 +114,9 @@ const streamShader = `
  }
 `
 
-// The ground and route share world coordinates. `soaked` and `white` are how
-// wet it is and how much snow lies on it, both none under a roof.
-export const soilShader = (kind: Soil) => `
+// The ground and route share world coordinates. `own` is what another land
+// adds of its own: it may change `soil` and `rockSlope` before the weather.
+export const soilShader = (kind: Soil, own = '') => `
  // The slope of the ground itself: the triangles it is made of never show.
  vec3 skyward = inverseTransformDirection(normalize(vNormal),viewMatrix);
  float up = abs(skyward.y);
@@ -138,6 +138,7 @@ export const soilShader = (kind: Soil) => `
  soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*soaked));
  soil *= 1.+.23*ridge-.33*rut;
  ${kind === 'plain' ? '' : cragShader}
+ ${own}
  soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);
  soil = mix(soil,soil*vec3(1.17,.89,.62),cover.y);
  soil *= 1.-.34*moisture-.14*pools-(.08+.23*clouds)*shade;

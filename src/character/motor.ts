@@ -12,7 +12,7 @@ import {
   timberPile,
 } from '../world/homestead-layout.ts'
 import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
-import type { Solid } from '../world/farm-layout.ts'
+import type { Solid as FarmSolid } from '../world/farm-layout.ts'
 import { sites } from '../world/sites.ts'
 import {
   archeryRange,
@@ -40,6 +40,7 @@ import {
 import { hut, type Land } from '../world/cove.ts'
 import { solids } from '../world/hrafnfjord.ts'
 import { camp, campYaw } from '../world/hunt-camp.ts'
+import { shipsBoat } from '../seafaring/berths.ts'
 import { iceInside, iceRows, iceTop } from '../seafaring/ice.ts'
 import { hole } from '../seafaring/ice-fishing.ts'
 import { sledge } from '../world/ice-places.ts'
@@ -113,6 +114,19 @@ function initial(at: typeof spawn) {
 }
 export type Pose = ReturnType<typeof initial> & {travel?:Travel}
 
+/** A land of its own, away from Hrafnfjord (src/westreach/realm.ts). */
+export interface Realm {
+  /** Its ground and everything built on it, once. */
+  build(world: RAPIER.World): void
+  /** What grows and lies in the square at column i, row j of `span` metres. */
+  growth(i: number, j: number): { trees: readonly Solid[]; rocks: readonly Solid[] }
+  within(x: number, z: number): boolean
+  /** Where someone who falls into the sea comes ashore. */
+  landing: { x: number; y: number; z: number; yaw: number }
+  immersion: typeof immersion
+}
+type Solid = { x: number; y: number; z: number; size: number }
+
 export class Motor {
   private world = new RAPIER.World({ x: 0, y: 0, z: 0 })
   private controller = this.world.createCharacterController(0.015)
@@ -139,6 +153,7 @@ export class Motor {
   private flight = false
 
   private regional = false
+  private realm?: Realm
   private cell = ''
   private active = new Map<string, RAPIER.Collider[]>()
   private stream(x: number, z: number) {
@@ -146,6 +161,7 @@ export class Motor {
     const cell = Math.floor(x / span) + ',' + Math.floor(z / span)
     if (this.cell === cell) return
     this.cell = cell
+    if (this.realm) return this.surround(this.realm, Math.floor(x / span), Math.floor(z / span))
     const wanted = new Set(keysAt(x, z, 1))
     for (const [key, colliders] of this.active)
       if (!wanted.has(key)) {
@@ -189,11 +205,44 @@ export class Motor {
       this.active.set(key, colliders)
     }
   }
+  /** The trees and rocks round the traveller in a realm. */
+  private surround(realm: Realm, i: number, j: number) {
+    const wanted = new Map(Array.from({ length: 9 }, (_, k) => {
+      const at = [i - 1 + (k % 3), j - 1 + Math.floor(k / 3)] as const
+      return [at.join(','), at]
+    }))
+    for (const [key, colliders] of this.active) {
+      if (wanted.has(key)) continue
+      this.obstacles.unload(key, colliders)
+      for (const collider of colliders) this.world.removeCollider(collider, false)
+      this.active.delete(key)
+    }
+    for (const [key, at] of wanted) {
+      if (this.active.has(key)) continue
+      const { trees, rocks } = realm.growth(...at)
+      this.active.set(key, [
+        ...trees.map(({ x, y, z, size }) => this.world.createCollider(
+          RAPIER.ColliderDesc.cylinder(size * 0.39, 0.02 * size + 0.02).setTranslation(x, y + size * 0.36, z))),
+        ...rocks.filter((rock) => rock.size > 0.35).map((rock) => this.obstacles.rock(rock)),
+      ])
+    }
+  }
+  /** Lets go of the physics of a realm that is left for good. */
+  leave() {
+    this.world.free()
+  }
   get loadedTiles() {
     return this.active.size
   }
-  constructor(land?: Land) {
-    this.regional = !!land
+  constructor(land?: Land, realm?: Realm) {
+    this.regional = !!land || !!realm
+    if (realm) {
+      this.realm = realm
+      realm.build(this.world)
+      this.configure()
+      this.reset(realm.landing, realm.landing.y, realm.landing.yaw)
+      return
+    }
     const shape = RAPIER.ColliderDesc
     this.world.createCollider(
       shape.cuboid(1.325, 0.07, 5.115).setTranslation(0, 0.83, -0.965),
@@ -269,6 +318,13 @@ export class Motor {
         shape
           .cuboid(hallBridge.w / 2, 0.1, hallBridge.d / 2)
           .setTranslation(hallBridge.x, hallBridge.y - 0.1, hallBridge.z),
+      )
+      // The Fulmar's boat on the beach.
+      this.world.createCollider(
+        shape
+          .cuboid(shipsBoat.wide / 2 - 0.1, 0.5, shipsBoat.long / 2 - 0.15)
+          .setTranslation(shipsBoat.x, regionHeight(shipsBoat.x, shipsBoat.z) + 0.1, shipsBoat.z)
+          .setRotation({ x: 0, y: Math.sin(shipsBoat.yaw / 2), z: 0, w: Math.cos(shipsBoat.yaw / 2) }),
       )
       // Landmarks: the ship setting and memorial stone, the falls ledge
       // (a slab the traveller can stand on) and the cairn.
@@ -381,11 +437,14 @@ export class Motor {
             .setTranslation(b.x, b.y, b.z)
             .setRotation(orientation(b.pitch)),
         )
+    this.configure()
+    this.reset(spawn)
+  }
+  private configure() {
     this.controller.enableAutostep(0.24, 0.22, false)
     this.controller.enableSnapToGround(0.24)
     this.controller.setMaxSlopeClimbAngle((36 * Math.PI) / 180)
     this.controller.setMinSlopeSlideAngle((40 * Math.PI) / 180)
-    this.reset(spawn)
   }
   reset(at: typeof spawn, height = deck, yaw = 0) {
     this.crossing=undefined
@@ -432,7 +491,7 @@ export class Motor {
    */
   setIce(firm: boolean, holes: readonly { x: number; z: number }[]) {
     const key = firm ? 'ice' + holes.map((h) => `|${h.x},${h.z}`).join('') : ''
-    if (key === this.icy || !this.regional) return
+    if (key === this.icy || !this.regional || this.realm) return
     const fresh = !this.icy
     this.icy = key
     for (const collider of this.ice) this.world.removeCollider(collider, false)
@@ -457,7 +516,7 @@ export class Motor {
   private yard: RAPIER.Collider[] = []
   private stalls: RAPIER.Collider[] = []
   /** Refresh only on a stage change or when loading a different holding. */
-  setFarm(solids: Solid[]) {
+  setFarm(solids: FarmSolid[]) {
     for (const collider of this.yard) this.world.removeCollider(collider, false)
     this.yard = []
     for (const { x, y, z, w, h, d } of solids) {
@@ -474,7 +533,7 @@ export class Motor {
 
   /** The market-day stalls (world/fair-places.ts) while they stand. */
   setFair(up: boolean) {
-    if (up === !!this.stalls.length || !this.regional) return
+    if (up === !!this.stalls.length || !this.regional || this.realm) return
     for (const collider of this.stalls) this.world.removeCollider(collider, false)
     this.stalls = []
     if (!up) return
@@ -568,7 +627,8 @@ export class Motor {
     const p = this.current
     this.previous = p
     const norm = Math.hypot(input.x, input.z)
-    const depth=this.regional && p.grounded ? immersion(p) : 0
+    const immersed=this.realm?.immersion ?? immersion
+    const depth=this.regional && p.grounded ? immersed(p) : 0
     const stance=this.posture(this.crossing || depth>.16 || !p.grounded ? 'stand' : input.stance ?? 'stand')
     const sin=Math.sin(p.yaw), cos=Math.cos(p.yaw)
     const grade=(x:number,z:number)=>p.grounded ?
@@ -627,7 +687,7 @@ export class Motor {
     const move = this.controller.computedMovement()
     const grounded = vy <= 0 && this.controller.computedGrounded()
     if (grounded && !p.grounded && p.vy < -8.3 &&
-      (!this.regional || immersion({x:p.x+move.x,y:p.y+move.y,z:p.z+move.z})<.12))
+      (!this.regional || immersed({x:p.x+move.x,y:p.y+move.y,z:p.z+move.z})<.12))
       this.injure('legs')
     if (grounded) vy = 0
     const speed = Math.hypot(move.x, move.z) / dt
@@ -665,10 +725,12 @@ export class Motor {
     this.world.timestep = dt
     this.world.step()
     if (
-      y < -0.7 ||
-      Math.max(Math.abs(x), Math.abs(z)) > (this.regional ? limit - 0.5 : 149)
+      y < -0.7 || (this.realm ? !this.realm.within(x, z) :
+      Math.max(Math.abs(x), Math.abs(z)) > (this.regional ? limit - 0.5 : 149))
     ) {
-      this.reset(spawn)
+      const home = this.realm?.landing
+      if (home) this.reset(home, home.y, home.yaw)
+      else this.reset(spawn)
       return true
     }
     return false

@@ -68,6 +68,15 @@ function portraits(renderer: T.WebGLRenderer, species: readonly Species[]) {
   return target.texture
 }
 
+/** The same kinds of tree have their picture taken once, for every land they
+ * grow in. */
+const taken = new WeakMap<readonly Species[], T.Texture>()
+function pictures(renderer: T.WebGLRenderer, species: readonly Species[]) {
+  const map = taken.get(species) ?? portraits(renderer, species)
+  taken.set(species, map)
+  return map
+}
+
 export function treeCards(renderer: T.WebGLRenderer, species: readonly Species[], capacity: number) {
   const plane = new T.PlaneGeometry(width, height).translate(0, height / 2, 0)
   const geometry = new T.InstancedBufferGeometry()
@@ -83,7 +92,7 @@ export function treeCards(renderer: T.WebGLRenderer, species: readonly Species[]
   geometry.instanceCount = 0
   const viewer = { value: new T.Vector2() }
   const material = new T.MeshLambertMaterial({
-    map: portraits(renderer, species),
+    map: pictures(renderer, species),
     alphaTest: 0.32,
   })
   material.onBeforeCompile = (shader) => {

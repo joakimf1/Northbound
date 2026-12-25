@@ -7,6 +7,7 @@ import { Frustum, Matrix4, PointLight, Sphere, Vector3, type Camera, type Object
 
 /** Real point lights. No more lamps than this ever matter in one view. */
 export const realLamps = 3
+export const realLamp = 'lamplight'
 /** The layer of the lamps themselves, which no camera looks at. */
 const marks = 30
 /** Metres over which a lamp gives way to one that is nearer. */
@@ -25,23 +26,35 @@ export function chooseLamps<C extends Candidate>(lamps: readonly C[], count = re
   return near.slice(0, count).map((lamp) => ({ lamp, share: Math.min(1, (next - lamp.off) / handover) }))
 }
 
+export type Lamplight = ReturnType<typeof lamplight>
 /** Takes over every lamp in the scene; call it once they are all there. */
 export function lamplight(scene: Object3D) {
   const real = Array.from({ length: realLamps }, () => new PointLight(0xffffff, 0, 1))
-  real.forEach((light) => light.layers.enableAll())
+  for (const light of real) {
+    light.name = realLamp
+    light.layers.enableAll()
+  }
   const lamps: PointLight[] = []
   const frustum = new Frustum(), matrix = new Matrix4(), reach = new Sphere(), eye = new Vector3()
-  scene.traverse((node) => {
+  const add = (root: Object3D) => root.traverse((node) => {
     if (!(node instanceof PointLight)) return
     node.layers.set(marks)
     lamps.push(node)
   })
+  add(scene)
   scene.add(...real)
   const shown = (node: Object3D) => {
     for (let o: Object3D | null = node; o; o = o.parent) if (!o.visible) return false
     return true
   }
   return {
+    /** Lamps that come later, before their root joins the scene. */
+    add,
+    drop(root: Object3D) {
+      const gone = new Set<Object3D>()
+      root.traverse((node) => gone.add(node))
+      for (let i = lamps.length - 1; i >= 0; i--) if (gone.has(lamps[i]!)) lamps.splice(i, 1)
+    },
     /** Call each frame, once the camera and the lamps have moved. */
     update(camera: Camera) {
       camera.updateMatrixWorld()

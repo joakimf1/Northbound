@@ -37,6 +37,8 @@ export interface DeveloperHost {
   travel(to: Destination): string | undefined
   /** Has these raiders wait at the camp on the salt road. */
   meetRaiders(band: readonly Raider[]): void
+  /** The same for Westreach (src/westreach/), without the days at sea. */
+  overseas(): string | undefined
   /** Redraws the bag and anything showing silver. */
   refresh(): void
 }
@@ -155,6 +157,7 @@ export function developerSection(host: DeveloperHost) {
       'Travel',
       places,
       button('Go', () => host.travel(destinations.find((d) => d.id === places.value)!)),
+      button('Westreach', () => host.overseas()),
     ),
     line(
       'Raiders',

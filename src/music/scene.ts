@@ -7,10 +7,10 @@ import type { Mood } from './tunes.ts'
 /** The villages, and how far out their music carries. */
 const villages = [{ x: 4, z: 34, reach: 78 }, { ...vik, reach: 62 }, { ...iron, reach: 58 }]
 
-export function moodAt(at: { x: number; z: number }, hour: number, afloat: boolean): Mood {
+export function moodAt(at: { x: number; z: number }, hour: number, afloat: boolean, settled?: boolean): Mood {
   if (afloat) return 'sea'
   const dark = hour < 5 || hour >= 20.5
-  if (villages.some((v) => Math.hypot(at.x - v.x, at.z - v.z) < v.reach)) return dark || hour >= 18 ? 'evening' : 'village'
+  if (settled ?? villages.some((v) => Math.hypot(at.x - v.x, at.z - v.z) < v.reach)) return dark || hour >= 18 ? 'evening' : 'village'
   return dark ? 'night' : 'road'
 }
 

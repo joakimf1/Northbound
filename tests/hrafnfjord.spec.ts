@@ -26,7 +26,7 @@ for(const view of ['view-pier','ironwood'])test('Hrafnfjord from '+view,async({p
   }
   await page.screenshot({path:info.outputPath(view+'.png')})
   await page.keyboard.press('m')
-  await expect(page.locator('#local-map h2')).toHaveText('Regional chart')
+  await expect(page.locator('#local-map h2')).toHaveText(view==='view-pier' ? 'Vikstrand' : 'Ironwood')
   await page.screenshot({path:info.outputPath(view+'-chart.png')})
   await page.keyboard.press('m')
   if(view==='view-pier'){

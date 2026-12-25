@@ -16,6 +16,8 @@ export interface Job {
   market?: string
   daily?: number
   travel?: 'vik'|'home'
+  /** Does the work itself and says what came of it (src/westreach/). */
+  act?: () => string | undefined
 }
 const loot: Record<Site['kind'],Stack> = {
   camp:['barley-stew',1], logs:['pine-board',2], rack:['fishing-line',1],
@@ -52,7 +54,7 @@ function capacity(game:GameState,job:Job) {
 }
 export function remaining(game:GameState,job:Job) {
   const saved=game.deltas.get('hrafnfjord:job/'+job.id)
-  if(job.travel || job.market) return Infinity
+  if(job.travel || job.market || job.act) return Infinity
   if(!job.daily) return saved ? 0 : 1
   return Math.max(0,capacity(game,job)-(Array.isArray(saved) && saved[0]===game.clock.date.dayNumber ?
     Number(saved[1]) : 0))
@@ -60,6 +62,7 @@ export function remaining(game:GameState,job:Job) {
 const goods=([item,count]:Stack)=>count+' '+item.replaceAll('-',' ')
 export function complete(game:GameState,job:Job) {
   if(job.market) return job.label
+  if(job.act) return job.act() ?? ''
   if(job.travel) {
     game.clock.skip(45*60)
     return ''

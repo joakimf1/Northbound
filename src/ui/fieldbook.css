@@ -74,15 +74,3 @@ body .ledger button:hover:not(:disabled),
   #journal .ledger-head h2 { font-size: 21px; }
   #journal .journal-columns { min-height: 75px; }
 }
-#local-map .map-people summary {
-  cursor: pointer;
-  padding: 6px 0;
-  font-size: 16px;
-  color: var(--brass);
-}
-.map-names { display: flex; flex-wrap: wrap; gap: 5px; }
-#local-map .map-people button[aria-pressed=true] {
-  background: var(--brass);
-  color: #fff4dc;
-}
-#local-map.ledger > p { color: var(--quiet); }

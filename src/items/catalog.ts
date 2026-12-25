@@ -283,6 +283,11 @@ export const starterItems: ItemDefinition[] = [
     weight: 0.5,
     stack: 20,
   },
+  // From Westreach (src/westreach/).
+  { id: 'northbound:homespun', name: 'Bolt of homespun', category: 'trade', weight: 1.2, stack: 10 },
+  { id: 'northbound:eiderdown', name: 'Sack of eiderdown', category: 'trade', weight: 0.4, stack: 10 },
+  { id: 'northbound:walrus-ivory', name: 'Walrus tusk', category: 'trade', weight: 1.4, stack: 10 },
+  { id: 'northbound:sunstone', name: 'Sunstone', category: 'misc', weight: 0.3, stack: 1 },
   {
     id: 'northbound:iron-ore', name: 'Bog iron ore', category: 'material', weight: 1.5, stack: 12,
   },
