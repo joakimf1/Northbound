@@ -574,7 +574,6 @@ async function start() {
         setFlying(false)
         resetGame(game)
         contest.reset()
-        refreshBelongings()
         tip.hide()
         following = undefined
         // A plain start (no test or review hash) comes ashore at the pier with Ragnar's letter.
@@ -582,6 +581,7 @@ async function start() {
         reset(plain ? 'pier' : 'trail')
         residents?.village.syncSchedule(cycle.clock.state.seconds, true)
         hashStart()
+        refreshBelongings()
         goalStep = 0
         if (plain) {
           // Off the boat, looking up at the village.
@@ -763,6 +763,7 @@ async function start() {
       meshy?.flinch()
     }
   }
+  const armedInHills=()=>blade.state==='drawn'||blade.state==='drawing'||bow.state!=='away'
   const vales = hiddenVales(scene,game,vale.land.height,(to,yaw)=>{
     input.clear()
     moves.clear()
@@ -770,7 +771,8 @@ async function start() {
     outside.reset({x:to.x,z:to.z},to.y,yaw)
     view.aim(yaw,.16)
     airborne=false
-  })
+  },{say:menu.say,feedback:combatFeedback,mighty:()=>strike.mighty})
+  arms.targets.push(vales.target)
   const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
   arms.targets.push(watch.target)
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
@@ -782,8 +784,8 @@ async function start() {
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
     }, menu.say, trading.open, refreshBelongings, {
-      dress: at=>vales.interact(outside.current,true) ?? watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
-      hint: at=>vales.interact(outside.current) || watch.stone.hint(at) || hunting.hint(at),
+      dress: at=>vales.interact(outside.current,true,armedInHills()) ?? watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
+      hint: at=>vales.interact(outside.current,false,armedInHills()) || watch.stone.hint(at) || hunting.hint(at),
     }, (at, greet) => talking?.near ? undefined : fair.folk.neighbour(at, greet) ?? frontier.life.neighbour(at, greet),
     at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
@@ -999,7 +1001,10 @@ async function start() {
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence(),immortal ? undefined : pose.yaw+guard.angle)
-    vales.update(pose,outsideVisible,panels.anyOpen()?0:frame,time.value)
+    vales.update(pose,outsideVisible,panels.anyOpen()||preview!=='Live'?0:frame,time.value,{
+      armed:armedInHills(),speed:pose.speed,guard:defence(),guardYaw:immortal?undefined:pose.yaw+guard.angle,
+      evading:moves.active?.kind==='step'||moves.active?.kind==='roll'
+    })
     work(pose,outsideVisible)
     if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
     {

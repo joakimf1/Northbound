@@ -1,3 +1,4 @@
+import { trialAction, trialNotes, worn, trials } from './trials.ts'
 import type { GameState } from '../save/session.ts'
 import {
   below,
@@ -18,7 +19,7 @@ const prefix = 'ravnhavn:hollows/'
 const fish = 'northbound:dried-fish'
 const silver = 'northbound:silver-penny'
 export const remembered = (game: GameState, mark: string) => game.deltas.get(prefix + mark) === true
-const remember = (game: GameState, mark: string) => game.deltas.set(prefix + mark, true)
+export const remember = (game: GameState, mark: string) => game.deltas.set(prefix + mark, true)
 export const spirits = [
   {
     id: 'huldra',
@@ -26,7 +27,7 @@ export const spirits = [
     at: grove,
     under: false,
     hour: 5,
-    sign: 'Look east of the split stone at dawn (05–07).',
+    sign: 'At dawn (05–07), walk east of the split stone. Sheathe your weapon and wait for the lights.',
   },
   {
     id: 'troll',
@@ -34,7 +35,7 @@ export const spirits = [
     at: den,
     under: true,
     hour: 19,
-    sign: 'Find the troll south of the water at dusk (19–21).',
+    sign: 'At dusk (19–21), find the troll south of the pool. Draw steel to challenge him or speak unarmed.',
   },
   {
     id: 'draug',
@@ -49,14 +50,22 @@ export type Spirit = (typeof spirits)[number]
 
 // A three-day cycle. Leaving a gift guarantees an audience through the next
 // window, even on an off-day. Each encounter resolves once in this save.
+function ringCalls(game: GameState, s: Spirit) {
+  return s.id === 'huldra' ? worn(game, trials[0].item) : s.id === 'draug' && worn(game, trials[1].item)
+}
 export function manifests(game: GameState, s: Spirit) {
   const { dayNumber, hour } = game.clock.date
-  if (remembered(game, s.id) || hour < s.hour || hour >= s.hour + 2) return false
+  if (hour < s.hour || hour >= s.hour + 2) return false
+  if (remembered(game, s.id)) return ringCalls(game, s)
   const called = game.deltas.get(prefix + 'gift/' + s.id)
-  return dayNumber % 3 === 0 || called === dayNumber
+  return dayNumber % 3 === 0 || called === dayNumber || ringCalls(game, s)
 }
 
 function accept(game: GameState, s: Spirit) {
+  if (remembered(game, s.id))
+    return s.id === 'huldra'
+      ? '“The stones by the south wall remember winter. Blood, frost, then light.”'
+      : '“The northern stones saw ice before the first light and the torn sail.”'
   const story = {
     troll: '“The silver sank with the raiders.” He leaves two iron bars.',
     draug: 'You name the dead. The draug lays down his watch and leaves 18 silver.',
@@ -73,7 +82,7 @@ function atStone(game: GameState, s: Spirit, name: string, use: boolean) {
   const { dayNumber, hour } = game.clock.date
   const day = dayNumber + Number(hour >= s.hour + 2)
   const key = prefix + 'gift/' + s.id
-  const free = day % 3 === 0 || remembered(game, s.id) || game.deltas.get(key) === day
+  const free = ringCalls(game, s) || day % 3 === 0 || remembered(game, s.id) || game.deltas.get(key) === day
   if (!use) return 'N · ' + (free ? 'Read ' : 'Offer 1 dried fish · ') + name
   if (remembered(game, s.id)) return 'The carving has gone pale. The oath is kept.'
   remember(game, 'sign/' + s.id)
@@ -119,6 +128,8 @@ export function mystery(game: GameState, p: Point, ground: Ground, travel: Passa
     }
   }
   if (inside) {
+    const trial = trialAction(game, p, use)
+    if (trial) return trial
     if (distance(p, hoard) < 2.2 && !remembered(game, 'ring'))
       return action('Search the drowned boat', () => {
         if (!game.bag.inventory.addAll({ item: 'northbound:silver-ring', count: 1 }))
@@ -143,12 +154,20 @@ export function mystery(game: GameState, p: Point, ground: Ground, travel: Passa
 }
 
 export function hollowNotes(game: GameState) {
-  const lines: string[] = []
+  const lines = trialNotes(game)
   if (remembered(game, 'raid/0'))
     lines.push('Ash Fold · Look under the roots on the north face of Fox Howe, northwest of the farm.')
   if (remembered(game, 'raid/1')) lines.push('Riven Farm · Whale Howe stands to the south, beyond the birches.')
   if (remembered(game, 'fox') || remembered(game, 'whale'))
     lines.push('Drowned Halls · Two ladders on the north wall. A wreck lies in the southeast.')
+  if (remembered(game, 'stone-oath'))
+    lines.push(
+      remembered(game, 'oath-silver')
+        ? 'Stone oath · Silver collected.'
+        : 'Stone oath · Collect the silver south of the pool.',
+    )
+  else if (remembered(game, 'troll'))
+    lines.push('Draw a blade before the stone troll at dusk and press N to challenge him.')
   for (const s of spirits) {
     if (remembered(game, s.id)) lines.push(s.name + ' · Oath kept.')
     else if (remembered(game, 'sign/' + s.id))

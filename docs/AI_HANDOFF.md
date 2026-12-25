@@ -8,6 +8,11 @@ This is a permanent workflow rule, not a new gameplay milestone or a change to t
 
 ## Resume here
 
+**Oaths of the Drowned Halls** (Codex, `codex/oaths-of-the-howe`, 2026-12-25). Stacked on #140 at c2cd187. Merge #140 first and check the new base before merging this branch.
+- `hollows/` adds the optional troll duel, sculpted face, Huldra's lights and two carved verse locks. `main.ts` connects the weapon, guard and HUD. The two wearable rings use existing save and item paths. See [screenshots, keys and review starts](review/oaths/README.md).
+- Typecheck and build passed with the existing chunk warning. All 126 unit files passed before final art refinements. Rechecked the rig, trial saves, both walking routes and a save from #140. The targeted Chromium test covered a sword hit and retreat with draws stubbed. Captured rendered frames separately.
+- Balance is proposed. The troll stays on his ledge and resolves a blow by range and angle. Returning after a retreat or reload starts a new bout. Next check reach with other weapons and profile the caves on hardware.
+
 **Drowned Halls and route repair** (Codex, `codex/hidden-vales`, 2026-12-25). Based on main after #136 merged at 5214b25. Farmstead #139 is separate.
 - The upper farm lane and smallholding lip are regraded in `world/cove.ts`. Site, path and slope filters keep rocks and plants away from approaches. The old sitting boulder fell inside the new mound, so `#view-rock` now points to the next safe seat.
 - `hollows/` holds the two tombs, raided farms, offerings, three one-time witnesses and connected lower passages. The motor shares the bed mesh. N or a click acts on a prompt. The journal and save deltas keep discoveries. See [screenshots, timing and checks](review/hidden-vales/README.md).

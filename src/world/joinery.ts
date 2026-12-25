@@ -603,13 +603,13 @@ export class Joinery {
   }
 
   /** One rough stone; the side turned `hidden` way is left out. */
-  rock(x: number, y: number, z: number, w: number, h: number, d: number, color: number, yaw = 0, hidden?: V) {
+  rock(x: number, y: number, z: number, w: number, h: number, d: number, color: number, yaw = 0, hidden?: V, detail = 1) {
     if (this.plain) {
       if (Math.max(w, h, d) > 0.2) this.piece('stone', v(x, y - h * 0.45, z), v(x, y + h * 0.45, z), v(1, 0, 0), v(0, 0, 1), [w * 0.46, d * 0.46], this.tone(color, 0.2).multiplyScalar(0.95), { hidden: '0' })
       return
     }
     const list = this.list('stone'), base = list.position.length / 3
-    const g = roughStone(this.rng() * 40, false, 1).scale(w / 2, h / 2, d / 2)
+    const g = roughStone(this.rng() * 40, false, detail).scale(w / 2, h / 2, d / 2)
     g.rotateX((this.rng() - 0.5) * 0.16).rotateY(yaw + (this.rng() - 0.5) * 0.14)
     const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = this.tone(color, 0.2)
     const u = this.rng() * 5

@@ -146,4 +146,9 @@ test('the passage opens out at the troll and the second pool', () =>
 test('inland trail from the pier to the cart roads', () =>
   follow(Array.from({ length: 376 }, (_, i) => [trail(i + 5), i + 5] as const)))
 
+test('walk the Fox Howe sequence, then reach the coffer', () =>
+  follow([[81, 51], [81, 57.4], [83, 57.4], [86, 57.4], [80, 57.4], [89, 57.4]], 4))
+test('walk the Whale Howe sequence, then reach the coffer', () =>
+  follow([[111, 33.6], [104, 32.6], [98, 32.6], [101, 32.6], [107, 32.6]], 4))
+
 test.after(() => motor.dispose())

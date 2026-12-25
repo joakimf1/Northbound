@@ -1,3 +1,7 @@
+import { trollFace } from './troll-face.ts'
+import { trollPose } from './troll-pose.ts'
+import type { Encounters } from './encounters.ts'
+import { wisps } from './wisps.ts'
 import * as T from 'three'
 import { figure } from '../character/figure-models.ts'
 import { frostfang } from '../character/sparring-partner.ts'
@@ -38,17 +42,14 @@ function mane(model: T.Object3D) {
     d: number,
     material = granite,
   ) {
-    const g = stone(seed++, false, 3).scale(w, h, d).translate(x, y, z)
+    const g = stone(seed++, false, material === granite ? 10 : 6).scale(w, h, d).translate(x, y, z)
     const mesh = new T.Mesh(project(g), material)
     mesh.castShadow = true
     frame.add(mesh)
   }
-  boulder(head, 0, 1.777, 0.025, 0.164, 0.177, 0.161)
-  boulder(head, 0, 1.717, 0.189, 0.054, 0.097, 0.069)
-  boulder(head, 0, 1.627, 0.111, 0.137, 0.069, 0.104)
+  head.add(trollFace())
   for (const sign of [-1, 1]) {
-    boulder(head, sign * 0.067, 1.77, 0.18, 0.019, 0.014, 0.012, amber)
-    boulder(head, sign * 0.078, 1.808, 0.168, 0.082, 0.039, 0.047)
+    boulder(head, sign * 0.067, 1.77, 0.167, 0.018, 0.009, 0.013, amber)
     boulder(head, sign * 0.163, 1.746, 0.04, 0.062, 0.073, 0.034)
     boulder(chest, sign * 0.206, 1.535, -0.06, 0.187, 0.15, 0.181)
     for (let i = 0; i < 11; i++) {
@@ -92,10 +93,10 @@ function tail(model: T.Object3D) {
   return swish
 }
 
-// These are witnesses with an exchange, not extra targets for the combat AI.
-export function witnesses(game: GameState, ground: Ground) {
+export function witnesses(game: GameState, ground: Ground, encounters: Encounters) {
   const root = new T.Group(),
     bodies: ResidentBody[] = []
+  const lights = wisps(root, ground)
   const views = spirits.map((s) => {
     const group = new T.Group(),
       { x, z } = s.at
@@ -103,8 +104,10 @@ export function witnesses(game: GameState, ground: Ground) {
     const giant = s.id === 'troll'
     group.name = 'ravnhavn:hollows/' + s.id
     group.position.set(x, y, z)
-    if (giant) group.scale.set(2.05, 1.66, 1.92)
+    if (giant) group.scale.setScalar(1.73)
     root.add(group)
+    let fade = 1
+    let pose: ReturnType<typeof trollPose> | undefined
     let loading = false,
       mixer: T.AnimationMixer | undefined,
       swish: T.Mesh | undefined
@@ -122,8 +125,11 @@ export function witnesses(game: GameState, ground: Ground) {
           o.material.emissive.set(giant ? 0x0a0a07 : 0x15374a)
         }
       })
-      if (giant) mane(model)
-      else if (s.id === 'huldra') swish = tail(model)
+      if (giant) {
+        mane(model)
+        pose = trollPose(model)
+        encounters.ready = true
+      } else if (s.id === 'huldra') swish = tail(model)
       group.add(model)
       mixer = new T.AnimationMixer(model)
       const clip =
@@ -134,7 +140,14 @@ export function witnesses(game: GameState, ground: Ground) {
     }
     group.visible = false
     return (p: Point, dt: number, time: number) => {
-      group.visible = below(p) === s.under && distance(s.at, p) < 27 && manifests(game, s)
+      group.visible =
+        below(p) === s.under && distance(s.at, p) < 27 && (giant ? encounters.present : manifests(game, s))
+      if (s.id === 'huldra') {
+        lights(group.visible, encounters.hidden, time)
+        const target = Math.max(0, 1 - encounters.hidden / 0.55)
+        fade = Math.max(target, fade - dt * 3.6)
+        if (fade === 0) group.visible = false
+      }
       if (!group.visible) return
       if (!loading) {
         loading = true
@@ -143,10 +156,32 @@ export function witnesses(game: GameState, ground: Ground) {
       const yaw = Math.atan2(p.x - x, p.z - z)
       const delta = yaw - group.rotation.y
       group.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (mixer ? 1 - Math.exp(-dt * 3) : 1)
+      if (giant && encounters.fight.move) group.rotation.y = encounters.fight.yaw
+      pose?.restore()
       mixer?.update(dt * (giant ? 0.6 : 0.88))
+      pose?.pose(encounters.fight, encounters.yieldTime)
+      if (s.id === 'huldra' && mixer) {
+        const opacity = fade
+        group.traverse((o) => {
+          if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) {
+            if (!o.material.transparent) {
+              o.material.transparent = true
+              o.material.needsUpdate = true
+            }
+            o.material.opacity = opacity
+          }
+        })
+      }
       if (swish) swish.rotation.y = 0.37 * Math.sin(time * 1.73)
-      if (mixer)
-        bodies.push({ id: group.name, x, z, y, stature: giant ? 3.2 : 1.7, footprint: giant ? 0.68 : undefined })
+      if (mixer && (s.id !== 'huldra' || fade > 0.75))
+        bodies.push({
+          id: group.name,
+          x,
+          z,
+          y,
+          stature: giant ? 3.2 : 1.7,
+          footprint: giant ? 0.68 : undefined,
+        })
     }
   })
   return {
