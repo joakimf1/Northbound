@@ -1,3 +1,4 @@
+import {coffers,pillars} from './trials.ts'
 // Measured in the same coordinates as the outdoor world. A metre of rock
 // above the highest vault is enough to keep the two walkable layers apart.
 export type Place = { x: number; z: number }
@@ -123,6 +124,8 @@ export function boundaries(height: Ground) {
     boxes.push({ x, y, z, w, h, d })
   }
   for (const { x, z, nx, nz } of walls) box(x - nx * 0.32, 6.5, z - nz * 0.32, nx ? 0.8 : 6.15, 8, nz ? 0.8 : 6.15)
+  for(const {x,z} of pillars)box(x,bed(x,z)+.63,z,.82,1.42,.6)
+  for(const {x,z} of coffers)box(x,bed(x,z)+.37,z,1.45,.85,.84)
   box(96, 10, 45, 37, 1, 31)
   for (const { x, z, w, d, grade } of yards) {
     box(x, grade + 0.51, z + d / 2, w + 0.2, 1.4, 0.31)

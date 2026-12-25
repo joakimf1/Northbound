@@ -1,3 +1,5 @@
+import type { GameState } from '../save/session.ts'
+import { locks } from './locks.ts'
 import * as T from 'three'
 import { random, n } from '../world/cove.ts'
 import { surface, project } from '../world/grain.ts'
@@ -42,7 +44,9 @@ export function masonry(j: Joinery) {
           1.94 + rng() * 0.68,
           nz ? d : w,
           row === 0 ? 0x384745 : rng() > 0.5 ? 0x484747 : 0x525357,
-          rng() * 0.2 - 0.1,
+          rng() * 0.36 - 0.18,
+          undefined,
+          row === 1 || row === 2 ? 4 : 2,
         )
       }
     }
@@ -98,7 +102,11 @@ export function masonry(j: Joinery) {
     for (let row = 0; row < 4; row++) {
       for (let k = -5; k < (row > 1 && side < 0 ? 2 : 5); k++) {
         const plank = (u: number) =>
-          v(x + side * (0.44 + 0.14 * row) * (1 - (u * u) / 26), 4.01 + 0.148 * row + 0.013 * u * u, z + u * 0.56)
+          v(
+            x + side * (0.44 + 0.14 * row) * (1 - (u * u) / 26),
+            4.01 + 0.148 * row + 0.013 * u * u,
+            z + u * 0.56,
+          )
         const a = plank(k),
           b = plank(k + 1)
         j.piece('wood', a, b, v(1, 0, 0), v(0, 1, 0), [0.06, 0.098], j.tone(0x594129), { rough: 0.013 })
@@ -158,15 +166,22 @@ export function cavern() {
   } of doors) {
     addLight(x, 5.96, z + 0.93, 0xff9748, 17, 8)
     for (const s of [-1, 1]) {
-      const ember = new T.Mesh(new T.SphereGeometry(0.106, 14, 10), new T.MeshBasicMaterial({ color: 0xffbe69 }))
+      const ember = new T.Mesh(
+        new T.SphereGeometry(0.106, 14, 10),
+        new T.MeshBasicMaterial({ color: 0xffbe69 }),
+      )
       ember.position.set(x + s * 1.49, 6.24, z + 0.25)
       root.add(ember)
     }
   }
   addLight(95, 5.5, 41, 0x4ecae8, 36, 17)
+  addLight(97.46, 6.48, 49.1, 0xffb871, 14, 9)
+  addLight(84, 6.05, 56, 0xffc37a, 16, 9)
+  addLight(102, 6, 34, 0x87cbe9, 18, 10)
   addLight(104, 5.8, 52, 0x68bcda, 31, 14)
   addLight(81, 5.4, 44, 0x90acff, 15, 10)
   addLight(110, 5.6, 56, 0xffc272, 11, 8)
+  let drawLocks: ReturnType<typeof locks> | undefined
   let ready = false
   function prepare() {
     const geo = new T.BufferGeometry(),
@@ -192,12 +207,14 @@ export function cavern() {
       roughness: 0.89,
     })
     for (const [finish, g] of j.build()) root.add(new T.Mesh(g, finish === 'stone' ? stone : materials[finish]))
+    drawLocks = locks(root)
     ready = true
   }
   return {
     root,
-    show(visible: boolean, time: number) {
+    show(visible: boolean, time: number, game: GameState, dt: number) {
       if (visible && !ready) prepare()
+      if (visible) drawLocks?.(game, dt, time)
       root.visible = visible
       clock.value = time
     },

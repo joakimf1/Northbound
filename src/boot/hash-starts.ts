@@ -33,6 +33,10 @@ export const reviewViews: Record<
   'fox-howe': { x:70,z:15.35,yaw:Math.PI,pitch:.16 },
   'view-ash-fold': { x:78,z:25.4,yaw:Math.PI,pitch:.2 },
   'view-drowned': { x:88,y:4.1,z:39,yaw:-Math.PI/2,pitch:.17 },
+  'stone-duel': { x:99.42,y:4.1,z:49.32,yaw:Math.PI,pitch:.065 },
+  'view-coffer': { x:87.7,y:4.1,z:56.4,yaw:-2.9,pitch:.28 },
+  'fox-lock': { x:83.69,y:4.1,z:57.35,yaw:Math.PI,pitch:.23 },
+  'whale-lock': { x:101.72,y:4.1,z:32.64,yaw:0,pitch:.23 },
   'view-troll': { x:97.7,y:4.1,z:46.7,yaw:-3.13,pitch:.08 },
   'view-huldra': { x:90,z:21,yaw:-2.94,pitch:.18 },
   'view-warden': { x:82.25,y:4.1,z:39.5,yaw:Math.PI,pitch:.2 },
@@ -96,6 +100,11 @@ export const starts: Record<string, (host: StartHost) => void> = {
     game.clock.state.seconds=21.15*3600
     place({x:75,z:3},height(75,3),-Math.PI/2)
     aim(-Math.PI/2,.12)
+  },
+  'stone-duel': ({game})=>{
+    game.clock.state.seconds=19.5*3600
+    const slot=game.bag.inventory.entries().find(({stack})=>stack.item==='northbound:sword')
+    if(slot)game.bag.equipment.equip(game.bag.inventory,slot.index)
   },
   'view-troll': ({game})=>{game.clock.state.seconds=19.5*3600},
   'view-huldra': ({game})=>{game.clock.state.seconds=5.75*3600},

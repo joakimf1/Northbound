@@ -75,6 +75,8 @@ Follow the cliff path from the hall to the memorial stone between 21:00 and 05:0
 
 Turn inland at the ship stones east of the hall. Examine the burned farms with N and check the journal (L) for clues. Look beneath the roots on the north face of each mound. Press N to move the slab, again to descend, and at either amber-lit ladder to climb out. New Game at `#fox-howe` starts at the first shaft. See the [walkthrough and encounter times](docs/review/hidden-vales/README.md).
 
+Walk slowly toward Huldra with weapons put away. If she disappears, stand still near the lights. At dusk, draw a blade at the troll’s ledge and press N for a duel, or speak with the blade put away. Look for two verse locks among the rune stones below ground. [Duel, ring powers and optional puzzle solutions](docs/review/oaths/README.md). For a quick start, use `#stone-duel` and press X, then N.
+
 ## Hunting
 Follow the trail inland beyond the smallholding. Check the west side for prints and broken twigs. Press N to kneel and identify the animal and its direction. A red stag feeds in the first clearing, a wild boar farther inland. Walk with C to approach quietly. Press 2 to equip the bow, hold the right mouse button to draw and press Z or click to shoot. The right hand takes a shaft from the equipped stack, sets it on the string and draws to the cheek. Allow for arrow drop. New Game at `#hunt` starts near the stag.
 
