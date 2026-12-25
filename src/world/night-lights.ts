@@ -321,3 +321,16 @@ export function openFires(centres: T.Vector3[], time: T.IUniform<number>) {
   glow.name = 'hrafnfjord:hearths'
   return glow
 }
+
+/** The small flame of an oil lamp, with its root at `at`. */
+export function lampLight(at: T.Vector3, time: T.IUniform<number>) {
+  const centre = at.clone().add(new T.Vector3(0, 0.055, 0))
+  const { glow, levels } = lightBatch([
+    { points: [centre], kind: 1, gain: 0.4, slot: 0, size: [0.55, 0.55] },
+    { points: [centre], kind: 2, gain: 0.9, slot: 0, size: [0.075, 0.13] },
+  ], time)
+  levels.value[0] = 1
+  glow.geometry.boundingSphere!.radius = 0.4
+  glow.frustumCulled = true
+  return glow
+}

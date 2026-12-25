@@ -148,6 +148,10 @@ export function elevation(x: number, z: number, routes = true) {
     h += (12.18 + .48 * (z - 69) - h) * weight
   }
   h = shelf(x,z,h)
+  // The player's house stands level right through its walls. A slope that
+  // began inside of one would come up through the floor.
+  if (Math.abs(x - playerHouse.x) < playerHouse.w / 2 + 0.12 && Math.abs(z - playerHouse.z) < playerHouse.d / 2 + 0.12)
+    h = playerHouse.grade
   return routes ? benchCoastPath(x, z, h) : h
 }
 // The coast path is cut into the hillside as a bench: level across and

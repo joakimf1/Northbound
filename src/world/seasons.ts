@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import type { Season } from '../simulation/calendar.ts'
 import { cragSteep, cragTile } from './crag-map.ts'
-import { bankReach, type Soil } from './soil.ts'
+import { bankReach, bareTops, type Soil } from './soil.ts'
 
 // Summer, autumn and snow coverage. Spring is the unmodified palette.
 // Shared uniforms also reach tiles streamed in during a transition.
@@ -39,7 +39,7 @@ export const cobbleShader = `
 const cragShader = `
  // Steep ground is bare rock (crag-map.ts), seen from two sides at once so
  // that nothing smears and no triangle shows. Turf ends in a ragged edge.
- float brow = .75+.14*(hollows-.5);
+ float brow = .75+.14*(hollows-.5)+${bareTops.more}*smoothstep(${bareTops.from}.,${bareTops.to}.,place.y);
  float crag = 1.-smoothstep(brow-.05,brow+.04,up);
  if(crag>.01){
    vec2 side = pow(abs(skyward.xz),vec2(4.));
@@ -48,19 +48,27 @@ const cragShader = `
    vec2 east = vec2(place.z,place.y+.13*place.z)/${cragTile}., south = vec2(place.x+2.9,place.y+.09*place.x+3.3)/${cragTile}.;
    vec4 a = texture2D(crags,east), b = texture2D(crags,south);
    vec4 rock = a*side.x+b*side.y;
-   vec4 c = texture2D(crags,east*4.7+.31), d = texture2D(crags,south*4.7+.17);
-   vec4 chips = c*side.x+d*side.y;
+   // Near by, each face has its chips. Far off those are too small to see, and
+   // the faces, one tile after the other, would lie like scales. There the
+   // same breaks ten times as large shape the whole wall.
+   float away = length(vViewPosition), far = smoothstep(32.,115.,away);
+   float close = away<32. ? 1.-smoothstep(13.,32.,away) : 0.;
+   float size = away<32. ? 4.7 : .134;
+   vec4 c = texture2D(crags,east*size+.31), d = texture2D(crags,south*size+.17);
+   vec4 chips = mix(vec4(.584,.5,.5,.118),c*side.x+d*side.y,away<32. ? close : far);
+   rock = mix(rock,vec4(.584,.5,.5,.118),.8*far);
    float broad = cloudNoise(vec2(place.x+place.z,place.y*1.7)*.11+7.);
-   float tone = rock.r*(.62+.76*chips.r);
+   float tone = rock.r*(.62-.6*far+(.76+1.03*far)*chips.r);
    vec3 stone = mix(vec3(.034,.032,.031),vec3(.262,.246,.222),tone*(.62+.76*broad));
    stone = mix(stone,stone*vec3(1.28,.98,.74),.55*smoothstep(.5,.8,broad+.5*(chips.g-.5)));
    // Pale lichen on the worn faces, moss and grit where a block makes a shelf.
    float crust = smoothstep(.70,.86,.55*chips.r+.45*rock.r+.5*(hollows-.5));
    stone = mix(stone,vec3(.235,.245,.180),.5*crust);
-   float ledge = clamp(rock.a*1.5*smoothstep(.32,.62,broad+.35*(up-.4)),0.,1.);
+   float ledge = clamp((rock.a+far*chips.a)*1.5*smoothstep(.32,.62,broad+.35*(up-.4)),0.,1.);
    stone = mix(stone,vec3(.050,.068,.024)*(.6+.9*chips.r),ledge);
    soil = mix(soil,stone,crag);
-   vec2 r = (a.gb-.5)+.4*(c.gb-.5), s = (b.gb-.5)+.4*(d.gb-.5);
+   float base = 1.-.8*far, rest = .4*close+1.5*far;
+   vec2 r = base*(a.gb-.5)+rest*(c.gb-.5), s = base*(b.gb-.5)+rest*(d.gb-.5);
    rockSlope = ${(2 * cragSteep).toFixed(2)}*crag*(1.-.6*ledge)*vec3(s.x*side.y,r.y*side.x+s.y*side.y,r.x*side.x);
  }
 `
@@ -73,6 +81,13 @@ export const boulderShader = `
  vec4 broken = a*side.x+b*side.z+c*side.y;
  diffuseColor.rgb *= .34+1.13*broken.r;
  vec2 r = a.gb-.5, s = b.gb-.5, t = c.gb-.5;
+ // Whoever passes a stone sees it from an arm's length: its chips have chips.
+ float close = 1.-smoothstep(4.,13.,length(vViewPosition));
+ if(close>0.){
+   a = texture2D(crags,place.zy*1.7+.19); b = texture2D(crags,place.xy*1.7+.53); c = texture2D(crags,place.xz*1.7+.83);
+   diffuseColor.rgb *= mix(1.,.2+1.37*(a.r*side.x+b.r*side.z+c.r*side.y),close);
+   r += .8*close*(a.gb-.5); s += .8*close*(b.gb-.5); t += .8*close*(c.gb-.5);
+ }
  vec3 rockSlope = ${(1.5 * cragSteep).toFixed(2)}*vec3(s.x*side.z+t.x*side.y,r.y*side.x+s.y*side.z,r.x*side.x+t.y*side.y);
 `
 const streamShader = `
@@ -99,27 +114,28 @@ const streamShader = `
  }
 `
 
-// The ground and route share world coordinates.
+// The ground and route share world coordinates. `soaked` and `white` are how
+// wet it is and how much snow lies on it, both none under a roof.
 export const soilShader = (kind: Soil) => `
  // The slope of the ground itself: the triangles it is made of never show.
  vec3 skyward = inverseTransformDirection(normalize(vNormal),viewMatrix);
  float up = abs(skyward.y);
  float hollows = .71*cloudNoise(place.xz*.87)+.29*cloudNoise(place.xz*3.9);
- float frost = cover.z * smoothstep(.57,.91,up) * smoothstep(.03,.56,place.y);
+ float frost = white * smoothstep(.57,.91,up) * smoothstep(.03,.56,place.y);
  float shore = 1.-smoothstep(.05,.39,place.y);
- float pools = smoothstep(.75,.998,up) * smoothstep(.605,.76,hollows+.092*wet)
-             * smoothstep(.09,.62,wet)*(1.-frost);
+ float pools = smoothstep(.75,.998,up) * smoothstep(.605,.76,hollows+.092*soaked)
+             * smoothstep(.09,.62,soaked)*(1.-frost);
  pools *= smoothstep(.95,.999,up);
  float offset = length(laneOffset.xy) + .105*(hollows-.5);
  float wheel = abs(offset-.59);
  float rut = (1.-smoothstep(.036,.134,wheel))*smoothstep(.48,.98,laneOffset.z);
  float ridge = (1.-smoothstep(.015,.059,abs(wheel-.145)))*laneOffset.z;
  float trough = rut * smoothstep(.31,.63,hollows) * smoothstep(.975,.999,up);
- pools = max(pools*.72,trough*smoothstep(.18,.68,wet)*(1.-frost));
- float moisture = max(wet,shore), stoneRise = 0.;
+ pools = max(pools*.72,trough*smoothstep(.18,.68,soaked)*(1.-frost));
+ float moisture = max(soaked,shore), stoneRise = 0.;
  vec3 rockSlope = vec3(0.);
  vec3 soil = diffuseColor.rgb;
- soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*wet));
+ soil = mix(soil,vec3(.105,.054,.028)*(.82+.41*hollows),rut*(.42+.51*soaked));
  soil *= 1.+.23*ridge-.33*rut;
  ${kind === 'plain' ? '' : cragShader}
  soil *= mix(vec3(1.),vec3(.91,1.14,.83),cover.x);

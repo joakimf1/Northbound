@@ -1,6 +1,10 @@
 # Northbound — game design v0.3
 ## Owner-approved direction
 Third-person seamless open-world sandbox RPG, semi-realistic Viking-inspired fictional Europe, mythic realism (rare supernatural encounters, not spell-heavy fantasy). Singleplayer first, co-op later; desktop browser first, mobile optional later. Exploration/seafaring, economy/society and combat/conquest equally important. Start in one settlement and surrounding region, expand gradually. No personal hunger/thirst or aging. No mandatory main quest; optional authored story plus dynamic jobs and events.
+
+## Owner-approved development principle (2026-12-23)
+Research comparable open-source implementations before building unfamiliar systems. Prefer proven, maintained design patterns that suit Northbound, while preserving its original world, art, UI and mechanics. Check dependencies, known problems, licensing and provenance; do not copy incompatible or untraceable code/assets. Follow [the development workflow](DEVELOPMENT_WORKFLOW.md) and record decisions in the shared handoff.
+
 ## Character and progression
 Full character creation with background; name, body/face, skin, hair/beard, clothing and cosmetic options. Background grants starter gear, skills and contacts, not class restrictions. Proposed backgrounds: fisherman, hunter, farmer, warrior, merchant, smith, shipwright, wanderer, noble exile. Skills improve through meaningful use (combat, sailing/navigation, fishing, hunting/tracking, forestry, smithing, carpentry, trade, leadership, diplomacy); avoid grind and mandatory global level. Wealth, reputation, property and influence are additional progression.
 ## Equipment and combat

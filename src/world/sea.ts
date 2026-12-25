@@ -4,6 +4,8 @@
 // the foam it leaves.
 import * as T from 'three'
 import { Water } from 'three/addons/objects/Water.js'
+import { late } from '../core/draw-order.ts'
+import { sighted } from '../core/sighted.ts'
 import { calmed } from '../seafaring/ice.ts'
 import { day } from './daylight.ts'
 import { vik } from './hrafnfjord.ts'
@@ -182,6 +184,9 @@ const fragmentShader = `
     #include <fog_fragment>
   }`
 
+/** Draws the fjord's mirror for a view that is about to be drawn. */
+export type MirrorPass = (renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera) => void
+
 export function sea(sun: T.Vector3) {
   const water = new Water(new T.PlaneGeometry(4000, 4000), {
     textureWidth: 512,
@@ -264,6 +269,7 @@ export function sea(sun: T.Vector3) {
   material.vertexShader = vertexShader
   material.fragmentShader = fragmentShader
   water.rotation.x = -Math.PI / 2
+  water.renderOrder = late.sea
 
   // Triangles over the shoals go into a sheet of their own. It is drawn after
   // everything solid, so the bed is there to be seen.
@@ -293,17 +299,30 @@ export function sea(sun: T.Vector3) {
   shallows.layers.set(1)
   shallows.receiveShadow = water.receiveShadow
   water.add(shallows)
+  // The mirror is drawn ahead of the picture, not in the middle of it: many
+  // cards would have to put the half-drawn picture aside and fetch it back.
+  const reflect = water.onBeforeRender as unknown as MirrorPass
+  const shown = [sighted(water), sighted(shallows)]
   // Reuse the mirror between refreshes only while its projection is fixed.
   // Animated water normals still advance every frame.
-  const reflect = water.onBeforeRender
   const view = new T.Matrix4(),
-    projection = new T.Matrix4()
-  let previous = -Infinity
+    projection = new T.Matrix4(),
+    lens = new T.Vector3()
+  let previous = -Infinity,
+    hidden = 0
   water.userData.hz = 30
-  water.onBeforeRender = function (...args) {
-    if (material.uniforms.inland!.value >= 1) return
-    const camera = args[2],
-      now = performance.now()
+  const mirror: MirrorPass = (renderer, scene, camera) => {
+    if (!water.visible || material.uniforms.inland!.value >= 1) {
+      hidden = 0
+      return
+    }
+    // While hills, houses or trees hide all of the fjord, now and then is
+    // enough to have something to show when it comes into view.
+    const jumped = lens.distanceTo(camera.position) > 3
+    lens.copy(camera.position)
+    if (shown.map((shows) => shows()).some(Boolean) || jumped) hidden = 0
+    if (hidden++ % 45) return
+    const now = performance.now()
     const still =
       view.equals(camera.matrixWorld) &&
       projection.equals(camera.projectionMatrix)
@@ -315,8 +334,8 @@ export function sea(sun: T.Vector3) {
     view.copy(camera.matrixWorld)
     projection.copy(camera.projectionMatrix)
     previous = now
-    reflect.apply(this, args)
+    reflect(renderer, scene, camera)
   }
-  return water
+  return { water, mirror }
 }
 

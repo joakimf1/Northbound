@@ -4,7 +4,8 @@ import { dwellings } from './ravnhavn-layout.ts'
 export { stream } from './watercourse.ts'
 import { coveSurface, trackMask } from './route-surface.ts'
 import { soilSet, sortSoil } from './soil.ts'
-import { project } from './grain.ts'
+import { late } from '../core/draw-order.ts'
+import { projectGround } from './grain.ts'
 import * as T from 'three'
 import {
   creek,
@@ -65,7 +66,7 @@ export function ground(land: Land) {
     colors.push(...c.toArray())
   }
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  project(geometry, false)
+  projectGround(geometry)
   const tracks = trackMask()
   const materials = soilSet((kind) => coveSurface(kind, tracks))
   const group = new T.Group()
@@ -101,6 +102,7 @@ export function ground(land: Land) {
       tile.boundingBox = box
       tile.boundingSphere = box.getBoundingSphere(new T.Sphere())
       const mesh = new T.Mesh(tile, materials)
+      mesh.renderOrder = late.ground
       mesh.receiveShadow = true
       group.add(mesh)
     }

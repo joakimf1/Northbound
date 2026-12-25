@@ -87,6 +87,7 @@ import { mantle } from './character/mantle.ts'
 import { Animator } from './character/animation.ts'
 import { Motor, residentRadius } from './character/motor.ts'
 import { blocksCamera } from './character/camera-clearance.ts'
+import { nearestFirst } from './core/draw-order.ts'
 import { snapToTexels } from './core/shadow-snap.ts'
 import './core/shadow-filter.ts'
 import { shadowRate } from './core/shadow-rate.ts'
@@ -106,6 +107,7 @@ import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { followSkyline } from './world/mountains.ts'
 import { farmAnimals } from './world/animals.ts'
+import { farmyard } from './world/farmyard.ts'
 import { addProps } from './world/props.ts'
 import { exposure, travelWear } from './character/travel-wear.ts'
 import { hutDistance } from './world/cove.ts'
@@ -116,7 +118,7 @@ import { combatHealth } from './ui/combat-health.ts'
 import { hunt } from './world/hunt.ts'
 import { huntView } from './world/hunt-view.ts'
 import { start as trailhead } from './world/cove.ts'
-import { contactShadow } from './world/training.ts'
+import { contactShadow, layFlat } from './world/training.ts'
 import { labPanel } from './ui/lab.ts'
 import { talk } from './ui/talk.ts'
 import { Saver, manualSlot, newGame, resetGame } from './save/session.ts'
@@ -173,19 +175,22 @@ applyScale(access.settings.scale)
 
 async function start() {
   const canvas = document.querySelector('canvas')!
-  const renderer = new WebGLRenderer({ canvas, antialias: true })
+  const view = createView(canvas)
+  // With the effects on, the world is drawn and smoothed off the canvas
+  // (core/lighting.ts). Four samples a pixel there as well would be wasted.
+  const renderer = new WebGLRenderer({ canvas, antialias: !view.enhanced })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.info.autoReset = false // Include the reflection pass.
+  renderer.setOpaqueSort(nearestFirst)
   const stats = createStats(renderer)
   const places = placesSound()
   const watchdog = governor()
   const shadowsDue = shadowRate()
-  const view = createView(canvas)
   touchControls(view, canvas)
   const camera = view.camera
   camera.layers.enable(1)
-  const { scene, water, time, light, sun, backdrop } = createFjord()
+  const { scene, water, mirror, time, light, sun, backdrop } = createFjord()
   const cycle = dayControls()
   const changeWeather = weather(scene, light, cycle.clock, sun, water)
   const post = lighting(renderer, camera, sun)
@@ -204,8 +209,7 @@ async function start() {
       light.shadow.map = null
       light.shadow.mapSize.setScalar(settings.shadow)
     }
-    const mirror = water.material.uniforms.mirrorSampler!.value.renderTarget
-    mirror?.setSize(
+    water.material.uniforms.mirrorSampler!.value.renderTarget?.setSize(
       Math.round(512 * settings.mirror),
       Math.round(384 * settings.mirror),
     )
@@ -363,6 +367,7 @@ async function start() {
   const hallView = longhouseView(scene, windTime)
   // Sheep and hens at the smallholding and ravens on the roofs.
   const animals = farmAnimals(scene, vale.land.height)
+  const farm = farmyard(scene, game, vale.land.height, solids => outside.setFarm(solids))
   const listenDir = new V3()
   let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
   loadDummy(scene)
@@ -451,7 +456,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...farm.bodies, ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -1076,6 +1081,7 @@ async function start() {
     }
     holding.update(pose, motor === outside && preview === 'Live' && !panels.anyOpen('holding'))
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
+    farm.update(pose, outsideVisible, frame, time.value)
     vale.barley.update(barleyStage(game))
     winterIce.update(cycle.clock.state.seconds, pose, holesIn(game), field.active?.kind === 'chisel', motor === outside)
     water.material.uniforms.iced!.value = Number(iceOn(cycle.clock.state.seconds) !== 'none')
@@ -1256,12 +1262,7 @@ async function start() {
       shadow.position.set(x, floor + 0.012, z)
       const dx = motor.floor(x + 0.15, y, z) - motor.floor(x - 0.15, y, z)
       const dz = motor.floor(x, y, z + 0.15) - motor.floor(x, y, z - 0.15)
-      shadow.rotation.set(
-        -Math.PI / 2 + Math.atan2(dz, 0.3),
-        0,
-        Math.atan2(dx, 0.3),
-        'ZXY',
-      )
+      layFlat(shadow, dx / 0.3, dz / 0.3)
     }
     const displayedSpeed = sailing.aboard
       ? sailing.speed
@@ -1301,14 +1302,13 @@ async function start() {
     // hidden for this frame instead (camera-clearance.ts).
     if (motor === outside)
       for (const body of solidBodies()) {
-        const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
-        if (!root) continue
         const hidden = blocksCamera(camera.position, body, residentRadius)
-        if (hidden) root.visible = false
         // Brand, like the residents, is not drawn far away (90 m).
-        else if (body.id === 'sparring-partner')
-          root.visible = Math.hypot(body.x - pose.x, body.z - pose.z) < 90
+        const brand = body.id === 'sparring-partner'
+        if (!hidden && !brand) continue
+        const root =
+          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? farm.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+        if (root) root.visible = !hidden && Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
     health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen(),arms.strike)
     renderer.info.reset()
@@ -1316,7 +1316,7 @@ async function start() {
     renderer.shadowMap.autoUpdate = shadowsDue(dt, pose, !!light.shadow.map)
     // The inventory covers the world and has a picture of its own to draw.
     if (!belongings.active) {
-      post.draw(scene, view.enhanced)
+      post.draw(scene, view.enhanced, mirror)
       if (watchdog.frame(dt) && view.lower()) watchdog.settle()
     }
     stats(dt)

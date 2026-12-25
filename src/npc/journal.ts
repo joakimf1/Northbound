@@ -18,6 +18,7 @@ import { missingBoat, quests } from './missing-boat.ts'
 import { asmundTally, bogIron, gunnarTrade } from './village-quests.ts'
 import { stageOf } from './quests.ts'
 import { improvementNotes, improvements, available } from '../economy/improvements.ts'
+import { complete, flock, nursing, plans, project, shiftsLeft } from '../economy/farm.ts'
 import { ledgerNotes } from '../economy/estate.ts'
 import { contractDays, hand, handNote, wage } from '../economy/farmhand.ts'
 import { knarrAt, knarrNotes, maxShares, sharePrice, shares } from '../economy/knarr.ts'
@@ -192,6 +193,14 @@ export function journal(game: GameState): JournalView {
 /** The estate's state for the journal, then the recent ledger. */
 function estateNotes(game: GameState) {
   const notes: string[] = []
+  if (hasHolding(game)) {
+    const work = project(game), days = shiftsLeft(game), sheep = flock(game)
+    if (work) notes.push(plans[work.id].name + ' · Building shifts left · ' + work.left)
+    if (days) notes.push('Inga · Paid days left · ' + days)
+    if (sheep.days > nursing) notes.push('Ewe in lamb · Days until birth · ' + (sheep.days - nursing))
+    else if (sheep.days) notes.push('Nursing lamb · Days to weaning · ' + sheep.days)
+    if (complete(game, 'hamlet')) notes.push('Birch Haven · Two households above the pasture pay five silver daily.')
+  }
   const arne = handNote(game)
   if (arne) notes.push(arne)
   notes.push(...longhouseNotes(game))

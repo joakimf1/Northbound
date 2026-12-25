@@ -1,4 +1,5 @@
 import '../core/fill-light.ts'
+import { late } from '../core/draw-order.ts'
 import { air, airShader } from './air.ts'
 import { moon, rotation, aurora, nightShader } from './night.ts'
 import { day } from './daylight.ts'
@@ -29,7 +30,8 @@ function atmosphere(time: T.IUniform<number>) {
       varying vec3 ray;
       void main(){
         ray = (modelMatrix * vec4(position,1.)).xyz - cameraPosition;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        // Behind everything, however far off that is.
+        gl_Position = (projectionMatrix * modelViewMatrix * vec4(position,1.)).xyww;
       }`,
       fragmentShader: `
       varying vec3 ray;
@@ -78,6 +80,7 @@ function atmosphere(time: T.IUniform<number>) {
   // Fixed at the origin, its far side fell beyond the 3200 m far plane once
   // the player was more than 400 m out, clipping the sky near the horizon.
   dome.frustumCulled = false
+  dome.renderOrder = late.sky
   dome.onBeforeRender = (_renderer, _scene, camera) => {
     dome.position.setFromMatrixPosition(camera.matrixWorld)
     dome.updateMatrixWorld()
@@ -103,7 +106,7 @@ export function createFjord() {
   light.shadow.mapSize.set(1536, 1536)
   light.shadow.normalBias = 0.04
   light.shadow.bias = -0.0003
-  const water = sea(sun)
+  const { water, mirror } = sea(sun)
   // Cool reflected light on the camera-facing side of the traveller.
   const fill = new T.DirectionalLight(0x94bdff, 0.64)
   fill.position.set(-2, 1, 3)
@@ -119,5 +122,5 @@ export function createFjord() {
     backdrop,
     water,
   )
-  return { scene, water, time, light, sun, backdrop }
+  return { scene, water, mirror, time, light, sun, backdrop }
 }

@@ -6,21 +6,25 @@ import { wornGround } from './outpost-ground.ts'
 import { routeDistance } from './routes.ts'
 import { exposed } from './weather.ts'
 import { soils as soilKinds, soilSet, sortSoil } from './soil.ts'
+import { late } from '../core/draw-order.ts'
 import { wilds } from './wilds.ts'
-import { habitat } from './ecology.ts'
+import { fellCover, habitat } from './ecology.ts'
 import * as T from 'three'
 import { keysAt, regionTile, span } from './region.ts'
 import type { StandingTrees } from './standing-trees.ts'
-import { project, surface } from './grain.ts'
+import { projectGround, surface } from './grain.ts'
 import { smooth, trail, type Land } from './cove.ts'
 import { horizon } from './horizon.ts'
 
 const trodden = new T.Color(0x745a43),
-  granite = new T.Color(0x665755)
+  granite = new T.Color(0x665755),
+  gravel = new T.Color(0x7c6c69),
+  bent = new T.Color(0x787046),
+  heath = new T.Color(0x555434),
+  fell = new T.Color()
 const soils = Object.fromEntries(
   Object.entries({
     shore: 0x958456,
-    alpine: 0x838589,
     marsh: 0x465832,
     grove: 0x667731,
     pine: 0x52633b,
@@ -28,7 +32,14 @@ const soils = Object.fromEntries(
 )
 /** Ground colour from habitat, slope and the settlements' worn yards. */
 function groundTint(x: number, z: number, y: number, up: number, into: T.Color) {
-  into.copy(soils[habitat(x, z, y)]!).lerp(granite, smooth((0.96 - up) / 0.4))
+  into.copy(soils[habitat(x, z, Math.min(y, 93))]!)
+  // Up on the fell lie heath, dry grass and gravel in patches.
+  if (y > 86) {
+    const cover = fellCover(x, z)
+    fell.copy(gravel).lerp(bent, smooth(cover * 2)).lerp(heath, smooth(cover * 2 - 0.9))
+    into.lerp(fell, smooth((y - 86) / 12))
+  }
+  into.lerp(granite, smooth((0.96 - up) / 0.4))
   return into.lerp(trodden, 0.8 * wornGround(x, z))
 }
 
@@ -100,7 +111,8 @@ export function regionView(renderer: T.WebGLRenderer, land: Pick<Land, 'trees'>,
     sortSoil(geo, coarse, indices, fullCount)
     geo.setIndex(new T.BufferAttribute(indices, 1))
     geo.setAttribute('color', new T.BufferAttribute(colors, 3))
-    const ground = new T.Mesh(project(geo), soil)
+    const ground = new T.Mesh(projectGround(geo), soil)
+    ground.renderOrder = late.ground
     ground.receiveShadow = true
     group.add(ground)
     const plantsInTile = populate(tile, group)

@@ -2,8 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three'
 import { creek, hut, pathDistance } from '../src/world/cove.ts'
+import { fellCover } from '../src/world/ecology.ts'
+import { sites } from '../src/world/hrafnfjord.ts'
 import { nearby } from '../src/world/nearby.ts'
+import { wornGround } from '../src/world/outpost-ground.ts'
 import { sample } from '../src/world/region.ts'
+import { routeDistance } from '../src/world/routes.ts'
+import { bareTops } from '../src/world/soil.ts'
 import { patch, tuftAt, turfPatch } from '../src/world/turf.ts'
 import { waterPixels } from '../src/world/water-maps.ts'
 
@@ -57,6 +62,30 @@ test('grass keeps to open ground: not in water, on paths or under roofs', () => 
     }
   }
   assert.ok(grown > 120, String(grown))
+})
+
+test('a stop is trodden bare in the middle and grown over at its edge', () => {
+  for (const { x, z, kind } of sites) {
+    assert.equal(wornGround(x, z), 1, kind)
+    for (let r = 0.05; r < 1; r += 0.1) assert.equal(tuftAt(x, z, 60, 1, r), undefined, kind)
+    for (let a = 0; a < 6.28; a += 0.2) assert.equal(wornGround(x + 5.99 * Math.cos(a), z + 5.99 * Math.sin(a)), 0, `${kind}: no seam at the edge`)
+  }
+})
+
+test('heath and gravel share the fell, and nothing grows on the bare tops', () => {
+  const grown = { bare: 0, heath: 0 }, spots = { bare: 0, heath: 0 }
+  for (let x = 440; x < 560; x++) for (let z = 800; z < 960; z++) {
+    const y = sample(x, z), cover = fellCover(x, z)
+    assert.ok(cover >= 0 && cover <= 1)
+    if (y < 94 || y > 118 || routeDistance(x, z) < 3 || (cover > 0.05 && cover < 0.95)) continue
+    const where = cover > 0.5 ? 'heath' : 'bare'
+    spots[where]++
+    if (tuftAt(x, z, y, 1, (x * 0.37 + z * 0.61) % 1)) grown[where]++
+  }
+  assert.ok(spots.bare > 100 && spots.heath > 100, JSON.stringify(spots))
+  assert.ok(grown.heath / spots.heath > 0.7, JSON.stringify({ grown, spots }))
+  assert.ok(grown.bare / spots.bare < 0.2, JSON.stringify({ grown, spots }))
+  for (let r = 0.02; r < 1; r += 0.05) assert.equal(tuftAt(500, 900, bareTops.to + 3, 1, r), undefined)
 })
 
 test('a patch of grass stands on the ground it grows from', () => {

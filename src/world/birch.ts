@@ -3,7 +3,7 @@ import { leafShadow } from '../core/shadow-filter.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from './cove.ts'
 import { fadeLevels, type Species } from './grove.ts'
-import { vegetationDepth, vegetationWind } from './vegetation-wind.ts'
+import { edgewiseShader, vegetationDepth, vegetationWind } from './vegetation-wind.ts'
 
 // One cutout picture for both levels and the shadow pass: thin twigs that
 // fork from the middle and hang, with small leaves and air between them.
@@ -67,40 +67,100 @@ export function birchSpray() {
 
 // A single wrap around each trunk. The trees' different rotations expose
 // different strips of the same bark without adding batches to streamed tiles.
+// The lowest quarter of the trunk, which stands at eye height, has the lower
+// half of the picture (`stem`).
 export function birchBark() {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 2048
   const ctx = canvas.getContext('2d')!
-  const rng = random(317)
-  const ground = ctx.createLinearGradient(0, 0, 0, canvas.height)
-  ground.addColorStop(0, '#afa599')
-  ground.addColorStop(.44, '#e2ded1')
-  ground.addColorStop(.85, '#ccc5b4')
-  ground.addColorStop(1, '#6d685a')
+  const rng = random(317), { width: wide, height: tall } = canvas
+  const ground = ctx.createLinearGradient(0, 0, 0, tall)
+  ground.addColorStop(0, '#8d8173')
+  ground.addColorStop(.16, '#cbc4b6')
+  ground.addColorStop(.4, '#e4e0d4')
+  ground.addColorStop(.8, '#dbd6c9')
+  ground.addColorStop(.92, '#b4ad9f')
+  ground.addColorStop(1, '#716a5e')
   ctx.fillStyle = ground
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  // Wrap horizontal lenticels across the UV seam. Older bark splits
-  // vertically near the soil and carries darker, wider scars.
-  for (let i = 0; i < 4400; i++) {
-    const x = rng() * canvas.width, y = rng() * canvas.height
-    const split = y > 1740 + rng() * 290 && rng() < .48
-    const scar = i % 13 === 0
-    const width = split ? 1 + rng() * 7 : 2 + rng() * (scar ? 29 : 16)
-    const height = split ? 4 + rng() * 28 : .5 + rng() * (scar ? 4 : 1.3)
-    const angle = (rng() - .5) * .24
-    ctx.globalAlpha = scar || split ? .46 + rng() * .5 : .04 + rng() * .17
-    ctx.fillStyle = scar || split ? '#292521' : i % 2 ? '#615749' : '#fffdf4'
-    for (const offset of [0, -canvas.width, canvas.width]) {
-      ctx.beginPath()
-      ctx.ellipse(x + offset, y, width, height, angle, 0, Math.PI * 2)
-      ctx.fill()
+  ctx.fillRect(0, 0, wide, tall)
+  /** Draws across the seam, so that the picture closes round the trunk. */
+  const round = (x: number, draw: (x: number) => void) => {
+    for (const offset of [0, -wide, wide]) draw(x + offset)
+  }
+  const spot = (x: number, y: number, w: number, h: number, lean: number) => round(x, (x) => {
+    ctx.beginPath()
+    ctx.ellipse(x, y, w, h, lean, 0, Math.PI * 2)
+    ctx.fill()
+  })
+  // Rosy and grey bands where the outer skin has peeled.
+  for (let i = 0; i < 340; i++) {
+    ctx.globalAlpha = .03 + rng() * .07
+    ctx.fillStyle = ['#8f8375', '#fffdf6', '#c9a98f'][i % 3]!
+    spot(rng() * wide, rng() * tall, 20 + rng() * 90, 2 + rng() * 14, (rng() - .5) * .12)
+  }
+  // Lenticels: short dashes across the stem, hardly thicker than a line.
+  for (let i = 0; i < 2600; i++) {
+    const long = i % 17 === 0, w = long ? 7 + rng() * 13 : 1.5 + rng() * rng() * 9
+    ctx.globalAlpha = long ? .4 + rng() * .4 : .16 + rng() * .42
+    ctx.fillStyle = i % 5 ? '#4d4238' : '#2c2622'
+    spot(rng() * wide, rng() * tall, w, long ? .8 + rng() * .9 : .45 + rng() * .5, (rng() - .5) * .16)
+  }
+  // Where a branch was shed: a dark brow over a rough scar.
+  for (let i = 0; i < 11; i++) {
+    const x = rng() * wide, y = 90 + (i + rng()) * 160, w = 11 + rng() * 13
+    round(x, (x) => {
+      ctx.strokeStyle = ctx.fillStyle = '#25201c'
+      ctx.lineCap = 'round'
+      for (let k = 0; k < 7; k++) {
+        ctx.globalAlpha = .15
+        ctx.lineWidth = 1.5 + k * 1.1
+        const reach = w * (1.15 - k * .13)
+        ctx.beginPath()
+        ctx.moveTo(x - reach, y + w * .55)
+        ctx.quadraticCurveTo(x, y - w * .8 + k, x + reach, y + w * .5)
+        ctx.stroke()
+      }
+    })
+    ctx.fillStyle = '#25201c'
+    for (let k = 0; k < 26; k++) {
+      ctx.globalAlpha = .08 + rng() * .3
+      spot(x + (rng() - .5) * w * 1.1, y + w * (.1 + .6 * rng()), .8 + rng() * w * .16, .6 + rng() * 1.8, (rng() - .5) * .6)
+    }
+  }
+  // Old bark at the foot: rough and dark, split up the stem in long cracks.
+  const foot = (y: number) => T.MathUtils.smoothstep(y, tall * .76, tall)
+  for (let i = 0; i < 5200; i++) {
+    const y = tall * (.74 + .27 * Math.sqrt(rng()))
+    if (rng() > foot(y) * 1.1) continue
+    ctx.globalAlpha = .1 + rng() * .3
+    ctx.fillStyle = i % 5 ? '#39322b' : '#ddd8cc'
+    spot(rng() * wide, y, .4 + rng() * 1.2, 2 + rng() * 8, (rng() - .5) * .7)
+  }
+  ctx.strokeStyle = '#1f1a17'
+  for (let i = 0; i < 330; i++) {
+    let y = tall * (.72 + .29 * Math.sqrt(rng()))
+    if (rng() > foot(y) * 1.4 + .05) continue
+    const steps = 3 + Math.floor(rng() * 6), thick = .8 + rng() * 2.6 * foot(y)
+    let x = rng() * wide
+    ctx.globalAlpha = .4 + rng() * .45
+    for (let k = 0; k < steps; k++) {
+      const X = x + (rng() - .5) * 9, Y = y + 5 + rng() * 11
+      ctx.lineWidth = thick * Math.sin((Math.PI * (k + .7)) / (steps + .4))
+      round(0, (offset) => {
+        ctx.beginPath()
+        ctx.moveTo(x + offset, y)
+        ctx.lineTo(X + offset, Y)
+        ctx.stroke()
+      })
+      x = X
+      y = Y
     }
   }
   const map = new T.CanvasTexture(canvas)
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = T.RepeatWrapping
-  map.anisotropy = 2
+  map.anisotropy = 4
   return map
 }
 
@@ -196,8 +256,12 @@ function birchShade() {
 }
 
 export function birch(): Species {
-  const stem = (sides: number) =>
-    new T.CylinderGeometry(0.003, 0.02, 1, sides).translate(0, 0.48, 0)
+  const stem = (sides: number) => {
+    const g = new T.CylinderGeometry(0.003, 0.02, 1, sides, 4, true).translate(0, 0.48, 0)
+    const uv = g.attributes.uv!
+    for (let i = 0; i < uv.count; i++) uv.setY(i, [0, 0.5, 0.68, 0.85, 1][Math.round(uv.getY(i) * 4)]!)
+    return g
+  }
   const bark = new T.MeshLambertMaterial({ map: birchBark() })
   const leaves = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -207,11 +271,10 @@ export function birch(): Species {
   })
   leafShadow(leaves)
   leaves.onBeforeCompile = (shader) => {
-    // Both faces of a leaf card belong to the same side of the crown.
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <normal_fragment_begin>',
-      '#include <normal_fragment_begin>\n normal *= faceDirection;',
-    )
+    shader.fragmentShader = shader.fragmentShader
+      // Both faces of a leaf card belong to the same side of the crown.
+      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal *= faceDirection;')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + edgewiseShader)
   }
   fadeLevels(leaves)
   vegetationWind(bark, 0.044)
@@ -220,7 +283,7 @@ export function birch(): Species {
     crown: [birchCrown(), birchCrown(true)],
     shade: birchShade(),
     shadeLook: new T.MeshBasicMaterial({ side: T.DoubleSide }),
-    stem: [stem(9), stem(5)],
+    stem: [stem(12), stem(5)],
     leaves,
     bark,
     leafDepth: vegetationDepth(0.044),

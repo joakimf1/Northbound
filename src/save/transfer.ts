@@ -1,7 +1,7 @@
 // Saves as files the player keeps: export the running game from the pause
 // menu, import one from the main menu. An imported file is migrated and
 // checked against the item registry before anything is replaced.
-import { registry } from '../items/kit.ts'
+import { inventoryCapacity, registry } from '../items/kit.ts'
 import { SaveError, decodeSave, restoreSave, type SaveFile } from './format.ts'
 
 /** Larger than any real save by far; refuse before parsing. */
@@ -25,7 +25,7 @@ export function importSave(text: string, slot: string, now = new Date()): SaveFi
   if (text.length > importLimit) throw new SaveError('That file is too large to be a save')
   const file = decodeSave(text)
   try {
-    restoreSave(file, registry)
+    restoreSave(file, registry, inventoryCapacity)
   } catch {
     throw new SaveError('That save holds things this game does not know')
   }

@@ -4,6 +4,7 @@
 // numbers of hall-layout.ts. Pure plans in the hall's own metres: the origin
 // is the middle of the floor and x runs along the ridge.
 import { Color, Vector3 } from 'three'
+import { random } from './cove.ts'
 import { hall, hallBenches, hallDoors, hallHearth, hallPosts } from './hall-layout.ts'
 import { palette, type Joinery } from './joinery.ts'
 
@@ -229,16 +230,28 @@ function benches(j: Joinery) {
   }
 }
 
-/** A pelt with legs, thick in the middle and ragged at the rim. */
+/** A pelt with legs, thick in the middle, whose hair lies out from the spine and over the rim. */
 export function hide(j: Joinery, at: Vector3, wide: number, long: number, color: number) {
   const spokes = 28, rings = [0, 0.35, 0.7, 0.92, 1], seed = j.rng() * 9
-  const rows = rings.map((r) => Array.from({ length: spokes + 1 }, (_, i) => {
-    const a = ((i % spokes) / spokes) * Math.PI * 2
+  const point = (a: number, r: number) => {
     const legs = 0.78 + 0.22 * Math.abs(Math.cos(2 * a)) ** 0.7 * 1.1 + 0.05 * Math.sin(a * 9 + seed) + 0.035 * Math.sin(a * 14 - seed)
     return v(at.x + Math.cos(a) * r * wide * legs, at.y + 0.045 * (1 - r ** 4) + 0.006 * Math.sin(a * 7 + r * 9 + seed), at.z + Math.sin(a) * r * long * legs)
-  }))
+  }
+  const rows = rings.map((r) => Array.from({ length: spokes + 1 }, (_, i) => point(((i % spokes) / spokes) * Math.PI * 2, r)))
   const c = j.tone(color, 0.08)
-  j.sheet('cloth', rows, (k) => c.clone().multiplyScalar([1.02, 1.05, 0.94, 0.74, 0.5][k]! * (0.9 + 0.2 * j.rng())), true)
+  j.sheet('cloth', rows, (k) => c.clone().multiplyScalar([1.02, 1.05, 0.94, 0.74, 0.5][k]! * (0.9 + 0.2 * j.rng())).multiplyScalar(0.62), true)
+  if (j.plain) return
+  // The hair has numbers of its own: what is built after it stays the same.
+  const rng = random(Math.round(seed * 1e5)), locks = Math.round(2700 * wide * long), hair = 0.19 * Math.min(wide, long)
+  for (let k = 0; k < locks; k++) {
+    const a = rng() * Math.PI * 2, r = Math.sqrt(rng()), root = point(a, r)
+    const lie = v(Math.cos(a) * (0.35 + r) + (rng() - 0.5) * 0.9, 0, Math.sin(a) * (0.35 + r) + (rng() - 0.5) * 0.9).normalize()
+    const side = v(-lie.z, 0, lie.x), size = hair * (0.7 + 0.6 * rng()), tilt = (rng() - 0.5) * 0.9
+    const tip = root.clone().addScaledVector(lie, size).add(v(0, (0.3 - 0.42 * r * r) * size, 0))
+    const tone = c.clone().multiplyScalar((0.82 + 0.36 * rng()) * (1.06 - 0.2 * r))
+    j.face('plain', [root.clone().addScaledVector(side, -0.15 * size), root.clone().addScaledVector(side, 0.15 * size), tip], v(root.x, root.y - 1, root.z),
+      [tone.clone().multiplyScalar(0.62), tone.clone().multiplyScalar(0.62), tone.clone().multiplyScalar(1.2)], 0, up.clone().addScaledVector(side, tilt).normalize())
+  }
 }
 
 /** A kerb of stones round a bed of ash, with charred logs across the coals. */

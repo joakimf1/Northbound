@@ -12,6 +12,7 @@ import {
   timberPile,
 } from '../world/homestead-layout.ts'
 import { dwellings, forge, forgeFixtures } from '../world/ravnhavn-layout.ts'
+import type { Solid } from '../world/farm-layout.ts'
 import { sites } from '../world/sites.ts'
 import {
   archeryRange,
@@ -453,7 +454,24 @@ export class Motor {
     const p = this.current
     if (fresh && !this.flight && p.y < iceTop && iceInside(p.x, p.z) > 0) this.reset(p, iceTop, p.yaw)
   }
+  private yard: RAPIER.Collider[] = []
   private stalls: RAPIER.Collider[] = []
+  /** Refresh only on a stage change or when loading a different holding. */
+  setFarm(solids: Solid[]) {
+    for (const collider of this.yard) this.world.removeCollider(collider, false)
+    this.yard = []
+    for (const { x, y, z, w, h, d } of solids) {
+      this.yard.push(this.world.createCollider(
+        RAPIER.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(x, y, z)))
+      // A day may end with the player standing inside an unfinished frame.
+      const at = this.current
+      if (w > 3 && h > 3 && Math.abs(at.x - x) < w / 2 + .32 && Math.abs(at.z - z) < d / 2 + .32) {
+        const front = z - d / 2 - 1
+        this.reset({ x, z: front }, regionHeight(x, front), at.yaw)
+      }
+    }
+  }
+
   /** The market-day stalls (world/fair-places.ts) while they stand. */
   setFair(up: boolean) {
     if (up === !!this.stalls.length || !this.regional) return
