@@ -20,7 +20,7 @@ export function boulders(land: Land) {
     const tint = []
     for (let i=0;i<position.count;i++){
       const y=position.getY(i)+.13*Math.sin(8*position.getX(i)+4*position.getZ(i))
-      const c=new T.Color(0x605e62).lerp(new T.Color(0x687248),T.MathUtils.smoothstep(y,.3,.83))
+      const c=new T.Color(0x656159).lerp(new T.Color(0x687248),T.MathUtils.smoothstep(y,.3,.83))
       tint.push(c.r,c.g,c.b)
     }
     basalt.setAttribute('color', new T.Float32BufferAttribute(tint, 3))

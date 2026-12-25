@@ -5,7 +5,9 @@ import { exposed } from './weather.ts'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, type Land } from './cove.ts'
-import { project, surface } from './grain.ts'
+import { project, projectTimber, surface } from './grain.ts'
+import { homesteadRoom, lampFlame } from './homestead-room.ts'
+import { lampLight } from './night-lights.ts'
 import {
   bench,
   chest,
@@ -15,7 +17,7 @@ import {
   timberPile,
 } from './homestead-layout.ts'
 
-export function homestead(land: Land) {
+export function homestead(land: Land, clock: T.IUniform<number> = { value: 0 }) {
   const root = new T.Group()
   root.name = 'ravnhavn:smallholding'
   const rng = random(72019)
@@ -41,14 +43,11 @@ export function homestead(land: Land) {
     wetRoughness: 0.23,
     poolLight: 0.08,
   })
-  const cloth = new T.MeshStandardMaterial({
-    ...surface('cloth'),
-    vertexColors: true,
-  })
   // Logs, footings and roofs come from the carpenter's bench.
   const plans: ((j: Joinery) => void)[] = []
   const bundles = new Map<T.Material, T.BufferGeometry[]>()
-  function add(g: T.BufferGeometry, color: number, material: T.Material) {
+  function add(g: T.BufferGeometry, color: number, material: T.Material, laid = false) {
+    if (!laid) project(g, material === wood)
     const tone = new T.Color(color).multiplyScalar(0.87 + 0.24 * rng())
     const data = new Float32Array(g.attributes.position!.count * 3)
     for (let i = 0; i < data.length; i += 3) tone.toArray(data, i)
@@ -70,19 +69,14 @@ export function homestead(land: Land) {
     material = wood,
     pitch = 0,
   ) {
-    add(
-      new T.BoxGeometry(w, h, d).rotateX(pitch).translate(x, y, z),
-      color,
-      material,
-    )
+    const box = new T.BoxGeometry(w, h, d), timber = material === wood
+    const piece = timber ? projectTimber(box, x * 1.37 + y * 2.13 + z * 3.31) : box
+    add(piece.rotateX(pitch).translate(x, y, z), color, material, timber)
   }
 
   function bake(group: T.Group) {
     for (const [material, parts] of bundles) {
-      const mesh = new T.Mesh(
-        project(mergeGeometries(parts)!, material === wood),
-        material,
-      )
+      const mesh = new T.Mesh(mergeGeometries(parts)!, material)
       mesh.castShadow = mesh.receiveShadow = true
       group.add(mesh)
       parts.forEach((part) => part.dispose())
@@ -134,10 +128,10 @@ export function homestead(land: Land) {
   }
   plans.push((j) => j.footing(house.x, house.z, house.w, house.d, floor + 0.04, land.height,
     (x, z) => z < house.z - house.d / 2 + 0.1 && Math.abs(x - house.x) < 0.78))
-  for (const x of [house.x - 0.76, house.x + 0.76])
-    board(x, floor + 1.15, house.z - house.d / 2, 0.22, 2.3, 0.36, 0x634027)
   // Close the span to the eaves without lowering the door clearance.
   const lintelBottom = 2.075
+  for (const x of [house.x - 0.76, house.x + 0.76])
+    board(x, floor + lintelBottom / 2, house.z - house.d / 2, 0.22, lintelBottom, 0.36, 0x634027)
   const lintelTop = house.h - 0.01
   board(
     house.x,
@@ -158,10 +152,13 @@ export function homestead(land: Land) {
     0x877e67,
     rubble,
   )
+  // It is dark between the boards, not green.
+  board(house.x, floor, house.z, house.w - 0.2, 0.03, house.d - 0.2, 0x17110c)
+  // The last board rides on the slope that begins under the back wall.
   for (let z = -house.d / 2 + 0.08; z < house.d / 2; z += 0.28)
     board(
       house.x,
-      floor + 0.012,
+      floor + (z > house.d / 2 - 0.1 ? 0.036 : 0.012),
       house.z + z,
       house.w - 0.16,
       0.036,
@@ -208,39 +205,6 @@ export function homestead(land: Land) {
       wood,
       0.28,
     )
-  // Furnish only the perimeter; the doorway and central aisle stay clear.
-  for (const x of [house.x - 2.13, house.x + 2.07])
-    board(x, floor + 0.37, house.z + 0.24, 0.74, 0.16, 1.23, 0x745033)
-  board(
-    house.x + 2.07,
-    floor + 0.51,
-    house.z + 0.3,
-    0.66,
-    0.09,
-    1.03,
-    0x695445,
-    cloth,
-  )
-  board(
-    house.x + 2.07,
-    floor + 0.58,
-    house.z + 0.67,
-    0.46,
-    0.1,
-    0.27,
-    0xb0a18a,
-    cloth,
-  )
-  board(
-    house.x + 2.54,
-    floor + 1.19,
-    house.z + 0.57,
-    0.47,
-    0.085,
-    1.2,
-    0x855a3b,
-  )
-
   function roof(plot: typeof house, y: number, damaged: boolean) {
     const rise = plot.d * 0.36
     const pitch = Math.atan2(rise, plot.d / 2)
@@ -274,27 +238,6 @@ export function homestead(land: Land) {
   }
   roof(house, floor, false)
 
-  board(chest.x, floor + 0.22, chest.z, chest.w, 0.44, chest.d, 0x855836)
-  board(
-    chest.x,
-    floor + 0.49,
-    chest.z,
-    chest.w + 0.055,
-    0.1,
-    chest.d + 0.075,
-    0xa87b4c,
-  )
-  for (const x of [chest.x - 0.35, chest.x + 0.35])
-    board(x, floor + 0.49, chest.z, 0.078, 0.112, chest.d + 0.086, 0x3d4542)
-  board(
-    chest.x,
-    floor + 0.32,
-    chest.z - chest.d / 2 - 0.023,
-    0.13,
-    0.17,
-    0.043,
-    0x424943,
-  )
   const benchY = land.height(bench.x, bench.z)
   for (const side of [-1, 1]) {
     board(
@@ -366,8 +309,6 @@ export function homestead(land: Land) {
       0x694a32,
     )
   }
-  board(house.x - 1.92, floor + 1.2, house.z + 0.72, 0.15, 0.13, 0.14, 0x44372b)
-  board(house.x - 2.36, floor + 1.14, house.z + 0.72, 1.08, 0.08, 0.1, 0x5d422d)
   // A recessed shutter and pegged rails on the blank wall by the bench.
   const front = house.z - house.d / 2
   const centre = house.x + 1.81
@@ -446,15 +387,13 @@ export function homestead(land: Land) {
   root.add(damaged, repaired, logs)
   repaired.visible = false
 
+  // The furniture stands on the boards; the door and the middle stay clear.
+  const stand = new T.Vector3(house.x, floor + 0.03, house.z)
+  root.add(crafted(72020, homesteadRoom, { name: 'ravnhavn:smallholding/room', frame: new T.Matrix4().setPosition(stand), reach: 11, indoors: true }))
   // One local light keeps the storage chest readable under the roof.
   const lamp = new T.PointLight(0xffb781, 1.65, 3.95)
-  lamp.position.set(house.x - 1.92, floor + 1.28, house.z + 0.72)
-  const flame = new T.Mesh(
-    new T.SphereGeometry(0.044, 7, 5),
-    new T.MeshBasicMaterial({ color: new T.Color(1.7, 0.72, 0.19) }),
-  )
-  flame.position.copy(lamp.position)
-  root.add(lamp, flame)
+  lamp.position.set(house.x + lampFlame.x, floor + 1.28, house.z + lampFlame.z)
+  root.add(lamp, lampLight(stand.add(lampFlame), clock))
   return {
     root,
     update(roofFixed: boolean, hasTimber: boolean) {

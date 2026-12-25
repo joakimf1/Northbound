@@ -75,6 +75,26 @@ export function mushrooms() {
   return plant.build()
 }
 
+/** Ling, a span and a half high: wiry twigs with leaves like scales, and small
+ * bells on all sides of their upper half. */
+export function ling() {
+  const plant = new Plant(), rng = random(2217), up = v(0, 1, 0)
+  const bark = new Color(0x4b3a2c), leafRoot = new Color(0x3c4a2a), leafTip = new Color(0x6d7d45), pale = new Color(0xd0a3c0)
+  const bells = [0x9c5b88, 0xb0719c, 0x84496f].map((c) => new Color(c)), twigs = 9
+  for (let i = 0; i < twigs; i++) {
+    const a = i * 2.4 + rng() * 0.6, reach = 0.05 + 0.15 * Math.sqrt((i + 0.5) / twigs), high = 0.19 + 0.13 * rng()
+    const at = (t: number) => v(Math.cos(a) * (0.015 + reach * t ** 1.5), high * t - 0.012, Math.sin(a) * (0.015 + reach * t ** 1.5))
+    plant.skin([0, 0.5, 1].map((t) => [at(t), 0.0034 * (1 - 0.6 * t), bark.clone().lerp(leafRoot, t)] as const), 3)
+    const outward = (k: number, rise: number) => v(Math.cos(a + k * 2.4), rise, Math.sin(a + k * 2.4)).normalize()
+    for (let k = 0; k < 5; k++) plant.blade(at(0.14 + 0.1 * k), outward(k, 0.7), up, 0.026, 0.009, 0.2, leafRoot, leafTip, { rows: 1 })
+    for (let k = 0; k < 10; k++) {
+      const t = 0.46 + 0.056 * k, size = 0.021 * (1.15 - 0.045 * k) * (0.85 + 0.3 * rng())
+      plant.blade(at(t), outward(k, 0.25), up, size, size * 0.95, 0.75, bells[(i + k) % 3]!, pale, { blunt: 1.1, rows: 1 })
+    }
+  }
+  return plant.build()
+}
+
 /** Fireweed, knee-high: narrow leaves up the stem, flowers below the buds. */
 export function fireweed() {
   const plant = new Plant(), rng = random(911), up = v(0, 1, 0)

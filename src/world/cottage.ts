@@ -50,7 +50,7 @@ export function cottage(j: Joinery, house: Cottage, floor: number, ground: (x: n
       for (const side of q ? [-1, 1] : [1]) {
         const y = floor + h + rise * (1 - q) + 0.02 - (q ? r / Math.cos(pitch) : r * 1.4)
         j.log(v(x + end * (w / 2 - 0.1), y, z + (side * q * d) / 2), v(x + end * (w / 2 + gable - 0.07), y, z + (side * q * d) / 2),
-          r, j.tone(palette.dark), { sides: 8, joints: 1 })
+          r, j.tone(palette.dark), { sides: 12, joints: 1 })
       }
   const grass = style === 'turf' ? j.sod(roof) : undefined
   if (!grass) j.shakes(roof)

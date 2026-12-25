@@ -4,6 +4,7 @@ import { onPierDeck } from './course.ts'
 import { onHallFloor } from './hall-layout.ts'
 import { regionHeight } from './region.ts'
 import { river, spring } from './ecology.ts'
+import { sheltered } from './roofs.ts'
 import { cover } from './seasons.ts'
 import { wetness } from './weather.ts'
 import { day } from './daylight.ts'
@@ -13,7 +14,7 @@ type Step = { x: number; y: number; z: number; yaw: number }
 
 export function printSurface({x,y,z}: Omit<Step,'yaw'>, snow: number, wet: number) {
   if (snow < .45 && wet < .21) return
-  if (onPierDeck(x,z) || onHallFloor(x,z) || hutDistance(x,z) < 0) return
+  if (onPierDeck(x,z) || onHallFloor(x,z) || hutDistance(x,z) < 0 || sheltered(x,y,z)) return
   const h = regionHeight(x,z)
   if (h < .24 || Math.abs(y-h) > .16) return
   if (z > 0 && z < spring && Math.abs(x-creek(z)) < 1.95 && h < river(z)+.05) return

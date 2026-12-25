@@ -11,6 +11,7 @@ import { Climate, conditions, type Sky } from './climate.ts'
 import { skyAbove } from '../simulation/weather.ts'
 import { stormSound } from './storm-sound.ts'
 import { random, creek, creekLevel } from './cove.ts'
+import { roofsNear, sheltered, underSkyShader } from './roofs.ts'
 import { regionHeight } from './region.ts'
 import { river } from './ecology.ts'
 
@@ -51,12 +52,25 @@ export function weather(
   const flakes = new T.Points(
     rainGeo,
     new T.PointsMaterial({
-      size: 0.038,
+      size: 0.05,
       color: 0xf6fcff,
       transparent: true,
       depthWrite: false,
     }),
   )
+  // A flake is a soft tuft, not the square of a point, and one that drifts
+  // up to the eye dissolves.
+  flakes.material.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying float away;\n' + s.vertexShader.replace(
+      '#include <fog_vertex>',
+      `#include <fog_vertex>
+ away=smoothstep(.45,1.5,-mvPosition.z);`,
+    )
+    s.fragmentShader = 'varying float away;\n' + s.fragmentShader.replace(
+      '#include <map_particle_fragment>',
+      'diffuseColor.a*=away*(1.-smoothstep(.16,.5,length(gl_PointCoord-.5)));',
+    )
+  }
   const rings = new T.InstancedMesh(
     new T.RingGeometry(0.78, 1, 10).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
@@ -219,6 +233,7 @@ export function weather(
     rainGeo.setDrawRange(0, count * 2)
     fall += dt * (snowy ? 1.35 : 15)
     drift += dt * gust * 5
+    const over = course ? [] : roofsNear(p.x, p.z)
     for (let i = 0; i < count; i++) {
       const [a, b, c] = seeds[i]!
       // Smaller flakes tumble independently. Rain streaks follow the same
@@ -235,6 +250,9 @@ export function weather(
       points[j + 3] = snowy ? x + .78 - sway : x - streak * gust * .89 / 3
       points[j + 4] = y + (snowy ? .5 + .35 * sway : streak)
       points[j + 5] = snowy ? z + .46 + sway : z - streak * gust * .46 / 3
+      // What has met a roof on its way goes on below the ground.
+      if (over.length && (sheltered(x, y, z, over) || sheltered(points[j + 3]!, points[j + 4]!, points[j + 5]!, over)))
+        points[j + 1] = points[j + 4] = -1000
     }
     rainGeo.attributes.position!.needsUpdate = true
     if (rings.visible) {
@@ -249,6 +267,7 @@ export function weather(
           if (Math.abs(x) < 1.32 && z < 4.15 && z > -6) y = 0.9
           if (!course && z > 0 && z < 354 && Math.abs(x - creek(z)) < 1.7)
             y = Math.max(y, z < 150 ? creekLevel(z) : river(z))
+          if (sheltered(x, y + 0.2, z, over)) y = -1000
           rings.userData[i] = Math.floor(t * 3 + b)
           rings.userData['p' + i] = new T.Vector3(x, y + 0.024, z)
         }
@@ -260,6 +279,21 @@ export function weather(
       rings.instanceMatrix.needsUpdate = true
     }
   }
+}
+
+/** The lights of three.js, where `gleam` is the share of the sun's highlight
+ * that is left. Fires and lamps, which come first, keep all of theirs. */
+function dullSun(gleam: string) {
+  const sunlight = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'
+  const lights = T.ShaderChunk.lights_fragment_begin
+  if (!lights.includes(sunlight)) throw new Error('The sun shader does not fit this three.js')
+  return lights.replace(
+    sunlight,
+    `float gleam = ${gleam};
+ material.specularColor *= gleam;
+ material.specularF90 *= gleam;
+ ${sunlight}`,
+  )
 }
 
 // Reuse one program for instanced stones and soil. World coordinates avoid
@@ -324,17 +358,20 @@ export function exposed(
  f=f*f*(3.-2.*f);
  return mix(mix(cloudHash(a),cloudHash(a+vec2(1,0)),f.x),mix(cloudHash(a+vec2(0,1)),cloudHash(a+1.),f.x),f.y);}
  ${terrain === 'stream' ? cobbleShader : ''}
- ` +
+ ${underSkyShader}` +
       s.fragmentShader.replace(
         '#include <roughnessmap_fragment>',
         `
  #include <roughnessmap_fragment>
+ // Neither weather nor lichen comes in under a roof (roofs.ts).
+ float open=${patina ? '' : 'wet+cover.z<.004?1.:'}underSky(place);
+ float soaked=wet*open, white=cover.z*open;
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
  ${terrain ? soilShader(terrain) : `
  ${rock ? boulderShader : ''}
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
- float moisture=max(wet, surfaceExposure.y);
+ float moisture=max(soaked, surfaceExposure.y);
  float film=clamp(moisture*surfaceExposure.x*(.62+.38*pools),0.,1.);
  roughnessFactor=mix(roughnessFactor,surfaceExposure.z,film);
  diffuseColor.rgb*=1.-.36*film-(.08+.23*clouds)*shade;
@@ -345,17 +382,17 @@ export function exposed(
  float lichen = smoothstep(.6,.84,.58*bleaching+.26*streaks+.16*cloudNoise(place.xz*16.));
  diffuseColor.rgb *= .78 + .35*streaks;
  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.21,.166,.119),.27*bleaching);
- diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.071,.095,.035),lichen*(.55+.21*wet));` : ''}
- diffuseColor.rgb+=vec3(.06,.095,.14)*wet*pools*surfaceExposure.w;
+ diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.071,.095,.035),lichen*open*(.55+.21*soaked));` : ''}
+ diffuseColor.rgb+=vec3(.06,.095,.14)*soaked*pools*surfaceExposure.w;
  // Snow settles on whatever faces the sky: roofs, rocks, rails and logs.
- if(cover.z>.001){
+ if(white>.001){
    float skyward = (vec4(normalize(vNormal),0.)*viewMatrix).y;
    // The underside of cloth stays bare.
    #ifdef DOUBLE_SIDED
    if(!gl_FrontFacing) skyward = -skyward;
    #endif
    float drift = cloudNoise(place.xz*2.3+place.y);
-   float settled = cover.z*smoothstep(.42,.74,skyward+.34*(drift-.5));
+   float settled = white*smoothstep(.42,.74,skyward+.34*(drift-.5));
    diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.75,.82,.88)*(.8+.2*drift),settled*.94);
    roughnessFactor = mix(roughnessFactor,.93,settled);
  }
@@ -366,6 +403,13 @@ export function exposed(
       s.fragmentShader = s.fragmentShader.replace(
         '#include <opaque_fragment>',
         poolShader + '\n#include <opaque_fragment>',
+      )
+    // Crumbs and pits swallow the gleam of dry earth and stone. Only what is
+    // wet, or covered with snow, shines when the sun stands behind it.
+    if (terrain || rock)
+      s.fragmentShader = s.fragmentShader.replace(
+        '#include <lights_fragment_begin>',
+        dullSun(terrain ? 'max(max(.12,.8*moisture),max(pools,.5*frost))' : 'max(.22,film)'),
       )
     if (craggy)
       s.fragmentShader = s.fragmentShader

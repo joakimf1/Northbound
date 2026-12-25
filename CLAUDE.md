@@ -1,2 +1,5 @@
 # Claude instructions
 Follow AGENTS.md and docs/AI_HANDOFF.md. Codex is currently responsible for implementation; do not start parallel work unless the owner assigns an independent scope. Use efficient models for routine tasks and deeper reasoning for architecture/debugging. Coordinate file ownership and branches. English project text, Norwegian owner communication. Always update docs/AI_HANDOFF.md when finishing work, merging or stopping (owner instruction).
+
+## Research-first development (owner instruction)
+Research before building unfamiliar features from scratch. Search GitHub for comparable, actively maintained open-source projects with clear licenses; compare their architecture, dependencies, maintenance, known issues and fit for Northbound. Adapt proven design patterns without copying incompatible or untraceable code/assets. Record findings, source links, license checks and the build/adapt/reuse decision in the task's PR and AI handoff. If research is unavailable or inconclusive, document that limitation rather than inventing findings. See docs/DEVELOPMENT_WORKFLOW.md.

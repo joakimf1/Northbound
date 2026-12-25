@@ -30,7 +30,8 @@ export function adit(j: Joinery) {
     const p = rows[k]![i]!, vein = Math.max(0, n(p.z * 0.9 + p.y * 1.6, p.x * 0.7 + p.y * 0.8) - 0.12) * 2.4
     return dark.clone().lerp(warm, 0.45 + 0.5 * n(p.z * 2.3, p.y * 2.9 + p.x)).lerp(rust, Math.min(0.8, vein)).multiplyScalar(0.85 + 0.3 * j.rng())
   }
-  j.sheet('stone', rows, colour)
+  // The grain of the rock runs round the walls and the roof without a stretch.
+  j.sheet('stone', rows, colour, false, (p) => [p.z * 0.9, (p.x + p.y) * 0.9])
   // The working face, and what has come down from it.
   const steps = j.plain ? 4 : 12
   const front = Array.from({ length: steps + 1 }, (_, k) => Array.from({ length: steps + 1 }, (_, i) => {
@@ -40,7 +41,7 @@ export function adit(j: Joinery) {
   j.sheet('stone', front, (k, i) => {
     const p = front[k]![i]!
     return dark.clone().lerp(rust, Math.min(1, Math.max(0, 0.5 + 1.6 * n(p.x * 1.3 + 2, p.y * 1.5))))
-  }, true)
+  }, true, (p) => [p.x * 0.9, p.y * 0.9])
   for (let i = 0; i < 46; i++) {
     const a = j.rng(), size = 0.12 + 0.24 * j.rng() ** 2, far = j.rng()
     j.rock((a - 0.5) * 3, 0.03 + (1 - far) * 0.55 * j.rng(), face - 0.35 - far * 1.1, size * 1.2, size, size, i % 3 ? 0x8b4a31 : 0x5d5651, a * 6)

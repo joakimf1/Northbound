@@ -13,6 +13,8 @@ export interface MenuActions {
   /** Saves, then returns to the main menu. */
   toMain: () => Promise<void>
   latest: () => Promise<SaveFile | undefined>
+  /** Longer games kept when another tab or a new game took their place. */
+  earlier?: (latest: SaveFile | undefined) => Promise<SaveFile[]>
   /** The economy preset of the current game: its name, and a way to change it. */
   economy?: { label(): string; cycle(): string }
   /** The running game as a file to keep (pause menu). */
@@ -71,22 +73,27 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
     screen.hidden = false
     screen.replaceChildren(make('small', 'Hrafnfjord'), make('h2', 'Northbound'))
     const latest = await actions.latest()
+    const earlier = (await actions.earlier?.(latest)) ?? []
     // A second click on New Game confirms it when a save exists.
     let sure = false
     const list = make('div', '', 'choices')
-    const resume = button(
-      'Continue',
-      async () => {
-        resume.disabled = true
-        if (!(await actions.continueGame(latest!))) {
-          resume.disabled = false
-          screen.append(make('p', 'That save could not be loaded.', 'note'))
-          return
-        }
-        close()
-      },
-      !latest,
-    )
+    const loader = (label: string, file: SaveFile | undefined) => {
+      const load = button(
+        label,
+        async () => {
+          load.disabled = true
+          if (!(await actions.continueGame(file!))) {
+            load.disabled = false
+            screen.append(make('p', 'That save could not be loaded.', 'note'))
+            return
+          }
+          close()
+        },
+        !file,
+      )
+      return load
+    }
+    const resume = loader('Continue', latest)
     const fresh = button('New Game', () => {
       if (latest && !sure) {
         sure = true
@@ -97,6 +104,7 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
       close()
     })
     list.append(resume)
+    for (const file of earlier) list.append(loader(`Earlier game: ${file.gameDate}, ${formatPlayTime(file.playSeconds)}`, file))
     if (actions.appearance) {
       list.append(button('Create character', () => {
         const editor = make('div', '', 'character-editor')
@@ -158,9 +166,9 @@ export function menus(actions: MenuActions, options: { canPause: () => boolean }
         screen.append(status)
         return
       }
-      await actions.save()
+      const kept = await actions.save()
       close()
-      say('Save imported')
+      say(kept ? 'Save imported' : 'Save imported, but not stored')
     })
     screen.append(picker)
     return open

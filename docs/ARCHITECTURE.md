@@ -1,5 +1,8 @@
 # Proposed architecture
 TypeScript + Vite + Three.js, WebGL2 first; evaluate WebGPU later. Rapier proposed for physics. GLB/glTF assets; PBR, compressed textures (KTX2 when appropriate), mesh optimization and LOD. IndexedDB versioned saves, workers for expensive simulation later, Cloudflare static hosting, GitHub Actions. Verify dependency compatibility before pinning.
+
+## Research-first engineering
+Before choosing an unfamiliar implementation or dependency, compare maintained, clearly licensed open-source alternatives on GitHub. Inspect architecture, dependency footprint, known issues and browser/offline performance fit. Prefer independently implemented, proven design patterns or compatible, traceable reuse; document the decision, source and license checks in the PR and AI handoff. Follow [the development workflow](DEVELOPMENT_WORKFLOW.md).
 Suggested modules under src/: core, world, characters, animation, equipment, combat, npc, economy, seafaring, simulation, ui, save. public/assets, tests, docs. Create modules as needed rather than empty scaffolding.
 Use meters, consistent axis convention (Three.js Y-up), stable IDs, fixed-step simulation separate from render interpolation. Authoritative world height queries shared by terrain, collision and placement. Chunk streaming (64m candidate, tune), instancing, terrain LOD and eventual floating origin. Persist changes as deltas to deterministic base world (trees, structures, inventories, ownership). Nearby NPCs full simulation; distant aggregate state. Separate input commands/state from presentation for later co-op; no networking now.
 Asset registry maps IDs to models, rig adapters and animation clips; character controller owns collision independent of mesh. Equipment data declares slots, compatible rig, sockets, grip offsets, animation family, stats, cosmetic variants. Version save schema and migrations; avoid embedding large binary models in source. Use asset attribution manifest.
@@ -26,9 +29,10 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 
 ## M1.6 depth and camera
 - Eleven displaced mountain meshes and two distant groves are decorative. The playable ground and colliders remain in cove.ts. Near and distant trees share a cutout branch atlas. Layer 1 excludes meadow patches and ground clutter from water reflections.
-- grain.ts caches tileable generated colour, roughness and normal maps. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
+- grain.ts caches tileable generated colour, roughness and normal maps, and lays them: `projectTimber` and `projectRound` along a board or a pole, `projectGround` over the land. `thirds` gives the lines on which a sheet must be folded to lie on the ground. outfit.ts batches accessories by joint for northbound-v1 and draws the mantle embroidery. Refit or omit these when switching skeletons. Four local floor samples tilt the contact shadow.
 - The follow rig sweeps the lag, shoulder offset and boom separately. Centre, right and left are camera-relative. Reset view restores 58 degrees and centre framing. Teleports clear spring state.
-- lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Composite uses depth-weighted sampling, mip glow, screen-space sun shafts and a filmic curve. The View effects toggle bypasses the post chain. Off-screen sources cannot produce shafts.
+- lighting.ts uses a depth texture, half-float colour when available and a 60% resolution GTAO pass. Halo works out mip glow and screen-space sun shafts at a quarter of the size. Composite uses depth-weighted sampling, adds the halo and applies `exposure` and a filmic curve. The View effects toggle bypasses all of this but the exposure and the curve. Off-screen sources cannot produce shafts.
+- `draw` in lighting.ts places everything once, then draws the fjord's mirror if any sea shows (core/sighted.ts), then the picture. core/draw-order.ts has the order: what hides the rest first and nearest first, sea and sky last.
 
 ## M1.7 world polish
 - Character speed blends use smoothstep at gait boundaries. Gait phase crossings and grounded landings trigger generated Web Audio impacts after user input. The bank holds at most four variants per surface. Surface selection approximates wood, soil and stone using the pier footprint, shore and creek zones.
@@ -49,6 +53,8 @@ Performance: desktop target first; proposed 60fps at 1080p on reasonable modern 
 ## Nature, weather and the waterfront
 - ecology.ts shapes the shared height samples. river(z) extends the creek to z=354 with a steep cascade around z=225. wilds.ts batches decorative vegetation per tile, reuses geometry and releases instance buffers on eviction. Existing tree positions drive both canopy types and collision.
 - climate.ts blends seven presets. Auto advances every 85 seconds and uses the local WorldClock season and player elevation. weather.ts controls sky, mist, cloud shade, wet surfaces and nearby precipitation. Wind, rain and delayed thunder start on input. Integrate the clock with a future shared simulation before persisting weather.
+- ecology.ts `fellCover` spreads heath and gravel over the fell above 93 m; soil.ts `bareTops` turns the mountain tops above it to bare rock. outpost-ground.ts `wornGround` says where feet have worn the grass away.
+- roofs.ts lists the rooms a traveller can walk into. Rain, snow, wet and moss stop at them, so every new enterable house belongs in that list. homestead-room.ts furnishes the player's house with joinery.ts.
 - sites.ts owns waterfront footprints and stable IDs. cove.ts removes intersecting vegetation. motor.ts adds solid boxes only outside the training course. waterfront.ts generates exterior props. No trading or crafting logic yet.
 
 ## M2.6 to M2.8 living landscape

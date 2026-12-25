@@ -4,7 +4,7 @@ import { barleyPlot } from './homestead-layout.ts'
 import type { BarleyStage } from './barley-state.ts'
 import { n, random, smooth, type Land } from './cove.ts'
 import { exposed } from './weather.ts'
-import { project, surface } from './grain.ts'
+import { projectGround, surface } from './grain.ts'
 import { vegetationWind } from './vegetation-wind.ts'
 
 const rows = 5
@@ -88,7 +88,7 @@ export function makeBarleyPlot(land: Land) {
     roughness: 0.96,
   })
   exposed(earth, { absorption: 0.9, wetRoughness: 0.57, poolLight: 0.02 })
-  const ground = new T.Mesh(project(soil), earth)
+  const ground = new T.Mesh(projectGround(soil), earth)
   ground.receiveShadow = true
   root.add(ground)
 
