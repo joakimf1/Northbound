@@ -16,8 +16,8 @@ import { quantize, reorder } from '@gltf-transform/functions'
 import { MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
 import { Vector3 } from 'three'
-import { cut, neighbours, type Part } from './garment-cut.ts'
-import { Cloth, core, joints, longer, paint, piece, refit, refitLegs, slice, solid, under, type Body } from './garment-fit.ts'
+import { colourOf, cut, neighbours, type Part } from './garment-cut.ts'
+import { clip, Cloth, core, joints, longer, paint, piece, refit, refitLegs, slice, solid, under, type Body } from './garment-fit.ts'
 import { reader, readSkin, type Skin } from './garment-mesh.ts'
 import { swatch } from './garment-swatch.ts'
 import { joined, over, own, ownParts, ownPieces } from './garment-own.ts'
@@ -37,19 +37,23 @@ interface Recipe {
   /** Where the trousers show in full, on the figure. */
   legs?: number
   wide?: number
+  /** Skin and hair that have come along, by place and colour: they go, or take plain cloth of a colour. */
+  gone?: (at: Vector3, colour: readonly number[]) => boolean
+  stray?: { tone: readonly number[]; takes: (at: Vector3, colour: readonly number[]) => boolean }
   /** Where the figure's hair and beard have left holes: what of its head, or how high a slit, takes plain cloth of this colour. */
-  mend?: { tone: readonly number[]; nape?: (at: Vector3) => boolean; slit?: readonly [number, number] }
+  mend?: { tone: readonly number[]; nape?: (at: Vector3) => number; slit?: readonly [number, number] }
 }
 const recipes: Record<string, Recipe> = {
   'work-tunic': { figure: 'npc-peasant', keeps: ['top', 'legs'], belt: 1.005, shoulder: 1.452, middle: -0.028, hem: 0.71, hangs: 0.7, legs: 0.685,
-    mend: { tone: [92, 62, 42], nape: ({ x, y, z }) => z < 0.045 && y < (z < 0.03 ? 1.54 : 1.503) - x * x * 2 } },
+    mend: { tone: [106, 73, 50], nape: ({ x, y, z }) => Math.min(0.03 - z, 1.54 - x * x * 2 - y) } },
   jerkin: { figure: 'npc-settler-woodsman', keeps: ['top', 'legs'], belt: 1.11, shoulder: 1.5, middle: 0.002, hem: 0.74, hangs: 0.7, legs: 0.62 },
   mail: { figure: 'npc-guard', keeps: ['top'], belt: 1.095, shoulder: 1.517, middle: 0.006, hem: 0.58, hangs: 0.585 },
   hunter: { figure: 'npc-hunter', keeps: ['top', 'legs'], belt: 1.135, shoulder: 1.565, middle: 0.022, hem: 0.74, hangs: 0.7, legs: 0.71 },
-  coat: { figure: 'npc-outlaw', keeps: ['top'], belt: 1.07, shoulder: 1.51, middle: -0.01, hem: 0.47, hangs: 0.49 },
+  coat: { figure: 'npc-outlaw', keeps: ['top'], belt: 1.07, shoulder: 1.51, middle: -0.01, hem: 0.47, hangs: 0.49, gone: ({ y }, [r]) => y > 1.54 && r! < 62 },
   feast: { figure: 'npc-chieftain', keeps: ['top', 'legs'], belt: 1.18, shoulder: 1.6, middle: 0, hem: 0.7, hangs: 0.63, legs: 0.67,
     mend: { tone: [116, 22, 22], slit: [1.19, 1.43] } },
-  merchant: { figure: 'npc-merchant', keeps: ['cape', 'legs'], belt: 1.075, shoulder: 1.55, middle: 0.005, hem: 0.64, hangs: 0.64, legs: 0.61 },
+  merchant: { figure: 'npc-merchant', keeps: ['cape', 'legs'], gone: ({ y }, [r, g]) => y > 1.585 && r! - g! > 28,
+    stray: { tone: [78, 66, 52], takes: ({ y }, [r, g, b]) => y > 1.41 && (r! - g! > 28 || (g! > r! * 0.9 && b! < r! * 0.8)) }, belt: 1.075, shoulder: 1.55, middle: 0.005, hem: 0.64, hangs: 0.64, legs: 0.61 },
 }
 
 /** Where the hand comes out of the sleeve. */
@@ -158,13 +162,7 @@ const body = bodyOf(own, ownParts, heights)
 async function mended(skin: Skin, { tone, nape, slit }: NonNullable<Recipe['mend']>, top: Cloth, head: Cloth) {
   const like = await swatch(skin, tone, 0.05), out = new Cloth()
   if (nape) {
-    const some = head.copy()
-    some.index = []
-    for (let t = 0; t < head.index.length; t += 3) {
-      const v = head.index.slice(t, t + 3)
-      if (v.every((i) => nape(head.at[i]!))) some.index.push(...v)
-    }
-    out.append(some.tidy())
+    out.append(clip(head, nape))
   }
   if (slit) {
     top.index = top.index.filter((_, n) => {
@@ -191,12 +189,23 @@ async function mended(skin: Skin, { tone, nape, slit }: NonNullable<Recipe['mend
   return paint(slice(slice(out, (p) => p.x, like.step), (p) => p.y, like.step), (p) => like(p.x, p.y))
 }
 async function garment(name: string, only?: 'top') {
-  const { figure, keeps, legs, hangs, wide = 1, mend, ...levels } = recipes[name]!
+  const { figure, keeps, legs, hangs, wide = 1, mend, gone, stray, ...levels } = recipes[name]!
   const skin = await readSkin(figures + figure + '.glb'), of = cut(skin, figure)
   const from = bodyOf(skin, of, levels, body, wide), meshes: Part3D[] = []
   for (const part of keeps) {
     if (only && part !== only) continue
-    let cloth = piece(skin, (t) => of[t] === part)
+    const about = (t: number) => {
+      const at = new Vector3()
+      for (let k = 0; k < 3; k++) at.add(new Vector3().fromArray(skin.at, skin.index[t * 3 + k]! * 3).divideScalar(3))
+      return [at, colourOf(skin, t)] as const
+    }
+    const mine = (t: number) => of[t] === part && !(part !== 'legs' && gone?.(...about(t)))
+    const odd = (t: number) => part !== 'legs' && !!stray?.takes(...about(t))
+    let cloth = piece(skin, (t) => mine(t) && !odd(t))
+    if (stray && part !== 'legs') {
+      const like = await swatch(skin, stray.tone, 0.05)
+      cloth.append(paint(piece(skin, (t) => mine(t) && odd(t)), (p) => like(like.step / 2 + (p.x % 0.02), like.step / 2 + (p.y % 0.02))))
+    }
     if (part === 'legs') cloth = refitLegs(longer(cloth, legs!, 0.17).all, from, body, wide)
     else {
       const onHim = (c: Cloth) => refit(c, from, { ...body, hem: hangs }, wide)
@@ -210,8 +219,18 @@ async function garment(name: string, only?: 'top') {
 
 const inside = core(body), tunic = (await garment('work-tunic')).meshes[0]!.cloth, his = ownPieces(tunic, body)
 const hood = over((await garment('merchant')).meshes.find((m) => m.name === 'cape')!.cloth, his.tunic, body, 0.007)
+/** The top of the long cloaks, where they come out from under that mantle (src/character/cloaks.ts). */
+function fall() {
+  const cloth = new Cloth(), cols = 16, rows = 12
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+    const x = 0.2 * ((2 * i) / cols - 1), y = 1.335 - (0.2 * j) / rows, hem = 1.29 + 0.72 * Math.max(0, Math.abs(x) - 0.14)
+    cloth.add(new Vector3(x, y, -0.11 - 0.07 * Math.min(1, Math.max(0, (hem - y) / 0.055))), [0, 0], tunic.weights[0]!.slice())
+    if (i && j) { const v = cloth.size - 1; cloth.index.push(v - cols - 2, v - cols - 1, v, v - cols - 2, v, v - 1) }
+  }
+  return cloth
+}
 /** What can lie over a top, by the name the game has for it. */
-const covers = { fur: his.fur, yoke: his.mantle, hood }
+const covers = { fur: his.fur, yoke: his.mantle.copy().append(fall()), hood }
 
 function moved(cloth: Cloth, by: readonly Vector3[]) {
   cloth.at = cloth.at.map((p, i) => p.clone().add(by[i]!))

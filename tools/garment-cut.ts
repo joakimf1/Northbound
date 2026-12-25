@@ -66,21 +66,26 @@ const rules: Record<string, (s: Spot) => Part> = {
     : y > (z < -0.02 ? 0.99 : 1.18) && g < r * 0.97 && r - g < 26 && !(Math.abs(x) < 0.045 && z > 0.06 && y < 1.4) ? 'cape' : 'top',
 }
 
+const samples = [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]] as const
+/** The colour of one triangle. */
+export function colourOf({ index, uv, picture }: Skin, t: number) {
+  const out: [number, number, number] = [0, 0, 0], soft = picture.width > 1500 ? 2 : 1
+  for (const share of samples) {
+    const [p, q] = [0, 1].map((k) => share.reduce((s, of, n) => s + uv[index[t * 3 + n]! * 2 + k]! * of, 0)) as [number, number]
+    colourAt(picture, p, q, soft).forEach((v, k) => { out[k]! += v / 4 })
+  }
+  return out
+}
+
 export function cut(skin: Skin, name: string): Part[] {
   const rule = rules[name]
   if (!rule) throw new Error('No rule for ' + name)
-  const { index, at, uv, weld, rest, picture } = skin, count = index.length / 3
-  const neck = rest.get('Neck')!, soft = picture.width > 1500 ? 2 : 1
-  const samples = [[1 / 3, 1 / 3, 1 / 3], [0.6, 0.2, 0.2], [0.2, 0.6, 0.2], [0.2, 0.2, 0.6]] as const
+  const { index, at, weld, rest } = skin, count = index.length / 3
+  const neck = rest.get('Neck')!
   let out = Array.from({ length: count }, (_, t): Part => {
     const v = [index[t * 3]!, index[t * 3 + 1]!, index[t * 3 + 2]!] as const
     const [x, y, z] = [0, 1, 2].map((k) => v.reduce((s, i) => s + at[i * 3 + k]! / 3, 0)) as [number, number, number]
-    let r = 0, g = 0, b = 0
-    for (const share of samples) {
-      const [p, q] = [0, 1].map((k) => v.reduce((s, i, n) => s + uv[i * 2 + k]! * share[n]!, 0)) as [number, number]
-      const c = colourAt(picture, p, q, soft)
-      r += c[0] / 4; g += c[1] / 4; b += c[2] / 4
-    }
+    const [r, g, b] = colourOf(skin, t)
     const side = x > 0 ? 'Left' : 'Right', elbow = rest.get(side + 'ForeArm')!, along = rest.get(side + 'Hand')!.clone().sub(elbow)
     const wrist = Math.abs(x) > 0.3 ? ((x - elbow.x) * along.x + (y - elbow.y) * along.y + (z - elbow.z) * along.z) / along.lengthSq() : 0
     return rule({ x, y, z, r, g, b, wrist, skin: r - b > 30 && r - g > 18 && r > 75, ring: Math.hypot(x - neck.x, z - neck.z) })

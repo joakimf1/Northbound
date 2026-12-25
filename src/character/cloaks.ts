@@ -70,13 +70,15 @@ export function drape(mesh: SkinnedMesh, style: Cloak, breadth: number) {
       const u = i/cols*2-1, a = Math.abs(u)
       const pleat = Math.cos(u*15 + .5*Math.sin(t*5))
       const end = scout ? .96 + u*.175 + a*.07 : herald ? .59 + .22*(1-a) : .485 + a*a*.13
-      const y = (1.485-.066*a*a)*(1-t) + end*t
-      const width = (.246 + .048*t + .036*Math.sin(t*Math.PI))*(1+breadth*.38)
+      // From under the cloth on his shoulders it falls free of his back, and
+      // spreads behind his arms.
+      const width = (.168 + .092*MathUtils.smoothstep(t,0,.24) + .034*t + .036*Math.sin(t*Math.PI))*(1+breadth*.38)
       const x = u*width + (scout ? -.043*t : 0)
-      // From under the cloth on his shoulders it falls free of his back.
-      const free = 1-MathUtils.smoothstep(y,1.1,1.33)
-      const close = (back(x,y)+.004)*(1+girth(breadth,x,y)*.78)
-      const z = MathUtils.lerp(close, -.204 + .079*a*a*(1-t) - .056*t*t - .021*pleat*(.25+t) - breadth*.15, free)
+      const hem = 1.29 + .72*Math.max(0,Math.abs(x)-.14)
+      const y = (1.332+.02*a*a)*(1-t) + end*t
+      const free = 1-MathUtils.smoothstep(y,hem-.055,hem+.006)
+      const close = (back(x,y)+.012)*(1+girth(breadth,x,y)*.78)
+      const z = MathUtils.lerp(close, -.212 + .036*a*a*(1-t) - .05*t*t - .021*pleat*(.25+t) - Math.max(0,breadth)*.21, free)
       positions.push(x,y,z)
       const border = Math.min(i,cols-i,rows-j)
       const diamond = Math.abs((i%8)-4) + Math.abs(rows-j-5) === 3

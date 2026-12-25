@@ -180,7 +180,7 @@ function wool(fill: Cloth) {
 
 /** The skin of his nape, on down inside whatever he has on. */
 function nape(fill: Cloth) {
-  const bare = clip(clip(fill, (p) => 0.06 - beyond(p)), (p) => 0.02 - p.z)
+  const bare = clip(clip(fill, (p) => 0.06 - 0.03 * ramp(p.z, -0.05, 0) - beyond(p)), (p) => 0.02 - p.z)
   return swollen(bare, (p) => -(0.004 * ramp(beyond(p), -0.004, 0.012) + 0.015 * ramp(beyond(p), 0.012, 0.055)))
 }
 
@@ -202,7 +202,8 @@ function further(from: Cloth, loop: readonly number[], closed: boolean, rings: r
 /** What shows of him in the opening of his own tunic, which has left its shadow there. */
 const bib = (t: number) => {
   const [x, y, z] = spot(t)
-  return ownParts[t] === 'head' && z > 0 && y < 1.494 + 2.6 * x * x + Math.max(0, 0.05 - z) * 0.5
+  if (ownParts[t] !== 'head' || z < 0) return false
+  return y < 1.494 + 2.6 * x * x + Math.max(0, 0.05 - z) * 0.5 || (y < 1.53 && tone(t)[0] < 160)
 }
 /** The skin of his chest instead, from above that opening on down. */
 function chest(body: Body, over: Cloth) {
@@ -274,13 +275,13 @@ function bareSkin(fill: Cloth, body: Body, over: Cloth) {
   // One even tone; the little it moves gives the light a direction.
   const lay = (cloth: Cloth, like: typeof throat) => paint(cloth, (p) => like(like.step / 2 + p.x * 0.05, like.step / 2 + (p.y - 1.4) * 0.05))
   // In his own tunic only where the thong was, across the opening.
-  const gap = clip(fill, (p) => (front(p) && p.y > 1.4 && p.y < 1.432 ? 0.003 - beyond(p) : -0.001))
-  return { inOwn: lay(nape(fill).append(gap), throat), inOthers: lay(nape(fill).append(chest(body, over)), throat).append(lay(wrists(body), palm)) }
+  const gap = clip(fill, (p) => (front(p) && p.y > 1.4 && p.y < 1.432 ? Math.min(0.003 - beyond(p), 0.0125 - Math.abs(p.x)) : -0.001))
+  return { inOwn: lay(nape(fill).append(gap), throat), inOthers: lay(clip(nape(fill).append(chest(body, over)), (p) => 0.105 - Math.abs(p.x)), throat).append(lay(wrists(body), palm)) }
 }
 
 /** A cape of cloth over the same shoulders, open in front between his clasps. */
 function cape(fill: Cloth) {
-  const round = relax(swollen(relax(fill.copy(), 30, () => 0.6), () => 0.015), 12, () => 0.5)
+  const round = relax(swollen(relax(fill.copy(), 30, () => 0.6), (p) => 0.015 + 0.007 * ramp(Math.abs(p.x), 0.1, 0.2)), 12, () => 0.5)
   const inside = ({ x, y, z }: Vector3) => {
     const side = Math.abs(x), back = 1 - ramp(z, -0.05, 0.06)
     const hem = y - (1.325 - 0.035 * back + 0.075 * ramp(side, 0.13, 0.29))

@@ -80,27 +80,40 @@ function* middles(geometry: BufferGeometry, at: BufferAttribute | InterleavedBuf
 
 /**
  * Which part every triangle of his skin belongs to, by where it is at rest:
- * the order in his file can change, and so can his hands.
+ * the order in his file can change, and so can his hands. What is not where
+ * the map has something goes with the nearest at his wrists, or is his hand.
  */
 export function partsOf(skin: BufferGeometry, rest: BufferAttribute | InterleavedBufferAttribute, map: Object3D): SkinPart[] {
-  const cells = new Map<string, [Middle, SkinPart][]>(), key = (x: number, y: number, z: number) => x + ',' + y + ',' + z
-  const where = (m: Middle) => m.map((v) => Math.floor(v / cell)) as [number, number, number]
+  const cells = new Map<number, [Middle, SkinPart][]>()
+  // He is well within a kilocell of the middle each way.
+  const key = (x: number, y: number, z: number) => ((x + 1024) * 2048 + y + 1024) * 2048 + z + 1024
+  const on = (v: number) => Math.floor(v / cell)
+  const wrists: [Middle, SkinPart][] = [], wrist = 0.52
   for (const part of parts) {
     const mesh = map.getObjectByName('own-' + part) as Mesh | undefined
     if (!mesh) continue
     for (const m of middles(mesh.geometry, mesh.geometry.getAttribute('position'), (p) => p.applyMatrix4(mesh.matrixWorld))) {
-      const k = key(...where(m))
-      cells.set(k, [...(cells.get(k) ?? []), [m, part]])
+      const k = key(on(m[0]), on(m[1]), on(m[2])), there = cells.get(k)
+      if (there) there.push([m, part])
+      else cells.set(k, [[m, part]])
+      if (Math.abs(m[0]) > 0.36 && Math.abs(m[0]) < wrist) wrists.push([m, part])
     }
   }
   return Array.from(middles(skin, rest), (m) => {
-    const [x, y, z] = where(m)
-    let best = same, found: SkinPart = 'hand'
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) for (const [o, part] of cells.get(key(x + i, y + j, z + k)) ?? []) {
-      const far = Math.hypot(o[0] - m[0], o[1] - m[1], o[2] - m[2])
+    let best = same, found: SkinPart | undefined
+    const [x, y, z] = m
+    for (let i = on(x - same); i <= on(x + same); i++) for (let j = on(y - same); j <= on(y + same); j++)
+      for (let k = on(z - same); k <= on(z + same); k++) for (const [o, part] of cells.get(key(i, j, k)) ?? []) {
+        const far = Math.hypot(o[0] - x, o[1] - y, o[2] - z)
+        if (far < best) { best = far; found = part }
+      }
+    if (found || Math.abs(x) > wrist) return found ?? 'hand'
+    best = Infinity
+    for (const [o, part] of wrists) {
+      const far = Math.hypot(o[0] - x, o[1] - y, o[2] - z)
       if (far < best) { best = far; found = part }
     }
-    return found
+    return found ?? 'hand'
   })
 }
 
