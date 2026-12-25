@@ -1,3 +1,4 @@
+import { grovePose, huldra } from './huldra.ts'
 import { trollFace } from './troll-face.ts'
 import { trollPose } from './troll-pose.ts'
 import type { Encounters } from './encounters.ts'
@@ -8,7 +9,7 @@ import { frostfang } from '../character/sparring-partner.ts'
 import { stone } from '../world/fjord-forms.ts'
 import { project, surface } from '../world/grain.ts'
 import { bed, below, distance, type Ground, type Point } from './layout.ts'
-import { manifests, spirits } from './lore.ts'
+import { manifests, remembered, spirits } from './lore.ts'
 import type { GameState } from '../save/session.ts'
 import type { ResidentBody } from '../character/motor.ts'
 
@@ -42,7 +43,9 @@ function mane(model: T.Object3D) {
     d: number,
     material = granite,
   ) {
-    const g = stone(seed++, false, material === granite ? 10 : 6).scale(w, h, d).translate(x, y, z)
+    const g = stone(seed++, false, material === granite ? 10 : 6)
+      .scale(w, h, d)
+      .translate(x, y, z)
     const mesh = new T.Mesh(project(g), material)
     mesh.castShadow = true
     frame.add(mesh)
@@ -70,29 +73,6 @@ function mane(model: T.Object3D) {
     boulder(head, 0.118 * Math.sin(i * 0.71), 1.925, 0.09 * Math.cos(i * 0.71), 0.049, 0.044, 0.064, moss)
 }
 
-function tail(model: T.Object3D) {
-  const hips = anchor(model, /Hips$/)
-  const fur = new T.MeshStandardMaterial({ ...surface('hide'), color: 0x533523 })
-  const curve = new T.CatmullRomCurve3([
-    v(0, 0, 0),
-    v(-0.1, -0.12, -0.24),
-    v(-0.23, -0.28, -0.37),
-    v(-0.31, -0.48, -0.36),
-    v(-0.4, -0.6, -0.25),
-  ])
-  const swish = new T.Mesh(new T.TubeGeometry(curve, 36, 0.021, 10, false), fur)
-  swish.position.set(0, 0.89, -0.12)
-  hips.add(swish)
-  for (let i = 0; i < 9; i++) {
-    const tuft = new T.Mesh(new T.SphereGeometry(1, 10, 10), fur)
-    tuft.scale.set(0.016, 0.118, 0.015)
-    tuft.position.set(-0.414 + 0.028 * Math.cos(i), -0.675, -0.225 + 0.025 * Math.sin(i))
-    tuft.rotation.z = -0.22 + 0.16 * Math.sin(i)
-    swish.add(tuft)
-  }
-  return swish
-}
-
 export function witnesses(game: GameState, ground: Ground, encounters: Encounters) {
   const root = new T.Group(),
     bodies: ResidentBody[] = []
@@ -110,11 +90,13 @@ export function witnesses(game: GameState, ground: Ground, encounters: Encounter
     let pose: ReturnType<typeof trollPose> | undefined
     let loading = false,
       mixer: T.AnimationMixer | undefined,
-      swish: T.Mesh | undefined
+      maiden: ReturnType<typeof grovePose> | undefined
     async function load() {
       const { root: model, clips } = await (s.id === 'draug'
         ? frostfang()
-        : figure(giant ? 'raider-chief/hermit' : 'settler-maid/curer'))
+        : giant
+          ? figure('raider-chief/hermit')
+          : huldra())
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return
         o.castShadow = true
@@ -129,8 +111,9 @@ export function witnesses(game: GameState, ground: Ground, encounters: Encounter
         mane(model)
         pose = trollPose(model)
         encounters.ready = true
-      } else if (s.id === 'huldra') swish = tail(model)
+      } else if (s.id === 'huldra') maiden = grovePose(model)
       group.add(model)
+      if (maiden) return
       mixer = new T.AnimationMixer(model)
       const clip =
         clips.find((c) => c.name === (giant ? 'Idle' : 'Talk')) ??
@@ -138,15 +121,22 @@ export function witnesses(game: GameState, ground: Ground, encounters: Encounter
         clips[0]
       if (clip) mixer.clipAction(clip).play()
     }
+    let audience = false
+    let greeted = false
     group.visible = false
     return (p: Point, dt: number, time: number) => {
-      group.visible =
-        below(p) === s.under && distance(s.at, p) < 27 && (giant ? encounters.present : manifests(game, s))
+      const range = distance(s.at, p)
+      const nearby = below(p) === s.under && range < 27
+      const visible = nearby && (giant ? encounters.present : manifests(game, s))
+      group.visible = visible
       if (s.id === 'huldra') {
+        const told = remembered(game, 'huldra')
+        if (nearby && range < 4 && told && !greeted && maiden && fade > 0) audience = true
+        greeted = told
+        if (!nearby || visible) audience = false
+        group.visible = visible || audience
         lights(group.visible, encounters.hidden, time)
-        const target = Math.max(0, 1 - encounters.hidden / 0.55)
-        fade = Math.max(target, fade - dt * 3.6)
-        if (fade === 0) group.visible = false
+        if (!group.visible) maiden?.reset()
       }
       if (!group.visible) return
       if (!loading) {
@@ -154,26 +144,22 @@ export function witnesses(game: GameState, ground: Ground, encounters: Encounter
         void load().catch((e) => console.warn('Unable to draw witness', s.name, e))
       }
       const yaw = Math.atan2(p.x - x, p.z - z)
+      if (maiden) {
+        fade = maiden.update(dt, yaw, range, p.y - y + 1.58, audience || encounters.hidden > 0)
+        group.visible = fade > 0
+        if (!group.visible && audience && dt > 0) audience = false
+        if (fade > 0.75 && !audience && !encounters.hidden)
+          bodies.push({ id: group.name, x, z, y, stature: 1.71 })
+        return
+      }
+      if (s.id === 'huldra') return
       const delta = yaw - group.rotation.y
       group.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (mixer ? 1 - Math.exp(-dt * 3) : 1)
       if (giant && encounters.fight.move) group.rotation.y = encounters.fight.yaw
       pose?.restore()
       mixer?.update(dt * (giant ? 0.6 : 0.88))
       pose?.pose(encounters.fight, encounters.yieldTime)
-      if (s.id === 'huldra' && mixer) {
-        const opacity = fade
-        group.traverse((o) => {
-          if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) {
-            if (!o.material.transparent) {
-              o.material.transparent = true
-              o.material.needsUpdate = true
-            }
-            o.material.opacity = opacity
-          }
-        })
-      }
-      if (swish) swish.rotation.y = 0.37 * Math.sin(time * 1.73)
-      if (mixer && (s.id !== 'huldra' || fade > 0.75))
+      if (mixer)
         bodies.push({
           id: group.name,
           x,

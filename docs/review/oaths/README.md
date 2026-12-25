@@ -24,6 +24,8 @@ The troll stands his ground beside the pool. Watch which hand he draws back. His
 
 ## Huldra
 
+These earlier frames show the first version of the grove. See the [current character and her turn](../huldra/README.md).
+
 At `#view-huldra`, watch the lights between the trees. Run at her or draw a weapon and she slips away. Put it away, step clear of the lights and stand still for just over three seconds. Walk softly to hear her. Watch where the lights drift.
 
 ![Huldra appears with the lights at dawn](lights.jpg)
