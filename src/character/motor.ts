@@ -1,3 +1,4 @@
+import { boundaries, riverbed } from '../hollows/layout.ts'
 import { restAt } from './rest.ts'
 import { Obstacles, crossingAt, type Crossing } from './obstacles.ts'
 import { Footing, immersion, traction, type Stance, type Travel } from './traversal.ts'
@@ -202,6 +203,10 @@ export class Motor {
         shape.cylinder(1.25, 0.156).setTranslation(x, 0.38, z),
       )
     if (land) {
+      const cave = riverbed()
+      this.world.createCollider(shape.trimesh(cave.points, cave.triangles, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES))
+      for (const { x,y,z,w,h,d } of boundaries(land.height))
+        this.world.createCollider(shape.cuboid(w/2,h/2,d/2).setTranslation(x,y,z))
       this.world.createCollider(
         shape.trimesh(
           land.positions,

@@ -1,3 +1,4 @@
+import { hollowNotes } from '../hollows/lore.ts'
 // What the journal shows: the date, the player's purse, every job they have
 // taken on, a nudge toward what to do next, and how Ravnhavn's people regard
 // them. Pure: reads the game state and returns plain text for ui/journal.ts.
@@ -102,7 +103,7 @@ export function journal(game: GameState): JournalView {
     jobs.push('Barley plot · ' + barleyStatus(game) + '.')
   }
 
-  const ideas: string[] = []
+  const ideas: string[] = hollowNotes(game)
   if (!hasHolding(game)) ideas.push('Ask Hallvard whether there is a place to make your home.')
   if (strangersLeft(game))
     ideas.push('Ask anyone “Who else should I know here?” to hear of people you have not met. They appear on your map (M).')
@@ -123,6 +124,7 @@ export function journal(game: GameState): JournalView {
   if (fair) ideas.push(fair)
   ideas.push('Ask people whether they need anything; needs change from day to day.')
   ideas.push('The ferry pier has freight to carry across the fjord each day (K).')
+  ideas.push('East of the hall, follow the cliff path to the ship stones. Look inland for burned farms and ochre runes.')
   ideas.push('Beyond the smallholding, follow the smoke rack, tanning frame and red snare flag (N). Walk quietly (C), hunt with the bow (2) and dress game before midnight (N). Beware of wolves and a bear west of the trail.')
   ideas.push('Borrow Ottar’s line and skiff and sell the cod to Asmund.')
   const ice = iceOn(game.clock.state.seconds)

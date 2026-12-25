@@ -1,3 +1,5 @@
+import { hiddenVales } from './hollows/index.ts'
+import { below } from './hollows/layout.ts'
 import { motion as travelMotion } from './character/traversal.ts'
 import { wading } from './world/wading.ts'
 import { barrowWatch } from './world/barrow-view.ts'
@@ -761,6 +763,14 @@ async function start() {
       meshy?.flinch()
     }
   }
+  const vales = hiddenVales(scene,game,vale.land.height,(to,yaw)=>{
+    input.clear()
+    moves.clear()
+    field.stop()
+    outside.reset({x:to.x,z:to.z},to.y,yaw)
+    view.aim(yaw,.16)
+    airborne=false
+  })
   const watch = barrowWatch(scene, game, strike, vale.land.height, menu.say, combatFeedback)
   arms.targets.push(watch.target)
   const work = roadWork(game, () => motor===outside && !aboard() && !boarding.active &&
@@ -772,8 +782,8 @@ async function start() {
       residents?.village.syncSchedule(cycle.clock.state.seconds,true)
       airborne=false
     }, menu.say, trading.open, refreshBelongings, {
-      dress: at=>watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
-      hint: at=>watch.stone.hint(at) || hunting.hint(at),
+      dress: at=>vales.interact(outside.current,true) ?? watch.stone.claim(at) ?? angling.cut(outside.current) ?? beginHunt(at),
+      hint: at=>vales.interact(outside.current) || watch.stone.hint(at) || hunting.hint(at),
     }, (at, greet) => talking?.near ? undefined : fair.folk.neighbour(at, greet) ?? frontier.life.neighbour(at, greet),
     at => fairCounter(cycle.clock.state.seconds, at))
   const traffic=roadTraffic(scene,game,()=>motor===outside && !aboard() && !boarding.active &&
@@ -927,7 +937,7 @@ async function start() {
             menu.say('Hunters brought you back to Ravnhavn. Half an hour has passed.')
           }
         }
-        outside.setResidents([...solidBodies(), ...hunting.bodies(outside.current)])
+        outside.setResidents([...solidBodies(), ...vales.bodies, ...hunting.bodies(outside.current)])
       }
     })
     marker.position.y = physics.sampleHeight(marker.name, alpha)
@@ -989,6 +999,7 @@ async function start() {
     drawHunt(pose, outsideVisible)
     watch.update(panels.anyOpen()?0:frame,pose,outsideVisible && !onBoat && preview==='Live',
       defence(),immortal ? undefined : pose.yaw+guard.angle)
+    vales.update(pose,outsideVisible,panels.anyOpen()?0:frame,time.value)
     work(pose,outsideVisible)
     if(!menu.active)traffic.update(trading.active?0:frame,pose,outsideVisible && !onBoat,defence(),immortal ? undefined : pose.yaw+guard.angle)
     {
@@ -1121,7 +1132,7 @@ async function start() {
       expressionTime += frame
       if (meshy) {
         const exposed = outsideVisible && !onBoat && preview === 'Live' &&
-          !onHallFloor(pose.x,pose.z) && hutDistance(pose.x,pose.z) > 0
+          !below(pose) && !onHallFloor(pose.x,pose.z) && hutDistance(pose.x,pose.z) > 0
         const dirty = exposed && pose.grounded && wetness.value > .21 &&
           footing(pose.x,pose.z,false,wetness.value,snowOnGround.value) === 'mud'
         exposure(travelWear(meshy.model),frame,exposed ? rainfall.value : 0,
@@ -1282,6 +1293,11 @@ async function start() {
         : 'Inspect · ' + preview,
     )
 
+    // The troll has a wider footprint than the other figures.
+    for (const body of vales.bodies) {
+      const actor = vales.actor(body.id)
+      if (actor && blocksCamera(camera.position, body, body.footprint ?? residentRadius)) actor.visible = false
+    }
     // The camera keeps its distance from residents; one it is inside is
     // hidden for this frame instead (camera-clearance.ts).
     if (motor === outside)

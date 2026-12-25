@@ -31,8 +31,14 @@ export const reviewViews: Record<
   string,
   { x: number; y?: number; z: number; yaw: number; pitch: number }
 > = {
+  'fox-howe': { x:70,z:15.35,yaw:Math.PI,pitch:.16 },
+  'view-ash-fold': { x:78,z:25.4,yaw:Math.PI,pitch:.2 },
+  'view-drowned': { x:88,y:4.1,z:39,yaw:-Math.PI/2,pitch:.17 },
+  'view-troll': { x:97.7,y:4.1,z:46.7,yaw:-3.13,pitch:.08 },
+  'view-huldra': { x:90,z:21,yaw:-2.94,pitch:.18 },
+  'view-warden': { x:82.25,y:4.1,z:39.5,yaw:Math.PI,pitch:.2 },
   'view-fire': { x:697.85,z:316.5,yaw:-1.98,pitch:.28 },
-  'view-rock': { x:65.524,z:18.928,yaw:0,pitch:.24 },
+  'view-rock': { x:66.996,z:29.825,yaw:0,pitch:.24 },
   'view-bench': { x:20,z:17.16,yaw:0,pitch:.24 },
   'view-tracks': { x:-2,z:104.63,yaw:0,pitch:.32 },
   'view-rail': { x:1171,z:30.75,yaw:0,pitch:.21 },
@@ -98,6 +104,9 @@ export const starts: Record<string, (host: StartHost) => void> = {
     place({x:75,z:3},height(75,3),-Math.PI/2)
     aim(-Math.PI/2,.12)
   },
+  'view-troll': ({game})=>{game.clock.state.seconds=19.5*3600},
+  'view-huldra': ({game})=>{game.clock.state.seconds=5.75*3600},
+  'view-warden': ({game})=>{game.clock.state.seconds=3600},
   'harbour-dusk': ({ game }) => {
     game.clock.state.seconds = 20.5 * 3600
   },
