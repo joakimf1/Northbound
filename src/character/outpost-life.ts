@@ -18,10 +18,12 @@ interface Hours {
   here?: (seconds: number) => boolean
   /** Under a roof, instead of the hours they sleep. */
   indoors?: (seconds: number) => boolean
+  /** The ground they walk on, if it is not Hrafnfjord's. */
+  height?: (x: number, z: number) => number
 }
 
 /** People who live beyond Ravnhavn, or come to it on market days (`Hours`). */
-export function outpostLife(people: readonly Local[] = locals, { here = () => true, indoors }: Hours = {}) {
+export function outpostLife(people: readonly Local[] = locals, { here = () => true, indoors, height = regionHeight }: Hours = {}) {
   const root = new Group()
   const models = new Map<string, Group>()
   const groups = new Map<Point, Local[]>()
@@ -55,7 +57,7 @@ export function outpostLife(people: readonly Local[] = locals, { here = () => tr
         }
       }))
       village = new Village(crew.filter(l => actors.has(l.resident.id)).map(l => l.resident),
-        regionHeight, id => actors.get(id)!.npc.durations, indoors)
+        height, id => actors.get(id)!.npc.durations, indoors)
     }
 
     function step(dt: number, player: Point, seconds: number, crowd?: readonly Obstacle[]) {
@@ -82,7 +84,7 @@ export function outpostLife(people: readonly Local[] = locals, { here = () => tr
         if (sample.hidden) continue
         const talking = village.get(sample.id)!.talking
         if (Math.hypot(sample.x - player.x, sample.z - player.z) < 44) {
-          npc.update(sample, dt, player, talking, (x, _y, z) => regionHeight(x, z))
+          npc.update(sample, dt, player, talking, (x, _y, z) => height(x, z))
           npc.face?.update(elapsed, talking)
         } else npc.place(sample)
       }

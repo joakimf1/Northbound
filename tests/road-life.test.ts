@@ -7,6 +7,7 @@ import { topics } from '../src/npc/topics.ts'
 import { footing, impact } from '../src/character/steps.ts'
 import { soundscape, placeWave } from '../src/world/soundscape.ts'
 import { directions,wayposts } from '../src/world/wayposts.ts'
+import { offered } from '../src/ui/road-work.ts'
 import { fjordSmoke } from '../src/world/fjord-smoke.ts'
 
 test('road plans vary, agree with skipped deliveries and survive save/load',()=>{
@@ -78,4 +79,11 @@ test('smoke shares a local instance pool and vanishes off the roads',()=>{
   assert.equal(mesh.count,10)
   update(-1000,600,.1)
   assert.ok(!mesh.visible)
+})
+test('a finger presses the offer itself, as a phone has no N',()=>{
+  assert.equal(offered('N · Dress red deer'),'Dress red deer')
+  assert.equal(offered('F · Hjalti · Shipmaster  ·  N · Sail to Westreach · 3 days'),'Sail to Westreach · 3 days')
+  assert.equal(offered('Bull elk tracks · Northwest · N to inspect'),'Bull elk tracks · Northwest · Tap to inspect')
+  for(const nothing of ['','F · Hjalti · Shipmaster','Back tomorrow · Load timber',directions(wayposts[0]!.x,wayposts[0]!.z)!])
+    assert.equal(offered(nothing),undefined)
 })

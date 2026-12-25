@@ -112,7 +112,7 @@ export const tips: readonly Tip[] = [
   },
   {
     id: 'home',
-    text: 'At your chest or workbench, press F and choose Manage farm to build, hire workers or raise sheep. The shed roof takes six boards.',
+    text: 'At the chest or bench, press [F] and choose Manage farm.',
     when: (c) => c.holding,
   },
   {

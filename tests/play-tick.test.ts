@@ -5,6 +5,7 @@ import { goods } from '../src/economy/traders.ts'
 import { catchId } from '../src/economy/curing.ts'
 import { newGame } from '../src/save/session.ts'
 import { SECONDS_PER_DAY } from '../src/simulation/calendar.ts'
+import { toMarketDay } from '../src/dev/tools.ts'
 
 function hooks() {
   const log = { ticked: 0, said: [] as string[], refreshed: 0 }
@@ -44,4 +45,15 @@ test('fresh cod is checked on the two-second beat, whatever the step', () => {
     assert.deepEqual(log.said, ['4 fresh cod spoiled'])
     assert.equal(log.refreshed, 1)
   }
+})
+
+test('in another land the news of home waits for the return', () => {
+  const game = newGame()
+  toMarketDay(game)
+  const { log, hooks: h } = hooks()
+  while (game.playSeconds < 2.1) playTick(game, 1 / 30, { ...h, away: true })
+  assert.deepEqual(log.said, [])
+  while (game.playSeconds < 4.1) playTick(game, 1 / 30, h)
+  assert.equal(log.said.length, 1)
+  assert.match(log.said[0]!, /market day/i)
 })

@@ -6,7 +6,7 @@ import type { hunt, Walker } from '../world/hunt.ts'
 
 export function fieldController(
   game: GameState,
-  outside: Motor,
+  walker: () => Motor,
   hunting: ReturnType<typeof hunt>,
   available: () => boolean,
   clear: () => void,
@@ -16,10 +16,10 @@ export function fieldController(
 ) {
   const field = new FieldActions()
   function ready() {
-    const at = outside.current
+    const at = walker().current
     return (
       available() &&
-      !outside.flying &&
+      !walker().flying &&
       at.grounded &&
       !at.travel?.climb &&
       !field.busy
@@ -47,11 +47,11 @@ export function fieldController(
     const sit = e.code === 'Digit6'
     if (sit && field.active?.kind === 'sit') return field.rise()
     if (!ready()) return
-    const at = outside.current
+    const at = walker().current
     if (sit && (at.travel?.water ?? 0) > 0.05)
       return say('Find dry ground to sit.')
     clear()
-    if (sit) field.start('sit', { seat: outside.rest() })
+    if (sit) field.start('sit', { seat: walker().rest() })
     else {
       const target = !e.shiftKey ? streamAt(at) : undefined
       field.start(target ? 'water' : e.shiftKey ? 'skin' : 'horn', { target })
@@ -72,7 +72,7 @@ export function fieldController(
         finish() {
           if (game.clock.date.dayNumber !== day)
             return say('The carcass is gone.')
-          const result = hunting.dress(outside.current, q.site.id)
+          const result = hunting.dress(walker().current, q.site.id)
           refresh()
           if (result) say(result)
         },

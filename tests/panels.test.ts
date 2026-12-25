@@ -43,6 +43,7 @@ const modules: Record<string, PanelName> = {
   'holding.ts': 'holding',
   'trade.ts': 'trading',
   'journal.ts': 'notebook',
+  'voyage.ts': 'voyage',
 }
 
 test('every modal panel in src/ui is named and registered exactly once', () => {

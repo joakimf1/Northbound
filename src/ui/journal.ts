@@ -4,6 +4,7 @@
 import { roadNotes } from '../economy/caravans.ts'
 import { journal } from '../npc/journal.ts'
 import type { GameState } from '../save/session.ts'
+import { stayOf } from '../westreach/passage.ts'
 import './ledger.css'
 
 export function journalPanel(
@@ -94,7 +95,8 @@ export function journalPanel(
     }
     left.append(
       section('On hand', list(view.jobs, 'Nothing promised to anyone.', 'journal-jobs')),
-      section('Roads', list(roadNotes(game), '', 'journal-roads')),
+      // No word of the roads crosses the sea.
+      ...(stayOf(game) ? [] : [section('Roads', list(roadNotes(game), '', 'journal-roads'))]),
       section('Ideas', list(view.ideas, 'No ideas just now.', 'journal-ideas')),
     )
     const right = make('div')

@@ -181,8 +181,21 @@ const flowShader = `
     return mix(first, second, abs(1.-2.*a));
   }`
 
-/** Clear running water over the real bed, lit by the scene's own lights. */
-function streamWater(time: T.IUniform<number>) {
+/** Which way the water runs along z, where it slackens from its middle, how
+ * quick it is, the colour and thickness of its body, and the brightest glint
+ * of the sun in it. */
+interface Current {
+  toward?: 1 | -1
+  wide?: number
+  pace?: number
+  body?: string
+  murk?: number
+  glint?: number
+}
+/** Clear running water over the real bed, lit by the scene's own lights. The
+ * geometry gives `flow` (metres from the middle, depth, drop per metre, how
+ * close a fall lands) and `broken` (white water round boulders). */
+export function streamWater(time: T.IUniform<number>, { toward = -1, wide = 1.7, pace = 1, body = '.030,.062,.052', murk = 1, glint = 1.6 }: Current = {}) {
   const material = new T.MeshStandardMaterial({
     color: 0xffffff,
     transparent: true,
@@ -214,8 +227,8 @@ function streamWater(time: T.IUniform<number>) {
           float x = current.x, depth = current.y;
           float steep = smoothstep(.10,.55,current.z), fall = smoothstep(.5,1.6,current.z);
           // Fast in the middle, slow along the banks, faster where it drops.
-          float speed = (.55+.95*(1.-smoothstep(.2,1.7,abs(x))))*(1.+2.2*steep);
-          vec2 run = vec2(0.,speed);
+          float speed = (.55+.95*(1.-smoothstep(.2,${wide.toFixed(2)},abs(x))))*(1.+2.2*steep)*${pace.toFixed(2)};
+          vec2 run = vec2(0.,${(-toward).toFixed(1)}*speed);
           vec4 wide = flowing(vec2(x,at.z)*.23, run*.23, 2.6);
           vec4 fine = flowing(vec2(x+.21*wide.a,at.z)*.71, run*.71, 1.3);
           vec4 thread = flowing(vec2(x*.95,at.z*.34), run*.34, 1.7);
@@ -227,7 +240,7 @@ function streamWater(time: T.IUniform<number>) {
           vec3 toEye = normalize(cameraPosition-at);
           facing = max(dot(toEye,ripple),.04);
           float path = max(depth,0.)/max(facing,.3);
-          vec3 through = exp(-path*vec3(2.5,1.25,1.4));
+          vec3 through = exp(-path*vec3(2.5,1.25,1.4)*${murk.toFixed(2)});
           clear = dot(through,vec3(.3,.5,.2));
           float cover0 = .10*riffle+.62*rough+.5*steep+.95*current.w+.5*fall
             +.32*(1.-smoothstep(.03,.13,depth))*(.4+riffle);
@@ -236,7 +249,7 @@ function streamWater(time: T.IUniform<number>) {
           foam = max(foam, fall*smoothstep(.30,.62,thread.a*.7+.4*fine.b));
           // Thin water at the edge soaks into the gravel without a line.
           seen = smoothstep(.0,.055,depth+.03*(fine.a-.5));
-          vec3 body = vec3(.030,.062,.052)*(1.-clear);
+          vec3 body = vec3(${body})*(1.-clear);
           diffuseColor.rgb = mix(body, mix(vec3(.74,.80,.82),vec3(.34,.41,.43)*(.5+lace),fall), foam);
           `,
         )
@@ -263,7 +276,7 @@ function streamWater(time: T.IUniform<number>) {
           float net = pow(max(0.,1.-abs(fine.b-.52)*2.6),3.)*riffle;
           vec3 bedLight = light*vec3(.050,.046,.030)*net*clear*(1.-foam)*smoothstep(.03,.2,depth);
           // A single ripple can catch the whole sun; keep it a spark, not a lamp.
-          outgoingLight = seenLight+min(totalSpecular,vec3(1.6))*(1.-foam)+sky*mirror+bedLight;
+          outgoingLight = seenLight+${glint ? `min(totalSpecular,vec3(${glint.toFixed(1)}))` : 'totalSpecular'}*(1.-foam)+sky*mirror+bedLight;
           ${tame}
           float opacity0 = 1.-(1.-foam)*(1.-mirror)*clear;
           gl_FragColor = vec4(outgoingLight*seen,opacity0*seen);
@@ -278,6 +291,8 @@ function streamWater(time: T.IUniform<number>) {
            #endif`,
         )
   }
+  // What the shader is written for is part of its text, not of the function's.
+  material.customProgramCacheKey = () => ['running-water', toward, wide, pace, body, murk, glint].join()
   return material
 }
 

@@ -224,7 +224,8 @@ export async function loadArchery(
     },
     /**
      * Moves arrows on. `cast` tests scenery and residents; the target face is
-     * tested here. Returns what each arrow that came to rest struck.
+     * tested here, where there is one (`range`). Returns what each arrow that
+     * came to rest struck.
      */
     update(
       dt: number,
@@ -232,13 +233,14 @@ export async function loadArchery(
         from: Vec,
         to: Vec,
       ) => { fraction: number; resident?: string; animal?: string } | undefined,
+      range = true,
     ): Shot[] {
       const shots: Shot[] = []
       for (let i = flying.length - 1; i >= 0; i--) {
         const f = flying[i]!
         let off = 0
         const hit = fly(f.flight, dt, (a, b): Hit | undefined => {
-          const onFace = crossFace(face, a, b)
+          const onFace = range && crossFace(face, a, b)
           const other = cast(a, b)
           if (onFace && (!other || onFace.fraction <= other.fraction)) {
             off = onFace.off
@@ -325,6 +327,12 @@ export async function loadArchery(
     setVisible(visible: boolean) {
       target.visible = visible
       for (const s of stuck) s.node.visible = visible
+    },
+    /** Another land: arrows in flight or lying about stay where they were. */
+    leaveLoose() {
+      for (const f of flying.splice(0)) scene.remove(f.node)
+      for (let i = stuck.length - 1; i >= 0; i--)
+        if (!stuck[i]!.inTarget) scene.remove(stuck.splice(i, 1)[0]!.node)
     },
   }
 }

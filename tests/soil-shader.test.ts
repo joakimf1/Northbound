@@ -12,7 +12,7 @@ for (const terrain of soils)
     exposed(material, { terrain })
     const shader = { ...ShaderLib.standard, uniforms: {} }
     material.onBeforeCompile(shader as never, undefined as never)
-    const order = ['float pools', '#include <lights_physical_fragment>', 'material.specularF90 = mix(', '#include <lights_fragment_begin>', 'outgoingLight = mix(outgoingLight,sky,pools']
+    const order = ['float pools', '#include <lights_physical_fragment>', 'material.specularF90 = mix(', 'material.specularF90 *= gleam', '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', 'outgoingLight = mix(outgoingLight,sky,pools']
     const places = order.map((part) => shader.fragmentShader.indexOf(part))
     assert.ok(places.every((place) => place >= 0), order.filter((_, i) => places[i]! < 0).join(', '))
     assert.deepEqual(places, [...places].sort((a, b) => a - b))

@@ -255,7 +255,7 @@ One-off changes to the item models. Each tool writes over its file and says how 
 - `npc-frostfang-raider.glb`: `tools/split-long-triangles.mjs` splits triangles that stretched across his skin in the strokes.
 - `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
 
-`items/pictures.webp` (2048 × 1536, 48 pictures, 0.4 MB) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark` and `rough_wood`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.
+`items/pictures.webp` (2048 × 2304, 66 pictures) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark` and `rough_wood`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.
 
 ## Huldra of the grove, 2026-12-25
 
@@ -303,3 +303,7 @@ Nothing new has come from outside. All of it is cut from figures that were in th
 | drum | VCSL, Frame Drum, large and small, open and with a hand on the skin; Bass Drum 2 | 10 strokes |
 
 The tool takes the louder channel (the harp's two cancel each other when added), cuts each note at its beginning, fades its end, raises all to the same loudness as the ear weighs it and measures the true pitch (held notes: the middle of many short stretches, for they waver; plucked ones: where the overtones lie). MP3, one channel, since every browser can decode it; Safari has not always taken Ogg Opus. The files name their octaves one lower than usual (C4 is C5).
+
+## Lettering of the maps — 2026-12-24
+
+`src/ui/map/type/`: IM Fell English (roman and italic) and IM Fell English SC, the Fell types digitised by Igino Marini, SIL Open Font License 1.1 (`OFL.txt` beside them). The Latin woff2 files of the npm packages `@fontsource/im-fell-english` and `@fontsource/im-fell-english-sc` 5.3.1, unchanged. Used for names on the maps only; figures are set in Georgia, since the Fell 1 reads as a letter I.

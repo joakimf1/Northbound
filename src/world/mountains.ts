@@ -36,9 +36,10 @@ export function mountainHeight(
     3
   )
 }
-// Cross two spruce profiles at the tree axis. At this range the cutout
-// preserves the broken silhouette of the boughs without drawing every twig.
-function skylineTrees() {
+let profile: T.CanvasTexture | undefined
+/** A spruce seen from the side, drawn once for every skyline. */
+function boughs() {
+  if (profile) return profile
   const rng = random(782)
   const image = document.createElement('canvas')
   image.width = 96
@@ -71,12 +72,17 @@ function skylineTrees() {
       }
     }
   }
+  return (profile = new T.CanvasTexture(image))
+}
+// Cross two spruce profiles at the tree axis. At this range the cutout
+// preserves the broken silhouette of the boughs without drawing every twig.
+function skylineTrees() {
   const panel=new T.PlaneGeometry(2,1).translate(0,.5,0)
   const cross=mergeGeometries([panel,panel.clone().rotateY(Math.PI/2)])!
   // Light the cards as the crown of a tree, not as two flat boards.
   const normal=cross.attributes.normal!
   for(let i=0;i<normal.count;i++) normal.setXYZ(i,0,1,0)
-  const material=new T.MeshLambertMaterial({map:new T.CanvasTexture(image),alphaTest:.38,side:T.DoubleSide})
+  const material=new T.MeshLambertMaterial({map:boughs(),alphaTest:.38,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     shader.uniforms.cover=cover
     shader.fragmentShader='uniform vec3 cover;\n'+shader.fragmentShader
@@ -172,7 +178,34 @@ function massif(finish: Finish) {
   return material
 }
 
-export function mountains() {
+/** Middle, half widths and height of a mass, in the skyline's own units; a
+ * `cone` stands alone, with a crater. */
+export type Mass = readonly [x: number, z: number, wide: number, deep: number, peak: number, cone?: true]
+const fjordMasses: readonly Mass[] = [
+  [-95, -156, 102, 76, 34],
+  [115, -179, 108, 85, 45],
+  [-214, -284, 212, 170, 108],
+  [217, -313, 195, 215, 122],
+  [-94, -482, 220, 175, 168],
+  [62, -561, 248, 180, 115],
+  [295, -616, 290, 235, 224],
+  [-400, 45, 195, 312, 142],
+  [390, 3, 202, 267, 160],
+  [-82, 388, 345, 205, 127],
+  [262, 402, 233, 181, 152],
+]
+
+/** A mountain that was built up from its own middle, layer on layer. */
+export function coneHeight(x: number, z: number, peak: number, seed: number) {
+  const r = Math.hypot(x, z) * (1 + 0.07 * n(x * 2.3 + seed, z * 2.3)), a = Math.atan2(z, x)
+  const flank = (1 / (1 + (r / 0.3) ** 1.7) - 0.114) * 1.13
+  // Gullies run straight down, deepest half way.
+  const cut = Math.abs(n(a * 4.1 + seed, r * 1.3)) + 0.5 * Math.abs(n(a * 9.7, r * 2 + seed))
+  const crater = 0.07 * (1 - smooth((r - 0.035) / 0.05))
+  return peak * (flank * (1 - 0.3 * cut * smooth(r / 0.16) * smooth((0.9 - r) / 0.5)) - crater) - 3
+}
+
+export function mountains(masses = fjordMasses) {
   const root = new T.Group()
   // The far shore of the fjord, in its own group: see followSkyline.
   const opposite = new T.Group()
@@ -183,20 +216,7 @@ export function mountains() {
   const pines = skylineTrees()
   pines.count = 0
   const pine = new T.Object3D()
-  const masses = [
-    [-95, -156, 102, 76, 34],
-    [115, -179, 108, 85, 45],
-    [-214, -284, 212, 170, 108],
-    [217, -313, 195, 215, 122],
-    [-94, -482, 220, 175, 168],
-    [62, -561, 248, 180, 115],
-    [295, -616, 290, 235, 224],
-    [-400, 45, 195, 312, 142],
-    [390, 3, 202, 267, 160],
-    [-82, 388, 345, 205, 127],
-    [262, 402, 233, 181, 152],
-  ] as const
-  for (const [cx, cz, rx, rz, peak] of masses) {
+  for (const [cx, cz, rx, rz, peak, cone] of masses) {
     const seed = rng() * 110
     const steps = peak > 75 ? 80 : 64
     const geo = new T.PlaneGeometry(2, 2, steps, steps)
@@ -204,7 +224,7 @@ export function mountains() {
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i),
         v = -p.getY(i)
-      p.setXYZ(i, cx + u * rx, mountainHeight(u, v, peak, seed), cz + v * rz)
+      p.setXYZ(i, cx + u * rx, (cone ? coneHeight : mountainHeight)(u, v, peak, seed), cz + v * rz)
     }
     geo.computeVertexNormals()
     const normal = geo.attributes.normal!,
@@ -269,6 +289,12 @@ export function mountains() {
   opposite.add(pines)
   root.add(opposite)
   return root
+}
+
+/** How high woods and heath climb on a skyline that stands still. */
+export function skylineWoods(backdrop: T.Object3D, above: number) {
+  inland.value = above
+  backdrop.traverse((part) => part.userData.finish?.())
 }
 
 /** Keeps the skyline around the traveller, except that the fjord's far shore

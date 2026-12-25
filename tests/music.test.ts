@@ -183,6 +183,8 @@ test('the music knows where the traveller is and who is against them', () => {
   assert.equal(moodAt({ x: 0, z: 10 }, 19, false), 'evening')
   assert.equal(moodAt({ x: 0, z: 10 }, 2, false), 'evening')
   assert.equal(moodAt(vik, 12, false), 'village')
+  assert.equal(moodAt(vik, 12, false, false), 'road')
+  assert.equal(moodAt({ x: 80, z: 400 }, 19, false, true), 'evening')
   assert.equal(moodAt(iron, 12, false), 'village')
   assert.equal(moodAt({ x: 80, z: 400 }, 12, false), 'road')
   assert.equal(moodAt({ x: 80, z: 400 }, 23, false), 'night')

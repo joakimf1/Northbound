@@ -14,19 +14,20 @@ import { silver } from '../economy/trade.ts'
 import type { GameState } from '../save/session.ts'
 import type { Spot } from '../ui/navigation.ts'
 import { prompt } from '../ui/hud.ts'
-import type { RoadMark } from '../ui/fjord-chart.ts'
+import type { RoadMark } from '../ui/map/marks.ts'
 import { materials } from './fjord-carpentry.ts'
 import { hitch, horseCart, hideout } from './road-props.ts'
 import { beast, still } from './beasts.ts'
 import { regionHeight } from './region.ts'
 
+/** The carts and the watch. Raiders are not on the map (the owner's wish):
+ * the journal says which roads are unsafe. */
 export function roadMarks(game:GameState) {
   const marks:RoadMark[]=[]
   for(const l of lines){
     const p=position(game,l)
     if(p)marks.push({...p,kind:'wagon'})
     if(patrolled(game,l))marks.push({...camp(l),kind:'watch'})
-    else if(!safe(game,l))marks.push({...camp(l),kind:'raider'})
   }
   return marks
 }

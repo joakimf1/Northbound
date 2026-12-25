@@ -1,0 +1,47 @@
+/* The days at sea (src/ui/voyage.ts): the chart over the whole window, and a
+   plate with the ship's log near the foot of it. */
+#voyage {
+  position: fixed;
+  z-index: 40;
+  inset: 0;
+  overflow: hidden;
+  background: #d9c9a0;
+  cursor: default;
+  transition: opacity 0.65s ease-out;
+  outline: none;
+}
+#voyage[hidden] { display: none; }
+#voyage.leaving { opacity: 0; pointer-events: none; }
+#voyage canvas { display: block; width: 100%; height: 100%; }
+#voyage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, #2a1a0c66 100%);
+}
+#voyage .voyage-log {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: max(6vh, calc(env(safe-area-inset-bottom) + 20px));
+  box-sizing: border-box;
+  width: min(520px, calc(100vw - 2rem));
+  min-height: 96px;
+  padding: 14px 26px 16px;
+  transform: translateX(-50%);
+  background: #0b1a22f2;
+  border: 1px solid #e8dcc23d;
+  color: #f0e5cc;
+  text-align: center;
+}
+#voyage h2 { margin: 0 0 4px; font: 400 24px/1.2 Georgia, serif; }
+#voyage p { position: static; width: auto; margin: 0; min-height: 1.45em; font: 16px/1.45 Georgia, serif; color: #cfc3a6; }
+@media (max-height: 420px) {
+  #voyage .voyage-log { bottom: 10px; min-height: 0; padding: 8px 20px 10px; }
+  #voyage h2 { font-size: 19px; }
+  #voyage p { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #voyage { transition: none; }
+}

@@ -1,7 +1,7 @@
 // Directions for the compass and the map. Pure, so they can be tested.
 // East is +x and north is -z, out over the fjord, as for the sun in
 // simulation/calendar.ts: it rises beyond East Landing and stands over the
-// inland hills at noon. The maps are drawn with inland, south, at the top.
+// inland hills at noon. The maps are drawn with north at the top.
 // Layout code names the ends of a wall or a pier the other way: its `north` is
 // the +z end and its `south` the -z end.
 

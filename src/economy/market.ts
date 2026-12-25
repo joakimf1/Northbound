@@ -37,7 +37,7 @@ export interface TraderDefinition {
   name?: string
   role?: string
   /** Which harbour the trader is in; routes between harbours cost a crossing. */
-  port: 'ravnhavn' | 'east-landing' | 'vikstrand' | 'ironwood' | 'road' | 'fair'
+  port: 'ravnhavn' | 'east-landing' | 'vikstrand' | 'ironwood' | 'road' | 'fair' | 'westreach'
   /** Stable world-delta id for the saved stock and purse. */
   state: string
   /** Silver the trader holds when the purse is full. */

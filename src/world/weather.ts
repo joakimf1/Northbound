@@ -22,6 +22,18 @@ export const windStrength = { value: 1 },
   skyCover = { value: 0 },
   windTime = { value: 0 },
   wetness = { value: 0 }
+/** Where the traveller is when that is not Hrafnfjord: the training course,
+ * or another land (src/westreach/). */
+export interface Elsewhere {
+  /** What the rain falls on. */
+  ground(x: number, z: number): number
+  /** How close birds and night sounds, the shore and running water are, 0–1. */
+  life: number
+  shore: number
+  stream: number
+}
+export const onCourse: Elsewhere = { ground: () => 0.9, life: 0, shore: 0, stream: 0 }
+
 export function weather(
   scene: T.Scene,
   light: T.DirectionalLight,
@@ -113,7 +125,7 @@ export function weather(
   return (
     dt: number,
     p: { x: number; y: number; z: number },
-    course: boolean,
+    away?: Elsewhere,
   ) => {
     t += dt
     const solar = clock.sun
@@ -164,11 +176,11 @@ export function weather(
       (1 - rain) *
       (clock.date.season === 'winter' ? 0 : 1)
     sound(gust, rain, strike, {
-      night: course ? 0 : (1 - day.value) * (1 - cloud),
-      life: course ? 0 : wildlifeActivity.value,
-      shore: course ? 0 : 1 - T.MathUtils.smoothstep(p.z, 6, 25),
+      night: (away?.life ?? 1) * (1 - day.value) * (1 - cloud),
+      life: (away?.life ?? 1) * wildlifeActivity.value,
+      shore: away?.shore ?? 1 - T.MathUtils.smoothstep(p.z, 6, 25),
       stream:
-        course || p.z < 2 || p.z > 354
+        away ? away.stream : p.z < 2 || p.z > 354
           ? 0
           : 1 - T.MathUtils.smoothstep(Math.abs(p.x - creek(p.z)), 2, 13),
     })
@@ -221,8 +233,8 @@ export function weather(
         day.value > 0.01 ? sun : light.userData.direction,
       ),
     )
-    mistOver(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48), windTime.value * 0.05, dt)
-    if (below(p)) {
+    mistOver(p.x, p.z, away ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48), windTime.value * 0.05, dt)
+    if (!away && below(p)) {
       flakes.visible = drops.visible = rings.visible = false
       return
     }
@@ -238,7 +250,7 @@ export function weather(
     rainGeo.setDrawRange(0, count * 2)
     fall += dt * (snowy ? 1.35 : 15)
     drift += dt * gust * 5
-    const over = course ? [] : roofsNear(p.x, p.z)
+    const over = away ? [] : roofsNear(p.x, p.z)
     for (let i = 0; i < count; i++) {
       const [a, b, c] = seeds[i]!
       // Smaller flakes tumble independently. Rain streaks follow the same
@@ -268,9 +280,9 @@ export function weather(
         if (rings.userData[i] !== Math.floor(t * 3 + b)) {
           const x = p.x + (a - 10) * 0.57,
             z = p.z + (c - 10) * 0.57
-          let y = course ? 0.9 : Math.max(0, regionHeight(x, z))
-          if (Math.abs(x) < 1.32 && z < 4.15 && z > -6) y = 0.9
-          if (!course && z > 0 && z < 354 && Math.abs(x - creek(z)) < 1.7)
+          let y = Math.max(0, (away?.ground ?? regionHeight)(x, z))
+          if (!away && Math.abs(x) < 1.32 && z < 4.15 && z > -6) y = 0.9
+          if (!away && z > 0 && z < 354 && Math.abs(x - creek(z)) < 1.7)
             y = Math.max(y, z < 150 ? creekLevel(z) : river(z))
           if (sheltered(x, y + 0.2, z, over)) y = -1000
           rings.userData[i] = Math.floor(t * 3 + b)
@@ -305,6 +317,8 @@ function dullSun(gleam: string) {
 // a visible reset of cloud shadows and puddles at streamed tile boundaries.
 interface SurfaceExposure {
   terrain?: Soil
+  /** What another land adds to its ground (soilShader). */
+  own?: string
   patina?: boolean
   /** Broken stone (crag-map.ts); it needs no other texture. */
   rock?: boolean
@@ -317,6 +331,7 @@ export function exposed(
   material: T.MeshStandardMaterial,
   {
     terrain,
+    own,
     patina = false,
     rock = false,
     absorption = 1,
@@ -373,7 +388,7 @@ export function exposed(
  float soaked=wet*open, white=cover.z*open;
  vec2 field=place.xz*.028+vec2(blow*.014,0.);
  float shade=smoothstep(.31,.68,.67*cloudNoise(field)+.33*cloudNoise(field*2.7));
- ${terrain ? soilShader(terrain) : `
+ ${terrain ? soilShader(terrain, own) : `
  ${rock ? boulderShader : ''}
  float pools=smoothstep(.6,1.6,sin(place.x*2.+sin(place.z*3.))+cos(place.z*2.4+place.x))*(1.-smoothstep(.03,.18,abs(dFdx(place.y))+abs(dFdy(place.y))));
  float moisture=max(soaked, surfaceExposure.y);

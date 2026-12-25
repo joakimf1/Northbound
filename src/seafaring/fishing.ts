@@ -1,6 +1,6 @@
 import type { GameState } from '../save/session.ts'
 import type { DeltaValue } from '../save/world-deltas.ts'
-import { landing, mooring } from './berths.ts'
+import { hitsFulmar, landing, mooring } from './berths.ts'
 import { icyBed } from './ice.ts'
 import { biteWindow, castRest, practice } from '../simulation/skills.ts'
 import { biteFactor, ottarOnWeather, weatherAt } from '../simulation/weather.ts'
@@ -59,6 +59,7 @@ export function navigable(height: Height, { x, z, yaw }: BoatPose) {
       const pz = z + along * foreZ + across * starboardZ
       if (height(px, pz) > -0.42) return false
       if (Math.abs(px) < 1.43 && pz > -6.34 && pz < 4.3) return false
+      if (hitsFulmar(px, pz)) return false
     }
   return true
 }

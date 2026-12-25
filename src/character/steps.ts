@@ -82,12 +82,12 @@ export function footsteps() {
   }
   onSign(unlock)
   enabled.addEventListener('change', unlock)
-  return (pose: Pose, course: boolean, descent: number, wet = 0, snow = false) => {
+  return (pose: Pose, course: boolean, descent: number, wet = 0, snow = false, away?: ReturnType<typeof footing>) => {
     if (!enabled.checked || audio?.state !== 'running') return
     const landing = descent > 0
     if (!landing && audio.currentTime - lastStep < .105) return
     lastStep = audio.currentTime
-    const kind = (pose.travel?.water ?? 0)>.03 ? 'water' : footing(pose.x, pose.z, course, wet, snow)
+    const kind = (pose.travel?.water ?? 0)>.03 ? 'water' : away ?? footing(pose.x, pose.z, course, wet, snow)
     const key = kind + Math.floor(Math.random() * 4)
     let sample = bank.get(key)
     if (!sample) {

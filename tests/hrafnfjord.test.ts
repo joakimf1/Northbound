@@ -7,14 +7,23 @@ import { berth, landing, sites, roads, seaLane, solids } from '../src/world/hraf
 import { complete, jobs, nearest, remaining } from '../src/world/road-jobs.ts'
 import { sailingTrip, sailingWater, sailingBoatId } from '../src/seafaring/sailing-trip.ts'
 import { load, newGame, snapshot } from '../src/save/session.ts'
-import { chartSpot } from '../src/ui/fjord-chart.ts'
+import { hrafnfjord } from '../src/ui/map/hrafnfjord.ts'
 
 test('all four corners stream within the 4 km square',()=>{
   assert.equal(limit,2000)
   for(const x of [-1999,1999]) for(const z of [-1999,1999])
     assert.equal(keysAt(x,z,1).length,4)
-  assert.deepEqual(chartSpot(315,285,true),{name:'Ravnhavn',x:0,z:0})
-  for(const s of sites)assert.equal(chartSpot(556-s.x*.39,499-s.z*.376).x,s.x)
+})
+test('the chart has all three settlements and every roadside stop where they are',()=>{
+  const {signs,bounds,height}=hrafnfjord({trees:[]})
+  for(const name of ['Ravnhavn','Vikstrand','Ironwood'])
+    assert.ok(signs.some(s=>s.kind==='town' && s.name===name))
+  for(const s of sites){
+    const sign=signs.find(p=>p.id===s.id)!
+    assert.deepEqual([sign.x,sign.z,sign.name],[s.x,s.z,s.name])
+  }
+  assert.equal(new Set(signs.map(s=>s.id)).size,signs.length)
+  for(const s of signs)assert.ok(s.x>bounds.x0 && s.x<bounds.x1 && s.z>bounds.z0 && s.z<bounds.z1 && Number.isFinite(height(s.x,s.z)))
 })
 test('the cart roads are continuous, grade limited, and clear of houses',()=>{
   for(const path of roads)for(let i=1;i<path.length;i++){

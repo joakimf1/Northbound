@@ -30,9 +30,9 @@ export function placeName() {
   return {
     forget: () => arrivals.forget(),
     /** Every frame of play; not while a menu or a sheet is up. */
-    update(name: string, seconds: number) {
+    update(name: string, seconds: number, announce = true) {
       if (title.textContent !== name) title.textContent = name
-      if (!arrivals.enter(name, seconds)) return
+      if (!announce || !arrivals.enter(name, seconds)) return
       header.animate(
         [{ opacity: 0 }, { opacity: 0.95, offset: 0.16 }, { opacity: 0.95, offset: 0.6 }, { opacity: 0 }],
         { duration: 4600, easing: 'ease-in-out' },
