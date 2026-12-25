@@ -1,3 +1,4 @@
+import { below, waterline } from '../hollows/layout.ts'
 import type { HitZone } from '../combat/contact.ts'
 import { creek } from '../world/cove.ts'
 import { river, spring } from '../world/ecology.ts'
@@ -22,6 +23,7 @@ export function smoothStep(v: number) {
   return t * t * (3 - 2 * t)
 }
 export function immersion(p: Point) {
+  if (below(p)) return Math.max(0,waterline-p.y)
   const level =
     p.z >= 0 && p.z <= spring && Math.abs(p.x - creek(p.z)) < 1.78
       ? river(p.z)

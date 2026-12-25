@@ -1,3 +1,4 @@
+import { clearings } from '../hollows/layout.ts'
 import {
   house,
   shed,
@@ -21,6 +22,7 @@ const parcels = [
   hallBridge,
   ...dwellings,
   ...fields,
+  ...clearings,
   house,
   shed,
   timberPile,

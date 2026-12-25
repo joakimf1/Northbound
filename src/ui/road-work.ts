@@ -1,3 +1,4 @@
+import { below } from '../hollows/layout.ts'
 import { directions } from '../world/wayposts.ts'
 import type { GameState } from '../save/session.ts'
 import { nearest, complete, arrivals, remaining, towns } from '../world/road-jobs.ts'
@@ -15,6 +16,11 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
   hint.id='road-work'
   hint.hidden=true
   document.body.append(hint)
+  // Touch users can act on a visible N prompt without a separate key.
+  hint.addEventListener('click',e=>{
+    if (!hint.hidden && hint.textContent?.startsWith('N · ') && enabled())
+      act(e)
+  })
   function current() {
     const at=pose()
     if(!enabled() || !at.grounded)return
@@ -32,6 +38,9 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
       }
       return
     }
+    act(e)
+  })
+  function act(e:Event){
     const j=current()
     if(!j){
       if(!enabled() || !pose().grounded)return
@@ -46,11 +55,11 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     refresh()
     if(j.travel)arrive(arrivals[j.travel])
     say(message)
-  })
+  }
   return (at:{x:number;z:number},outdoors:boolean)=>{
     const j=current()
     const nearby=towns.find(t=>Math.hypot(at.x-t.x,at.z-t.z)<59)
-    const title=outdoors?(nearby?.name??(Math.hypot(at.x,at.z)<120?'Ravnhavn':'Hrafnfjord')):'Training course'
+    const title=outdoors && below(pose()) ? 'The Drowned Halls' : outdoors?(nearby?.name??(Math.hypot(at.x,at.z)<120?'Ravnhavn':'Hrafnfjord')):'Training course'
     if(heading.textContent!==title)heading.textContent=title
     const town=towns.find(t=>Math.hypot(at.x-t.x,at.z-t.z)<34)
     let text=''
@@ -68,7 +77,10 @@ export function roadWork(game:GameState, enabled:()=>boolean, pose:()=>Pose,
     const sign=enabled()?directions(at.x,at.z):undefined
     hint.classList.toggle('directions',!!sign)
     if(sign)text=sign+(text?'\n'+text:'')
-    if(hint.textContent!==text)hint.textContent=text
+    if(hint.textContent!==text){
+      hint.textContent=text
+      hint.style.pointerEvents=text.startsWith('N · ')?'auto':'none'
+    }
     hint.hidden=!text
   }
 }

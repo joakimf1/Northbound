@@ -71,6 +71,7 @@ export function wilds() {
               const px = x + Math.cos(angle) * j * 0.37
               const pz = z + Math.sin(angle) * j * 0.37
               if (
+                reserved(px,pz) || uprightness(regionHeight,px,pz) < .76 ||
                 Math.abs(px - trail(pz)) < 1.65 ||
                 routeDistance(px, pz) < 1.4 ||
                 (pz < spring && Math.abs(px - creek(pz)) < 1.9)
@@ -88,6 +89,7 @@ export function wilds() {
             const side = 0.1 * rng()
             if (j % 3 || steep) continue
             const px = x + 0.16 * j, pz = z + 4 * side
+            if (reserved(px,pz) || routeDistance(px,pz)<1.1 || Math.abs(px-trail(pz))<1.28 || uprightness(regionHeight,px,pz)<.76) continue
             place(fungus, px, regionHeight(px, pz), pz, size * (1.2 - 0.12 * j))
           }
       }

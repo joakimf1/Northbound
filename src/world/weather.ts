@@ -1,3 +1,4 @@
+import { below } from '../hollows/layout.ts'
 import { cragMap } from './crag-map.ts'
 import { boulderShader, advanceCover, cover, rainfall, soilShader, cobbleShader, poolShader } from './seasons.ts'
 import { setAir } from './air.ts'
@@ -207,6 +208,10 @@ export function weather(
       ),
     )
     mistOver(p.x, p.z, course ? 0 : Math.min(0.66, dawn * 0.64 + mist * 0.48), windTime.value * 0.05, dt)
+    if (below(p)) {
+      flakes.visible = drops.visible = rings.visible = false
+      return
+    }
     const snowy = snow > rain,
       amount = Math.max(snow, rain)
     drops.visible = !snowy && amount > 0.015

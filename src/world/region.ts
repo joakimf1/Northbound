@@ -1,7 +1,7 @@
 import { graded, reserved } from './hrafnfjord.ts'
 import { routeDistance } from './routes.ts'
 import { sculpt, habitat } from './ecology.ts'
-import { elevation, n, smooth, random, radius, creek, uprightness } from './cove.ts'
+import { elevation, n, smooth, random, radius, creek, trail, uprightness } from './cove.ts'
 export const limit = 2000,
   span = 50
 export function sample(x: number, z: number) {
@@ -117,8 +117,12 @@ export function tileGrowth(key: string) {
   // Newer routes (routes.ts) clear what lies on them without changing the
   // tile's random sequence.
   return {
-    trees: trees.filter((t) => routeDistance(t.x, t.z) >= 2 && uprightness(regionHeight, t.x, t.z) > 0.64),
-    rocks: rocks.filter((r) => routeDistance(r.x, r.z) >= 1.4),
+    trees: trees.filter((t) =>
+      Math.abs(t.x - trail(t.z)) >= 2 && routeDistance(t.x, t.z) >= 2 && uprightness(regionHeight, t.x, t.z) > 0.64,
+    ),
+    rocks: rocks.filter((r) =>
+      Math.abs(r.x - trail(r.z)) >= 1.65 && routeDistance(r.x, r.z) >= 1.65 && uprightness(regionHeight, r.x, r.z) > 0.68,
+    ),
   }
 }
 export type Tile = ReturnType<typeof buildTile>

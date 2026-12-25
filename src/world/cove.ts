@@ -1,3 +1,4 @@
+import { shelf } from '../hollows/layout.ts'
 import {
   holdingApproach,
   house as playerHouse,
@@ -133,6 +134,20 @@ export function elevation(x: number, z: number, routes = true) {
       h +=
         (approach.height - h) * (1 - smooth((approach.lateral - 0.65) / 2.45))
   }
+  // Ease the last rise along the farm lane, keeping the barn floor level.
+  // The former pad gained over a metre in one triangle below the door.
+  if (x > -22 && x < -11 && z > 45 && z < 55) {
+    const edge = Math.max(0, -15.7 - 2.3 * smooth((z - 50) / 3) - x, x + 15)
+    const weight = (1 - smooth((edge - .7) / 1.4)) * smooth((z - 45) / 3)
+    h += (Math.min(8.9, 8.9 + .53 * (z - 54)) - h) * weight
+  }
+  // The uphill edge of the shed pad crossed the main trail. Spread that rise
+  // over the five metres behind the shed, clear of its foundation.
+  if (z > 69 && z < 75 && x > -6 && x < 3) {
+    const weight = (1 - smooth((Math.abs(x + 1.5) - 1.5) / 2.5)) * (1 - smooth((z - 72) / 3))
+    h += (12.18 + .48 * (z - 69) - h) * weight
+  }
+  h = shelf(x,z,h)
   return routes ? benchCoastPath(x, z, h) : h
 }
 // The coast path is cut into the hillside as a bench: level across and
@@ -259,6 +274,7 @@ export function createLand() {
     rocks: rocks.filter(
       (r) =>
         !cleared(r.x, r.z, r.size) &&
+        uprightness(grid.height, r.x, r.z) > .68 &&
         routeDistance(r.x, r.z) >= 1.95 &&
         Math.hypot(r.x - mound.x, r.z - mound.z) > mound.radius + 1,
     ),
