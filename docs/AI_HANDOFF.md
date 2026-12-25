@@ -5,7 +5,8 @@
 **Drowned Halls and route repair** (Codex, `codex/hidden-vales`, 2026-12-25). Based on main after #136 merged at 5214b25. Farmstead #139 is separate.
 - The upper farm lane and smallholding lip are regraded in `world/cove.ts`. Site, path and slope filters keep rocks and plants away from approaches. The old sitting boulder fell inside the new mound, so `#view-rock` now points to the next safe seat.
 - `hollows/` holds the two tombs, raided farms, offerings, three one-time witnesses and connected lower passages. The motor shares the bed mesh. N or a click acts on a prompt. The journal and save deltas keep discoveries. See [screenshots, timing and checks](review/hidden-vales/README.md).
-- Limits and next review. Ladders switch position instantly. The encounters use existing animated rigs and are peaceful. Check far views and mobile frame time on hardware. The road checks cover routes and thresholds, not all scenery off the paths.
+- Passed typecheck, production build (large chunk warning), all 51 movement cases, eight discovery and terrain cases, and the Chromium entrance round trip using keyboard and click. Reviewed six scenes in Chromium. The local merge simulation with #139 was clean, including selected access, property, farm and cave checks.
+- Limits and next review. Ladders switch position instantly. The encounters use existing animated rigs and are peaceful. Check far views and mobile frame time on hardware. Wild slopes beyond the routes still need playtesting.
 
 ## Previous handoff
 
