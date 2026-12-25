@@ -37,6 +37,21 @@ function ornament(pattern: Pattern, r: number, a: number) {
   }
 }
 
+const brightness = (r: number, g: number, b: number) => 0.3 * r + 0.59 * g + 0.11 * b
+/**
+ * How light a painted pixel is beside the nearest of the paints that the board
+ * was made with (`paints` on the material): its wear and grain, whatever paint
+ * goes over it.
+ */
+function worn(r: number, g: number, b: number, paints: readonly (readonly number[])[]) {
+  let near = Infinity, shade = 1
+  for (const [x, y, z] of paints as readonly [number, number, number][]) {
+    const off = (r - x) ** 2 + (g - y) ** 2 + (b - z) ** 2
+    if (off < near) [near, shade] = [off, brightness(r, g, b) / brightness(x, y, z)]
+  }
+  return Math.min(1.5, shade)
+}
+
 // Retain original UVs, wear, normals and roughness. One colour map per
 // material and finish, shared across residents even when their rigs differ.
 const originals = new WeakMap<MeshStandardMaterial, MeshStandardMaterial>()
@@ -58,6 +73,7 @@ function painted(source: MeshStandardMaterial, finish: Finish) {
   const face = name === 'shield_face'
   const wrap = /Oxblood|leather/.test(name)
   const accent = /gold|brass/i.test(name)
+  const paints = face ? base.userData.paints as number[][] | undefined : undefined
   if (base.map && (face || wood || wrap || name === 'Storm iron' || /steel|iron/.test(name) || accent)) {
     const image = base.map.image as ImageBitmap
     const canvas = document.createElement('canvas')
@@ -77,7 +93,8 @@ function painted(source: MeshStandardMaterial, finish: Finish) {
       for (let x = 0; x < canvas.width; x++) {
         const i = 4 * (y * canvas.width + x)
         const u = x / canvas.width, v = y / canvas.height
-        let shade = pixels[i]! / (face ? (pixels[i+1]! > 85 ? 184 : 117) : wood ? 125 : wrap ? 94 : accent ? 220 : 143)
+        let shade = paints ? worn(pixels[i]!, pixels[i+1]!, pixels[i+2]!, paints)
+          : pixels[i]! / (face ? (pixels[i+1]! > 85 ? 184 : 117) : wood ? 125 : wrap ? 94 : accent ? 220 : 143)
         let colour = metal
         if (face) {
           const r = Math.hypot(u - .5, v - .5)

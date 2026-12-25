@@ -140,7 +140,7 @@ import { settingsPage, type SettingsHost } from './ui/settings-panel.ts'
 import { Earshot, blowCaptions, captionBar } from './ui/captions.ts'
 import { soundscape } from './world/soundscape.ts'
 import { itemModel } from './items/item-models.ts'
-import { loadItemAssets } from './items/item-assets.ts'
+import { loadItemAssets, loadWarGear } from './items/item-assets.ts'
 import { packView } from './ui/pack-view.ts'
 import './ui/fieldbook.css'
 import './ui/inventory.css'
@@ -568,6 +568,11 @@ async function start() {
     syncGear()
     belongings.refresh()
   }
+  // The start does not wait for helmets, shields and guards; stand-ins are worn until they come.
+  void loadWarGear().then(() => {
+    syncGear()
+    belongings.refresh()
+  })
   const menu = menus(
     {
       appearance: appearance?.open,

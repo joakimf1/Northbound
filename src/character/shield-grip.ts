@@ -1,7 +1,9 @@
-// How the round shield (public/assets/items/round-shield.glb) sits in a left
-// hand: the bar across the closed fist, the knuckles in the hollow of the
-// boss and the board on the side of the back of the hand. The bar turns in
-// the fist, so the shield can tip toward the fingers.
+// How a shield sits in a left hand: the bar across the closed fist, the
+// knuckles in the hollow of the boss and the board on the side of the back of
+// the hand. The bar turns in the fist, so the shield can tip toward the
+// fingers. Every shield in the game is made round the same bar and boss as
+// the round shield (public/assets/items/round-shield.glb); only the size of
+// the board differs, which its model tells (`board`, tools/war-gear).
 import { MathUtils, Matrix4, Quaternion, Vector3, type Object3D } from 'three'
 
 /** How a shield sits on the left hand, in the hand bone's own frame. */
@@ -14,7 +16,10 @@ export interface Board {
   /** Held by a bar in the fist, so that it can tip toward the fingers. */
   tips?: boolean
 }
-/** The game's round shield. */
+/** From the middle of a shield to its rim, in metres. */
+export const boardRadius = (shield?: Object3D) => (shield?.userData.board as number | undefined) ?? 0.42
+
+/** The game's own shields. */
 export const itemBoard: Board = {
   faces: new Vector3(0, 0, 1), at: new Vector3(0, 0.102, -0.035), thumb: new Vector3(1, 0, 0), tips: true,
 }

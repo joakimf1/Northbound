@@ -12,8 +12,6 @@ import { solveTwoBone, setWorldRotation } from './foot-ik.ts'
 import { itemBoard, layShield, seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
 
-const shieldId = 'northbound:round-shield'
-
 // How a weapon lies in the fist at rest, in the hand's own frame.
 const across = new Quaternion().setFromEuler(new Euler(0, -Math.PI / 2, Math.PI / 2, 'ZYX'))
 
@@ -25,6 +23,10 @@ export function reachOf(node?: Object3D): number {
 /** What is in the right hand: an item that is held, or the seax. */
 export const inHand = (hand: Object3D) => hand.children.find((node) =>
   node.visible && (node.name === 'gear:northbound:seax' || (node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))))
+
+/** The shield on the left arm, whichever it is. */
+export const onArm = (hand: Object3D) => hand.children.find((node) =>
+  node.visible && node.name.startsWith('gear:') && registry.find(node.name.slice(5))?.equip?.family === 'shield')
 
 /** The ends of a weapon along its length, in its own frame. */
 function span(prop: Object3D): readonly [number, number] {
@@ -118,7 +120,7 @@ export function propPose(root: Object3D) {
     if (joints.some((joint) => !joint)) return
     const prop = right.hand.children.find((node) =>
       node.visible && node.name.startsWith('gear:') && heldProps.has(node.name.slice(5)))
-    const shield = left.hand.children.find((node) => node.visible && node.name === 'gear:' + shieldId)
+    const shield = onArm(left.hand)
     const hilt = !prop && rests ? hung() : undefined
     if (!prop && !shield && !hilt) return
     joints.forEach((joint, i) => saved[i]!.copy(joint.quaternion))
@@ -211,7 +213,7 @@ export function residentProps(group: Object3D) {
     residentGrip(root, shield)
     const equipment = Equipment.from(registry, {
       'mainHand/0': { item: 'northbound:' + item, count: 1 },
-      ...(shield && { 'offHand/0': { item: shieldId, count: 1 } }),
+      ...(shield && { 'offHand/0': { item: 'northbound:round-shield', count: 1 } }),
     })
     gear(root, 'meshy-humanoid-v1', definition => {
       const model = itemModel(definition)

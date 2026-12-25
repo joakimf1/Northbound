@@ -6,9 +6,9 @@ import { Quaternion, type Object3D } from 'three'
 import { javelin, twoHands } from '../items/armoury.ts'
 import { fightBody, type Shown } from './fight-body.ts'
 import type { Floor } from './foot-ik.ts'
-import { inHand } from './prop-pose.ts'
+import { inHand, onArm } from './prop-pose.ts'
 import { reactions, type Blow } from './reactions.ts'
-import { seatShield } from './shield-grip.ts'
+import { boardRadius, seatShield } from './shield-grip.ts'
 import type { Strike } from './strike.ts'
 import { driven, inGrip, type Grip } from './stroke-poses.ts'
 
@@ -58,7 +58,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
     update(dt: number, strike: Strike, floor: Floor, { still, guard, struck = 0, blow }: Stance = { still: 0 }) {
       const held = inHand(hands[0]!)
       const id = held?.name.slice(5)
-      const shield = hands[1]!.children.find((node) => node.visible && node.name === 'gear:northbound:round-shield')
+      const shield = onArm(hands[1]!)
       const both = twoHands(id)
       const grip = !both ? 'one' : id === 'northbound:hunting-spear' ? 'shaft' : 'haft'
       const { form } = strike
@@ -81,7 +81,7 @@ export function playerStrokes(root: Object3D, model: Object3D) {
         ],
         dazed: hurt.dazed, strides,
         step: form.pose && strike.playing ? { id: inGrip(form.pose, grip), time: strike.time, count: strike.count, travel: strike.travel } : undefined,
-        both, freeHand: !both, cover: shield && !both ? covers * (1 - 0.65 * hurt.share) : undefined, drive: shoves && shoves * driven(strike.time), dip: strike.dip, give: strike.recoil, yields: struck,
+        both, freeHand: !both, cover: shield && !both ? covers * (1 - 0.65 * hurt.share) : undefined, drive: shoves && shoves * driven(strike.time), board: boardRadius(shield), dip: strike.dip, give: strike.recoil, yields: struck,
         aside: guard && rest * guard.weight * guard.angle,
       }, (x, z) => floor(x, root.position.y, z))
       if (shield && share && !both) seatShield(shield, body.boardFaces, share)

@@ -228,6 +228,19 @@ Hands have no finger bones. For anyone who holds a tool `fist.ts` refines the ha
 
 Limits: legs can show through long skirts, idle hands are open, and the source models are not in the repository.
 
+## Helmets, shields and guards — 2026-12-25
+
+`public/assets/items/war-gear.glb` (3.3 MB, 14 items sharing their pictures) is made by `node tools/war-gear/build.mjs`, about 20 s in Node without Blender. The same code gives the same file, byte for byte. `--only nasal-helmet,ship-shield --to try.glb` builds some of it somewhere else while trying things out.
+- `helmets.mjs`, `shields.mjs` and `guards.mjs` hold the shapes, built from sheets, sweeps, lathes and rivets in `mesh.mjs`, which also bakes shade and grime into the vertex colours. `materials.mjs` and `faces.mjs` draw the surfaces. `items.mjs` lists the items and says which picture each material uses.
+- Sources: the textures `brown_leather`, `oak_veneer_01` and `rough_wood` from Poly Haven, all CC0, fetched to a temporary folder by the build. Everything else is drawn in code. No other model, texture or picture is used.
+- To add one: write a function that returns `{ model, extras }`, list it in `all`, add the item to `src/items/war-gear.ts` and its pose to `lays` in `src/items/picture-light.ts`, then run the build and `tools/item-pictures.mjs`. tests/war-gear.test.ts tries every item in the list: hair through a helmet, cloth through a guard, every stroke with every shield.
+- Materials called `shield_face`, `shield_back`, `shield_iron` and `shield_brass` are repainted by finishes. A face lists its own `paints`, so that wear and grain survive a new colour. The leathers are called `tanned` because finishes would repaint anything named leather.
+- The picture sheet now has 62 pictures (2048 × 2048, 0.5 MB). The 48 older ones are unchanged to the eye.
+
+What the shapes follow, from search results rather than the full pages: the four plates, bands and eye guard of the [Gjermundbu helmet](https://sagy.vikingove.cz/en/the-helmet-from-gjermundbu/) ([museum page](https://www.khm.uio.no/english/visit-us/viking-ship-museum/viking-age/weapons-and-golden-treasures/weapons/gjermundbu.html)); [conical one-piece helmets with a nose guard](https://sagy.vikingove.cz/en/scandinavian-helmets-of-the-10th-century/); thin planks, iron boss, a rawhide edge and yellow and black paint on the [Gokstad shields](https://archaeology.org/news/2023/04/04/230405-norway-combat-shields/) (Warming 2023, doi 10.1080/17416124.2023.2187199). The crested helmet, the targe, the iron-bound shield and the guards are free designs. None has horns.
+
+Looked for and not used: no maintained open-source generator for mail or armour turned up. [tsl-textures](https://github.com/boytchev/tsl-textures) needs WebGPU and has no mail. Hence the project's own generator.
+
 ## Weapons, shield and item pictures — 2026-12-22
 
 One-off changes to the item models. Each tool writes over its file and says how to run it; those marked "once" refuse or must not be repeated on their own result.

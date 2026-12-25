@@ -318,7 +318,8 @@ export function arms(host: ArmsHost) {
       const contest = host.contest()
       const sheathable = !!meshy?.armed && !!worn?.canSheathe('mainHand')
       const id = bag.equipment.mainHand()?.id
-      const shield = bag.equipment.at('offHand/0')?.item === 'northbound:round-shield'
+      const arm = bag.equipment.at('offHand/0')
+      const shield = !!arm && bag.equipment.registry.find(arm.item)?.equip?.family === 'shield'
       const shieldOnly = shield && !id
       const carried = !!meshy?.armed && !onBoat && (heldProps.has(id ?? '') || shieldOnly)
       if (!carried && !sheathable && !(strike.playing && strike.kind==='throw')) blade.reset()

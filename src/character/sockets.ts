@@ -10,6 +10,12 @@ export interface Socket {
   position: readonly [number, number, number]
   /** Euler XYZ in degrees. */
   rotation: readonly [number, number, number]
+  /**
+   * The same bone of the other side, for what is worn in pairs. A model for
+   * such a socket holds two nodes, `<name>_left` for `bone` and `<name>_right`
+   * for this one, whose place is the mirror image of the one given here.
+   */
+  pair?: string
 }
 
 /**
@@ -46,6 +52,9 @@ const mixamo: Sockets = {
     rings: [[.0743, .392, .0182], [.0577, .04, .0152]],
     shoulder: [-.1, .15], side: [.168, -.16],
   },
+  // Guards are made in the frames of the bones themselves (tools/war-gear/guards.mjs).
+  hands: { bone: 'LeftForeArm$', pair: 'RightForeArm$', position: [0, 0, 0], rotation: [0, 0, 0] },
+  feet: { bone: 'LeftLeg$', pair: 'RightLeg$', position: [0, 0, 0], rotation: [0, 0, 0] },
 }
 
 /** The bow in the left hand while it is out (long axis up, string toward the archer). */
