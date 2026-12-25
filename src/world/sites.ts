@@ -1,4 +1,3 @@
-import { clearings } from '../hollows/layout.ts'
 import {
   house,
   shed,
@@ -9,6 +8,7 @@ import {
 import { dwellings, fields, forge } from './ravnhavn-layout.ts'
 import { hall, hallBridge } from './hall-layout.ts'
 import { camp } from './hunt-camp.ts'
+import { clearings } from '../hollows/layout.ts'
 // Static footprints shared by vegetation and Rapier. Positions are in metres.
 export const sites = [
   forge,

@@ -20,11 +20,12 @@ export const doors = [
   },
 ]
 export const shrines = [
-  { x: 87, z: 23, name: 'The split stone' },
-  { x: 99, z: 43, name: 'The antler stone' },
+  { x: 87, z: 23, grade: 22.58, name: 'The split stone' },
+  { x: 99, z: 43, grade: 16.9, name: 'The antler stone' },
 ]
 export const den = { x: 99, z: 51 }
-export const grove = { x: 92, z: 24 }
+export const grove = { x: 92, z: 24, grade: 21.63 }
+const pads = [...shrines, grove]
 export const guard = { x: 81, z: 43 }
 export const hoard = { x: 111, z: 56 }
 export const distance = (a: Place, b: Place) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -40,6 +41,11 @@ const ease = (v: number) => {
 }
 export function shelf(x: number, z: number, h: number) {
   if (x < 59 || x > 123 || z < 10 || z > 52) return h
+  // Give the offerings and the witness a level patch on the steep bank.
+  for (const pad of pads) {
+    const r = Math.hypot(x - pad.x, z - pad.z)
+    if (r < 3.5) h += (pad.grade - h) * (1 - ease((r - 1.1) / 2.4))
+  }
   for (const yard of yards) {
     const edge = Math.max(Math.abs(x - yard.x) - yard.w / 2, Math.abs(z - yard.z) - yard.d / 2)
     h += (yard.grade - h) * (1 - ease(edge / 3.5))

@@ -1,8 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { load, newGame, snapshot } from '../src/save/session.ts'
-import { bed, below, doors, guard, hoard, shrines, yards, type Point } from '../src/hollows/layout.ts'
+import { bays, bed, below, doors, grove, guard, hoard, shrines, yards, type Point } from '../src/hollows/layout.ts'
 import { hollowNotes, manifests, mystery, remembered, spirits } from '../src/hollows/lore.ts'
+import { regionHeight } from '../src/world/region.ts'
 import { immersion } from '../src/character/traversal.ts'
 
 const height = () => 18
@@ -83,4 +84,16 @@ test('a full bag leaves both the wreck and the encounter available', () => {
   game.clock.state.seconds = 6 * 3600
   assert.match(mystery(game, { ...spirits[0].at, y: 18 }, height, stay, true)!, /room/)
   assert.ok(manifests(game, spirits[0]))
+})
+
+test('offerings and feet sit level and every vaulted bay has rock overhead', () => {
+  for (const pad of [grove, ...shrines]) {
+    for (const [x, z] of [[1, 0], [-1, 0], [0, -1], [0, 1]] as const)
+      assert.equal(regionHeight(pad.x + x, pad.z + z), pad.grade)
+  }
+  for (const bay of bays) {
+    for (let x = -3; x <= 3; x++)
+      for (let z = -3; z <= 3; z++)
+        assert.ok(regionHeight(bay.x + x, bay.z + z) > 11)
+  }
 })

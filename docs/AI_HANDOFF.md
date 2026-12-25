@@ -2,6 +2,13 @@
 
 ## Resume here
 
+**Drowned Halls and route repair** (Codex, `codex/hidden-vales`, 2026-12-25). Based on main after #136 merged at 5214b25. Farmstead #139 is separate.
+- The upper farm lane and smallholding lip are regraded in `world/cove.ts`. Site, path and slope filters keep rocks and plants away from approaches. The old sitting boulder fell inside the new mound, so `#view-rock` now points to the next safe seat.
+- `hollows/` holds the two tombs, raided farms, offerings, three one-time witnesses and connected lower passages. The motor shares the bed mesh. N or a click acts on a prompt. The journal and save deltas keep discoveries. See [screenshots, timing and checks](review/hidden-vales/README.md).
+- Limits and next review. Ladders switch position instantly. The encounters use existing animated rigs and are peaceful. Check far views and mobile frame time on hardware. The road checks cover routes and thresholds, not all scenery off the paths.
+
+## Previous handoff
+
 PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix), PR #133 (compass, hunting camp and stone), PR #134 (market day and ice fishing, deff065) and PR #135 (bodies for outlaws, outpost residents and market visitors, 68f26e4) are merged into main, all on 2026-12-22 with every GitHub check green.
 
 **Open:** claude/inspiring-darwin-3bi8qs (fighting, the inventory, the mist and the developer tools, below) is finished and in pull request #136. The owner wants Codex/ChatGPT to merge it (2026-12-22). It sits on top of main. Checked on the last code: typecheck, 836 unit tests, the build and all 44 browser tests. Nothing else is agreed next; ask the owner.
