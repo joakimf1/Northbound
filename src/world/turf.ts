@@ -1,27 +1,29 @@
 import * as T from 'three'
 import { leafShadow } from '../core/shadow-filter.ts'
 import { creek, hutDistance, n, pathDistance, radius, random, smooth, trail } from './cove.ts'
-import { habitat, spring } from './ecology.ts'
-import { reserved, sites } from './hrafnfjord.ts'
+import { fellCover, habitat, spring } from './ecology.ts'
+import { reserved } from './hrafnfjord.ts'
 import { builtOver, wornGround } from './outpost-ground.ts'
 import { sample } from './region.ts'
 import { fallsLedge, routeDistance } from './routes.ts'
 import { cleared } from './sites.ts'
-import { vegetationWind } from './vegetation-wind.ts'
+import { barer } from './soil.ts'
+import { edgewiseShader, vegetationWind } from './vegetation-wind.ts'
 
-// Grass wherever the traveller goes: tufts of three painted cards on a
+// Grass wherever the traveller goes: tufts of small painted cards on a
 // jittered grid, built in 8 m patches around the viewer. Each tuft follows
 // the slope it stands on and takes the colour of the ground below it.
 
 export const patch = 8
 const side = 17,
   perPatch = side * side
-/** Every other tuft and one card in three fade out over these metres, while
+/** Every other tuft and two cards in five fade out over these metres, while
  * the rest fill the gaps; patches past them hold only what is left. */
 const thinning = [7, 11.5] as const
 const sparse = Math.ceil(perPatch / 2)
 /** Pictures side by side in the texture. */
-const kinds = { blades: 0, seeding: 1, herbs: 2, flowers: 3 } as const
+const kinds = { blades: 0, seeding: 1, herbs: 2, flowers: 3, heath: 4 } as const,
+  pictures = 5
 
 export interface Tuft {
   size: number
@@ -33,15 +35,16 @@ const lawn = new T.Color(0x5b6c49),
   straw = new T.Color(0xa09e68),
   tones = {
     shore: new T.Color(0x9a9458),
-    alpine: new T.Color(0x8b8c5c),
+    alpine: new T.Color(0x8d8557),
     marsh: new T.Color(0x5e7246),
     grove: new T.Color(0x74814b),
     pine: new T.Color(0x60704b),
-  }
+  },
+  heather = new T.Color(0x776e4c)
 
 /** The tuft that grows at a spot, if any. `r` is a random number for it. */
 export function tuftAt(x: number, z: number, y: number, up: number, r: number): Tuft | undefined {
-  if (y < 0.5 || y > 112 || up < 0.74) return
+  if (y < 0.5 || y > 138 || up < 0.74 + barer(y)) return
   if (z > 0 && z < spring + 10 && Math.abs(x - creek(z)) < 1.95 + 0.5 * r) return
   const home = Math.max(Math.abs(x), Math.abs(z)) <= radius
   // The pier's deck and the rock ledge over the falls are bare.
@@ -57,8 +60,7 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   if (home) {
     if (cleared(x, z, 0.2) || pathDistance(x, z) < margin || hutDistance(x, z) < 0.12) return
   } else if (
-    (reserved(x, z) && (sites.some((p) => Math.abs(p.x - x) < 4 && Math.abs(p.z - z) < 4) ||
-      builtOver(x, z) || wornGround(x, z) > 0.25 + 0.4 * r)) ||
+    (reserved(x, z) && (builtOver(x, z) || wornGround(x, z) > 0.25 + 0.4 * r)) ||
     routeDistance(x, z) < margin + 0.2 ||
     (z > 0 && Math.abs(x - trail(z)) < margin + 0.35)
   )
@@ -66,8 +68,9 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   const kind = habitat(x, z, y),
     lush = n(x * 0.075 + 31, z * 0.075),
     dry = n(x * 0.12, z * 0.14)
-  // Thinner under spruces, on the shore and up on the fell.
-  const thin = { shore: 0.45, alpine: 0.5, pine: 0.16, marsh: 0, grove: 0.04 }[kind]
+  // Thinner under spruces and on the shore; in patches up on the fell.
+  const cover = kind === 'alpine' ? fellCover(x, z) : 1
+  const thin = { shore: 0.45, alpine: 1.05 - 0.95 * cover, pine: 0.16, marsh: 0, grove: 0.04 }[kind]
   if (((r * 7.31) % 1) < thin * (home ? 0.5 : 1) - 0.3 * lush) return
   // Goats and sheep keep it short round the houses.
   const village = home ? x > -26 && x < 11 && z > 1 && z < 73 : reserved(x, z)
@@ -76,6 +79,9 @@ export function tuftAt(x: number, z: number, y: number, up: number, r: number): 
   else tone.copy(tones[kind]).lerp(straw, 0.4 * smooth(0.3 + dry))
   tone.multiplyScalar(0.86 + 0.3 * ((r * 3.7) % 1))
   const pick = (r * 13.7) % 1
+  // Its low cushions would hang from a steep slope.
+  if (kind === 'alpine' && up > 0.88 && pick > 0.04 && pick < 0.04 + 0.7 * cover)
+    return { size: 0.62 + 0.3 * smooth(0.5 + lush) + 0.3 * ((r * 5.3) % 1), kind: kinds.heath, tone: tone.lerp(heather, 0.8) }
   return {
     size:
       (0.6 + 0.45 * smooth(0.5 + lush) + 0.42 * ((r * 5.3) % 1)) *
@@ -136,41 +142,60 @@ export function turfPatch(i: number, j: number) {
     )
     tuft.tone.toArray(tone, k * 3)
     // The odd ones make room at a distance (see `thinning`).
-    kind[k] = tuft.kind + (k % 2) * 4
+    kind[k] = tuft.kind + (k % 2) * pictures
   }
   return { matrix, tone, kind }
 }
 
-/** Four pictures of grass, near-grey so that the ground's tone decides. */
+const linear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4),
+  encoded = (c: number) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)
+
+/**
+ * Weighs each pixel's colour by its coverage, in linear light. The smaller
+ * copies of a picture mix neighbours, and only then does colour over coverage
+ * give the blades back without a pale rim.
+ */
+export function weigh(pixels: Uint8ClampedArray) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    const cover = pixels[i + 3]! / 255
+    if (cover === 1) continue
+    for (let c = i; c < i + 3; c++) pixels[c] = 255 * encoded(linear(pixels[c]! / 255) * cover)
+  }
+  return pixels
+}
+
+/** Pictures of grass and heath, near-grey so that the ground's tone decides. */
 function cards() {
   const w = 512,
     h = 384
   const canvas = document.createElement('canvas')
-  canvas.width = w * 4
+  canvas.width = w * pictures
   canvas.height = h
   const ctx = canvas.getContext('2d')!
   const rng = random(2207)
   const greens = ['#c3cc9e', '#dbe2b4', '#a7b588', '#eef0c6', '#b9c596', '#d3d0a0']
   function blade(x: number, tall: number, lean: number, wide: number, colour: string) {
+    // No two come out of the ground at one height: the foot is no line.
+    const foot = h - 34 * rng() ** 1.5
     const X = x + lean,
       Y = h - tall,
       mx = x + lean * 0.28,
       my = h - tall * 0.62
     ctx.fillStyle = colour
     ctx.beginPath()
-    ctx.moveTo(x - wide, h)
+    ctx.moveTo(x - wide * 0.7, foot)
     ctx.quadraticCurveTo(mx - wide * 0.8, my, X, Y)
-    ctx.quadraticCurveTo(mx + wide * 0.8, my, x + wide, h)
+    ctx.quadraticCurveTo(mx + wide * 0.8, my, x + wide * 0.7, foot)
     ctx.fill()
     return [X, Y] as const
   }
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; k < pictures; k++) {
     ctx.save()
     ctx.beginPath()
     ctx.rect(k * w + 3, 0, w - 6, h)
     ctx.clip()
     ctx.translate(k * w, 0)
-    const count = [84, 72, 58, 66][k]!
+    const count = [84, 72, 58, 66, 0][k]!
     for (let i = 0; i < count; i++) {
       const x = w * (0.05 + 0.9 * ((i + rng()) / count))
       // Lower toward the sides, so neighbouring tufts close into a sward.
@@ -227,51 +252,100 @@ function cards() {
         ctx.ellipse(X, Y + 8, 4.5, 3.4, 0, 0, Math.PI * 2)
         ctx.fill()
       }
+    // Ling: a cushion of wiry twigs with small leaves, and bells on the tips
+    // of some. Its cards show it whole, so its sides and its foot are ragged.
+    if (k === kinds.heath)
+      for (let i = 0; i < 120; i++) {
+        const out = 2 * ((i * 0.618) % 1) - 1,
+          high = Math.sqrt(1 - out * out * 0.94),
+          x = w * (0.5 + 0.4 * out + 0.03 * (rng() - 0.5)),
+          foot = h - h * (0.02 + 0.13 * out * out + 0.1 * rng() ** 2),
+          tall = h * (0.12 + 0.4 * rng() ** 0.7) * high,
+          lean = 62 * out + (rng() - 0.5) * 70,
+          top = foot - tall
+        ctx.strokeStyle = '#94866f'
+        ctx.lineWidth = 2.2
+        ctx.beginPath()
+        ctx.moveTo(x, foot)
+        ctx.quadraticCurveTo(x + lean * 0.2, foot - tall * 0.62, x + lean, top)
+        ctx.stroke()
+        for (let s = 0; s < 14; s++) {
+          const t = 0.1 + (0.9 * s) / 13,
+            bell = i % 3 === 0 && t > 0.56,
+            side = s % 2 ? 1 : -1
+          ctx.fillStyle = bell ? ['#b83fa0', '#ad389a', '#cb63b2'][s % 3]! : ['#a8a383', '#949672', '#bba98a', '#9f9b78'][(s + i) % 4]!
+          ctx.beginPath()
+          ctx.ellipse(
+            2 * t * (1 - t) * lean * 0.2 + t * t * lean + x + side * 4.2,
+            (1 - t) ** 2 * foot + 2 * t * (1 - t) * (foot - tall * 0.62) + t * t * top,
+            bell ? 3.9 : 2.9, bell ? 4.5 : 6.2, side * 0.7, 0, Math.PI * 2,
+          )
+          ctx.fill()
+        }
+      }
     ctx.restore()
   }
-  const map = new T.CanvasTexture(canvas)
+  const map = new T.DataTexture(weigh(ctx.getImageData(0, 0, w * pictures, h).data), w * pictures, h)
+  map.flipY = true
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
+  map.needsUpdate = true
   return map
 }
 
-/** A tuft of three crossed cards; the last one is `extra` and may go. */
-function tuftShape(count: 2 | 3) {
+/** The cards of a tuft: which way each faces, how far out and aside it stands,
+ * and the part of the picture on it, some of them mirrored. Few and wide, or
+ * crossed in the middle, they drew lines and stars for whoever looks down. */
+const stand = [
+  { turn: 0.35, out: -0.02, aside: 0.06, from: 0.2, to: 0.8 },
+  { turn: 2.5, out: 0.11, aside: -0.13, from: 0, to: 0.56 },
+  { turn: 4.5, out: 0.08, aside: 0.15, from: 1, to: 0.44 },
+  { turn: 1.35, out: 0.2, aside: 0.12, from: 0.62, to: 0.06 },
+  { turn: 5.6, out: 0.17, aside: -0.12, from: 0.4, to: 0.95 },
+] as const
+
+/** Those cards in one shape; past the first three they are `extra` and may go.
+ * Heath is a `cushion`: each card shows its whole picture (the first number)
+ * and stands nearer the middle (by the other two), so that no gap shows. */
+function tuftShape(count: 3 | 5) {
   const position: number[] = [],
     uv: number[] = [],
     normal: number[] = [],
     color: number[] = [],
     extra: number[] = [],
+    cushion: number[] = [],
     index: number[] = []
-  const wide = 0.54,
+  const wide = 0.33,
     tall = 0.46,
-    lean = 0.1
-  for (let k = 0; k < count; k++) {
-    const a = ((k * 2 - 1) * Math.PI) / 6,
-      dx = Math.cos(a),
-      dz = Math.sin(a)
+    lean = 0.19
+  stand.slice(0, count).forEach(({ turn, out, aside, from, to }, k) => {
+    const dx = Math.cos(turn),
+      dz = Math.sin(turn)
     const base = position.length / 3
     for (const [u, v] of [[-1, 0], [1, 0], [-1, 1], [1, 1]] as const) {
-      position.push(
-        u * dx * wide - dz * (v - 0.35) * lean,
-        v * tall,
-        u * dz * wide + dx * (v - 0.35) * lean,
-      )
-      uv.push((u + 1) / 2, v)
+      // Blades lean out from the middle of their tuft.
+      const along = u * wide + aside, off = out + v * lean
+      position.push(along * dx - off * dz, v * tall, along * dz + off * dx)
+      uv.push(u < 0 ? from : to, v)
       normal.push(-dz * 0.22 + u * dx * 0.12, 1, dx * 0.22 + u * dz * 0.12)
       // Little light reaches the foot of a tuft.
       const light = v ? 1.2 : 0.62
       color.push(light, light, light * 0.96)
-      extra.push(k === 2 ? 1 : 0)
+      extra.push(k > 2 ? 1 : 0)
+      cushion.push(u < 0 === from < to ? 0 : 1, 0.36 * off * dz, -0.36 * off * dx)
     }
     index.push(base, base + 1, base + 2, base + 2, base + 1, base + 3)
-  }
+  })
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setAttribute('normal', new T.Float32BufferAttribute(normal, 3))
   g.setAttribute('color', new T.Float32BufferAttribute(color, 3))
   g.setAttribute('extra', new T.Float32BufferAttribute(extra, 1))
+  g.setAttribute('cushion', new T.Float32BufferAttribute(cushion, 3))
   g.setIndex(index)
   return g
 }
@@ -296,27 +370,30 @@ function sward() {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { grassViewer: viewer, grassExtent: extent })
     shader.vertexShader =
-      'attribute float kind, extra; uniform vec2 grassViewer; uniform float grassExtent; varying float grassCoverage;\n' +
+      'attribute float kind, extra; attribute vec3 cushion; uniform vec2 grassViewer; uniform float grassExtent; varying float grassCoverage;\n' +
       shader.vertexShader
         .replace(
           '#include <uv_vertex>',
           `#include <uv_vertex>
            // The upper part of most pictures is empty: leave it out.
-           float picture = mod(kind,4.);
-           float crop = picture<.5 ? .75 : picture<1.5 ? 1. : picture<2.5 ? .58 : .84;
-           vMapUv = vec2((vMapUv.x+picture)*.25,vMapUv.y*crop);`,
+           float picture = mod(kind,${pictures}.);
+           float crop = picture<.5 ? .75 : picture<1.5 ? 1. : picture<2.5 ? .58 : picture<3.5 ? .84 : .6;
+           vMapUv = vec2(((picture>3.5 ? cushion.x : vMapUv.x)+picture)/${pictures}.,vMapUv.y*crop);`,
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
            transformed.y *= crop;
-           // Snow buries most of the grass; here and there a tuft sticks out.
+           if (picture>3.5) transformed.xz += cushion.yz;
+           // Snow buries most of the grass; here and there the tips of a tuft
+           // stick out.
            float buried = fract(dot(instanceMatrix[3].xz,vec2(7.13,3.77)));
-           transformed *= 1.-cover.z*(mod(kind,4.)>2.5 || buried>.2 ? 1. : .42);
+           transformed *= 1.-cover.z*(abs(picture-3.)<.5 || buried>.26 ? 1. : .16);
+           transformed.y -= .15*cover.z;
            float off = length(instanceMatrix[3].xz-grassViewer);
            float thin = smoothstep(${thinning[0].toFixed(1)},${thinning[1].toFixed(1)},off);
-           // Kinds from 4 up are the tufts that go.
-           transformed.y *= kind>3.5 ? 1.-thin : (1.-thin*extra)*(1.+.08*thin);
+           // The second set of kinds are the tufts that go.
+           transformed.y *= kind>${pictures - 1}.5 ? 1.-thin : (1.-thin*extra)*(1.+.08*thin);
            transformed.xz *= 1.+.3*thin;
            grassCoverage = 1.-smoothstep(grassExtent-9.,grassExtent,off);
            transformed.y *= .35+.65*grassCoverage;`,
@@ -329,7 +406,7 @@ function sward() {
           `vec4 card = texture2D(map,vMapUv);
            card.rgb = min(card.rgb/max(card.a,.08),vec3(1.));
            // Thin blades would fade away in the smaller mip levels.
-           vec2 texel = vMapUv*vec2(2048.,384.);
+           vec2 texel = vMapUv*vec2(${512 * pictures}.,384.);
            float level = .5*log2(max(1.,max(dot(dFdx(texel),dFdx(texel)),dot(dFdy(texel),dFdy(texel)))));
            diffuseColor.a = card.a*(1.+.42*level);
            // Petals keep their own colour.
@@ -340,7 +417,8 @@ function sward() {
           '#include <alphatest_fragment>',
           `#include <alphatest_fragment>
            if (grassCoverage < .999 &&
-             fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > grassCoverage) discard;`,
+             fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))) > grassCoverage) discard;
+           ${edgewiseShader}`,
         )
         .replace(
           '#include <normal_fragment_begin>',
@@ -353,7 +431,7 @@ function sward() {
 
 /** Grass on roofs: `spots` with the way up and the colour of the turf there. */
 export function roofTurf(spots: readonly { at: T.Vector3; up: T.Vector3; tone: T.Color }[], size = 0.62) {
-  const shape = tuftShape(2), rng = random(911)
+  const shape = tuftShape(3), rng = random(911)
   const mesh = new T.InstancedMesh(shape, sward(), spots.length)
   const kind = new Float32Array(spots.length)
   const pose = new T.Matrix4(), turn = new T.Quaternion(), spin = new T.Quaternion(),
@@ -454,7 +532,7 @@ export function turf() {
   }
   // A patch is dense until its nearest corner is past the thinning.
   const dense = thinning[1] + corner + 1.6
-  const fields = [field(tuftShape(3), perPatch), field(tuftShape(2), sparse)] as const
+  const fields = [field(tuftShape(5), perPatch), field(tuftShape(3), sparse)] as const
 
   const live = new Map<string, { data: Blades; level: 0 | 1; mesh: T.InstancedMesh; x: number; z: number }>()
   /** The lens, a few metres behind the traveller. */

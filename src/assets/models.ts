@@ -2,6 +2,7 @@ import { TextureLoader } from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { fitTextures } from './texture-size.ts'
 
 export interface ModelSpec {
   url: string
@@ -43,10 +44,16 @@ export class Models {
     }
     let source = this.cache.get(id)
     if (!source) {
-      source = this.fetch(spec.url).catch((cause) => {
-        this.cache.delete(id)
-        throw new Error('Cannot load ' + id, { cause })
-      })
+      source = this.fetch(spec.url).then(
+        (asset) => {
+          fitTextures(asset.scene)
+          return asset
+        },
+        (cause) => {
+          this.cache.delete(id)
+          throw new Error('Cannot load ' + id, { cause })
+        },
+      )
       this.cache.set(id, source)
     }
     const asset = await source

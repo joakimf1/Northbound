@@ -261,7 +261,8 @@ function streamWater(time: T.IUniform<number>) {
           // Sunlight gathered by the ripples plays on the shallow bed.
           float net = pow(max(0.,1.-abs(fine.b-.52)*2.6),3.)*riffle;
           vec3 bedLight = light*vec3(.050,.046,.030)*net*clear*(1.-foam)*smoothstep(.03,.2,depth);
-          outgoingLight = seenLight+totalSpecular*(1.-foam)+sky*mirror+bedLight;
+          // A single ripple can catch the whole sun; keep it a spark, not a lamp.
+          outgoingLight = seenLight+min(totalSpecular,vec3(1.6))*(1.-foam)+sky*mirror+bedLight;
           float opacity0 = 1.-(1.-foam)*(1.-mirror)*clear;
           gl_FragColor = vec4(outgoingLight*seen,opacity0*seen);
           `,

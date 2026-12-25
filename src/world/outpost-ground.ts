@@ -1,8 +1,8 @@
-// Where feet and carts have worn the grass away in Vikstrand and Ironwood:
-// the common, the road through it, and a path to every door. The ground's
-// colour and the turf both follow it.
+// Where feet and carts have worn the grass away in Vikstrand and Ironwood,
+// the common, the road through it, and a path to every door, and round the
+// stops along the roads. The ground's colour and the turf both follow it.
 import { n, smooth } from './cove.ts'
-import { houses, iron, road, solids, vik } from './hrafnfjord.ts'
+import { houses, iron, road, sites, solids, vik, type Site } from './hrafnfjord.ts'
 
 type Path = readonly [x0: number, z0: number, x1: number, z1: number, half: number]
 type Yard = readonly [x: number, z: number, radius: number]
@@ -29,8 +29,14 @@ const towns = [
   town(iron, [[0, 0, 7], [-7.5, 1, 4.2], [-4.7, -10, 3], [6, 0, 3]], [[0, 0, 0, 14, 1.3], [0, 14, 0, 29, 2.6], [-3, 9, -3, 11, 1.6]]),
 ]
 
+/** How far from the middle of a stop people tread the ground, in metres. */
+const reach: Record<Site['kind'], number> = { camp: 3.5, kiln: 3.3, logs: 2.6, cart: 2.6, rack: 2.4, stone: 2, cache: 1.9, sign: 1.6 }
+const wear = (d: number, x: number, z: number) => 1 - smooth((d + 0.75 * n(x * 0.55, z * 0.55) + 0.2) / 1.5)
+
 /** How worn the ground is, from 0 in the grass to 1 on bare earth. */
 export function wornGround(x: number, z: number) {
+  const stop = sites.find((s) => Math.abs(x - s.x) < 6 && Math.abs(z - s.z) < 6)
+  if (stop) return wear(Math.hypot(x - stop.x, z - stop.z) - reach[stop.kind], x, z)
   const at = towns.find(({ centre }) => Math.hypot(x - centre.x, z - centre.z) < 42)
   if (!at) return 0
   let d = road(x, z).distance - 1.5
@@ -42,7 +48,7 @@ export function wornGround(x: number, z: number) {
   }
   // People keep close to the walls, too.
   for (const h of at.homes) d = Math.min(d, outside(h, x, z) - 0.05)
-  return 1 - smooth((d + 0.75 * n(x * 0.55, z * 0.55) + 0.2) / 1.5)
+  return wear(d, x, z)
 }
 
 /** Whether a wall or anything else solid stands here. */

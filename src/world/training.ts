@@ -15,6 +15,11 @@ export function addCourse(scene: T.Group) {
   grid.position.set(0, 0.905, 14)
   scene.add(grid)
 }
+/** Turns a sheet that faces +Z so that it lies on ground of these slopes. */
+export function layFlat(sheet: T.Object3D, east: number, south: number) {
+  sheet.rotation.set(-Math.PI / 2 - Math.atan2(south, Math.hypot(1, east)), 0, Math.atan(east), 'ZXY')
+}
+
 export function contactShadow(scene: T.Scene) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 64

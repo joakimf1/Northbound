@@ -137,8 +137,8 @@ export class Joinery {
     else this.piece(finish, p.clone().addScaledVector(Z, -d / 2), p.addScaledVector(Z, d / 2), X, Y, [w / 2, h / 2], c, { rough })
   }
 
-  /** A round log, a little crooked, with pale end grain. */
-  log(from: V, to: V, radius: number, color: Color, { sides = 9, joints = 3, crook = 0.06, caps = true, groove = 0.45 } = {}) {
+  /** A round log, a little crooked, with its year rings at the ends. */
+  log(from: V, to: V, radius: number, color: Color, { sides = radius < 0.07 ? 9 : 12, joints = 3, crook = 0.06, caps = true, groove = 0.45 } = {}) {
     if (this.plain) {
       if (from.distanceTo(to) < 0.5) return
       sides = 5
@@ -175,24 +175,41 @@ export class Joinery {
         list.index.push(a, b, a + 1, a + 1, b, b + 1)
       }
     if (!caps) return
+    // Poles and pegs are too thin to show their years.
+    const thin = this.plain || radius < 0.07
     for (const end of [0, joints]) {
-      const dir = end ? 1 : -1, middle = list.position.length / 3
-      p.copy(end ? to : from)
-      list.position.push(p.x + axis.x * dir * 0.012, p.y + axis.y * dir * 0.012, p.z + axis.z * dir * 0.012)
-      list.normal.push(axis.x * dir, axis.y * dir, axis.z * dir)
-      list.color.push(color.r * 0.95, color.g * 0.88, color.b * 0.8)
-      list.uv.push(offset, offset)
-      for (let i = 0; i <= sides; i++) {
-        const k = (base + end * row + i) * 3
-        list.position.push(list.position[k]!, list.position[k + 1]!, list.position[k + 2]!)
+      const dir = end ? 1 : -1, first = list.position.length / 3, middle = end ? to : from
+      // A point of the sawn end: `q` from the pith to the bark, at side `i`.
+      // The grain is laid in rings, so that the years show.
+      const point = (i: number, q: number, tone: number, turn = i / sides) => {
+        const k = (base + end * row + Math.floor(i)) * 3, bulge = 0.012 * (1 - q * q) * dir
+        p.set(list.position[k]!, list.position[k + 1]!, list.position[k + 2]!).sub(middle).multiplyScalar(q).add(middle).addScaledVector(axis, bulge)
+        list.position.push(p.x, p.y, p.z)
         list.normal.push(axis.x * dir, axis.y * dir, axis.z * dir)
-        list.color.push(color.r * 1.36, color.g * 1.32, color.b * 1.24)
-        const a = (i / sides) * Math.PI * 2
-        list.uv.push(offset + Math.cos(a) * radius * 3, offset + Math.sin(a) * radius * 3)
+        list.color.push(color.r * tone, color.g * tone * 0.96, color.b * tone * 0.9)
+        list.uv.push(offset + turn, offset + q * radius * across * 1.8)
       }
-      for (let i = 0; i < sides; i++)
-        if (dir < 0) list.index.push(middle, middle + 1 + i, middle + 2 + i)
-        else list.index.push(middle, middle + 2 + i, middle + 1 + i)
+      const face = (a: number, b: number, c: number) => (dir < 0 ? list.index.push(a, b, c) : list.index.push(a, c, b))
+      const rings = thin ? [1] : [1, 0.8]
+      for (const q of rings) for (let i = 0; i <= sides; i++) point(i, q, q < 1 || thin ? 1.24 : 0.74)
+      const inner = first + (rings.length - 1) * row, pith = first + rings.length * row
+      for (let i = 0; i < sides; i++) {
+        point(i, 0, 0.86, (i + 0.5) / sides)
+        face(pith + i, inner + i, inner + i + 1)
+        if (rings.length < 2) continue
+        face(inner + i, first + i, first + i + 1)
+        face(inner + i, first + i + 1, inner + i + 1)
+      }
+      if (thin) continue
+      // Split from the pith as it dried.
+      const at = Math.floor(offset * 97) % sides, split = list.position.length / 3
+      for (const [i, q] of [[at, 0.12], [at, 0.97], [at + 1, 0.97]] as const) point(i, q, 0.3)
+      const wide = 0.007 / radius, tip = split * 3 + 6
+      for (let c = 0; c < 3; c++) {
+        list.position[tip + c] = list.position[tip + c - 3]! + (list.position[tip + c]! - list.position[tip + c - 3]!) * Math.min(1, wide * 1.6)
+        for (const v of [0, 3, 6]) list.position[split * 3 + v + c]! += axis.getComponent(c) * dir * 0.003
+      }
+      face(split, split + 1, split + 2)
     }
   }
 
@@ -415,7 +432,7 @@ export class Joinery {
       }
       // The turf log and its hooks.
       const r = 0.075
-      this.log(at(-roof.length / 2 - 0.08, s + 0.03, 0.085), at(roof.length / 2 + 0.08, s + 0.03, 0.085), r, this.tone(palette.grey), { sides: 8, joints: 4, groove: 0.1 })
+      this.log(at(-roof.length / 2 - 0.08, s + 0.03, 0.085), at(roof.length / 2 + 0.08, s + 0.03, 0.085), r, this.tone(palette.grey), { sides: 12, joints: 4, groove: 0.1 })
       for (let i = 0; !this.plain && i < Math.max(3, roof.length / 1.5); i++) {
         const n = Math.max(3, Math.ceil(roof.length / 1.5))
         const u = roof.length * ((i + 0.5) / n - 0.5) * 0.98
