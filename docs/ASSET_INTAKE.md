@@ -239,3 +239,9 @@ One-off changes to the item models. Each tool writes over its file and says how 
 - `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
 
 `items/pictures.webp` (2048 × 1536, 48 pictures, 0.4 MB) is drawn by `tools/item-pictures.mjs` with the light in `src/items/picture-light.ts`: weapons, shield and helmet are the game's models, clothes are cut from the figures without neck and hands, food and goods are modelled in `tools/item-pictures/goods.ts`. Run it again after changing an item model. It uses these from Poly Haven, all CC0, as sources only: the textures `hessian_230`, `brown_leather`, `pine_bark` and `rough_wood`, and the models `wooden_bowl_02` and `garden_gloves_01` (given other colours). Nothing from the owner's reference picture is used.
+
+## Huldra of the grove, 2026-12-25
+
+Original Northbound character. The mesh, skin weights, colours, tiled textures and poses were authored for this project. No external models, textures or clips are included. The asset follows the project's terms. Rebuild from the repository root with `node tools/huldra/build.mjs` after installing the existing dependencies. The script uses millimetres, exports metres facing +Z and packs the GLB with meshopt.
+
+`public/assets/characters/huldra.glb` is 2,138,732 bytes with 219,417 triangles, seven material groups and 16 joints. The pose controller in `src/hollows/huldra.ts` drives the joints at runtime. Load the file only for a manifestation in the grove. The model is detailed for close encounters and currently has one level of detail. See [character study](review/huldra/README.md).

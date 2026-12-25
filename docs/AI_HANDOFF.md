@@ -8,6 +8,11 @@ This is a permanent workflow rule, not a new gameplay milestone or a change to t
 
 ## Resume here
 
+**Huldra of the grove** (Codex, `codex/huldra-of-the-grove`, 2026-12-25). Stacked on #141 at 7ad9a66, after #140.
+- `tools/huldra/build.mjs` creates the original skinned character in `public/assets/characters/huldra.glb`. `hollows/huldra.ts` drives her gaze, blinking, gestures, turning steps, hair and tail. `spirits.ts` now lets her finish the turn after the first gift. The same encounter, offering, ring and save rules apply.
+- Typecheck, build (existing chunk warning), seven targeted unit files and the Chromium grove walkthrough passed. Checked approach, drawing the bow, return, speaking and departure. See [close views and game frames](review/huldra/README.md).
+- The smile is sculpted. Hair and cloth use joint motion. One detailed mesh at all visible ranges. Next check frame time and close camera angles on hardware, especially when turning.
+
 **Oaths of the Drowned Halls** (Codex, `codex/oaths-of-the-howe`, 2026-12-25). Stacked on #140 at c2cd187. Merge #140 first and check the new base before merging this branch.
 - `hollows/` adds the optional troll duel, sculpted face, Huldra's lights and two carved verse locks. `main.ts` connects the weapon, guard and HUD. The two wearable rings use existing save and item paths. See [screenshots, keys and review starts](review/oaths/README.md).
 - Typecheck and build passed with the existing chunk warning. All 126 unit files passed before final art refinements. Rechecked the rig, trial saves, both walking routes and a save from #140. The targeted Chromium test covered a sword hit and retreat with draws stubbed. Captured rendered frames separately.
