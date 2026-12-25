@@ -13,7 +13,7 @@ import { residents } from '../world/roster.ts'
 import { hasHolding } from '../world/holding-state.ts'
 import { sigrid } from '../world/market-day.ts'
 import { hallBuilt, holdingCount, takeGoods } from './longhouse.ts'
-import { ownedId, ownedIds } from './owned.ts'
+import { ownedId, ownedIds, storeWork } from './owned.ts'
 import { goods } from './traders.ts'
 
 export { ownedId }
@@ -123,7 +123,7 @@ export const improvements: readonly Improvement[] = [
     silver: 140,
     materials: [{ item: goods.board, count: 8 }],
     effect: 'The smallholding chest holds 30 stacks instead of 12.',
-    requires: (game) => hasHolding(game),
+    requires: (game) => hasHolding(game) && !game.deltas.has(storeWork),
     say: 'Raised on posts, so the damp and the mice stay out. Your chest goes inside, and there is room for a season’s work around it.',
   },
   {

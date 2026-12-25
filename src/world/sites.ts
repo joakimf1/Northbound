@@ -1,3 +1,4 @@
+import { lots } from './farm-layout.ts'
 import {
   house,
   shed,
@@ -15,6 +16,7 @@ export const sites = [
   { id: 'ravnhavn:site/boatyard', x: 4.85, z: 5.5, w: 1.75, d: 4.5, h: 1.15 },
 ] as const
 const parcels = [
+  ...lots,
   ...sites,
   // The hall plus a margin for its roof overhang and eaves drip.
   { x: hall.x, z: hall.z, w: hall.w + 1.6, d: hall.d + 1.6 },

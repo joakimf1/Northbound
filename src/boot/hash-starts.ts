@@ -2,6 +2,7 @@
 // Game runs them again, so a reload or a new game starts in the same place.
 // Browser tests and review screenshots depend on these: keep every hash.
 
+import { farmReview } from './farm-review.ts'
 import { yard } from '../character/sparring-partner.ts'
 import { nextNightOut } from '../combat/outlaw.ts'
 import { lines } from '../economy/caravans.ts'
@@ -54,6 +55,9 @@ export const reviewViews: Record<
   // Along the pier → market → holding route (docs/RAVNHAVN_LAYOUT.md).
   'view-pier': { x: 0, z: 3, yaw: Math.PI, pitch: 0.21 },
   'view-market': { x: 0, z: 9, yaw: -2.53, pitch: 0.25 },
+  farmstead: { x: -5.15, z: 64.45, yaw: Math.PI, pitch: .3 },
+  'view-farmstead': { x: -21.8, z: 70, yaw: 2.92, pitch: .19 },
+  'view-wharf': { x: -12.8, z: 2.7, yaw: .08, pitch: .32 },
   'view-holding': { x: -5.9, z: 63.85, yaw: 2.76, pitch: 0.25 },
   // Over the footbridge toward the longhouse, and inside by the hearth.
   'view-hall': { x: 5.2, z: 14.2, yaw: -1.35, pitch: 0.12 },
@@ -80,6 +84,9 @@ export const reviewViews: Record<
 
 /** Starts that set a time or a place of their own; a review view may follow. */
 export const starts: Record<string, (host: StartHost) => void> = {
+  farmstead: ({ game }) => farmReview(game),
+  'view-farmstead': ({ game }) => farmReview(game, true),
+  'view-wharf': ({ game }) => farmReview(game, true),
   armoury: ({game,place,height,aim})=>{
     for(const name of ['bearded-axe','dane-axe','hunting-spear','javelin'])
       game.bag.inventory.addAll({item:'northbound:'+name,count:1})

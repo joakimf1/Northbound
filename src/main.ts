@@ -105,6 +105,7 @@ import { deck, lab, spawn } from './world/course.ts'
 import { addVale } from './world/vale.ts'
 import { followSkyline } from './world/mountains.ts'
 import { farmAnimals } from './world/animals.ts'
+import { farmyard } from './world/farmyard.ts'
 import { addProps } from './world/props.ts'
 import { exposure, travelWear } from './character/travel-wear.ts'
 import { hutDistance } from './world/cove.ts'
@@ -364,6 +365,7 @@ async function start() {
   const hallView = longhouseView(scene, windTime)
   // Sheep and hens at the smallholding and ravens on the roofs.
   const animals = farmAnimals(scene, vale.land.height)
+  const farm = farmyard(scene, game, vale.land.height, solids => outside.setFarm(solids))
   const listenDir = new V3()
   let dummy: Awaited<ReturnType<typeof loadDummy>> | undefined
   loadDummy(scene)
@@ -452,7 +454,7 @@ async function start() {
   /** Residents, Brand, road traffic and an outlaw who has stepped out are solid; the fixed tick moves their colliders. */
   const solidBodies = () => {
     const foe = foes.bodies()
-    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...foe.outlaw]
+    return [...(residents?.bodies() ?? []), ...foe.brand, ...watch.bodies(), ...traffic.bodies(), ...frontier.life.bodies(), ...fair.folk.bodies(), ...farm.bodies, ...foe.outlaw]
   }
   // Test starts by URL hash (src/boot/hash-starts.ts); New Game keeps them.
   const startFrom = (hash: string) =>
@@ -1068,6 +1070,7 @@ async function start() {
     }
     holding.update(pose, motor === outside && preview === 'Live' && !panels.anyOpen('holding'))
     vale.holding.update(roofFixed(game), timberLeft(game) > 0)
+    farm.update(pose, outsideVisible, frame, time.value)
     vale.barley.update(barleyStage(game))
     winterIce.update(cycle.clock.state.seconds, pose, holesIn(game), field.active?.kind === 'chisel', motor === outside)
     water.material.uniforms.iced!.value = Number(iceOn(cycle.clock.state.seconds) !== 'none')
@@ -1288,7 +1291,7 @@ async function start() {
         const brand = body.id === 'sparring-partner'
         if (!hidden && !brand) continue
         const root =
-          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? residents?.group.getObjectByName(body.id)
+          foes.root(body.id) ?? traffic.actor(body.id) ?? frontier.life.actor(body.id) ?? fair.folk.actor(body.id) ?? farm.actor(body.id) ?? residents?.group.getObjectByName(body.id)
         if (root) root.visible = !hidden && Math.hypot(body.x - pose.x, body.z - pose.z) < 90
       }
     health(frame,pose,outsideVisible && !onBoat && preview==='Live' && !panels.anyOpen(),arms.strike)

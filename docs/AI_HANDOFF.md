@@ -1,4 +1,4 @@
-# Northbound handoff — 2026-12-22
+# Northbound handoff — 2026-12-24
 
 ## Standing owner instruction — research first (2026-12-23)
 
@@ -9,6 +9,12 @@ This is a permanent workflow rule, not a new gameplay milestone or a change to t
 ## Resume here
 
 PR #131 (the whole graphics pass, parts 1 to 4 below), PR #132 (the respawn fix), PR #133 (compass, hunting camp and stone), PR #134 (market day and ice fishing, deff065), PR #135 (bodies for outlaws, outpost residents and market visitors, 68f26e4) and PR #136 (fighting, the inventory, the mist and the developer tools, 5214b25) are merged into main.
+
+Round 2 starts after #144. Keep the farm actor lookup with the updated camera check. PR #136 merged as 5214b25. **Farmstead** (Codex, `codex/farmstead`, 2026-12-24) implements the owner's request for building, labour, livestock and a settlement.
+- From the chest or bench choose Manage farm. See [Property](PROPERTY.md#expanding-the-holding) for the proposed balance, design references and test starts. [Screenshots](review/farmstead/README.md) show the yard and pier.
+- `economy/farm.ts` and `estate.ts` settle projects, Inga's shifts, sheep and settlement deliveries. The existing storehouse and Arne still work. `world/farm-*.ts`, `farmyard.ts`, `motor.ts` and `main.ts` cover geometry, people and collision. The holding panel, farm book, journal, tips and review starts expose them.
+- Checked typecheck, production build (existing chunk-size warning), all 124 unit test files, then six targeted files including the new Rapier crossing test. The farm Playwright scenario passed in Chromium. Visually checked the finished smithy, stable and pier in SwiftShader. No full browser suite or physical phone test.
+- Limits and next review. Fixed plots, doorstep interaction, one breeding species, two households with daytime animations. No enterable new interiors or autonomous settler routes. Playtest costs and timing and check the courtyard on a real GPU. No merge or deployment in this task.
 
 **Integration round 1, 2026-12-25**. #136, #137 and #138 merged. Integrated the existing Northbound save work (d9f113a), livestock, fish and trade tests (0dd6c7d), then graphics and rendering work (56e63df). No new dependencies or external assets. See the existing graphics notes below and [review](review/2026-12-24/README.md).
 - Typecheck, build, 15 targeted unit files and all three Chromium storage tests passed. Vite still reports the chunk warning. Check graphics again in the combined playtest. Next integrate #139 then the four Drowned Halls PRs.

@@ -9,6 +9,7 @@
 import type { GameState } from '../save/session.ts'
 import { SECONDS_PER_DAY, dateOf } from '../simulation/calendar.ts'
 import { chestInventory, hasHolding, saveChest } from '../world/holding-state.ts'
+import { farmDayEnd, silver } from './farm.ts'
 import { dayOfWork, hand, works } from './farmhand.ts'
 import { owns } from './improvements.ts'
 import { cycle, voyageEnds } from './knarr.ts'
@@ -23,6 +24,7 @@ const ledgerSize = 8
 const batch = 120
 
 const names: Record<string, [string, string]> = {
+  [silver]: ['silver', 'silver'],
   [goods.barley]: ['barley', 'barley'],
   [goods.driedFish]: ['dried fish', 'dried fish'],
   [goods.timber]: ['pine timber', 'pine timber'],
@@ -105,6 +107,16 @@ export function settleEstate(game: GameState): string[] {
       for (const [item, count] of Object.entries(dayOfWork(game, h.job, day)))
         if (count) made[item] = (made[item] ?? 0) + count
     if (h && day === h.through) ended = true
+    if (holding) {
+      for (const line of farmDayEnd(game, day, made)) {
+        write(game, day, line)
+        news.push(line)
+      }
+      if (chest?.capacity === 12 && owns(game, 'storehouse')) {
+        saveChest(game, chest)
+        chest = chestInventory(game)
+      }
+    }
     const into: string[] = []
     for (const [item, count] of Object.entries(made)) {
       const fits = chest ? Math.min(count, chest.room({ item, count })) : 0
