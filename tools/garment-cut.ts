@@ -29,9 +29,9 @@ const rules: Record<string, (s: Spot) => Part> = {
     if (y > 1.4 && side < 0.035 && z > 0.05 && skin) return 'head'
     return y > 1.12 && !blue && r - b > 16 ? 'cape' : 'top'
   },
-  'npc-peasant': ({ y, r, g, b, skin, wrist, ring }) =>
+  'npc-peasant': ({ x, y, z, r, g, b, skin, wrist, ring }) =>
     (wrist > 0.93 && skin) || wrist > 1.3 ? 'hand'
-    : y > 1.47 || (y > 1.33 && ring < 0.11 && (skin || r < 60)) ? 'head'
+    : y > 1.55 || (y > 1.455 && z > 0 && Math.abs(x) < 0.05) || (y > 1.33 && ring < 0.14 && ((r > 125 && r - g > 26) || r < 60)) ? 'head'
     : y < 0.69 || (y < 0.75 && r < 118 && r - g < 15 && r - b < 40 && r > 70) ? 'legs' : 'top',
   'npc-settler-woodsman': ({ y, r, skin, wrist, ring }) =>
     (wrist > 0.95 && skin) || wrist > 1.25 ? 'hand'
@@ -56,7 +56,7 @@ const rules: Record<string, (s: Spot) => Part> = {
   // The braid of his beard goes with the head and leaves a slit at the neck.
   'npc-chieftain': ({ x, y, z, r, g, b, skin, wrist, ring }) =>
     (wrist > 0.85 && skin && r > 150) || wrist > 1.2 ? 'hand'
-    : y > 1.655 || (y > 1.55 && ring < 0.09 && r - b <= 60) ? 'head'
+    : y > (z < -0.05 && r - b > 55 ? 1.664 : 1.655) || (y > 1.55 && ring < 0.09 && r - b <= 60) ? 'head'
     : y > 1.33 && Math.abs(x) < 0.034 && z > 0.09 && r - b < 45 && r - g < 32 ? 'head'
     : y < 0.69 || (y < 0.74 && b > r) ? 'legs' : 'top',
   'npc-merchant': ({ x, y, z, r, g, b, skin, wrist, ring }) =>

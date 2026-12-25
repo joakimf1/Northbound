@@ -49,16 +49,16 @@ test('he keeps all of his own until something else is chosen, and each thing com
   assert.deepEqual(without({ beard: 'Long' }), [])
 })
 
-test('whatever a look puts on him is in its file, on joints he has and with whole weights', async () => {
+test('whatever a look puts on him is in its file, on joints he has, with whole weights and lit', async () => {
   const { scene } = await traveller(), joints = new Set((scene.getObjectByName('char1') as SkinnedMesh).skeleton.bones.map((bone) => bone.name.replace(/^mixamorig/, '')))
   const seen = new Set<string>()
   for (const { file, mesh } of looks.flatMap((look) => plan(look).pieces)) {
     const id = file + ':' + mesh
     if (seen.has(id)) continue
     seen.add(id)
-    const { scene: made } = await rigAsset(file), geometry = (made.getObjectByName(mesh) as Mesh | undefined)?.geometry, names = made.userData.joints as string[]
+    const { scene: made } = await rigAsset(file), piece = made.getObjectByName(mesh) as Mesh | undefined, geometry = piece?.geometry, names = made.userData.joints as string[]
     assert.ok(geometry?.index && geometry.hasAttribute('uv') && geometry.hasAttribute('normal'), id)
-    const { skinIndex, skinWeight } = geometry.attributes
+    const { index, attributes: { position, normal, skinIndex, skinWeight } } = geometry
     for (let i = 0; i < skinWeight!.count; i++) {
       let sum = 0
       for (let k = 0; k < 4; k++) {
@@ -67,6 +67,14 @@ test('whatever a look puts on him is in its file, on joints he has and with whol
         if (share > 0) assert.ok(joints.has(names[skinIndex!.getComponent(i, k)]!), id)
       }
       assert.ok(Math.abs(sum - 1) < 0.02, `${id} ${i}: ${sum}`)
+    }
+    made.updateMatrixWorld(true)
+    // A corner without a direction is black in any light; a sliver of no breadth does not show.
+    const at = [0, 1, 2].map(() => new Vector3()) as [Vector3, Vector3, Vector3], n = new Vector3()
+    for (let t = 0; t < index!.count; t += 3) {
+      at.forEach((p, k) => p.fromBufferAttribute(position!, index!.getX(t + k)).applyMatrix4(piece!.matrixWorld))
+      const [a, b, c] = at, wide = b.sub(a).cross(c.sub(a)).length()
+      if (wide > 2e-6) for (let k = 0; k < 3; k++) assert.ok(n.fromBufferAttribute(normal!, index!.getX(t + k)).length() > 0.5, `${id} ${t + k}`)
     }
   }
   const all: Growth[] = [...Object.values(hairstyles), ...Object.values(beards)]

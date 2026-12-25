@@ -50,5 +50,5 @@ for (const choice of Object.keys(trousers) as Appearance['trousers'][])
   clothes['trousers-' + choice] = async () => ({ turn: [4, 20, 0], item: await wearing({ tunic: 'Mail', trousers: choice },
     () => choice === 'Travelling' ? [skin('legs'), worn('worn:thighs')] : [worn('worn:legs')]) })
 for (const cloak of Object.keys(mantles) as Appearance['cloak'][]) if (cloak !== 'None')
-  clothes['cloak-' + cloak] = async () => ({ turn: cloak === 'Fur' || cloak === 'Leather' ? [6, -22, 0] : [0, 205, 0], item: await wearing({ cloak },
-    () => cloak === 'Fur' ? [skin('cape', 'clasp')] : [skin('clasp'), worn('worn:yoke'), ...(cloak === 'Leather' ? [] : [worn('traveller:cloak')])]) })
+  clothes['cloak-' + cloak] = async () => ({ turn: cloak === 'Fur' ? [6, -22, 0] : [0, 205, 0], item: await wearing({ cloak },
+    () => cloak === 'Fur' ? [skin('cape', 'clasp')] : [skin('clasp'), worn('worn:yoke'), worn('traveller:cloak')]) })

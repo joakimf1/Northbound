@@ -1,6 +1,7 @@
 import { fabric, travelWear } from './travel-wear.ts'
 import { expression } from './expression.ts'
-import { cloaks, girth, yokeCloth, type Cloak } from './cloaks.ts'
+import { build, deep, girth, type Build } from './builds.ts'
+import { cloakCloth, cloaks, type Cloak } from './cloaks.ts'
 import { trousers, tunics, type Trousers, type Tunic } from './clothes.ts'
 import { bath, bathing, dyeOf, dyes, ownFur, ownTrousers, type Bath, type Dye } from './dyes.ts'
 import { dresser, type Tailor } from './garments.ts'
@@ -11,7 +12,6 @@ import {
 } from './looks.ts'
 import { Color, Vector4, MathUtils, MeshStandardMaterial, SkinnedMesh, type Object3D } from 'three'
 
-export const build = { Lean: -.11, Regular: 0, Broad: .12, Stout: .21 }
 export interface Appearance {
   hairstyle: Hairstyle
   hair: HairColour
@@ -19,7 +19,7 @@ export interface Appearance {
   beardColour: BeardColour
   complexion: Complexion
   eyes: EyeColour
-  build: keyof typeof build
+  build: Build
   tunic: Tunic
   /** The dyes of his tunic, trousers and cloak. */
   cloth: Dye
@@ -190,7 +190,7 @@ export function travellerAppearance(model: Object3D, changed?: () => void) {
     let cloth: MeshStandardMaterial
     if (stuff === 'hair') cloth = strands(source, tints.hair)
     else if (stuff === 'beard') cloth = strands(source, tints.beard, face)
-    else if (stuff === 'yoke') cloth = yokeCloth(look.cloak, dyes[dye])
+    else if (stuff === 'yoke') cloth = cloakCloth(look.cloak, dyes[dye])
     else soil(cloth = source.clone(), bath(file.replace('garment-', '') + ':' + mesh, dye))
     made.set(id, cloth)
     return cloth
@@ -216,7 +216,7 @@ export function travellerAppearance(model: Object3D, changed?: () => void) {
     colours.legs.value.copy(dyeOf(style.trouserDye, ownTrousers))
     colours.fur.value.copy(dyeOf(style.cloakDye, ownFur))
     void wear({
-      ...style, breadth: build[style.build], cloakDye: dyes[style.cloakDye], dyes: style.cloth + style.trouserDye,
+      ...style, cloakDye: dyes[style.cloakDye], dyes: style.cloth + style.trouserDye,
       marked: style.hair !== 'Flax' || beardHue !== 'Flax' || style.complexion !== 'Fair'
         || (style.trousers === 'Travelling' && style.trouserDye !== 'Made') || (style.cloak === 'Fur' && style.cloakDye !== 'Made'),
     }).then((other) => { if (other) changed?.() })
@@ -229,7 +229,7 @@ export function travellerAppearance(model: Object3D, changed?: () => void) {
         * smooth(z,.04,.085) * (1-smooth(side,.035,.075))
       const width = girth(build[style.build], x, y)
       const length = longer * jaw
-      pos.setXYZ(i, x*(1+width), y-length, z*(1+width*.78)+length*.35)
+      pos.setXYZ(i, x*(1+width), y-length, z*(1+width*deep)+length*.35)
     }
     pos.needsUpdate = true
   }

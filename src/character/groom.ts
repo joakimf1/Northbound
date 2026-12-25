@@ -56,9 +56,9 @@ export function bareSkin(source: MeshStandardMaterial, { skin }: Tints, tint: Ti
       .replace('#include <map_fragment>', `
         vec4 bare = texture2D(map, vMapUv);
         float grown = max(texture2D(cover, vMapUv).r, stubble * texture2D(growth, vMapUv).r);
-        // Each hair has a growth it comes with; from afar they are one shade.
+        // Each hair has a growth it comes with, and all are there when it is dense; from afar they are one shade.
         float far = length(fwidth(vMapUv)) * 512.;
-        float hairs = mix(smoothstep(bare.a - .12, bare.a + .12, grown * 1.24 - .12), grown, smoothstep(.7, 2.2, far));
+        float comes = min(bare.a, .8), hairs = mix(smoothstep(comes - .12, comes + .12, grown * 1.24 - .12), grown, smoothstep(.7, 2.2, far));
         diffuseColor.rgb = mix(bare.rgb * complexion, tint * .55, hairs * .93);
       `)
       // As shiny as his own skin and hair.

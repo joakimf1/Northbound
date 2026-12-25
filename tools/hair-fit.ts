@@ -180,6 +180,38 @@ export function tidy(alpha: Sheet, { on, at }: Drawn, lone: Within) {
   }
 }
 
+/**
+ * Mends it triangle by triangle, across the bits of its picture: what is clear
+ * in the midst of hair, no more than `light` square metres, is a light lock,
+ * unless it is cut away. Hair with only clear cloth round it hangs on nothing.
+ * Gives the cloth without that.
+ */
+export function mend(cloth: Cloth, alpha: Sheet, within: Within, light = 0.0001) {
+  const { index, uv, at } = cloth, near = neighbours(index, cloth.weld()), fills = new Set<number>(), drops = new Set<number>(), skin = new Set<number>()
+  const shows = near.map((_, t) => [0, 1, 2, 3].some((k) => {
+    const [u, v] = [0, 1].map((way) => [0, 1, 2].reduce((sum, c) => sum + uv[index[t * 3 + c]!]![way]! * (k === 3 ? 1 / 3 : k === c ? 0.8 : 0.1), 0))
+    return alpha.read(u!, v!, 0) > 0.5
+  }))
+  const area = (some: Iterable<number>) => Array.from(some).reduce((sum, t) => {
+    const [a, b, c] = [0, 1, 2].map((k) => at[index[t * 3 + k]!]!) as [Vector3, Vector3, Vector3]
+    return sum + b.clone().sub(a).cross(c.clone().sub(a)).length() / 2
+  }, 0)
+  const cut = (t: number) => [0, 1, 2].some((k) => within(at[index[t * 3 + k]!]!) < 0), most = 0.01 * area(near.keys()), seen = new Set<number>()
+  shows.forEach((hair, first) => {
+    if (seen.has(first)) return
+    const bit = new Set([first])
+    for (const t of bit) for (const o of near[t]!) if (shows[o] === hair) bit.add(o)
+    const goes = hair ? area(bit) < most && drops : area(bit) > light || [...bit].some((t) => near[t]!.length < 3 || cut(t)) ? skin : fills
+    for (const t of bit) { seen.add(t); if (goes) goes.add(t) }
+  })
+  // And what is half of it.
+  for (const t of [...fills]) for (const o of near[t]!) if (!near[o]!.some((n) => skin.has(n))) fills.add(o)
+  texels(cloth, alpha.size, (i, t) => { if (fills.has(t / 3)) alpha.data[i] = 1 })
+  const out = cloth.copy()
+  out.index = out.index.filter((_, i) => !drops.has(Math.floor(i / 3)))
+  return out.tidy()
+}
+
 /** Its strands as light and dark round one mean, as strong as asked for, ready for a file. */
 export async function pictures({ base, normal, on }: Drawn, contrast: number, quality = 82) {
   const n = base.size * base.size, logs: number[] = []

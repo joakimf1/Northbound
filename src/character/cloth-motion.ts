@@ -1,4 +1,6 @@
-import { Float32BufferAttribute, MathUtils, MeshStandardMaterial, type BufferAttribute, type SkinnedMesh, type Object3D, type Vector3 } from 'three'
+import { BufferAttribute, MathUtils, MeshStandardMaterial, type SkinnedMesh, type Object3D, type Vector3 } from 'three'
+import { beside, gathered, over, passes, type Held } from './cloak-held.ts'
+import type { Feeler } from './under-cloak.ts'
 import type { Pose } from './motor.ts'
 
 type Motion = Pick<Pose, 'forward' | 'side' | 'yaw' | 'turn' | 'vy'>
@@ -46,75 +48,63 @@ export function clothMotion(rows: number) {
 type Advance = ReturnType<typeof clothMotion>['advance']
 const panels = new WeakMap<Object3D, (...of: [...Parameters<Advance>, under?: readonly Vector3[], held?: readonly Held[]]) => void>()
 
-/** Metres: how thick what is under a cloak is, and how far to the side of it the cloth is lifted. */
-const bulk = .026, tent = .15
-/**
- * How far back the cloth must be at `x`, `y` to go over `line`, through what
- * hangs at his belt; it comes down gently to the sides. All at rest.
- */
-export function over(line: readonly Vector3[], x: number, y: number, free: number) {
-  let z = free
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1]!, b = line[i]!, [dx, dy] = [b.x - a.x, b.y - a.y]
-    // The nearest place on it as one sees it from behind.
-    const t = MathUtils.clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
-    const beside = Math.hypot(x - a.x - t * dx, y - a.y - t * dy)
-    if (beside >= tent) continue
-    const lift = free - (a.z + t * (b.z - a.z) - bulk)
-    if (lift > 0) z = Math.min(z, free - lift * (1 - MathUtils.smoothstep(beside, bulk * .7, tent)))
-  }
-  return z
-}
+/** How much room the cloth has over his clothes. */
+export const gap = .009
+/** How steeply it can go outwards `far` metres down from the cloth it is sewn to: it bends, and does not stand out like a shelf. */
+export const slope = (far: number) => Math.min(.9, .3 + 5 * far)
+/** What he has on under a cloak, and the way out of the cloth that is sewn to along the top. */
+export interface Lining { under: Feeler; seam: readonly Vector3[] }
 
-/** A place on a cloak as it hangs free behind him, and where that is held in to him. */
-export interface Held { x: number; y: number; to: Vector3 }
-/** Metres from where it is held to where it hangs free: to the sides, above and below. */
-const eases = { aside: .12, above: .2, below: .3 }
-/** The shape of a cloak that hangs like `free` but is held in places, and how fast it is there: 1 where it is held. */
-export function gathered(free: Pick<BufferAttribute, 'count' | 'getX' | 'getY' | 'getZ'>, held: readonly Held[]) {
-  const shape = new Float32Array(free.count * 3), fast = new Float32Array(free.count)
-  for (let i = 0; i < free.count; i++) {
-    const [x, y, z] = [free.getX(i), free.getY(i), free.getZ(i)]
-    let sum = 0, near = 1, dx = 0, dy = 0, dz = 0
-    for (const h of held) {
-      const far = Math.hypot((x - h.x) / eases.aside, (y - h.y) / (y < h.y ? eases.below : eases.above))
-      if (far >= 1) continue
-      const share = (1 - far) ** 4
-      sum += share
-      near = Math.min(near, far)
-      dx += share * (h.to.x - h.x)
-      dy += share * (h.to.y - h.y)
-      dz += share * h.to.z
+/** Moves the first `rows` and `cols` of `panel`; what comes after them stays with the cloth it is sewn to. */
+export function rigCloth(panel: SkinnedMesh, rows: number, cols: number, lining: Lining) {
+  const motion = clothMotion(rows), { under, seam } = lining
+  const position = panel.geometry.getAttribute('position'), normal = new BufferAttribute(new Float32Array(position.count * 3), 3)
+  const at = position.array as Float32Array, free = at.slice(), stride = cols + 1
+  let rest = free, fast: Float32Array | undefined, by: readonly Held[] | undefined, past: readonly Vector3[] | undefined
+  function light() {
+    const out = normal.array
+    for (let row = 0, i = 0; row <= rows; row++) for (let col = 0; col <= cols; col++, i += 3) {
+      const a = i - (col && 3), b = i + (col < cols ? 3 : 0), c = i - (row && stride * 3), d = i + (row < rows ? stride * 3 : 0)
+      const [ax, ay, az] = [at[b]! - at[a]!, at[b + 1]! - at[a + 1]!, at[b + 2]! - at[a + 2]!], [dx, dy, dz] = [at[d]! - at[c]!, at[d + 1]! - at[c + 1]!, at[d + 2]! - at[c + 2]!]
+      let x = ay * dz - az * dy, y = az * dx - ax * dz, z = ax * dy - ay * dx
+      const long = Math.sqrt(x*x + y*y + z*z) || 1
+      // As one with the cloth above, which has the light of its own.
+      if (row < 5) {
+        const its = seam[col]!, share = 1 - MathUtils.smoothstep(row, 0, 5)
+        x += (its.x * long - x) * share
+        y += (its.y * long - y) * share
+        z += (its.z * long - z) * share
+      }
+      const whole = row < 5 ? Math.sqrt(x*x + y*y + z*z) || 1 : long
+      out[i] = x / whole
+      out[i + 1] = y / whole
+      out[i + 2] = z / whole
     }
-    const by = 1 - MathUtils.smoothstep(near, .12, 1)
-    fast[i] = by
-    // In to him, never out.
-    shape.set(sum ? [x + by * dx / sum, y + by * dy / sum, Math.max(z, z + by * (dz / sum - z))] : [x, y, z], i * 3)
+    normal.needsUpdate = true
   }
-  return { shape, fast }
-}
-
-export function rigCloth(panel: SkinnedMesh, rows: number, cols: number) {
-  const motion = clothMotion(rows)
-  const pos = panel.geometry.getAttribute('position')
-  const free = pos.clone(), stride = cols + 1
-  let rest = free, fast: Float32Array | undefined, by: readonly Held[] | undefined
+  for (let v = (rows + 1) * stride; v < position.count; v++) normal.setXYZ(v, ...seam[v % stride]!.toArray())
+  panel.geometry.setAttribute('normal', normal)
+  light()
   // Transport each row from the previous one. Preserve the tailored pleats,
   // asymmetric lengths and material coordinates of the original panel.
   let clock = 0
-  panels.set(panel, (dt, pose, wind, seated, wet = 0, under, held) => {
+  panels.set(panel, (dt, pose, wind, seated, wet = 0, sheath, held) => {
     motion.advance(dt, pose, wind, seated, wet)
-    if (held !== by) {
-      const now = held && gathered(free, held)
+    if (held !== by || sheath !== past) {
+      const shape = sheath && passes(sheath) ? beside(free, rows, cols, sheath) : free, now = held && gathered(new BufferAttribute(shape, 3), held)
       by = held
+      past = sheath
       fast = now?.fast
-      rest = now ? new Float32BufferAttribute(now.shape, 3) : free
+      rest = now?.shape ?? shape
     }
+    const line = sheath && !passes(sheath) ? sheath : undefined
     const mat = panel.material
     if (mat instanceof MeshStandardMaterial) {
-      mat.roughness = .94 - .3*wet
+      const dry: number = mat.userData.dry ??= mat.roughness
+      mat.roughness = dry - .3*wet
       mat.color.setScalar(1 - .34*wet)
     }
+    under.move(dt)
     // Crosswind travels diagonally across the hem. Keep the centre
     // behind the hip when stepping backwards or turning in place.
     clock += Math.min(dt, .1)
@@ -123,37 +113,34 @@ export function rigCloth(panel: SkinnedMesh, rows: number, cols: number) {
       const pitch = motion.pitch[row]!, roll = motion.roll[row]!
       const dx = Math.sin(roll) * Math.cos(pitch)
       const dy = Math.cos(roll) * Math.cos(pitch)
-      const dz = Math.sin(pitch)
-      for (let i = row * stride; i < (row + 1) * stride; i++) {
-        const above = i - stride
-        const length = rest.getY(above) - rest.getY(i)
-        const u = i % stride / cols
-        const t = row / rows
+      const dz = Math.sin(pitch), t = row / rows
+      for (let col = 0; col <= cols; col++) {
+        const v = row * stride + col, i = v * 3, above = i - stride * 3, u = col / cols
+        const length = rest[above + 1]! - rest[i + 1]!, from = at[above + 2]!
         const fold = flutter*t*t*(.35 + .65*Math.abs(u*2-1))*Math.sin(5*clock-7*t+9*u)
-        const depth = pos.getZ(above)+rest.getZ(i)-rest.getZ(above)-length*dz
-        // Up on his shoulders it lies closer than that.
-        const clearance = Math.max(-.145-.055*t, rest.getZ(i))
-        let x = pos.getX(above) + rest.getX(i) - rest.getX(above) + length * dx
-        let y = pos.getY(above) - length * dy, z = Math.min(clearance,depth+fold/rows*4)
-        const still = fast?.[i] ?? 0
+        let x = at[above]! + rest[i]! - rest[above]! + length * dx
+        let y = at[above + 1]! - length * dy, z = from + rest[i + 2]! - rest[above + 2]! - length*dz + fold/rows*4
+        const still = fast?.[v] ?? 0
         if (still) {
-          x = MathUtils.lerp(x, rest.getX(i), still)
-          y = MathUtils.lerp(y, rest.getY(i), still)
-          z = MathUtils.lerp(z, rest.getZ(i), still)
+          x = MathUtils.lerp(x, rest[i]!, still)
+          y = MathUtils.lerp(y, rest[i + 1]!, still)
+          z = MathUtils.lerp(z, rest[i + 2]!, still)
         }
-        const lifted = under ? over(under, x, y, z) : z
+        // Where it is held, that is over all he has on.
+        const clothes = Math.min(z, -under.depth(x, y) - gap), lifted = MathUtils.lerp(line ? over(line, x, y, clothes) : clothes, z, still)
         // What goes back over something does not reach as far down.
         if (lifted < z) {
-          z = lifted
-          y = pos.getY(above) - Math.sqrt(Math.max(.16 * length*length, length*length - (z - pos.getZ(above)) ** 2))
+          z = Math.min(z, Math.max(lifted, from - slope(rest[col * 3 + 1]! - rest[i + 1]!) * length))
+          y = at[above + 1]! - Math.sqrt(Math.max(.19 * length*length, length*length - (z - from) ** 2))
         }
-        pos.setXYZ(i, x, y, z)
+        at[i] = x
+        at[i + 1] = y
+        at[i + 2] = z
       }
     }
-    pos.needsUpdate = true
-    panel.geometry.computeVertexNormals()
+    position.needsUpdate = true
+    light()
   })
-  panel.frustumCulled = false
 }
 
 const lines = new WeakMap<Object3D, readonly Vector3[]>()

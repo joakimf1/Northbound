@@ -50,7 +50,9 @@ export function cutHead(own: Skin, isHead: (t: number) => boolean): Map<number, 
     for (const spot of spotsOf(own, t, 1, many)) { most = Math.max(most, hisHair(spot)); middle.addScaledVector(spot.at, 1 / many.length) }
     // What little there is round his lips would show without the rest.
     const lips = middle.z > 0.085 && Math.abs(middle.x) < 0.03 && middle.y > 1.585 && middle.y < 1.615
-    out.set(t, most < (lips ? 0.08 : 0.5) ? 'face' : middle.y > sideburn || middle.z < -0.018 ? 'crown' : 'jaw')
+    // Below his beard what is dark is the shadow of his collar.
+    const bare = middle.y < 1.54 || most < (lips ? 0.08 : 0.5)
+    out.set(t, bare ? 'face' : middle.y > sideburn || middle.z < -0.018 ? 'crown' : 'jaw')
   }
   const near = neighbours(own.index, own.weld)
   // What sticks out or in by itself goes with what is beside it.

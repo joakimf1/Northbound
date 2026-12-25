@@ -35,7 +35,7 @@ export type Trousers = keyof typeof trousers
 export const mantles = {
   None: { name: 'No cloak', about: 'Nothing over the shoulders.' },
   Fur: { name: 'Fur mantle', about: 'A pelt over the shoulders, held by two bronze clasps.' },
-  Leather: { name: 'Leather mantle', about: 'A short shoulder cape of oiled hide.' },
+  Leather: { name: 'Leather mantle', about: 'Oiled hide down to the hips, with a seam round the edge.' },
   Scout: { name: 'Scout’s cloak', about: 'Green wool with a slanting hem.' },
   Voyager: { name: 'Voyager’s cloak', about: 'Long blue wool with a woven border.' },
   Herald: { name: 'Herald’s cloak', about: 'Red wool, gold borders and a pointed hem.' },

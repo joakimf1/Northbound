@@ -9,13 +9,14 @@
 // src/character/garments.ts puts them on him, and groom.ts colours them.
 import sharp from 'sharp'
 import { Vector3 } from 'three'
-import { bare, fit, headParts, throat, type Bare, type Painted } from './head-bare.ts'
+import { bare, fit, headParts, throat, type Painted } from './head-bare.ts'
 import { blur, Sheet } from './head-bake.ts'
-import { Cloth, fewer, joints, piece, solid } from './garment-fit.ts'
+import { closed, Cloth, creased, fewer, joints, piece, rounder, single, solid } from './garment-fit.ts'
+import { neighbours } from './garment-cut.ts'
 import { readSkin, type Skin } from './garment-mesh.ts'
 import { own, ownParts } from './garment-own.ts'
 import { write } from './garment-write.ts'
-import { draw, lay, pictures, shadeOn, takeHair, tidy, type Hairy, type Within } from './hair-fit.ts'
+import { draw, lay, mend, pictures, shadeOn, takeHair, tidy, type Hairy, type Within } from './hair-fit.ts'
 
 const figures = 'public/assets/characters/'
 const ramp = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v - from) / (to - from)))
@@ -41,6 +42,10 @@ interface Recipe {
   /** How strong light and dark are in it. */
   contrast?: number
   size?: number
+  /** How big light locks there can be in it, square metres. */
+  light?: number
+  /** How often it is rounded off, where their hair has few triangles. */
+  round?: number
   /** Metres its shape may change to save triangles. */
   error?: number
   /** Where a plait or a tail runs out in a tuft: from what height, how long it is, and behind or before what it hangs. A tail cut off by their clothes is drawn out below `from`, so many times. */
@@ -58,10 +63,10 @@ interface Recipe {
 
 const side = (p: Vector3) => Math.abs(p.x)
 const skull = new Vector3(0, 1.69, 0.005)
-/** Above his beard, and over the collar: how far down it may fall as a `fringe` before his face, behind at the `nape`, or in a `tail` there, and how far forward as `locks` past the ears. */
-const head = ({ fringe = 1.72, nape = 1.565, locks = -0.022, tail = nape, wide = 0.034, far = 0.16 } = {}): Within => (p) => {
+/** Above his beard, and over the collar: how far down it may fall as a `fringe` before his face, behind at the `nape`, or in a `tail` clear of his neck, and how far forward as `locks` past the ears. */
+const head = ({ fringe = 1.72, nape = 1.565, locks = -0.022, tail = nape, wide = 0.034, far = 0.16 }: { fringe?: number; nape?: number; locks?: number; tail?: number; wide?: number; far?: number } = {}): Within => (p) => {
   const cheek = p.z > locks ? Math.max(p.y - 1.65, locks - p.z) : 1, brow = p.z > 0.055 && side(p) < 0.078 ? p.y - fringe : 1
-  const low = p.y - Math.max(nape, Math.min(1.65, nape + (p.z - locks) * 2)), hangs = Math.min(p.y - tail, wide - side(p), -0.075 - p.z)
+  const low = p.y - Math.max(nape, Math.min(1.65, nape + (p.z - locks) * 2)), behind = -0.075 - 0.8 * Math.max(0, 1.53 - p.y) - p.z, hangs = Math.min(p.y - tail, wide - side(p), behind)
   return Math.min(cheek, brow, Math.max(Math.min(low, 0.16 - p.distanceTo(skull)), hangs), far - p.distanceTo(skull))
 }
 /** Below his hair, round his mouth and nose, and before his neck and chest; `wide` is how wide it is at the chin and at `low`. */
@@ -83,6 +88,8 @@ const ring: Within = (p) => Math.min(chin()(p), 0.036 - side(p) - Math.max(0, 1.
 const shaved = (p: Vector3) => p.z < -0.115 - 0.024 * ramp(1.765 - p.y, 0, 0.03) ? 1 : p.y - 1.706 - Math.max(0, -0.03 - p.z) * 0.12
 /** Cut round his ears. */
 const clear = (all: Within): Within => (p) => side(p) > 0.062 ? Math.min(all(p), 0.03 * (Math.hypot((p.z + 0.006) / 0.0275, (p.y - 1.664) / 0.039) - 1)) : all(p)
+/** No further forward by his brows than his own. */
+const temples = (all: Within): Within => (p) => p.y < 1.7 ? Math.min(all(p), 0.036 - p.z) : all(p)
 /** Parted in the middle from `from` down. */
 const forked = (from: number, all: Within): Within => (p) => Math.min(all(p), p.y > from ? 1 : side(p) - (from - p.y) * 0.3)
 /** Where a style is for certain. */
@@ -92,7 +99,7 @@ const roots: Record<Recipe['part'], Within> = {
 }
 
 const recipes: Record<string, Recipe> = {
-  short: { part: 'hair', figure: 'shipwright', hairy: darker(135, 170), within: clear(head({ fringe: 1.7, nape: 1.572 })) },
+  short: { part: 'hair', figure: 'shipwright', hairy: darker(135, 170), within: temples(clear(head({ fringe: 1.7, nape: 1.572 }))) },
   fringe: { part: 'hair', figure: 'hunter', hairy: both(greyer(34, 46), darker(105, 135)), within: clear(head({ fringe: 1.69, nape: 1.6 })) },
   undercut: { part: 'hair', figure: 'smith', hairy: both(greyer(48, 66), darker(72, 92)), within: head({ nape: 1.7 }) },
   parted: { part: 'hair', figure: 'merchant', hairy: both(greyer(34, 55), darker(150, 185)), within: clear(head({ fringe: 1.7, nape: 1.575 })) },
@@ -102,7 +109,7 @@ const recipes: Record<string, Recipe> = {
   shaggy: { part: 'hair', figure: 'peasant', hairy: greyer(18, 32), within: head({ fringe: 1.665, nape: 1.56, locks: 0.004 }), ears: true },
   tied: { part: 'hair', figure: 'settler-widow', hairy: greyer(20, 34), within: head({ fringe: 1.7, nape: 1.585, locks: -0.012, tail: 1.49, far: 0.26 }), ears: true, error: 0.0008 },
   combed: { part: 'hair', figure: 'wise-woman', hairy: greyer(12, 24), within: head({ fringe: 1.7, nape: 1.592, locks: 0.05 }), ears: true, error: 0.0008 },
-  tail: { part: 'hair', figure: 'frostfang-raider', hairy: darker(88, 112), within: (p) => Math.min(shaved(p), gathered(head({ fringe: 1.7, nape: 1.648, tail: 1.695, wide: 0.05, far: 0.32 }))(p)), settles: shaved, specks: (p) => 1.74 - p.y, tuft: { from: 1.75, long: 0.06, at: (p) => p.z < -0.115, out: 2.5 }, looks: [-0.4, 0], nose: new Vector3(-0.033, 1.667, 0.306) },
+  tail: { part: 'hair', figure: 'frostfang-raider', hairy: darker(88, 112), within: (p) => Math.min(shaved(p), gathered(head({ fringe: 1.7, nape: 1.648, tail: 1.695, wide: 0.05, far: 0.32 }))(p)), settles: shaved, specks: (p) => 1.74 - p.y, light: 0.003, round: 2, error: 0.0005, tuft: { from: 1.75, long: 0.06, at: (p) => p.z < -0.115, out: 2.5 }, looks: [-0.4, 0], nose: new Vector3(-0.033, 1.667, 0.306) },
   braided: { part: 'beard', figure: 'chieftain', hairy: both(greyer(14, 30), undyed), within: chin({ low: 1.312, wide: [0.095, 0.028] }), tuft: { from: 1.352, long: 0.04, at: () => true } },
   great: { part: 'beard', figure: 'raider-chief', hairy: both(greyer(20, 32), lighter(95, 125)), within: chin({ low: 1.36, wide: [0.095, 0.06] }) },
   curly: { part: 'beard', figure: 'settler-elder', hairy: greyer(16, 28), within: chin({ low: 1.478, wide: [0.095, 0.035] }) },
@@ -129,17 +136,21 @@ const ragged = (p: Vector3) => {
 }
 
 async function make(name: string) {
-  const { part, figure, hairy, within, gap = 0.003, ears = false, brows = false, contrast = 0.55, size = 512, error, tuft, settles = part === 'beard' && within !== lip ? within : undefined, specks = brows ? brow : () => -1, chin: chinUp = 0, looks, nose } = recipes[name]!
+  const { part, figure, hairy, within, gap = 0.003, ears = false, brows = false, contrast = 0.55, size = 512, light, round = 0, error, tuft, settles = part === 'beard' && within !== lip ? within : undefined, specks = brows ? brow : () => -1, chin: chinUp = 0, looks, nose } = recipes[name]!
   const { skin, far, scale } = fit(await readSkin(figures + 'npc-' + figure + '.glb'), looks, nose?.clone())
   if (chinUp) for (let i = 1; i < skin.at.length; i += 3) skin.at[i]! -= chinUp * ramp(1.662 - skin.at[i]!, 0, 0.03)
   // Weights are his own in the end; some of theirs have joints of their own for hair.
-  skin.bones.forEach((bone, i) => { if (!joints.includes(bone)) skin.bones[i] = 'Head' })
+  skin.bones.forEach((bone, i) => { if (!joints.some((joint) => joint === bone)) skin.bones[i] = 'Head' })
   const takes = takeHair(skin, hairy, within, roots[part])
   const painted = (t: number) => [0, 1, 2].every((k) => {
     const p = new Vector3().fromArray(skin.at, skin.index[t * 3 + k]! * 3)
     return brow(p) > 0 && p.y < 1.715 && grounds.over.nearest(p, 0.0036)
   })
-  let cloth = piece(skin, (t) => takes.has(t) && !(brows && painted(t)))
+  // A lock that lies on their skin comes with what is round it.
+  const near = neighbours(skin.index, skin.weld), theirs = new Set(brows ? [...takes].filter(painted) : [])
+  for (const t of theirs) if (near[t]!.filter((o) => takes.has(o) && !theirs.has(o)).length > 1) { theirs.delete(t); for (const o of near[t]!) if (theirs.delete(o)) theirs.add(o) }
+  let cloth = closed(single(piece(skin, (t) => takes.has(t) && !theirs.has(t)), skull))
+  for (let i = 0; i < round; i++) cloth = rounder(cloth)
   const hairs = growth(cloth, skin, hairy, within)
   lay(cloth, hairs, ears ? grounds.over : grounds.around, gap, core)
   if (settles) settle(cloth, settles)
@@ -152,11 +163,12 @@ async function make(name: string) {
   for (let i = 0; i < size * size; i++) edge.data[i] = drawn.base.data[i * 4 + 3]!
   const soft = blur(edge, drawn.on, 1.2)
   tidy(soft, drawn, specks)
+  cloth = mend(cloth, soft, within, light)
   for (let i = 0; i < size * size; i++) drawn.base.data[i * 4 + 3] = soft.data[i]!
   const { base, normal, mean, wide } = await pictures(drawn, contrast)
   const shade = shaded(part, cloth, drawn.base)
   if (tuft?.out) for (const p of cloth.at) if (tuft.at(p) && p.y < tuft.from) p.y = tuft.from - (tuft.from - p.y) * tuft.out
-  await write(figures + part + '-' + name + '.glb', [{ name: part, cloth, look: { base, normal, shade: await grey(shade), rough: 0.72 } }])
+  await write(figures + part + '-' + name + '.glb', [{ name: part, ...creased(cloth), look: { base, normal, shade: await grey(shade), rough: 0.72 } }])
   console.log(`  ${figure}: ${(far * 1000).toFixed(1)} mm, scale ${scale.toFixed(3)}, light ${mean.toFixed(3)} ± ${wide.toFixed(2)}`)
 }
 

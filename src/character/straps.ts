@@ -27,6 +27,12 @@ export function between(a: Weights, b: Weights, t: number): Weights {
   return mixed
 }
 
+/** The four bones that count the most, for a skin, with whole shares. */
+export function heaviest(weights: Weights) {
+  const most = [...weights].sort((a, b) => b[1] - a[1]).slice(0, 4), whole = most.reduce((sum, [, share]) => sum + share, 0) || 1
+  return most.map(([bone, share]) => [bone, share / whole] as const)
+}
+
 /** Straps and what is on them, in one mesh. */
 export class Straps {
   private readonly at: number[] = []
@@ -42,10 +48,10 @@ export class Straps {
     p.toArray(this.at, this.at.length)
     this.shades.push(colour.r * shade, colour.g * shade, colour.b * shade)
     this.seen.push(u, v)
-    const most = [...weights].sort((a, b) => b[1] - a[1]).slice(0, 4), whole = most.reduce((sum, [, share]) => sum + share, 0) || 1
+    const four = heaviest(weights)
     for (let k = 0; k < 4; k++) {
-      this.joints.push(most[k]?.[0] ?? 0)
-      this.shares.push((most[k]?.[1] ?? 0) / whole)
+      this.joints.push(four[k]?.[0] ?? 0)
+      this.shares.push(four[k]?.[1] ?? 0)
     }
   }
 

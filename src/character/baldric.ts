@@ -2,7 +2,7 @@
 // wears, in a strap over his right shoulder, across the chest and in under
 // the left arm, and a cloak that hangs there is held in to him by both.
 import { CatmullRomCurve3, CylinderGeometry, Euler, MathUtils, Matrix4, Quaternion, TubeGeometry, Vector3, type Material, type SkinnedMesh } from 'three'
-import type { Held } from './cloth-motion.ts'
+import type { Held } from './cloak-held.ts'
 import type { Outside, Weights } from './outside.ts'
 import { turned } from './sling.ts'
 import type { Carried, Socket } from './sockets.ts'

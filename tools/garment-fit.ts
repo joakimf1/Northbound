@@ -3,6 +3,7 @@
 // under a cloak. Metres, at rest, facing +z.
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { Quaternion, Ray, Triangle, Vector3 } from 'three'
+import { neighbours } from './garment-cut.ts'
 import type { Skin } from './garment-mesh.ts'
 
 /** The joints a garment is hung on, in the order of its file. */
@@ -66,9 +67,9 @@ export class Cloth {
       return seen.get(key)!
     })
   }
-  /** Smooth over seams, each triangle counting by its angle there. */
+  /** Smooth over seams, each triangle counting by its angle there; where the two sides of a sheet cancel out, that of the widest one. */
   normals() {
-    const weld = this.weld(), sum = this.at.map(() => new Vector3()), a = new Vector3(), b = new Vector3(), n = new Vector3()
+    const weld = this.weld(), [sum, one] = [0, 1].map(() => this.at.map(() => new Vector3())) as [Vector3[], Vector3[]], a = new Vector3(), b = new Vector3(), n = new Vector3()
     for (let t = 0; t < this.index.length; t += 3) for (let k = 0; k < 3; k++) {
       const [i, j, l] = [0, 1, 2].map((s) => this.index[t + ((k + s) % 3)]!) as [number, number, number]
       a.subVectors(this.at[j]!, this.at[i]!)
@@ -76,8 +77,9 @@ export class Cloth {
       n.crossVectors(a, b)
       const wide = n.length()
       if (wide > 1e-12) sum[weld[i]!]!.addScaledVector(n, Math.atan2(wide, a.dot(b)) / wide)
+      if (wide > one[weld[i]!]!.length()) one[weld[i]!]!.copy(n)
     }
-    return this.at.map((_, i) => sum[weld[i]!]!.clone().normalize())
+    return this.at.map((_, i) => (sum[weld[i]!]!.length() > 0.05 ? sum : one)[weld[i]!]!.clone().normalize())
   }
   /** One vertex for each place, whatever its picture. */
   welded() {
@@ -156,12 +158,129 @@ export function slice(cloth: Cloth, mark: (at: Vector3) => number, step: number)
 }
 
 await MeshoptSimplifier.ready
-/** As few triangles as keep its shape within `error` metres. */
-export function fewer(cloth: Cloth, error: number) {
+// To simplify by more than places.
+MeshoptSimplifier.useExperimentalFeatures = true
+/** As few triangles as keep its shape within `error` metres, and what `also` measures on it. */
+export function fewer(cloth: Cloth, error: number, also?: (at: Vector3) => number) {
   const tidy = cloth.tidy(), at = new Float32Array(tidy.size * 3), out = tidy.copy()
   tidy.at.forEach((p, i) => p.toArray(at, i * 3))
-  out.index = [...MeshoptSimplifier.simplify(Uint32Array.from(tidy.index), at, 3, 300, error, ['LockBorder', 'ErrorAbsolute'])[0]]
+  const index = Uint32Array.from(tidy.index), flags = ['LockBorder', 'ErrorAbsolute'] as ('LockBorder' | 'ErrorAbsolute')[]
+  out.index = [...(also ? MeshoptSimplifier.simplifyWithAttributes(index, at, 3, Float32Array.from(tidy.at, also), 1, [1], null, 300, error, flags) : MeshoptSimplifier.simplify(index, at, 3, 300, error, flags))[0]]
   return out.tidy()
+}
+
+/** Turns the long edge of a sliver over to the corners across from it, where that leaves two better triangles in the same plane. */
+export function plump(cloth: Cloth) {
+  const out = cloth.copy(), { at, index } = out, a = new Vector3(), b = new Vector3()
+  const way = (i: number, j: number, k: number) => new Vector3().crossVectors(a.subVectors(at[j]!, at[i]!), b.subVectors(at[k]!, at[i]!))
+  /** How high a triangle is for its length. */
+  const shape = (i: number, j: number, k: number) => way(i, j, k).length() / Math.max(at[i]!.distanceToSquared(at[j]!), at[j]!.distanceToSquared(at[k]!), at[k]!.distanceToSquared(at[i]!), 1e-12)
+  for (let pass = 0; pass < 6; pass++) {
+    const edges = new Map<string, number>()
+    index.forEach((i, n) => edges.set(i + ',' + index[n - (n % 3) + ((n + 1) % 3)]!, n))
+    const done = new Set<number>()
+    for (let t = 0; t < index.length; t += 3) {
+      const v = index.slice(t, t + 3) as [number, number, number], was = shape(...v)
+      if (was > 0.12 || done.has(t)) continue
+      const long = [0, 1, 2].sort((m, n) => at[v[n]!]!.distanceTo(at[v[(n + 1) % 3]!]!) - at[v[m]!]!.distanceTo(at[v[(m + 1) % 3]!]!))[0]!
+      const [i, j, tip] = [v[long]!, v[(long + 1) % 3]!, v[(long + 2) % 3]!], n = edges.get(j + ',' + i)
+      if (n === undefined) continue
+      const other = n - (n % 3), across = index[other + ((n + 2) % 3)]!
+      if (done.has(other) || across === tip || edges.has(tip + ',' + across) || edges.has(across + ',' + tip)) continue
+      const plane = way(j, i, across).normalize(), one = way(i, across, tip), two = way(across, j, tip)
+      if (Math.min(shape(i, across, tip), shape(across, j, tip)) <= was || one.normalize().dot(plane) < 0.8 || two.normalize().dot(plane) < 0.8) continue
+      index.splice(t, 3, i, across, tip)
+      index.splice(other, 3, across, j, tip)
+      done.add(t).add(other)
+    }
+    if (!done.size) break
+  }
+  return out
+}
+
+/** Without the second of two triangles that lie back to back, for both sides of a cloth show, and with every piece turned out from the `middle`, where its light comes from. */
+export function single(cloth: Cloth, middle: Vector3) {
+  const out = cloth.copy(), weld = cloth.weld(), seen = new Set<string>()
+  out.index = []
+  for (let t = 0; t < cloth.index.length; t += 3) {
+    const corners = cloth.index.slice(t, t + 3), key = corners.map((i) => weld[i]!).sort((a, b) => a - b).join()
+    if (!seen.has(key)) out.index.push(...corners)
+    seen.add(key)
+  }
+  const near = neighbours(out.index, weld), done = new Set<number>()
+  near.forEach((_, first) => {
+    if (done.has(first)) return
+    const piece = new Set([first])
+    for (const t of piece) for (const o of near[t]!) piece.add(o)
+    let faces = 0
+    for (const t of piece) {
+      const [a, b, c] = [0, 1, 2].map((k) => out.at[out.index[t * 3 + k]!]!) as [Vector3, Vector3, Vector3], way = b.clone().sub(a).cross(c.clone().sub(a))
+      faces += way.dot(a.clone().add(b).add(c).divideScalar(3).sub(middle).normalize())
+      done.add(t)
+    }
+    if (faces < 0) for (const t of piece) [out.index[t * 3 + 1], out.index[t * 3 + 2]] = [out.index[t * 3 + 2]!, out.index[t * 3 + 1]!]
+  })
+  return out
+}
+
+/** With corners and light of their own for triangles that meet at more than `most` radians, so that the two sides of a thin lock are not lit as one. */
+export function creased(cloth: Cloth, most = 1.7) {
+  const weld = cloth.weld(), out = new Cloth(), normals: Vector3[] = [], round = new Map<number, { way: Vector3; angle: number }[]>(), made = new Map<string, number>(), faces: (Vector3 | undefined)[] = []
+  for (let t = 0; t < cloth.index.length; t += 3) {
+    const v = cloth.index.slice(t, t + 3), [a, b, c] = v.map((i) => cloth.at[i]!) as [Vector3, Vector3, Vector3], way = b.clone().sub(a).cross(c.clone().sub(a)), wide = way.length()
+    faces.push(wide > 1e-12 ? way.divideScalar(wide) : undefined)
+    if (wide > 1e-12) v.forEach((i, k) => {
+      const [p, q] = [1, 2].map((on) => cloth.at[v[(k + on) % 3]!]!.clone().sub(cloth.at[i]!)) as [Vector3, Vector3]
+      round.set(weld[i]!, [...(round.get(weld[i]!) ?? []), { way, angle: p.angleTo(q) }])
+    })
+  }
+  faces.forEach((face, t) => {
+    if (face) for (const i of cloth.index.slice(t * 3, t * 3 + 3)) {
+      const normal = new Vector3()
+      for (const { way, angle } of round.get(weld[i]!)!) if (way.dot(face) > Math.cos(most)) normal.addScaledVector(way, angle)
+      const key = i + ',' + normal.normalize().toArray().map((n) => n.toFixed(2)).join()
+      if (!made.has(key)) { made.set(key, out.add(cloth.at[i]!, cloth.uv[i]!, cloth.weights[i]!, cloth.mark[i]!)); normals.push(normal) }
+      out.index.push(made.get(key)!)
+    }
+  })
+  return { cloth: out, normals }
+}
+
+/** Closes holes of a few triangles. Each has the picture of the one beside it, turned over the edge between them. */
+export function closed(cloth: Cloth, most = 6) {
+  const out = cloth.copy(), { at } = cloth, weld = cloth.weld(), beside = new Map<string, [number, number, number]>()
+  const way = (i: number, j: number, k: number) => at[j]!.clone().sub(at[i]!).cross(at[k]!.clone().sub(at[i]!)).normalize()
+  for (let t = 0; t < cloth.index.length; t += 3) for (let k = 0; k < 3; k++) {
+    const [a, b, c] = [0, 1, 2].map((s) => cloth.index[t + ((k + s) % 3)]!) as [number, number, number]
+    beside.set(weld[a] + ',' + weld[b], [a, b, c])
+  }
+  for (const loop of borders(cloth)) {
+    if (loop.length < 3 || loop.length > most || !beside.has(loop.at(-1) + ',' + loop[0])) continue
+    const tip = loop[0]!, rest = loop.slice(1, -1).map((i, n) => beside.get(i + ',' + loop[n + 2])!)
+    // The edge of a loose lock is no hole: that would be its back.
+    if (rest.reduce((sum, [a, b, c]) => sum + way(b, a, tip).dot(way(a, b, c)), 0) < -0.5 * rest.length) continue
+    for (const [a, b, c] of rest) out.index.push(b, a, out.add(at[tip]!.clone(), [...cloth.uv[c]!], cloth.weights[tip]!.slice(), cloth.mark[c]!))
+  }
+  return out
+}
+
+/** Every triangle in four, with the new corners on the curve that the normals at the ends of their edge describe. */
+export function rounder(cloth: Cloth) {
+  const out = cloth.copy(), normals = cloth.normals(), halves = new Map<string, number>()
+  const half = (i: number, j: number) => {
+    const name = Math.min(i, j) + ',' + Math.max(i, j), known = halves.get(name)
+    if (known !== undefined) return known
+    const edge = new Vector3().subVectors(cloth.at[j]!, cloth.at[i]!), [m, n] = [normals[i]!, normals[j]!], v = out.between(i, j, 0.5)
+    out.at[v]!.add(n.clone().multiplyScalar(edge.dot(n)).addScaledVector(m, -edge.dot(m)).divideScalar(8).clampLength(0, 0.14 * edge.length()))
+    halves.set(name, v)
+    return v
+  }
+  out.index = []
+  for (let t = 0; t < cloth.index.length; t += 3) {
+    const [a, b, c] = [cloth.index[t]!, cloth.index[t + 1]!, cloth.index[t + 2]!], ab = half(a, b), bc = half(b, c), ca = half(c, a)
+    out.index.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca)
+  }
+  return out
 }
 
 /**
@@ -221,7 +340,7 @@ export function paint(cloth: Cloth, uv: (at: Vector3, middle: Vector3) => [numbe
     for (const i of v) middle.addScaledVector(cloth.at[i]!, 1 / 3)
     for (const i of v) {
       const at = uv(cloth.at[i]!, middle), key = i + ':' + at.map((n) => n.toFixed(5)).join()
-      if (!made.has(key)) made.set(key, out.add(cloth.at[i]!.clone(), at, cloth.weights[i]!.slice()))
+      if (!made.has(key)) made.set(key, out.add(cloth.at[i]!.clone(), at, cloth.weights[i]!.slice(), cloth.mark[i]!))
       out.index.push(made.get(key)!)
     }
   }
@@ -285,23 +404,25 @@ function along(points: readonly (readonly [number, number])[], v: number) {
   return p + v - a
 }
 
-/** Moves a limb's stretch from `a`–`b` to `p`–`q`, as thick as it was. */
-function stretch(a: Vector3, b: Vector3, p: Vector3, q: Vector3) {
+/** Moves a limb's stretch from `a`–`b` to `p`–`q`, `thick` times as thick as it was. */
+function stretch(a: Vector3, b: Vector3, p: Vector3, q: Vector3, thick: number) {
   const from = b.clone().sub(a), to = q.clone().sub(p), turn = new Quaternion().setFromUnitVectors(from.clone().normalize(), to.clone().normalize())
-  const axis = from.clone().normalize(), longer = to.length() / from.length() - 1
+  const axis = from.clone().normalize(), longer = to.length() / from.length() - thick
   return (v: Vector3) => {
-    const d = v.clone().sub(a)
-    return d.addScaledVector(axis, d.dot(axis) * longer).applyQuaternion(turn).add(p)
+    const d = v.clone().sub(a), on = d.dot(axis)
+    return d.multiplyScalar(thick).addScaledVector(axis, on * longer).applyQuaternion(turn).add(p)
   }
 }
 
+/** How much of the figure's breadth, depth and thickness of sleeves a garment keeps on him. */
+export interface Fit { wide: number; deep: number; sleeve: number }
 /** A top or a cloak: the trunk by its heights, the arms joint by joint. */
-export function refit(cloth: Cloth, from: Body, to: Body, wide = 1) {
+export function refit(cloth: Cloth, from: Body, to: Body, { wide, deep, sleeve }: Fit) {
   const heights = [[from.hem, to.hem], [from.belt, to.belt], [from.shoulder, to.shoulder]] as const
-  const trunk = (v: Vector3) => new Vector3(v.x * wide, along(heights, v.y), (v.z - from.middle) * wide + to.middle)
+  const trunk = (v: Vector3) => new Vector3(v.x * wide, along(heights, v.y), (v.z - from.middle) * deep + to.middle)
   const arms = (['Left', 'Right'] as const).map((side) => {
     const a = from.arms[side], b = to.arms[side]
-    return { side, upper: stretch(a.shoulder, a.elbow, trunk(a.shoulder), b.elbow), lower: stretch(a.elbow, a.wrist, b.elbow, b.wrist) }
+    return { side, upper: stretch(a.shoulder, a.elbow, trunk(a.shoulder), b.elbow, sleeve), lower: stretch(a.elbow, a.wrist, b.elbow, b.wrist, sleeve) }
   })
   cloth.at = cloth.at.map((p, i) => {
     const out = new Vector3()
@@ -318,13 +439,13 @@ export function refit(cloth: Cloth, from: Body, to: Body, wide = 1) {
 }
 
 /** Trousers and shoes: soles stay on the ground, knees and ankles go over his. */
-export function refitLegs(cloth: Cloth, from: Body, to: Body, wide = 1) {
+export function refitLegs(cloth: Cloth, from: Body, to: Body) {
   cloth.at = cloth.at.map((p) => {
     const a = from.legs[p.x > 0 ? 'Left' : 'Right'], b = to.legs[p.x > 0 ? 'Left' : 'Right']
     const y = along([[0, 0], [0.11, 0.11], [a.knee.y, b.knee.y]], p.y)
     // The line down the middle of the leg, straight on above the knee.
     const line = ({ knee, foot }: typeof a, k: 'x' | 'z') => knee[k] + (foot[k] - knee[k]) * Math.min(1, Math.max(-1, (b.knee.y - y) / (b.knee.y - 0.11)))
-    return new Vector3((p.x - line(a, 'x')) * wide + line(b, 'x'), y, (p.z - line(a, 'z')) * wide + line(b, 'z'))
+    return new Vector3(p.x - line(a, 'x') + line(b, 'x'), y, p.z - line(a, 'z') + line(b, 'z'))
   })
   return cloth
 }
@@ -424,16 +545,17 @@ export function core({ arms }: Body) {
 
 /**
  * How far each vertex of `cloth` has to go in to lie `gap` under `cover`,
- * evened out so that it does not crease at the edge of it.
+ * evened out so that it does not crease at the edge of it. What is `outside`,
+ * by its place and how far it stands over that, may stay there.
  */
-export function under(cloth: Cloth, cover: Cloth, inside: (p: Vector3) => Vector3, gap: number, low = 0.9) {
+export function under(cloth: Cloth, cover: Cloth, inside: (p: Vector3) => Vector3, gap: number, low = 0.9, passes = 6, outside?: (p: Vector3, over: number) => boolean) {
   const over = solid(cover), weld = cloth.weld(), move = new Map<number, Vector3>()
   cloth.at.forEach((p, i) => {
     if (weld[i] !== i || p.y < low) return
     const from = inside(p), way = p.clone().sub(from), out = way.length()
     if (out < 0.01) return
     const hit = over.hits(from, way.normalize(), out + gap)[0]
-    if (hit !== undefined) move.set(i, way.multiplyScalar(Math.max(-out * 0.75, hit - gap - out)))
+    if (hit !== undefined && !outside?.(p, out - hit)) move.set(i, way.multiplyScalar(Math.max(-out * 0.75, hit - gap - out)))
   })
   const near = new Map<number, Set<number>>()
   for (let t = 0; t < cloth.index.length; t += 3) for (let k = 0; k < 3; k++) {
@@ -442,7 +564,7 @@ export function under(cloth: Cloth, cover: Cloth, inside: (p: Vector3) => Vector
     near.set(b, (near.get(b) ?? new Set()).add(a))
   }
   let all = new Map(move)
-  for (let pass = 0; pass < 6; pass++) {
+  for (let pass = 0; pass < passes; pass++) {
     const next = new Map<number, Vector3>()
     for (const [i, others] of near) {
       const mean = new Vector3()

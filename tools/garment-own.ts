@@ -1,26 +1,29 @@
 // What the traveller's own model lacks where something is taken off him, for
 // tools/garments.ts: shoulders for his tunic under the fur, the skin of his
 // neck and wrists, his trousers above the hem, and a cape of cloth.
+import sharp from 'sharp'
 import { Vector3 } from 'three'
+import { bright, bust, feel, ramp, side } from './garment-bust.ts'
 import { cut, neighbours } from './garment-cut.ts'
-import { borders, clip, Cloth, core, fewer, finer, longer, paint, piece, relax, slice, solid, split, under, type Body } from './garment-fit.ts'
+import { borders, clip, Cloth, core, fewer, finer, longer, openEdges, paint, piece, plump, relax, slice, solid, split, under, type Body } from './garment-fit.ts'
 import { colourAt, readSkin } from './garment-mesh.ts'
 import { cutHead } from './head-cut.ts'
 import { mirrored, swatch } from './garment-swatch.ts'
 
 const his = 'meshy-traveller-male'
-/** How far above the joint his sleeves end. */
-const cuff = 0.022
 export const own = await readSkin('public/assets/characters/' + his + '.glb'), ownParts = cut(own, his)
-// The shreds of skin that run up into his cuffs are no use without them.
-for (const side of [1, -1]) {
-  const at = (name: string) => own.rest.get((side > 0 ? 'Left' : 'Right') + name)!, up = at('ForeArm').clone().sub(at('Hand')).normalize()
-  const shred = (t: number) => [0, 1, 2].some((k) => {
-    const p = new Vector3().fromArray(own.at, own.index[t * 3 + k]! * 3).sub(at('Hand')), high = p.dot(up)
-    return high > cuff || (high > -0.008 && p.addScaledVector(up, -high).length() > 0.037)
-  })
-  ownParts.forEach((part, t) => { if (part === 'hand' && spot(t)[0] * side > 0 && shred(t)) ownParts[t] = 'top' })
+/** What runs up into his cuffs from his hands, more than `high` metres above the joint, goes with those: it is no use without them. */
+export function shorten(high: number) {
+  for (const side of [1, -1]) {
+    const at = (name: string) => own.rest.get((side > 0 ? 'Left' : 'Right') + name)!, up = at('ForeArm').clone().sub(at('Hand')).normalize()
+    const shred = (t: number) => [0, 1, 2].some((k) => {
+      const p = new Vector3().fromArray(own.at, own.index[t * 3 + k]! * 3).sub(at('Hand')), far = p.dot(up)
+      return far > high || (far > -0.008 && p.addScaledVector(up, -far).length() > 0.037)
+    })
+    ownParts.forEach((part, t) => { if (part === 'hand' && spot(t)[0] * side > 0 && shred(t)) ownParts[t] = 'top' })
+  }
 }
+shorten(0.022)
 
 /** Colour in the middle of a triangle of his own skin, 0 to 255. */
 function tone(t: number) {
@@ -139,18 +142,22 @@ function swollen(cloth: Cloth, by: (p: Vector3) => number) {
   return cloth
 }
 
+const place = (p: Vector3) => p.toArray().map((v) => v.toFixed(4)).join()
+const shine = new Map<string, Vector3>()
+for (let i = 0; i < own.at.length; i += 3) shine.set(place(new Vector3().fromArray(own.at, i)), new Vector3().fromArray(own.normal, i))
 /** Its normals, as his own skin has them where they meet. */
 function joined(cloth: Cloth) {
-  const place = (p: Vector3) => p.toArray().map((v) => v.toFixed(4)).join(), his = new Map<string, Vector3>()
-  for (let i = 0; i < own.at.length; i += 3) his.set(place(new Vector3().fromArray(own.at, i)), new Vector3().fromArray(own.normal, i))
   const edge = new Set(borders(cloth).flat()), weld = cloth.weld()
-  return cloth.normals().map((n, i) => (edge.has(weld[i]!) && !thong(cloth.at[i]!) && his.get(place(cloth.at[i]!))) || n)
+  return cloth.normals().map((n, i) => (edge.has(weld[i]!) && !thong(cloth.at[i]!) && shine.get(place(cloth.at[i]!))) || n)
+}
+/** And where the skin of his chest comes out over his neck, by its marks. */
+function lighted(cloth: Cloth) {
+  return joined(cloth).map((n, i) => (bright(cloth.mark[i]!) ? n.lerp(lit(cloth.at[i]!)?.normal ?? n, bright(cloth.mark[i]!)).normalize() : n))
 }
 
 // Where the wool lies on his neck behind, and where it opens in front.
 const front = (p: Vector3) => Math.min(1, Math.max(0, (p.z - 0.045) / 0.02))
 const behind = (p: Vector3) => Math.min(1, Math.max(0, (0.075 - p.z) / 0.05))
-const ramp = (v: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
 
 /** How far each place is from the nearest of `line`. */
 function from(line: readonly Vector3[]) {
@@ -179,7 +186,6 @@ function wool(fill: Cloth) {
   return paint(plain, woolen).append(paint(slice(trim, along, braid.long), (p) => braided((far(p) - braid.from) / braid.wide, along(p))))
 }
 
-const place = (p: Vector3) => p.toArray().map((v) => v.toFixed(5)).join()
 /** What of the skin of his own head stays whatever hair he has: its edge holds the skin beside it. */
 const headed = cutHead(own, (t) => ownParts[t] === 'head'), stays = new Set(piece(own, (t) => ownParts[t] === 'head' && headed.get(t) !== 'crown').at.map(place))
 /** The skin of his nape, on down inside whatever he has on, and up under his hair rather than out to its tips. */
@@ -197,78 +203,56 @@ function nape(fill: Cloth) {
   return cloth
 }
 
-/** Rings on from an open edge of `from`, each laid by `on`. */
-function further(from: Cloth, loop: readonly number[], closed: boolean, rings: readonly ((p: Vector3, i: number, all: readonly Vector3[]) => Vector3)[]) {
-  const out = new Cloth()
-  let line = loop.map((i) => from.at[i]!.clone())
-  const rows = rings.map((on) => {
-    line = line.map(on)
-    return line.map((p, n) => out.add(p.clone(), [0, 0], from.weights[loop[n]!]!.slice()))
-  })
-  for (let r = 1; r < rows.length; r++) for (let n = 0; n < loop.length - (closed ? 0 : 1); n++) {
-    const m = (n + 1) % loop.length, [a, b, c, d] = [rows[r - 1]![n]!, rows[r - 1]![m]!, rows[r]![n]!, rows[r]![m]!]
-    out.index.push(a, c, b, b, c, d)
-  }
-  return out
-}
-
 /** What shows of him in the opening of his own tunic, which has left its shadow there. */
 const bib = (t: number) => {
   const [x, y, z] = spot(t)
   if (ownParts[t] !== 'head' || z < 0) return false
   return y < 1.494 + 2.6 * x * x + Math.max(0, 0.05 - z) * 0.5 || (y < 1.53 && tone(t)[0] < 160)
 }
-/** The skin of his chest instead, from above that opening on down. */
-function chest(body: Body, over: Cloth) {
-  const head = piece(own, (t) => ownParts[t] === 'head' && !bib(t)), weld = head.weld(), normals = head.normals(), inside = core(body), target = solid(over)
-  const seen = (i: number) => head.at[i]!.z > 0.004 && head.at[i]!.y < 1.56
-  // The longest stretch of open edge in front.
-  let loop: number[] = []
-  for (const all of borders(head)) for (let n = 0; n < all.length; n++) {
-    if (!seen(all[n]!) || seen(all.at(n - 1)!)) continue
-    const run: number[] = []
-    for (let k = n; run.length < all.length && seen(all[k % all.length]!); k++) run.push(all[k % all.length]!)
-    if (run.length > loop.length) loop = run
-  }
-  // Away from the skin there is, across the edge.
-  const ends = (list: readonly Vector3[], n: number) => [list[Math.max(0, n - 1)]!, list[Math.min(list.length - 1, n + 1)]!] as const
-  let away = loop.map((i, n) => {
-    const [a, b] = ends(loop.map((j) => head.at[j]!), n)
-    return b.clone().sub(a).cross(normals[weld[i]!]!).normalize()
-  })
-  const even = (list: Vector3[], passes: number) => {
-    for (let k = 0; k < passes; k++) list = list.map((v, n) => { const [a, b] = ends(list, n); return v.clone().multiplyScalar(2).add(a).add(b).multiplyScalar(0.25) })
-    return list
-  }
-  away = even(away, 12).map((v) => v.normalize())
-  const deep = 0.013, way = new Vector3()
-  const lay = (p: Vector3, share: number) => {
-    const from = inside(p), far = way.subVectors(p, from).length(), hit = target.hits(from, way.divideScalar(far), 0.3).at(-1)
-    return hit === undefined ? p : p.addScaledVector(way, (hit - deep - far) * share)
-  }
-  const on = (by: number, share: number) => (_: Vector3, n: number, line: readonly Vector3[]) => {
-    const [a, b] = ends(line, n)
-    return lay(line[n]!.clone().multiplyScalar(2).add(a).add(b).multiplyScalar(0.25).addScaledVector(away[n]!, by), share)
-  }
-  // Over the shadow of the collar that is painted on him.
-  const start = (p: Vector3, n: number) => p.clone().addScaledVector(away[n]!, -0.007).addScaledVector(normals[weld[loop[n]!]!]!, 0.0012)
-  return further(head, loop, false, [start, on(0.01, 0), on(0.01, 0.3), on(0.012, 0.6), on(0.014, 1), on(0.016, 1), on(0.016, 1)])
+/** His own skin on the neck, with the light on it. */
+const neck = piece(own, (t) => ownParts[t] === 'head' && !['crown', 'jaw'].includes(headed.get(t)!) && !bib(t))
+/** How the light falls on what goes on from there; not as it turns in at the collar he had. */
+const plain = neck.normals(), lit = feel(neck, neck.at.map((p, i) => { const n = shine.get(place(p))!; return n.dot(plain[i]!) > 0.8 ? n : plain[i]! }))
+const bare = solid(neck)
+/** How firmly a place stays where it is, since his own neck is right under it. */
+export const held = (p: Vector3) => 1 - ramp(bare.nearest(p, 0.012)?.far ?? 1, 0.004, 0.011)
+/** His throat and chest inside other clothes. */
+function chest(fill: Cloth, back: Cloth) {
+  const opening = piece(own, (t) => bib(t) && Math.abs(spot(t)[0]) < 0.02 && spot(t)[1] < 1.485 && tone(t)[0] > 165)
+  return bust(neck, back, swollen(fill.copy(), () => -0.012).append(opening))
 }
 
-/** Skin from the edge of his hands on up the sleeves. */
+const seen = await sharp(own.textures.base!).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+/** Whether it is skin that his picture has there. */
+const flesh = ([u, v]: readonly [number, number]) => { const [r, , b] = colourAt({ data: seen.data, ...seen.info }, u, v); return r > 140 && r - b > 40 }
+/** Metres up the sleeves and how wide, from inside his hands on. */
+const rings = [[-0.007, 0.985], [0.005, 0.975], [0.02, 0.96], [0.04, 0.95], [0.07, 0.95]] as const
+/** Skin from the edge of his hands on up the sleeves. What the picture of a hand has by that edge goes on there, back and forth. */
 function wrists(body: Body) {
-  const hands = piece(own, (t) => ownParts[t] === 'hand'), out = new Cloth()
+  const hands = piece(own, (t) => ownParts[t] === 'hand'), weld = hands.weld(), out = new Cloth(), across = new Map<string, readonly [number, number, number]>()
+  hands.index.forEach((i, n) => { const [j, k] = [1, 2].map((on) => hands.index[n - (n % 3) + ((n + on) % 3)]!) as [number, number]; across.set(weld[i] + ',' + weld[j], [i, j, k]) })
+  const mix = ([a, b]: readonly [number, number], [c, d]: readonly [number, number], t: number): [number, number] => [a + (c - a) * t, b + (d - b) * t]
   for (const side of ['Left', 'Right'] as const) {
     const { elbow, wrist } = body.arms[side], up = elbow.clone().sub(wrist).normalize()
     const loop = borders(hands).filter((l) => hands.at[l[0]!]!.x > 0 === (side === 'Left')).sort((a, b) => b.length - a.length)[0]!
     const middle = loop.reduce((sum, i) => sum.addScaledVector(hands.at[i]!, 1 / loop.length), new Vector3())
-    // The jagged edge of the hand evens out on the way up.
-    const ring = (on: number, wide: number) => (_: Vector3, n: number) => {
-      const p = hands.at[loop[n]!]!.clone().sub(middle), rise = p.dot(up)
+    const place = (i: number, [on, wide]: (typeof rings)[number]) => {
+      const p = hands.at[i]!.clone().sub(middle), rise = p.dot(up)
       p.addScaledVector(up, -rise)
+      // The jagged edge of the hand evens out on the way up.
       return p.multiplyScalar(wide).addScaledVector(up, on + rise * Math.max(0, 1 - Math.max(0, on) / 0.02)).add(middle)
     }
-    out.append(further(hands, loop, true, [ring(-0.007, 0.985), ring(0.005, 0.975), ring(0.02, 0.96), ring(0.04, 0.95), ring(0.07, 0.95)]))
+    loop.forEach((from, n) => {
+      const [i, j, k] = across.get(from + ',' + loop[(n + 1) % loop.length])!, tip = hands.uv[k]!
+      // By the edge there can be some of the sleeve he had.
+      const [a, b] = [i, j].map((v) => [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => mix(hands.uv[v]!, tip, t)).find(flesh) ?? tip) as [[number, number], [number, number]]
+      rings.forEach((ring, r) => {
+        const inward = 0.8 * (1 - Math.abs(1 - Math.max(0, ring[0]) / 0.02))
+        for (const [v, uv] of [[i, a], [j, b]] as const) out.add(place(v, ring), mix(uv, tip, Math.max(0, inward)), hands.weights[v]!.slice())
+        const [p, q, s, t] = [out.size - 4, out.size - 3, out.size - 2, out.size - 1] as const
+        if (r) out.index.push(p, s, q, q, s, t)
+      })
+    })
   }
   return out
 }
@@ -281,18 +265,48 @@ function toneOf(takes: (t: number) => boolean) {
   return sum.map((v) => v / n)
 }
 const throat = await swatch(own, toneOf((t) => ownParts[t] === 'head' && spot(t)[1] < 1.53 && spot(t)[1] > 1.4 && tone(t)[0] > 185), 0.035)
-const palm = await swatch(own, toneOf((t) => ownParts[t] === 'hand' && Math.abs(spot(t)[0]) < 0.5), 0.03)
 
 /** His neck, chest and wrists inside whatever he has on. */
-function bareSkin(fill: Cloth, body: Body, over: Cloth) {
+function bareSkin(fill: Cloth, body: Body) {
   // One even tone; the little it moves gives the light a direction.
-  const lay = (cloth: Cloth, like: typeof throat) => paint(cloth, (p) => like(like.step / 2 + p.x * 0.05, like.step / 2 + (p.y - 1.4) * 0.05))
+  const lay = (cloth: Cloth, like: typeof throat) => paint(cloth, (p) => like(like.step / 2 + p.x * 0.15, like.step / 2 + (p.y - 1.49) * 0.12))
   // In his own tunic only where the thong was, across the opening.
   const gap = clip(fill, (p) => (front(p) && p.y > 1.4 && p.y < 1.432 ? Math.min(0.003 - beyond(p), 0.0125 - Math.abs(p.x)) : -0.001))
-  return { inOwn: lay(nape(fill).append(gap), throat), inOthers: lay(clip(nape(fill).append(chest(body, over)), (p) => 0.105 - Math.abs(p.x)), throat).append(lay(wrists(body), palm)) }
+  const back = clip(nape(fill), ({ x, z }) => Math.abs(Math.atan2(x, z)) - (side * Math.PI) / 180)
+  back.mark.fill(0)
+  return { inOwn: lay(nape(fill).append(gap), throat), inOthers: lay(clip(back.append(chest(fill, back.copy())), (p) => 0.105 - Math.abs(p.x)), throat).append(wrists(body)) }
 }
 
-/** A cape of cloth over the same shoulders, open in front between his clasps. */
+/** How far out from the middle that cape goes on down his back, as one cloth with what hangs there (src/character/cloak-fall.ts). */
+const falls = 0.24
+
+/** How long the pattern of a border is (src/character/cloaks.ts). */
+const repeat = 0.024
+/** How far a place is from the `hem` that begins at one of `from`, and how far along that. */
+function seam(hem: readonly (readonly [number, number])[], cloth: Cloth, from: ReadonlySet<number>) {
+  const next = new Map(hem), ends = new Set(next.values()), starts = new Set([...next.keys()].filter((i) => !ends.has(i))), line: { at: Vector3; along: number }[] = []
+  let long = 0, i = [...starts].find((start) => from.has(start))
+  if (i === undefined) throw new Error('The hem has no end')
+  for (;;) {
+    starts.delete(i)
+    // Where a sliver breaks it off it goes on close by.
+    const at: Vector3 = cloth.at[i]!, j: number | undefined = next.get(i) ?? [...starts].filter((start) => cloth.at[start]!.distanceTo(at) < 0.004)[0]
+    if (j === undefined) break
+    const far = at.distanceTo(cloth.at[j]!), steps = Math.max(1, Math.ceil(far / 0.002))
+    for (let k = 0; k < steps; k++) line.push({ at: at.clone().lerp(cloth.at[j]!, k / steps), along: long + (far * k) / steps })
+    long += far
+    i = j
+  }
+  // A whole number of times, so that it goes on down his back from either end.
+  const scale = (Math.round(long / repeat) * repeat) / long
+  return (p: Vector3) => {
+    let far = Infinity, along = 0
+    for (const place of line) { const d = place.at.distanceTo(p); if (d < far) { far = d; along = place.along * scale } }
+    return { far, along }
+  }
+}
+
+/** A cape of cloth over the same shoulders, open in front between his clasps, and the line behind that it falls from. */
 function cape(fill: Cloth) {
   const round = relax(swollen(relax(fill.copy(), 30, () => 0.6), (p) => 0.015 + 0.007 * ramp(Math.abs(p.x), 0.1, 0.2)), 12, () => 0.5)
   const inside = ({ x, y, z }: Vector3) => {
@@ -301,15 +315,26 @@ function cape(fill: Cloth) {
     const opening = z > 0 ? side - (0.058 + Math.max(0, 1.43 - y) * 0.42) : 1
     return Math.min(hem, opening, beyond(new Vector3(x, y, z)) - 0.012)
   }
-  const cloth = clip(round, inside).welded(), edge = borders(cloth), far = from(edge.flat().map((i) => cloth.at[i]!))
-  const along = (p: Vector3) => Math.abs(p.x) + p.y
+  const whole = clip(round, inside).welded(), smooth = finer(whole, 0.014, (p) => p.z < 0.03)
+  const cloth = split(smooth, (p) => p.x, [-falls, falls]).reduce((all, part) => all.append(part), new Cloth()).welded()
+  const goesOn = (p: Vector3) => p.z < 0 && p.y < 1.42 && Math.abs(p.x) < falls + 1e-6
+  const normals = cloth.normals(), weld = cloth.weld(), edge = openEdges(cloth), line = new Set(edge.flat().filter((i) => goesOn(cloth.at[i]!)))
   // Its thickness, turned in at the edge.
-  const normals = cloth.normals(), weld = cloth.weld()
-  for (const loop of edge) {
-    const inner = loop.map((i) => cloth.add(cloth.at[i]!.clone().addScaledVector(normals[i]!, -0.007), [0, 0], cloth.weights[weld[i]!]!.slice()))
-    loop.forEach((i, n) => { const m = (n + 1) % loop.length; cloth.index.push(loop[m]!, i, inner[n]!, loop[m]!, inner[n]!, inner[m]!) })
+  const hem = edge.filter(([i, j]) => !line.has(i) || !line.has(j)), inner = new Map<number, number>(), run = seam(hem, cloth, line)
+  const turned = (i: number) => {
+    if (!inner.has(i)) inner.set(i, cloth.add(cloth.at[i]!.clone().addScaledVector(normals[i]!, -0.007), [0, 0], cloth.weights[weld[i]!]!.slice()))
+    return inner.get(i)!
   }
-  return paint(fewer(cloth, 0.0012), (p) => [Math.min(1, far(p) * 10), Math.min(1, along(p) / 2.5)])
+  for (const [i, j] of hem) cloth.index.push(j, i, turned(i), j, turned(i), turned(j))
+  const fall = new Cloth(), down = [...line].sort((a, b) => cloth.at[a]!.x - cloth.at[b]!.x), lit: Vector3[] = []
+  for (const row of [0, 1]) down.forEach((i, n) => {
+    const v = fall.add(cloth.at[i]!.clone().setY(cloth.at[i]!.y - row * 0.005), [n / (down.length - 1), row], cloth.weights[weld[i]!]!.slice())
+    lit.push(normals[i]!)
+    if (row && n) fall.index.push(v - down.length - 1, v - down.length, v, v - down.length - 1, v, v - 1)
+  })
+  // The border is drawn by how far a corner is from the hem, so that must be right between them.
+  const mantle = paint(plump(fewer(cloth, 0.0006, (p) => Math.min(0.05, run(p).far))), (p) => { const { far, along } = run(p); return [Math.min(1, far * 10), along / 2.5] })
+  return { mantle, fall, lit }
 }
 
 /** Pushes `cloth` out until it lies `gap` over `what`. */
@@ -363,12 +388,12 @@ export function ownPieces(tunic: Cloth, body: Body) {
   // The thong was a few long triangles; the braid across it takes more.
   const near = (p: Vector3) => (p.z > 0.04 && p.y > 1.39 && p.y < 1.52 && Math.abs(p.x) < 0.1) || (p.y > 1.45 && Math.abs(beyond(p)) < 0.045)
   const fill = finer(fewer(rough.welded(), 0.0012), 0.012, near)
-  const top = wool(fill), skin = bareSkin(fewer(fill, 0.002), body, tunic)
-  const mantle = cape(rough)
+  const top = wool(fill), skin = bareSkin(fewer(fill, 0.002), body)
+  const { mantle, fall, lit } = cape(rough)
   const thighs = longer(piece(own, (t) => ownParts[t] === 'legs'), 0.56, 0.2).top
   const parts = ownParts.map((part, t) => (part === 'top' && stained.has(t) ? 'collar' : bib(t) ? 'bib' : part))
   const kept = piece(own, (t) => parts[t] === 'top'), fur = piece(own, (t) => parts[t] === 'cape' || parts[t] === 'clasp')
-  return { top, skin, thighs, mantle, parts, fur, tunic: kept.append(top) }
+  return { top, skin, thighs, mantle, fall, lit, parts, fur, tunic: kept.append(top) }
 }
 export type OwnPieces = ReturnType<typeof ownPieces>
-export { joined, under }
+export { joined, lighted, under }

@@ -152,8 +152,10 @@ function unfolded(edge: readonly (readonly [number, number])[], at: readonly Vec
 function place(p: Vector3) { return p.toArray().map((v) => v.toFixed(5)).join() }
 /** Where it goes over into the skin of his neck the light falls on both alike. */
 function lit(cloth: Cloth) {
-  const neck = solid(throat), theirs = throat.normals()
-  return joined(cloth).map((normal, i) => {
+  const neck = solid(throat), theirs = throat.normals(), plain = cloth.normals()
+  return joined(cloth).map((given, i) => {
+    // At his collar one of his own turns in.
+    const normal = given.dot(plain[i]!) < 0.2 ? plain[i]! : given
     const near = cloth.mark[i] ? neck.nearest(cloth.at[i]!, 0.02) : undefined
     if (!near) return normal
     const v = [0, 1, 2].map((k) => throat.index[near.triangle + k]!), share = shareOf(near.at, v.map((k) => throat.at[k]!))

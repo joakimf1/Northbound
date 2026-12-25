@@ -95,6 +95,8 @@ export function tuckHair(
         const to = 1 + (1 / out - 1) * pull
         p.set(cx + (p.x - cx) * to, level + Math.max(0, p.y - level) * to + Math.min(0, p.y - level), cz + (p.z - cz) * to)
       }
+      // Further in the rim is higher.
+      if (mesh.userData.goesUnder) p.y = Math.max(p.y, shell.above - reach(p, shell).lower + 0.006)
       p.applyMatrix4(toMesh)
       position.setXYZ(v, p.x, p.y, p.z)
     }

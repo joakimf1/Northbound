@@ -9,9 +9,13 @@ import {
 } from 'three'
 import { Models } from '../assets/models.ts'
 import { characterUrl } from './character-files.ts'
-import { drape, girth, type Cloak } from './cloaks.ts'
+import { fall } from './cloak-fall.ts'
+import { build, deep, girth, type Build } from './builds.ts'
+import { cuts, type Cloak } from './cloaks.ts'
 import { garment, trousers, tunics, type Garment, type Trousers, type Tunic } from './clothes.ts'
 import { beards, hairstyles, type Beard, type Growth, type Hairstyle } from './looks.ts'
+import { feeler } from './under-cloak.ts'
+import { follow, hemmed } from './yoke.ts'
 
 /**
  * Kept apart in his skin: `head` is his face, `crown` his hair with what it
@@ -20,7 +24,7 @@ import { beards, hairstyles, type Beard, type Growth, type Hairstyle } from './l
  */
 const parts = ['head', 'crown', 'jaw', 'bib', 'hand', 'top', 'collar', 'legs', 'cape', 'clasp'] as const
 type SkinPart = (typeof parts)[number]
-/** What a tunic is tucked in under. */
+/** What a tunic is tucked in under, with his skin in it. */
 type Cover = 'fur' | 'yoke' | 'hood'
 
 export interface Dress { tunic: Tunic; trousers: Trousers; cloak: Cloak; hairstyle: Hairstyle; beard: Beard }
@@ -35,7 +39,7 @@ export function plan({ tunic, trousers: legs, cloak, hairstyle, beard }: Dress):
   const cover = cloak === 'None' ? undefined : cloak === 'Fur' ? 'fur' : cloak === 'Wool' ? 'hood' : 'yoke'
   const top = garment('tunic', tunic).file, low = garment('trousers', legs).file
   const his = (mesh: string): Piece => ({ file: 'garment-traveller', mesh, stuff: 'own' })
-  if (top) pieces.push({ file: 'garment-' + top, mesh: 'top', stuff: 'cloth', cover }, { file: 'garment-' + top, mesh: 'skin', stuff: 'own' })
+  if (top) pieces.push({ file: 'garment-' + top, mesh: 'top', stuff: 'cloth', cover }, { file: 'garment-' + top, mesh: 'skin', stuff: 'own', cover })
   else {
     keeps.add('top').add('bib')
     if (cover === 'fur') keeps.add('collar')
@@ -58,7 +62,7 @@ export function plan({ tunic, trousers: legs, cloak, hairstyle, beard }: Dress):
   }
   grow('crown', 'scalp', 'hair', hairstyles[hairstyle])
   grow('jaw', 'jaw', 'beard', beards[beard])
-  return { keeps, pieces, drape: cover === 'yoke' && cloak !== 'Leather' }
+  return { keeps, pieces, drape: !!cuts[cloak] }
 }
 
 const worn = (of: string, all: readonly { file?: string }[]) => all.flatMap(({ file }) => file ? of + '-' + file : [])
@@ -149,11 +153,11 @@ function marks(count: number, of: (i: number) => SkinPart | undefined) {
 // --- The garments ----------------------------------------------------------
 
 interface Cut { at: Float32Array; normal: Float32Array }
-const cuts = new WeakMap<BufferGeometry, Map<Cover | 'open', Cut>>()
+const shapes = new WeakMap<BufferGeometry, Map<Cover | 'open', Cut>>()
 /** Positions and normals in metres, tucked in under `cover`. */
 function cutFor({ geometry, matrixWorld }: Mesh, cover: Cover | undefined): Cut {
-  let made = cuts.get(geometry)
-  if (!made) cuts.set(geometry, (made = new Map()))
+  let made = shapes.get(geometry)
+  if (!made) shapes.set(geometry, (made = new Map()))
   const moves = cover && geometry.getAttribute('_under_' + cover), id = moves ? cover : 'open', known = made.get(id)
   if (known) return known
   const at = geometry.getAttribute('position'), normal = geometry.getAttribute('normal'), turn = new Matrix3().getNormalMatrix(matrixWorld), v = new Vector3()
@@ -193,7 +197,7 @@ function relight(index: BufferAttribute, { at, normal }: Cut, moves: BufferAttri
 }
 
 export interface Wearing extends Dress {
-  breadth: number
+  build: Build
   /** The dye of what hangs from his shoulders. */
   cloakDye: number
   /** The dyes of his tunic and trousers, for the tailor. */
@@ -212,13 +216,14 @@ export function dresser(body: SkinnedMesh, rest: BufferAttribute | InterleavedBu
   const whole = body.geometry.index
   let on: (SkinnedMesh | undefined)[] = [], order: SkinPart[] | undefined, last = '', turn = 0
 
-  function hang(mesh: Mesh, joints: readonly string[], material: MeshStandardMaterial, cover: Cover | undefined, breadth: number) {
+  /** The shape of a garment on him, of the build he has. */
+  function fitted(mesh: Mesh, joints: readonly string[], his: Build, cover?: Cover) {
     const { at, normal } = cutFor(mesh, cover), source = mesh.geometry, geometry = new BufferGeometry()
     const place = at.slice()
-    if (breadth) for (let i = 0; i < place.length; i += 3) {
-      const wider = girth(breadth, place[i]!, place[i + 1]!)
+    if (his !== 'Regular') for (let i = 0; i < place.length; i += 3) {
+      const wider = girth(build[his], place[i]!, place[i + 1]!)
       place[i]! *= 1 + wider
-      place[i + 2]! *= 1 + wider * 0.78
+      place[i + 2]! *= 1 + wider * deep
     }
     const bones = joints.map((name) => Math.max(0, body.skeleton.bones.findIndex((b) => b.name.replace(/^mixamorig[:_]?/, '') === name)))
     const from = source.getAttribute('skinIndex'), to = new Uint16Array(from.count * 4)
@@ -230,8 +235,12 @@ export function dresser(body: SkinnedMesh, rest: BufferAttribute | InterleavedBu
     geometry.setAttribute('skinWeight', source.getAttribute('skinWeight'))
     geometry.setAttribute('skinIndex', new Uint16BufferAttribute(to, 4))
     if (mesh.name === 'thighs') geometry.setAttribute('marked', marks(at.length / 3, () => 'legs'))
+    if (mesh.name === 'yoke') hemmed(geometry)
+    return geometry
+  }
+  function hang(name: string, geometry: BufferGeometry, material: MeshStandardMaterial) {
     const worn = new SkinnedMesh(geometry, material)
-    worn.name = 'worn:' + mesh.name
+    worn.name = 'worn:' + name
     worn.userData.ownGeometry = true
     worn.bind(body.skeleton, body.bindMatrix)
     worn.castShadow = worn.receiveShadow = true
@@ -246,8 +255,6 @@ export function dresser(body: SkinnedMesh, rest: BufferAttribute | InterleavedBu
     for (const mesh of on) {
       mesh?.removeFromParent()
       mesh?.geometry.dispose()
-      // The cloak that hangs has a cloth of its own; the others are kept.
-      if (mesh?.name === 'traveller:cloak') (mesh.material as MeshStandardMaterial).dispose()
     }
     on = []
   }
@@ -274,7 +281,7 @@ export function dresser(body: SkinnedMesh, rest: BufferAttribute | InterleavedBu
   }
 
   return async function wear(look: Wearing): Promise<boolean> {
-    const id = [look.tunic, look.trousers, look.cloak, look.hairstyle, look.beard, look.breadth, look.cloakDye, look.dyes, look.marked].join()
+    const id = [look.tunic, look.trousers, look.cloak, look.hairstyle, look.beard, look.build, look.cloakDye, look.dyes, look.marked].join()
     if (id === last || !whole) return false
     last = id
     const mine = ++turn, { keeps, pieces, drape: hangs } = plan(look)
@@ -294,15 +301,20 @@ export function dresser(body: SkinnedMesh, rest: BufferAttribute | InterleavedBu
         strip()
         body.geometry.setIndex(left)
         open(true)
-        const made = ({ file, mesh }: Piece) => roots.get(file)!.getObjectByName(mesh) as Mesh
+        const made = ({ file, mesh }: Pick<Piece, 'file' | 'mesh'>) => roots.get(file)!.getObjectByName(mesh) as Mesh, joints = (file: string) => roots.get(file)!.userData.joints as string[]
         const cloth = (piece: Piece) => made(piece).material as MeshStandardMaterial
         on = pieces.map((piece) => {
           const over = pieces.find(({ stuff }) => stuff === (piece.stuff === 'scalp' ? 'hair' : piece.stuff === 'jaw' && 'beard'))
-          const mesh = hang(made(piece), roots.get(piece.file)!.userData.joints as string[], tailor(piece, cloth(piece), over && cloth(over).emissiveMap), piece.cover, look.breadth)
+          const mesh = hang(piece.mesh, fitted(made(piece), joints(piece.file), look.build, piece.cover), tailor(piece, cloth(piece), over && cloth(over).emissiveMap))
           mesh.userData.goesUnder = piece.goesUnder
           return mesh
         })
-        if (hangs) on.push(drape(body, look.cloak, look.breadth, look.cloakDye))
+        const yoke = on.find((mesh) => mesh?.name === 'worn:yoke'), cut = cuts[look.cloak]
+        if (yoke) for (const mesh of on) if (mesh?.name === 'worn:top') follow(mesh.geometry, yoke.geometry)
+        if (hangs && yoke && cut) {
+          const file = 'garment-traveller', line = fitted(made({ file, mesh: 'fall' }), joints(file), look.build)
+          on.push(fall(body, line, feeler([body, ...on.flatMap((mesh) => mesh && /top|legs|thighs/.test(mesh.name) ? mesh : [])]), cut, yoke.material as MeshStandardMaterial))
+        }
       } else original()
     } catch (error) {
       if (mine !== turn) return false

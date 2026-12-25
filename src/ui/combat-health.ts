@@ -94,6 +94,7 @@ export function combatHealth(camera: Camera, targets: Target[]) {
   hud.id = 'combat-health'
   document.body.append(hud)
   const self = meter(hud, 'player')
+  self.reset()
   const string = strokes(hud)
   const meters = new Map<Target, ReturnType<typeof meter>>()
   const point = new Vector3()
