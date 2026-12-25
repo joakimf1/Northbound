@@ -4,7 +4,7 @@
 import { WorldClock } from '../simulation/calendar.ts'
 import { WorldDeltas } from './world-deltas.ts'
 import { Standing } from '../npc/standing.ts'
-import { starterBag, registry, type Bag } from '../items/kit.ts'
+import { inventoryCapacity, starterBag, registry, type Bag } from '../items/kit.ts'
 import {
   captureSave,
   restoreSave,
@@ -12,7 +12,7 @@ import {
   type SaveFile,
   type SaveData,
 } from './format.ts'
-import type { SaveStore } from './store.ts'
+import { requestPersistentStorage, type SaveStore } from './store.ts'
 import { exportName, exportText } from './transfer.ts'
 
 export const autosaveSlot = 'auto'
@@ -23,6 +23,9 @@ export const autosaveEvery = 60
 export const backupSlot = 'backup'
 /** Real seconds of play between backups. */
 export const backupEvery = 10 * 60
+/** Hold games that another tab or a new game has replaced (store.ts). */
+export const keptSlots = ['kept-1', 'kept-2', 'kept-3'] as const
+const isKept = (id: string) => (keptSlots as readonly string[]).includes(id)
 
 export interface GameState {
   clock: WorldClock
@@ -101,7 +104,7 @@ export function snapshot(
  * state is untouched then.
  */
 export function load(state: GameState, file: SaveFile): Transform | undefined {
-  const live = restoreSave(file, registry)
+  const live = restoreSave(file, registry, inventoryCapacity)
   state.bag.inventory.adopt(live.inventory)
   state.bag.equipment.adopt(live.equipment)
   state.standing.adopt(live.standing)
@@ -133,13 +136,17 @@ export class Saver {
 
   private readonly store: SaveStore
   private readonly capture: (slot: string, label: string) => SaveFile
+  private readonly tell: (text: string) => void
 
+  /** `tell` shows the player a line; autosaves have no other way to be heard. */
   constructor(
     store: SaveStore,
     capture: (slot: string, label: string) => SaveFile,
+    tell: (text: string) => void = () => {},
   ) {
     this.store = store
     this.capture = capture
+    this.tell = tell
   }
 
   /** Call with the seconds of play that passed; autosaves on schedule. */
@@ -161,8 +168,11 @@ export class Saver {
     return this.save(autosaveSlot, 'Autosave')
   }
 
-  manual() {
-    return this.save(manualSlot, 'Manual save')
+  /** A save asked for is one to look after, so the browser hears that, too. */
+  async manual() {
+    const ok = await this.save(manualSlot, 'Manual save')
+    if (ok) void requestPersistentStorage()
+    return ok
   }
 
   /** The running game as a file to keep. */
@@ -184,10 +194,13 @@ export class Saver {
   private write(file: SaveFile) {
     const run = this.writing.then(async () => {
       try {
-        await this.store.write(file)
+        const kept = await this.store.write(file, file.id === backupSlot ? [] : keptSlots)
         this.error = undefined
+        if (kept) this.tell('A longer game was saved here. It is kept under Earlier games in the main menu.')
         return true
       } catch (error) {
+        // Once, not every minute.
+        if (!this.error && file.id === autosaveSlot) this.tell('Autosave failed. Export your save from the pause menu.')
         this.error = (error as Error).message
         return false
       }
@@ -200,34 +213,50 @@ export class Saver {
    * The newest save that loads, or undefined. A save that is listed but
    * cannot be read, or reads but does not restore (an item this version no
    * longer knows, say), is passed over for the next one, and `notice` says so.
+   * It also says when the last save failed, or storage cannot be read at all.
+   * A game kept from being replaced comes last: `earlier` offers those.
    */
   async latest(): Promise<SaveFile | undefined> {
-    this.notice = undefined
+    await this.writing
+    const failed = this.error && `The last save failed (${this.error.toLowerCase()}).`
+    const note = (text = '') => (this.notice = [failed, text].filter(Boolean).join(' ') || undefined)
     let list
     try {
       list = await this.store.list()
-    } catch (error) {
-      this.error = (error as Error).message
+    } catch {
+      note('This browser does not let the game read its saves.')
       return undefined
     }
     let skipped = 0
-    for (const entry of list) {
-      if (!('savedAt' in entry)) {
-        skipped++
-        continue
-      }
-      try {
-        const file = await this.store.read(entry.id)
-        if (!file) continue
-        restoreSave(file, registry)
-        if (skipped) this.notice = skippedNote(skipped, file)
+    for (const entry of [...list.filter((e) => !isKept(e.id)), ...list.filter((e) => isKept(e.id))]) {
+      const file = 'savedAt' in entry ? await this.loadable(entry.id) : undefined
+      if (file) {
+        note(skipped ? skippedNote(skipped, file) : '')
         return file
-      } catch {
-        skipped++
       }
+      if (!isKept(entry.id)) skipped++
     }
-    if (skipped) this.notice = skippedNote(skipped)
+    note(skipped ? skippedNote(skipped) : '')
     return undefined
+  }
+
+  /** The games kept from being replaced that were played longer than `latest`, longest first. */
+  async earlier(latest: SaveFile | undefined): Promise<SaveFile[]> {
+    const files = await Promise.all(keptSlots.map((id) => this.loadable(id)))
+    return files
+      .filter((file) => !!file)
+      .filter((file) => file.id !== latest?.id && file.playSeconds > (latest?.playSeconds ?? 0))
+      .sort((a, b) => b.playSeconds - a.playSeconds)
+  }
+
+  private async loadable(id: string) {
+    try {
+      const file = await this.store.read(id)
+      if (file) restoreSave(file, registry, inventoryCapacity)
+      return file
+    } catch {
+      return undefined
+    }
   }
 }
 
