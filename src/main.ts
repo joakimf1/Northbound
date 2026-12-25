@@ -312,7 +312,7 @@ async function start() {
     sound(kind, strength)
     captions.say(blowCaptions[kind] ?? '')
   }
-  const appearance = meshy && appearanceEditor(meshy.model)
+  const appearance = meshy && appearanceEditor(meshy.model, () => { worn?.refit(); underRoof(body) })
   const outside = new Motor(withEastDeck(vale.land)),
     training = new Motor()
   const moves = new Manoeuvres()
@@ -332,8 +332,9 @@ async function start() {
   })
   const winterIce = iceView(scene)
   const belongings = inventoryPanel(bag, {
-    view: meshy && packView(body, meshy.model),
+    view: meshy && packView(body),
     appearance: appearance?.open,
+    wardrobe: appearance,
     changed: () => {
       arms.bagChanged()
       syncGear()

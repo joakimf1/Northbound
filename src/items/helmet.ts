@@ -75,16 +75,26 @@ export function ironHelmet() {
     iron = finish(false),
     brass = finish(true)
   const pin = new MeshStandardMaterial({ color: 0xc9a166, metalness: 0.54, roughness: 0.38 })
-  const rim = 0.134,
-    centre = -0.018
+  const lining = new MeshStandardMaterial({ color: 0x4d3a2a, roughness: 0.95 })
+  // Metres from the joint of his head, and a centimetre from his bare skull,
+  // which is widest behind the ears. The rim is just over his brows and ears
+  // and lower at the back.
+  const rim = 0.138,
+    centre = -0.035,
+    high = 0.107,
+    width = 0.091,
+    front = 0.118,
+    back = 0.09
+  const lower = (c: number) => 0.024 * ((1 - c) / 2) ** 3.2
   const profile = (angle: number, t: number, extra = 0) => {
     const c = Math.cos(angle),
       s = Math.sin(angle)
-    const r = Math.cos(t)
+    // Round, with a hint of a point.
+    const r = 0.7 * Math.cos(t) + 0.3 * (1 - Math.sin(t) ** 1.85)
     return new Vector3(
-      s * (0.099 * r + extra),
-      rim + 0.128 * Math.sin(t) - 0.028 * Math.max(0, -c) * r * r,
-      centre + c * (r * (c > 0 ? 0.104 : 0.122) + extra),
+      s * (width * r + extra),
+      rim + high * Math.sin(t) - lower(c) * r * r,
+      centre + 0.006 * (1 - r) + c * (r * (c > 0 ? front : back) + extra),
     )
   }
   function sheet(
@@ -116,14 +126,21 @@ export function ironHelmet() {
   sheet(iron, 96, 32, (u, v) => profile(u * tau, (v * Math.PI) / 2))
   const band = (a: number, h: number) => profile(a, 0, 0.0028).add(new Vector3(0, h, 0))
   sheet(brass, 96, 3, (u, v) => band(tau * u, 0.019 * v - 0.003))
-  function piping(points: Vector3[], radius: number, closed = false) {
+  function piping(points: Vector3[], radius: number, closed = false, mat = pin) {
     g.add(
       new Mesh(
         new TubeGeometry(new CatmullRomCurve3(points, closed), points.length, radius, 8, closed),
-        pin,
+        mat,
       ),
     )
   }
+  // What it rests on: a roll of leather all round inside the rim.
+  piping(
+    Array.from({ length: 96 }, (_, i) => profile((i * tau) / 96, 0, -0.0062).add(new Vector3(0, 0.0018, 0))),
+    0.0066,
+    true,
+    lining,
+  )
   for (const y of [-0.003, 0.016])
     piping(
       Array.from({ length: 96 }, (_, i) => band((i * tau) / 96, y)),
@@ -139,33 +156,40 @@ export function ironHelmet() {
   for (let i = 0; i < 24; i++) rivet(band((i * tau) / 24, 0.0065))
   for (let i = 0; i < 4; i++) {
     const a = (tau * i) / 4
-    const rib = (t: number, side: number) =>
-      profile(a, t, 0.0017 * Math.cos(t)).add(
-        new Vector3(Math.cos(a) * side, 0.002 * Math.sin(t), -Math.sin(a) * side),
+    // Its edges lie on the iron.
+    const rib = (t: number, side: number) => {
+      const lift = 0.0019 * (1 - Math.abs(side / 0.0075) ** 6)
+      return profile(a, t, lift * Math.cos(t)).add(
+        new Vector3(Math.cos(a) * side, lift * Math.sin(t) + 0.0002, -Math.sin(a) * side),
       )
-    sheet(brass, 4, 26, (u, v) => rib(v * 1.49, (u - 0.5) * 0.014))
+    }
+    sheet(brass, 8, 26, (u, v) => rib(v * 1.42, (u - 0.5) * 0.015))
     for (const t of [0.23, 0.66, 1.11]) rivet(rib(t, 0))
   }
-  const cap = new Mesh(
+  // Where the ribs meet: a cap over the point, with a button on it.
+  sheet(brass, 48, 8, (u, v) => profile(u * tau, 1.12 + v * (Math.PI / 2 - 1.12), 0.0012).add(new Vector3(0, 0.0024, 0)))
+  const button = new Mesh(
     new LatheGeometry(
       [
-        [0.014, 0],
-        [0.012, 0.003],
-        [0.005, 0.005],
-        [0, 0.006],
+        [0.0052, -0.002],
+        [0.004, 0.001],
+        [0.0052, 0.0035],
+        [0.0036, 0.0062],
+        [0, 0.007],
       ].map(([r, y]) => new Vector2(r, y)),
-      36,
+      24,
     ),
-    brass,
+    pin,
   )
-  cap.position.set(0, 0.261, centre)
-  g.add(cap)
-  // Flared root at the brow, narrow along the nose, rounded at the end.
+  button.position.copy(profile(0, Math.PI / 2)).add(new Vector3(0, 0.0022, 0))
+  g.add(button)
+  // Flared root at the brow, narrow along the nose and a few millimetres from
+  // it, rounded at the end.
   const nose = (u: number, v: number) =>
     new Vector3(
       (u - 0.5) * (0.013 + 0.021 * v ** 6 + 0.004 * (1 - v) ** 6),
-      0.073 + v * 0.075 + 0.004 * Math.abs(2 * u - 1) ** 3,
-      0.089 + 0.013 * (1 - v) + 0.003 * (1 - Math.abs(2 * u - 1)),
+      0.071 + v * 0.081 + 0.004 * Math.abs(2 * u - 1) ** 3,
+      centre + front + 0.0036 + 0.011 * (1 - v) ** 1.5 + 0.0028 * (1 - Math.abs(2 * u - 1)),
     )
   sheet(brass, 8, 18, nose)
   for (const side of [0, 1])
@@ -176,10 +200,11 @@ export function ironHelmet() {
   rivet(nose(0.5, 0.91))
   const shell: HairShell = {
     centre: [0, rim, centre],
-    radii: { x: 0.092, up: 0.118, front: 0.095, back: 0.114 },
-    above: rim - 0.006,
-    drop: 0.029,
-    dropAt: 0.12,
+    radii: { x: width - 0.005, up: 0.094, front: front - 0.0055, back: back - 0.004 },
+    above: rim - 0.005,
+    drop: 0.022,
+    dropAt: back,
+    ease: 0.034,
   }
   g.userData.hairShell = shell
   master = g

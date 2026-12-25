@@ -1,4 +1,4 @@
-# Northbound handoff — 2026-12-24
+# Northbound handoff — 2026-12-25
 
 ## Standing owner instruction — research first (2026-12-23)
 
@@ -44,6 +44,15 @@ Round 2 starts after #144. Keep the farm actor lookup with the updated camera ch
 - Typecheck, build, 15 targeted unit files and all three Chromium storage tests passed. Vite still reports the chunk warning. Check graphics again in the combined playtest. Next integrate #139 then the four Drowned Halls PRs.
 
 **Research backlog (2026-12-23, owner requested a whole-game reference survey):** [OPEN_SOURCE_RESEARCH.md](OPEN_SOURCE_RESEARCH.md) maps maintained open-source games and browser tools to Northbound's existing systems, with observed licensing, maintenance, known limitations and an original prioritized feature backlog. Design references only unless compatible reuse is separately verified. No code was imported and no game scope was approved by this survey. Recommended first slice: connect one settlement shipment, shortage, contract and recovery to a deterministic remote-world tick, then evaluate NPC navigation. Ask the owner before implementing; continue to respect current branch/file ownership.
+
+The traveller's clothes, hair and beard (Claude, claude/gallant-heisenberg-jhqcgq, 2026-12-25, owner request: change sweater, trousers and cloak, "also the fur that is stuck to him", different clothes and not only colours, then hair, beards and colours; later the scabbard, the iron helmet and a quiver). SYSTEMS.md has "The traveller's looks and clothes", ASSET_INTAKE.md the files and the tools.
+- To choose from, before a new game or in the inventory: 7 tunics, 6 pairs of trousers with shoes, a fur, a leather mantle, 3 long cloaks or nothing, 10 dyes for each, 14 cuts of hair and of beard, 10 hair colours, 7 complexions, 5 eye colours, 4 builds. One look for the browser, as before (`northbound.traveller.v1`); old ones are still valid. No balance or save changes.
+- His model is one skin with everything modelled on. garments.ts leaves out what is taken off and hangs other pieces on his skeleton, all cut from figures already in the game.
+- "The blue cloak suddenly goes straight out" (owner): cloaks are made anew. The long part falls from the yoke over what he wears, measured in every frame (cloak-fall.ts, under-cloak.ts, cloth-motion.ts). "The man in red looks fat" (owner): the winter coat is taken in, and Broad is now strong, not stout (builds.ts). The owner has not commented on the new versions yet.
+- Scabbard, axe, seax and quiver are laid on whatever he wears, with straps (outside.ts, sling.ts, baldric.ts, straps.ts). The quiver is a model of its own and shows how many arrows he has. The iron helmet is fitted to his head again, and other hair is tucked in under it (tuck.ts).
+- combat-health.ts: his own meter no longer shows before the first frame, where it lay over the buttons of the Appearance page.
+- Checked: typecheck, 862 unit tests, build and portable; in the browser appearance.spec.ts (new), armoury, combat, first-day, hunt, outlaw and save; CI runs the whole browser suite on every push. New: cloak.test.ts, hanging.test.ts and wardrobe.test.ts. Every garment, haircut and beard has been looked at close up, and the tunics under the cloaks. A cloak takes about 1.2 ms of a frame on the CPU, whatever he wears.
+- Known: seen very close, small notches between hand and wrist and a faint edge in the skin at the nape; the gold border of the feast tunic's slit has a few jagged points; the front hem of mail and hunter's jacket bunches over the forward knee when he walks; his arms swing out past the sides of a cloak when he runs; two narrow openings in the fringe of Chin length; a high forehead on Long and wavy. A spear on his back is about 9 cm away from it, and the bow is not shown there, both as before.
 
 Fighting and the inventory (Claude, claude/inspiring-darwin-3bi8qs, 2026-12-22, owner request in four points: developer tools gone, odd mist with sharp edges at the start, fighting is dull with one kind of stroke, rebuild the inventory after a reference picture). Balance is PROPOSED. SYSTEMS.md has "Fighting" and "Items"; the README has the keys.
 - Developer tools: `devEnabled` knows a Codespace's address again, also behind `npm run preview`.

@@ -1,8 +1,9 @@
 // Renders the picture of every item for the inventory, on one sheet:
 //
-//   node tools/item-pictures.mjs [--only id,id --to folder]
+//   node tools/item-pictures.mjs [--sheet clothes] [--only id,id --to folder]
 //
-// writes public/assets/items/pictures.webp and src/items/pictures.json. The
+// writes public/assets/items/pictures.webp and src/items/pictures.json, or
+// clothes.webp and clothes.json with the clothes he can choose. The
 // weapons and the shield are the game's own models, clothes are cut from the
 // figures, and food and goods are modelled in tools/item-pictures/goods.ts
 // with CC0 textures, a bowl and gloves from Poly Haven, which are fetched to a
@@ -15,7 +16,7 @@ import { chromium } from '@playwright/test'
 import { createServer } from 'vite'
 
 const option = (name) => { const i = process.argv.indexOf('--' + name); return i < 0 ? undefined : process.argv[i + 1] }
-const only = option('only')?.split(','), to = option('to')
+const only = option('only')?.split(','), to = option('to'), of = option('sheet') ?? 'pictures'
 const cache = join(tmpdir(), 'northbound-polyhaven')
 
 async function fetched(path, url) {
@@ -53,9 +54,9 @@ try {
     mkdirSync(to, { recursive: true })
     for (const id of only) writeFileSync(join(to, id + '.png'), Buffer.from((await page.evaluate((id) => window.picture(id), id)).split(',')[1], 'base64'))
   } else {
-    const { sheet, columns, rows, names } = await page.evaluate(() => window.sheet())
-    writeFileSync('public/assets/items/pictures.webp', Buffer.from(sheet.split(',')[1], 'base64'))
-    writeFileSync('src/items/pictures.json', JSON.stringify({ columns, rows, names }, null, 1) + '\n')
+    const { sheet, columns, rows, names } = await page.evaluate((of) => window.sheet(of), of)
+    writeFileSync(`public/assets/items/${of}.webp`, Buffer.from(sheet.split(',')[1], 'base64'))
+    writeFileSync(`src/items/${of}.json`, JSON.stringify({ columns, rows, names }, null, 1) + '\n')
     console.log(names.length + ' pictures')
   }
 } finally {

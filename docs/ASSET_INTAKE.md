@@ -234,7 +234,7 @@ One-off changes to the item models. Each tool writes over its file and says how 
 - `round-shield.glb`: `tools/shield-grip.mjs` (once, after the Blender script) opens the board behind the boss for the knuckles and lays a long tapering bar across it, riveted to the planks. The bar lies 11.5 mm out from the board. `src/character/shield-grip.ts` has the same number.
 - `sword.glb`: `tools/sword-hilt.mjs` (once) brings the guard from 23 to 11.5 cm with a thinner pommel and grip, like the finds. It also turns the sword a quarter about its length: every weapon has its edge along z, and the game strikes with −z. The scabbard is turned in `src/character/gear.ts`.
 - `spear.glb`: `tools/edge-forward.mjs` turns it a quarter for the same reason. Safe to run again, on any weapon.
-- `bow.glb`: `tools/quiver-model.mjs` gives the quiver a round body of grained leather with a rolled mouth, bands and stitches. `src/character/quiver.ts` draws the arrows in it.
+- `quiver.glb`: `tools/quiver-model.mjs`, no longer a part of `bow.glb` (see the next section).
 - `npc-frostfang-raider.glb`: `tools/split-long-triangles.mjs` splits triangles that stretched across his skin in the strokes.
 - `meshy-traveller-male.glb`: `Front_Kick` is the only recorded stroke left in use.
 
@@ -245,3 +245,27 @@ One-off changes to the item models. Each tool writes over its file and says how 
 Original Northbound character. The mesh, skin weights, colours, tiled textures and poses were authored for this project. No external models, textures or clips are included. The asset follows the project's terms. Rebuild from the repository root with `node tools/huldra/build.mjs` after installing the existing dependencies. The script uses millimetres, exports metres facing +Z and packs the GLB with meshopt.
 
 `public/assets/characters/huldra.glb` is 2,138,732 bytes with 219,417 triangles, seven material groups and 16 joints. The pose controller in `src/hollows/huldra.ts` drives the joints at runtime. Load the file only for a manifestation in the grove. The model is detailed for close encounters and currently has one level of detail. See [character study](review/huldra/README.md).
+
+## Clothes, hair and beards for the traveller — 2026-12-25
+
+Nothing new has come from outside. All of it is cut from figures that were in the game already, on the terms they came on (see the tables above), and moved to the traveller's body at rest. The files hold meshes with weights to his joints by name, and no skeleton. The figures themselves are not changed.
+
+| File (`characters/`) | Cut from | What | Size |
+| --- | --- | --- | --- |
+| `garment-work-tunic.glb` | npc-peasant | Work tunic, work trousers with boots | 0.5 MB |
+| `garment-jerkin.glb` | npc-settler-woodsman | Leather jerkin, leather trousers | 0.8 MB |
+| `garment-hunter.glb` | npc-hunter | Hunter's jacket, hunter's trousers | 0.6 MB |
+| `garment-coat.glb` | npc-outlaw | Winter coat | 1.0 MB |
+| `garment-mail.glb` | npc-guard | Mail shirt | 0.5 MB |
+| `garment-feast.glb` | npc-chieftain | Feast tunic, feast trousers with riding boots | 0.7 MB |
+| `garment-merchant.glb` | npc-merchant | Woven trousers, the hood of the wool cloak | 0.3 MB |
+| `garment-traveller.glb` | himself | What his own model lacks where something comes off: shoulders, throat and chest, wrists, thighs; the yoke of the long cloaks and the line they fall from (`fall`); the map of his own parts (`own-*`) | 0.4 MB |
+| `head-bare.glb` | himself | A scalp and a shaven jaw, with where hair grows on them | 0.3 MB |
+| `hair-*.glb`, 11 files | shipwright, hunter, smith, merchant, wise-woman, peasant, frostfang-raider, settler-hand, -smith, -elder and -widow | One head of hair each, in shades of grey | 25 to 298 KB |
+| `beard-*.glb`, 8 files | chieftain, raider-chief, settler-elder, smith, frostfang-raider | One beard each, in shades of grey | 12 to 158 KB |
+
+- `node --experimental-strip-types tools/garments.ts [name …]` and `tools/hair.ts [name …]` make them again, without names all of them. Each has a recipe per file: where the figure's belt, shoulders and hem are, what is skin or stray, how it is taken in. After a change to a figure, or to `meshy-traveller-male.glb`, run them again.
+- A tunic has three more sets of positions, `_UNDER_FUR`, `_UNDER_YOKE` and `_UNDER_HOOD`: how it gives way under each cloak. `flat`, `lined` and `hood` in the recipes are for collars that need more care there.
+- Look at the result from the front, behind and close up at the neck, the cuffs and the hem, with every cloak over it, standing and walking. Holes, slivers of skin and collars that come through do not show in the numbers.
+- `items/quiver.glb` (0.5 MB) is made from code by `tools/quiver-model.mjs`: an oval body of tooled leather with a ring chain in relief, a woven band like the hem of his tunic, and brass at the mouth, the middle and the foot. No outside sources. The owner's reference pictures were only looked at.
+- `items/clothes.webp` (2048 × 768, 18 pictures, 0.2 MB) has the clothes for the inventory: `node tools/item-pictures.mjs --sheet clothes`.

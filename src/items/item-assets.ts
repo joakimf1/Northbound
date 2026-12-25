@@ -39,9 +39,9 @@ const files = new Map([
   [
     'northbound:quiver',
     {
-      url: '/assets/items/bow.glb',
+      url: '/assets/items/quiver.glb',
       metersPerUnit: 1,
-      attribution: 'Northbound, made in Blender by tools/bow_model.py',
+      attribution: 'Northbound, made by tools/quiver-model.mjs',
     },
   ],
 ])
